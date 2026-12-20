@@ -83,6 +83,12 @@ for project in editor recipient; do
 done
 ```
 
+### B01 review follow-up · File guides
+
+`c2e5037d46504d82c09c500ce13033e557c4293f` — docs(skills): explain each file in linked Markdown directory trees [B01]
+
+The [code map](CODEMAP.md) connects tasks to source files and tests. The backend and frontend skills link to 32 Markdown guides. A clean run of `scripts/verify.sh` checked one description for each of 108 backend and 63 frontend files. All five guide tests, 21 .NET tests and seven Angular tests passed. The checks detect broken links and missing descriptions. Review the prose against the actual behavior whenever code changes.
+
 ### Next eligible work
 
 Paused after B01 for review. On resumption, start **Q01** with versioned fixtures for two isolated workspaces and checks for the requirement and scenario matrix. E01, W01, I01 and B02 are also eligible. Full Identity flows, OAuth, live authorization, publishing and persistent editing are outside this checkpoint.
