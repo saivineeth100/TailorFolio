@@ -1,6 +1,6 @@
 # TailorFolio
 
-The first [roadmap](docs/05-ROADMAP.md) milestone provides a local résumé heading editor, a separate recipient sample and a read-only component catalog. See the [implementation tracker](docs/TRACKER.md) for verified behavior and remaining work.
+The first [roadmap](docs/05-ROADMAP.md) milestone provides a local résumé heading editor, a separate recipient sample and a read-only component catalog.
 
 Use the [code map](docs/CODEMAP.md) to find a feature, open the files that implement it and locate its tests.
 

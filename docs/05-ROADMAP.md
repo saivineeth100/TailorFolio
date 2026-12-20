@@ -9,7 +9,7 @@ This plan assigns 65 tasks to one coding agent. Dependencies and observable resu
 
 **Binding engineering decisions.** Before selecting a task read §§1.4 and 2. Use ASP.NET Core controllers, Identity, EF Core, the official C# MCP SDK and Angular. Apply the CLI-only dependency and component rules. Every planned pull request ends with a tested local Git commit. The stack and bootstrap instructions here supersede the earlier recommendations in 02 and roadmap 1.0.
 
-**Progress lives in `TailorFolio-TRACKER.md`.** Use this document for task definitions and the tracker for current state, evidence, blockers and the exact next action. No task is complete merely because this plan describes it.
+Use this roadmap for task definitions. Keep progress, verification results, blockers and next steps in the pull request or session handoff.
 
 | To answer this question | Read |
 |---|---|
@@ -32,13 +32,13 @@ This plan assigns 65 tasks to one coding agent. Dependencies and observable resu
 | `03-RESUME-ENGINE.md` 1.0 | Editable fields, component contracts, design tree, themes, templates and rendering | Any change affecting content selection, identity, order or output |
 | `04-INTEGRATIONS.md` 1.0 | Matching, AI, MCP, publishing, signals, classification and lifecycle | Any boundary with models, clients, recipients, workers or reporting |
 | This roadmap | Execution order, proof of completion and cross-feature checks | Selecting, splitting, verifying or reopening work |
-| Working tracker | Latest accepted direction and actual progress | Every session start, significant change, interruption and completion |
+| Pull requests and session handoffs | Latest accepted direction and verified progress | Starting or resuming work |
 
 Apply the latest explicit product direction. In particular, PR-20 step 5 allows a draft to contain several separate selected items. Each tailored field has exactly one corresponding master field. A project description cannot absorb achievements from several records. The permitted original resume-only text in PR-04 remains a distinct case. If two documents still disagree, identify the affected IDs, preserve the safer reversible behavior and flag only the disputed decision. Continue independent work.
 
 ### 1.2 How to pick work
 
-1. Read repository instructions and the current tracker. Check the actual working tree, outstanding user changes and last evidence before resuming. Preserve unrelated edits.
+1. Read the repository instructions and the latest relevant pull request or handoff. Check the actual working tree, outstanding user changes and last evidence before resuming. Preserve unrelated edits.
 2. Resume the active task if its inputs remain valid. Otherwise scan section 3 from the top. Pick the first unfinished row whose direct prerequisites have passed and whose required inputs are available. The table order breaks ties.
 3. Use one active ID. Read its source sections and relevant acceptance rows. Write a failure case or an explicit observable check before changing behavior. Divide large tasks into checkpoints under the same ID, for example W03.a for contact forms and W03.b for employment. Keep the parent open until all its outcomes pass.
 4. Implement the smallest coherent change that satisfies that checkpoint. Include schema migrations, consumer updates, error states and tests in the same change when they are necessary. Avoid unrelated reorganizations.
@@ -68,10 +68,10 @@ Record the build or local change identifier, changed areas, exact commands or ma
 1. Start with `git status --short --branch`. Check staged changes, repository contribution rules and the target branch. Preserve other work. Use a task branch where the repository workflow permits.
 2. Implement the task with its tests. Run applicable checks from §2.7, review generated files, inspect `git diff` and verify only intended package changes and migrations are included.
 3. Stage only the intended paths or hunks. Inspect `git diff --cached --check` and `git diff --cached`. Commit the tested change locally before proceeding to another pull request. Use `type(scope): imperative summary [ID]`. Explain significant behavior changes, migration or rollback implications and the tests run in the body.
-4. Verify `git log -1 --oneline` and `git status --short`. Record the actual commit SHA, subject, tests and related PR-xx requirements in the tracker. Use the same ID in the pull request title. Follow-up fixes require their own verified commit. Do not amend unrelated history.
+4. Verify `git log -1 --oneline` and `git status --short`. Record the actual commit SHA, subject, tests and related PR-xx requirements in the pull request or handoff. Use the same ID in the pull request title. Follow-up fixes require their own verified commit. Do not amend unrelated history.
 5. For an evidence-only task, commit its redacted acceptance record or reproducible check in the target repository. Keep sensitive results in the approved evidence store. Never manufacture an empty commit or commit user data to satisfy the checklist. If a required check or commit fails, retain the work and keep the task open. A local commit does not authorize a push, external pull request, merge or deployment.
 
-Example subjects include `chore(repo): scaffold the .NET solution and Angular workspace [B01]`, `feat(catalog): validate versioned custom resume components [E02]` and `test(mcp): verify catalog isolation after grant revocation [Q07]`. The tracker supplies a suggested subject for every planned task. Adjust the subject to describe the actual diff.
+Example subjects include `chore(repo): scaffold the .NET solution and Angular workspace [B01]`, `feat(catalog): validate versioned custom resume components [E02]` and `test(mcp): verify catalog isolation after grant revocation [Q07]`. Adjust the subject to describe the actual diff.
 
 ## 2. Coding standards and first task
 
@@ -693,7 +693,7 @@ Close Q13 only after the authorized release, production observations and recover
 
 ### Starting instruction
 
-> Read the working tracker and the relevant TailorFolio documents. Inspect the current repository and any local instructions. Resume the active task or choose the earliest eligible task in section 3. State the ID and the observable result. Implement and test it. Preserve one matching master field for each tailored value, owner approval boundaries and the saved design tree. Commit the reviewed change under §1.4. Update the same tracker with the actual SHA, subject, evidence and next eligible ID. Continue within the authorized scope. Flag only concrete blockers and keep independent tasks moving.
+> Read the latest handoff, relevant pull requests and TailorFolio documents. Inspect the current repository and any local instructions. Resume the active task or choose the earliest eligible task in section 3. State the ID and the observable result. Implement and test it. Preserve one matching master field for each tailored value, owner approval boundaries and the saved design tree. Commit the reviewed change under §1.4. Report the actual SHA, subject, evidence and next eligible ID in the handoff. Continue within the authorized scope. Flag only concrete blockers and keep independent tasks moving.
 
 ### Checkpoint format
 
@@ -708,4 +708,4 @@ Close Q13 only after the authorized release, production observations and recover
 
 **Example interruption.** If I07 cannot connect to an approved provider, preserve the successful local I05 and Q07 results. Mark I07 Blocked with the missing input and exact trial still required. Keep I08 pending. If B11 and E06 are complete, proceed to B12. On return, rerun the affected authorization checks and the actual provider trial. A successful substitute provider or fixture run cannot close the missing trial.
 
-The tracker should always distinguish documents written, implementation verified, release acceptance passed and production release completed. These are separate outcomes.
+Report documentation, implementation verification, release acceptance and production release as separate outcomes.
