@@ -1,0 +1,8 @@
+# `backend/tests/TailorFolio.Mcp.IntegrationTests/`
+
+Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
+
+- [`CatalogTests.cs`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/CatalogTests.cs) — Builds scoped test bearer tickets, checks missing, expired and insufficient permissions, negotiates `2026-07-28` and verifies the structured `list_components` result.
+- [`TailorFolio.Mcp.IntegrationTests.csproj`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/TailorFolio.Mcp.IntegrationTests.csproj) — Builds the MCP integration tests with xUnit and the Visual Studio test adapter. Adds ASP.NET Core test hosting and the official MCP client.
+- [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/packages.lock.json) — Pins the test runner, adapter and dependencies pulled in by the MCP integration tests.
+- [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/xunit.runner.json) — Points to the xUnit runner configuration schema for the MCP integration tests. No runner defaults are overridden.
