@@ -6,6 +6,17 @@
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
 - Use both for changes that affect the API and its frontend consumers. Update each skill’s inventory from the Git index when its application structure changes.
 
+## Shared coding standards
+
+Apply these rules to backend and frontend code, including tests and code reviews.
+
+- **Readability.** Use descriptive domain names and small, focused functions. Replace unexplained numbers with named constants or configuration values that make the units clear. Remove dead code and commented-out implementations when changing the affected logic.
+- **Comments.** Explain non-obvious decisions, constraints and edge cases near the code they affect. For example, `// Access can be revoked during rendering, so recheck permission before publishing.` Skip comments that repeat the code. Update or remove stale comments when behavior changes.
+- **Public APIs.** Use XML documentation in C# and JSDoc in TypeScript when callers need information beyond the signature. Document relevant preconditions, units, side effects and failure modes. Avoid repeating types the compiler already exposes.
+- **Reuse (DRY).** Search existing code and tests before adding logic or components. Keep each business rule in one place. For example, have HTTP and MCP handlers call the same application operation. Share code when callers need the same behavior and the same changes. Keep independently evolving rules separate.
+- **Design (SOLID, KISS, YAGNI).** Give each module a clear responsibility and keep dependencies explicit. Prefer the simplest design that meets current requirements. Introduce an abstraction when it protects a real boundary or simplifies existing code. Avoid speculative extension points.
+- **Before committing.** Review the diff for duplication, maintainability, stale documentation and avoidable performance costs such as repeated queries or unnecessary rendering. Run the applicable formatting, analysis and test checks. Verify affected consumers when shared behavior changes.
+
 ## Planning documents
 
 Start with the [roadmap](docs/05-ROADMAP.md). Sections 1.4 and 2 specify the engineering and commit rules. The roadmap selects ASP.NET Core and Angular and supersedes the earlier stack proposal.

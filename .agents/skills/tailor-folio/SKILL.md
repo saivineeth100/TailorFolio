@@ -9,6 +9,7 @@ Use this skill for the backend only. For a contract change involving the editor 
 
 ## Work from verified evidence
 
+- Apply the [shared coding standards](../../../AGENTS.md#shared-coding-standards) when writing or reviewing code.
 - Read [C# rules](references/csharp.md) for all backend work. Read [ASP.NET Core rules](references/aspnet-core.md) for controllers, Identity, dependency injection, EF Core, public access and MCP. Inspect the relevant solution and project references before choosing a location.
 - Keep domain policy independent of transport and infrastructure. Isolate persistence from external service adapters. Place a capability with its owning code and corresponding tests. Use existing naming and central configuration.
 - Keep a tailored value tied to one matching master field. Preserve protected facts, separate local wording, locks, sibling drafts and issued revisions. Never combine independent achievements into a rewrite. Filter permissions before retrieval, projection, counts and model calls.

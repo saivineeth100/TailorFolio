@@ -9,6 +9,7 @@ Use this skill for the frontend. For shared API, authorization or MCP behavior, 
 
 ## Work from verified evidence
 
+- Apply the [shared coding standards](../../../AGENTS.md#shared-coding-standards) when writing or reviewing code.
 - Read [Angular rules](references/angular.md) for workspace, component and UI changes. Read [TypeScript rules](references/typescript.md) for data handling, state, contracts and tests. Check the actual workspace configuration, project roots and public entry points before choosing a target.
 - Route work to the narrowest owning feature or reusable library. Keep general controls independent of account and resume data. Keep reusable renderers deterministic and independent of owner services. Never create an Angular component manually.
 - Apply app and resume themes separately. Preserve independent overrides, source bindings, reading order, accessible controls and output compatibility. Keep a tailored field linked to exactly one corresponding master field, including summary to summary.
