@@ -32,8 +32,12 @@ jobs:
         run: scripts/verify.sh backend-quality
       - name: Run unit, PostgreSQL, API and MCP tests
         run: scripts/verify.sh backend-tests
-      - name: Save TRX and coverage
+      - name: Check reports for synthetic private fields
+        id: privacy
         if: ${{ !cancelled() }}
+        run: python3 scripts/evidence.py backend/TestResults
+      - name: Save TRX and coverage
+        if: ${{ !cancelled() && steps.privacy.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-reports
@@ -60,8 +64,12 @@ jobs:
         run: scripts/verify.sh frontend-quality
       - name: Build and test both applications and all libraries
         run: scripts/verify.sh frontend-tests
-      - name: Save JUnit and coverage
+      - name: Check reports for synthetic private fields
+        id: privacy
         if: ${{ !cancelled() }}
+        run: python3 scripts/evidence.py frontend/test-results frontend/coverage
+      - name: Save JUnit and coverage
+        if: ${{ !cancelled() && steps.privacy.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: angular-reports

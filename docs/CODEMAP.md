@@ -13,6 +13,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Investigate 401 or 403 responses | [API cookie policy](../backend/src/TailorFolio.Api/Program.cs) or [MCP bearer policy](../backend/src/TailorFolio.Mcp/Program.cs) | Both hosts require `catalog.read` before running the query. | [API integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Api.IntegrationTests.md) and [MCP integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
 | Change the catalog schema | [Component key](../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) | [EF mapping, migrations and registration](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) | [Model test](../backend/tests/TailorFolio.Persistence.UnitTests/Catalog/CatalogContextTests.cs) and [disposable database harness](../scripts/test-backend.sh) |
 | Diagnose a build or dependency failure | [Shared .NET settings](../.agents/skills/tailor-folio/references/tree/workspace.md) or [Angular workspace](../.agents/skills/tailor-folio-angular/references/tree/workspace.md) | [Project references](../scripts/check-backend.py) and [import boundaries](../frontend/check-boundaries.mjs) | [Full verification](../scripts/verify.sh) |
+| Investigate missing acceptance evidence | [Test ownership and redaction](../README.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [matrix checks](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
 
 The sample editor currently keeps its title in a local signal. The recipient sample renders independent content. Neither page loads catalog data from the API yet.
 
@@ -24,15 +25,20 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
-  - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Runs one check suite per PR revision targeting main and verifies pushes to main. Combines backend, Angular and security results into `CI Passed`.
+  - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Verifies PRs and pushes to main, checks reports before upload and combines backend, Angular and security results into `CI Passed`.
   - [`dependabot.yml`](../.github/dependabot.yml) — Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) — Prompts authors to record tests, privacy impact and rollback steps.
+- `fixtures/`
+  - [`evidence-v1.json`](../fixtures/evidence-v1.json) — Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
 - `scripts/`
-  - [`verify.sh`](../scripts/verify.sh) — Runs repository checks, locked restores, builds, formatting and test suites.
+  - [`verify.sh`](../scripts/verify.sh) — Runs repository and acceptance plan checks, locked restores, builds, formatting and test suites.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) — Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) — Validates solution membership, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) — Starts disposable PostgreSQL, applies migrations, checks for model drift and runs the .NET suite.
-  - [`check-results.py`](../scripts/check-results.py) — Checks TRX and JUnit reports for missing, skipped and failed tests and summarizes line coverage.
+  - [`check-results.py`](../scripts/check-results.py) — Reconciles TRX and JUnit totals with individual results and reports discovery and coverage by project.
+  - [`evidence.py`](../scripts/evidence.py) — Loads independent fixture data, checks markers by audience and scans XML artifacts before upload.
+  - [`test_evidence.py`](../scripts/test_evidence.py) — Checks requirement mappings, scenario and regression ownership, fixture isolation and permitted output.
+  - [`test_reports.py`](../scripts/test_reports.py) — Exercises missing, duplicated, skipped and failed results and verifies that diagnostics withhold private test inputs.
   - [`dotnet-coverage.xml`](../scripts/dotnet-coverage.xml) — Limits .NET coverage to application assemblies and excludes migrations and generated code.
   - [`check-security.sh`](../scripts/check-security.sh) — Verifies the workflow syntax and audits npm and NuGet packages.
   - [`protect-main.sh`](../scripts/protect-main.sh) — Creates or checks the main branch ruleset for one maintainer. It requires passing CI and zero approvals.
