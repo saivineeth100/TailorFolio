@@ -25,7 +25,7 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
   - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Runs one check suite per PR revision targeting main and verifies pushes to main. Combines backend, Angular and security results into `CI Passed`.
-  - [`dependabot.yml`](../.github/dependabot.yml) — Schedules weekly dependency updates for GitHub Actions, npm and NuGet.
+  - [`dependabot.yml`](../.github/dependabot.yml) — Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) — Prompts authors to record tests, privacy impact and rollback steps.
 - `scripts/`
   - [`verify.sh`](../scripts/verify.sh) — Runs repository checks, locked restores, builds, formatting and test suites.

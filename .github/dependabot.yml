@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /frontend
+    # Angular 22.3 and typescript-eslint require TypeScript <6.1.
+    # Revisit this rule when their peer ranges widen. Keep patch updates enabled.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     schedule:
       interval: weekly
     groups:
