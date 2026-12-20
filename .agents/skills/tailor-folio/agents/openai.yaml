@@ -1,0 +1,14 @@
+interface:
+  display_name: Tailor Folio
+  short_description: Build and maintain the TailorFolio C# backend
+  default_prompt: Use $tailor-folio to implement a backend change and update the verified
+    structure map.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

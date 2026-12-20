@@ -1,0 +1,20 @@
+# ASP.NET Core rules
+
+## Requests and identity
+
+- Expose product HTTP operations through attribute-routed controllers using `[ApiController]`, controller registration and controller mapping. Keep actions thin. Validate typed inputs, pass cancellation and map use-case outcomes to predictable status codes and safe problem details. Keep OpenAPI accurate.
+- Use ASP.NET Core Identity and EF Core stores for owner accounts, sign-in and recovery. Protect cookie-based mutations against forgery. Enforce authentication, workspace membership and resource authorization server-side. Derive the actor from authenticated context. Never rely on a workspace or approval flag supplied by the request.
+- Use constructor injection and validated options. Scope database contexts to the request or worker job. Keep singletons free of scoped dependencies. Restrict public delivery and render jobs to approved resources. Validate access on file and range requests. Keep web and PDF publication independent from telemetry.
+
+## Persistence and jobs
+
+- Use EF Core with the compatible PostgreSQL provider. Keep mappings, migrations and query implementations in the persistence boundary. Generate migrations with the EF CLI. Review SQL and test both an empty database and a populated prior schema.
+- Apply workspace and field authorization before projection. Prefer bounded projections and no tracking for read-only paths. Avoid queries in loops. Do not run concurrent operations on one context. Test pooled connections across owners.
+- Enforce expected versions and operation keys. Commit state, receipts and outbox messages atomically where related. Recheck authority and versions before activating worker results. Preserve already issued artifacts and recheck revocations. A failed batch writes nothing.
+
+## MCP and tests
+
+- Use the official `ModelContextProtocol.AspNetCore` NuGet and SDK transport. Keep MCP endpoints separate from product controllers. Use OAuth access tokens scoped to the resource and grant. Never forward owner cookies. Invoke the same application operations from API and tools.
+- Expose permitted built-in and user-defined resume components through `list_components` with `catalog.read`. Return allowed typed slots, stable IDs, versions and compatible outputs. Filter before pagination and counts. Validate nested access, legal child types, cycles, bindings and exact versions again on use. Reject executable definitions. Keep authoring separate under `designs.write`.
+- Preserve draft-only restrictions. Never let job text, client commands or provider responses grant unlock, approval, final editing or distribution rights. Recheck revocation before returning cached or late results.
+- Maintain independent API and MCP integration test projects. Exercise real controller hosting and disposable PostgreSQL in one, SDK client and test server over the supported transport in the other. Run both for shared permissions, data or catalog changes. Include unauthorized, cross-owner, stale, retry and revoked cases. Confirm reproducible CLI steps and actual test counts.
