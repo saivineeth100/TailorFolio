@@ -2,6 +2,8 @@
 
 The first [roadmap](docs/05-ROADMAP.md) milestone provides a local résumé heading editor, a separate recipient sample and a read-only component catalog. See the [implementation tracker](docs/TRACKER.md) for verified behavior and remaining work.
 
+Use the [code map](docs/CODEMAP.md) to find a feature, open the files that implement it and locate its tests.
+
 ## Run the samples
 
 Use Node.js 26.15.1 and npm 11.21.3. From the repository root, run the following commands.
@@ -19,7 +21,7 @@ The editor runs at `http://localhost:4200`. Type a heading, check the preview, t
 
 ## Verify the baseline
 
-Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Python 3, OpenSSL and a running local Docker engine. Run `scripts/verify.sh` from the repository root. The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
+Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Python 3.10 or newer, OpenSSL and a running local Docker engine. Run `scripts/verify.sh` from the repository root. The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
 
 The [backend test script](scripts/test-backend.sh) creates a disposable PostgreSQL database on an ephemeral loopback port, applies the catalog migration, checks for model drift, runs all 13 test assemblies and stops the container. It overrides the connection string for the test process. Test results stay in the ignored `backend/TestResults/` folder.
 

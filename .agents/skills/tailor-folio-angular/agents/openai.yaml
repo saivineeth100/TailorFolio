@@ -2,7 +2,7 @@ interface:
   display_name: Tailor Folio Angular
   short_description: Build and maintain TailorFolio Angular and TypeScript
   default_prompt: Use $tailor-folio-angular to implement a frontend change and update
-    the verified structure map.
+    the Markdown file descriptions.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

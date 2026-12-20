@@ -4,6 +4,9 @@ cd "$(dirname "$0")/.."
 export CI=true NG_CLI_ANALYTICS=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
 scripts/check-ignore.sh
 python3 scripts/check-backend.py
+python3 -B scripts/test_skill_maps.py
+python3 -B .agents/skills/tailor-folio/scripts/structure.py "$PWD"
+python3 -B .agents/skills/tailor-folio-angular/scripts/structure.py "$PWD"
 (
   cd backend
   dotnet tool restore

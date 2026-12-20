@@ -17,4 +17,4 @@
 
 ## Verify
 
-Build libraries and their consumers in dependency order. Run the affected project test targets in non-watch mode and verify test counts. Exercise keyboard behavior, theme inheritance, rendered output and data isolation. For catalog changes compare allowed editor and MCP results, revoked grants and existing pinned versions. Record CLI evidence and refresh the inventory after every path change.
+Build libraries and their consumers in dependency order. Run the affected project test targets in non-watch mode and verify test counts. Exercise keyboard behavior, theme inheritance, rendered output and data isolation. For catalog changes compare allowed editor and MCP results, revoked grants and existing pinned versions. Record CLI evidence and update the Markdown guide when a path or responsibility changes.

@@ -2,9 +2,11 @@
 
 ## Project skills
 
+Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
+
 - Use [$tailor-folio](.agents/skills/tailor-folio/SKILL.md) for C#, ASP.NET Core, Identity, EF Core, MCP and backend workers.
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
-- Use both for changes that affect the API and its frontend consumers. Update each skill’s inventory from the Git index when its application structure changes.
+- Use both for changes that affect the API and its frontend consumers. Update the relevant file descriptions when behavior changes, even if the paths stay the same. Follow the [guide maintenance steps](docs/CODEMAP.md#update-a-guide) before committing.
 
 ## Shared coding standards
 

@@ -1,11 +1,15 @@
 ---
 name: tailor-folio-angular
-description: "Build, review and test TailorFolio's Angular frontend and TypeScript. Use for Angular CLI generation, reusable UI and resume components, themes, the editor, public rendering, frontend folder changes and maintaining the verified frontend inventory."
+description: "Find, build, review and test TailorFolio’s Angular frontend. Use for CLI generation, TypeScript, shared components, themes, editing, public rendering and maintaining the Markdown file guides."
 ---
 
 # Tailor Folio Angular
 
 Use this skill for the frontend. For shared API, authorization or MCP behavior, also invoke `$tailor-folio`.
+
+## Find code
+
+Use the [frontend directory tree](#directory-tree) to choose a project. Each Markdown guide links to source files and explains their behavior. For changes across projects, start with the [task guide](../../../docs/CODEMAP.md#find-code-by-task). Confirm the current implementation before editing.
 
 ## Work from verified evidence
 
@@ -15,24 +19,20 @@ Use this skill for the frontend. For shared API, authorization or MCP behavior, 
 - Apply app and resume themes separately. Preserve independent overrides, source bindings, reading order, accessible controls and output compatibility. Keep a tailored field linked to exactly one corresponding master field, including summary to summary.
 - Verify the affected library and consuming applications. Test both edit and read paths when changing a reusable component. Follow the shared guide's evidence and commit rules.
 
-## Maintain the map
+## Maintain the directory tree
 
-Read the root agent guide and inspect the actual changes before editing. Locate the application root and the folder for this side. Treat recorded paths as a snapshot. Never create a project, file or component just to match an entry.
+Follow the [map update instructions](../../../docs/CODEMAP.md#update-a-guide) whenever a file moves or its responsibility changes. Run [structure.py](scripts/structure.py) against the staged frontend files. Keep each explanation in the linked Markdown guide. The project summaries below come from those guides.
 
-1. Compare initial and final status, including new files, deleted paths, renames, test files, migrations and configuration. Review the staged names and project membership. Include every intended structural change. Leave unrelated files unstaged.
-2. Open the installed skill's editable source by its exact name. Use [structure.py](scripts/structure.py) there. Run `python3 scripts/structure.py /absolute/application/root --scope actual-folder` from this skill directory. The check reads Git's index. Use the verified relative folder, including any parent directories. Resolve unrelated staged structure or sensitive paths before saving. Never point this at the planning folder or the skill itself.
-3. Exit 1 with changed or obsolete inventory entries or a changed SKILL.md means drift. Review the proposed scope, then repeat with `--write` and recheck for exit 0. An empty scope is guarded. Use `--allow-empty` only after confirming the last tracked file was intentionally removed. Other errors require investigation. For unsupported layouts or a missing Git index, compare the verified tree manually and maintain equivalent links. Do not erase a valid map because access failed.
-4. Keep one link per actual project folder and a separate shared-file list. Update nearby ownership or rule text if responsibilities changed. Exclude generated build outputs, caches, credentials, personal data and private path names. Retain tracked source, tests, lockfiles and migrations. Keep hand-written notes outside generated blocks and inventories.
-5. Check relative links and remove obsolete entries. Validate and save this updated personal skill through the available skill workflow in the same task. Verify the saved version. If saving is unavailable, report outstanding paths and preserve a pending tracker entry. Never claim the map was updated without checking. For a cross-stack move update both skills.
-
-## Verified structure
+## Directory tree
 
 <!-- verified-map -->
-- [Workspace files](references/inventory-workspace.md) · 11 files
-- [core](references/inventory-8b5dec5822dd9826.md) · `frontend/projects/core/` · 6 files
-- [design-studio](references/inventory-1791770f271157f2.md) · `frontend/projects/design-studio/` · 8 files
-- [editor](references/inventory-a792223dd0b40a0e.md) · `frontend/projects/editor/` · 11 files
-- [recipient](references/inventory-8f3ff8d04a998eb5.md) · `frontend/projects/recipient/` · 11 files
-- [resume-components](references/inventory-e469dc80efd6bbb7.md) · `frontend/projects/resume-components/` · 8 files
-- [ui-kit](references/inventory-82cb1b9dd1c8e21e.md) · `frontend/projects/ui-kit/` · 8 files
+- `frontend/`
+  - `projects/`
+    - [`core/`](references/tree/projects/core.md) — Reads the owner catalog and validates incoming JSON before exposing component metadata.
+    - [`design-studio/`](references/tree/projects/design-studio.md) — Owns the editable section heading field and previews it using the shared renderer.
+    - [`editor/`](references/tree/projects/editor.md) — Owns the live title, reset behavior and editor-only preview theme.
+    - [`recipient/`](references/tree/projects/recipient.md) — Displays the independent read-only résumé sample and adapts the page for printing.
+    - [`resume-components/`](references/tree/projects/resume-components.md) — Renders the same semantic heading in the editor preview and the recipient sample.
+    - [`ui-kit/`](references/tree/projects/ui-kit.md) — Provides the accessible action button used to reset the editor sample.
+  - [`Shared files`](references/tree/workspace.md) — Start here for build targets, import rules, shared styles, dependency versions and tooling.
 <!-- /verified-map -->
