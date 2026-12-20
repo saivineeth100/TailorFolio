@@ -47,7 +47,7 @@ public sealed class CatalogTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task ReadsMigratedCatalogAndRejectsMalformedQueriesWithoutChangingData()
+    public async Task ReadsMigratedCatalog()
     {
         var token = TestContext.Current.CancellationToken;
         using var client = CreateClient("catalog.read");
@@ -58,7 +58,21 @@ public sealed class CatalogTests : IClassFixture<WebApplicationFactory<Program>>
         var result = await client.GetFromJsonAsync<ComponentList>("/v1/designs?kind=component", token);
         Assert.NotNull(result);
         Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(result.Items));
-        using var invalid = await client.GetAsync("/v1/designs?kind=unknown", token);
+        Assert.Equal(before, await db.BuiltIns.AsNoTracking().ToArrayAsync(token));
+    }
+
+    [Theory]
+    [InlineData("/v1/designs")]
+    [InlineData("/v1/designs?kind=")]
+    [InlineData("/v1/designs?kind=unknown")]
+    public async Task RejectsMalformedQueriesWithoutChangingData(string path)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var client = CreateClient("catalog.read");
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogContext>();
+        var before = await db.BuiltIns.AsNoTracking().ToArrayAsync(token);
+        using var invalid = await client.GetAsync(path, token);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var errors = await invalid.Content.ReadFromJsonAsync<ValidationProblemDetails>(token);
         Assert.NotNull(errors);

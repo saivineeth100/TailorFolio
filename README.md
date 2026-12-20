@@ -19,9 +19,43 @@ The editor runs at `http://localhost:4200`. Type a heading, check the preview, t
 
 ## Verify the baseline
 
-Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Python 3, OpenSSL and a running local Docker engine. Run `scripts/verify.sh` from the repository root. The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
+Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Python 3, OpenSSL, curl and a running local Docker engine. On Linux x64 the security check downloads actionlint 1.7.12 and verifies its SHA-256 digest. On other platforms install actionlint on your PATH. Run `scripts/verify.sh` from the repository root. The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
 
 The [backend test script](scripts/test-backend.sh) creates a disposable PostgreSQL database on an ephemeral loopback port, applies the catalog migration, checks for model drift, runs all 13 test assemblies and stops the container. It overrides the connection string for the test process. Test results stay in the ignored `backend/TestResults/` folder.
+
+## Pull requests and CI
+
+Open a task branch against `main` and include the roadmap ID in the title. Each PR update runs the following stages in three parallel jobs. Pushes to `main` also run the suite. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.
+
+| Job | Stages | Checks |
+|---|---|---|
+| Backend | `backend-quality`, `backend-tests` | Locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
+| Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
+| Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
+
+The job summaries show test counts and measured line coverage. The run retains TRX, JUnit and Cobertura reports for seven days. Missing, empty or skipped tests in a project fail verification. Coverage describes the code exercised by the runners, with backend tests, migrations and generated OpenAPI sources excluded. No percentage threshold applies. Use synthetic data only.
+
+### Solo maintainer setup
+
+1. In [Codex code review settings](https://chatgpt.com/codex/settings/code-review), enable automatic review for `saivineeth100/TailorFolio`. Use `@codex review` as a PR comment for an on-demand review. Review guidance lives in [AGENTS.md](AGENTS.md). No OpenAI API key is used by CI.
+2. After the first successful **CI Passed** check, run `scripts/protect-main.sh --apply` once with Bash, jq and a GitHub CLI login with repository administration access. Run `scripts/protect-main.sh --check` to verify the rules. The helper creates the **TailorFolio main** ruleset if absent. It leaves existing rules intact. Inspect conflicting rules in [GitHub rulesets](https://github.com/saivineeth100/TailorFolio/settings/rules).
+3. The ruleset requires an up-to-date PR, **CI Passed** from GitHub Actions and resolved review discussions. It requires **zero approvals**, blocks branch deletion and force pushes, and grants no bypass. Address findings and resolve discussions yourself. Codex does not have to approve the PR. Use **Squash and merge** once the checks pass.
+
+The PR template and weekly Dependabot configuration take effect on the default branch. Required checks and automatic reviews are separate account or repository settings.
+
+### Verified commits
+
+GitHub signs the new commit created by **Squash and merge** in its web interface. Existing commits keep their original signatures. For individually signed commits on your own machine, use Git 2.34 or newer and an SSH signing key. Register only its public key as a **Signing Key** in [GitHub SSH settings](https://github.com/settings/keys). Use a verified GitHub email or your account's GitHub-provided noreply address.
+
+With the signing key loaded into your local SSH agent, set the following in this checkout. Adjust the path for your key.
+
+```bash
+git config --local gpg.format ssh
+git config --local user.signingkey "$HOME/.ssh/git_signing.pub"
+git config --local commit.gpgsign true
+```
+
+Keep the private key on your machine. CI and cloud agents do not need it. Signing is optional for this repository.
 
 ## Backend scope
 

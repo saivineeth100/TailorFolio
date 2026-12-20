@@ -12,7 +12,7 @@ namespace TailorFolio.Mcp.IntegrationTests;
 
 public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFixture<WebApplicationFactory<Program>>
 {
-    private HttpClient CreateClient(string? scope)
+    private HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null)
     {
         var client = host.CreateClient();
         if (scope is null)
@@ -23,7 +23,7 @@ public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFi
         const string scheme = BearerTokenDefaults.AuthenticationScheme;
         var options = host.Services.GetRequiredService<IOptionsMonitor<BearerTokenOptions>>().Get(scheme);
         var identity = new ClaimsIdentity([new Claim("scope", scope)], scheme);
-        var properties = new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) };
+        var properties = new AuthenticationProperties { ExpiresUtc = expiresUtc ?? DateTimeOffset.UtcNow.AddMinutes(5) };
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, scheme);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
             options.BearerTokenProtector.Protect(ticket));
@@ -38,6 +38,14 @@ public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFi
         using var client = CreateClient(scope);
         using var response = await client.PostAsync("/mcp", null, TestContext.Current.CancellationToken);
         Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ExpiredReadPermissionCannotDiscoverTools()
+    {
+        using var client = CreateClient("catalog.read", DateTimeOffset.UnixEpoch);
+        using var response = await client.PostAsync("/mcp", null, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

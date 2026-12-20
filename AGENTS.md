@@ -17,6 +17,15 @@ Apply these rules to backend and frontend code, including tests and code reviews
 - **Design (SOLID, KISS, YAGNI).** Give each module a clear responsibility and keep dependencies explicit. Prefer the simplest design that meets current requirements. Introduce an abstraction when it protects a real boundary or simplifies existing code. Avoid speculative extension points.
 - **Before committing.** Review the diff for duplication, maintainability, stale documentation and avoidable performance costs such as repeated queries or unnecessary rendering. Run the applicable formatting, analysis and test checks. Verify affected consumers when shared behavior changes.
 
+## Review guidelines
+
+- Prioritize reproducible correctness, security and privacy regressions. Cite the changed line, the affected caller and the smallest failing case.
+- Check API and MCP permission parity, including missing or expired credentials. Keep owner data out of recipient bundles, logs and test artifacts.
+- Check migration rollback and explicit application against disposable PostgreSQL. Flag changes that silently migrate production data or weaken transaction and cancellation behavior.
+- Check the affected Angular library and its consumers for keyboard access, safe text rendering, labels and shared rendering behavior.
+- Flag changes that bypass locked installs, disable tests or analyzers, expose credentials to pull requests, or let a failed or skipped job satisfy `CI Passed`.
+- Request focused regression coverage for uncovered behavior. Codex findings are advisory. This repository requires zero human approvals.
+
 ## Planning documents
 
 Start with the [roadmap](docs/05-ROADMAP.md). Sections 1.4 and 2 specify the engineering and commit rules. The roadmap selects ASP.NET Core and Angular and supersedes the earlier stack proposal.

@@ -20,5 +20,8 @@ dotnet ef database update "${ef[@]}"
 dotnet ef migrations has-pending-model-changes "${ef[@]}"
 mkdir -p TestResults
 results=$(mktemp -d "$PWD/TestResults/run.XXXXXXXX")
-dotnet test --no-build --logger trx --results-directory "$results"
+export DOTNET_COVERAGE_TELEMETRY_OPTOUT=1
+dotnet tool run dotnet-coverage collect --settings ../scripts/dotnet-coverage.xml \
+  --output-format cobertura --output "$results/coverage.xml" \
+  dotnet test --no-build --logger trx --results-directory "$results"
 python3 ../scripts/check-results.py "$results"

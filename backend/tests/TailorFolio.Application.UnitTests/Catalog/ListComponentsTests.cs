@@ -5,23 +5,31 @@ namespace TailorFolio.Application.UnitTests.Catalog;
 
 public sealed class ListComponentsTests
 {
-    private sealed class Catalog : IComponentCatalog
+    private sealed class Catalog(params ComponentKey[] entries) : IComponentCatalog
     {
         public int Calls { get; private set; }
 
         public Task<IReadOnlyList<ComponentKey>> ListBuiltInsAsync(CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.FromResult<IReadOnlyList<ComponentKey>>(
-                [new ComponentKey("heading", 1), new ComponentKey("heading", 2)]);
+            return Task.FromResult<IReadOnlyList<ComponentKey>>(entries);
         }
     }
 
     [Fact]
     public async Task FiltersUnsupportedVersions()
     {
-        var keys = await new ListComponents(new Catalog()).ExecuteAsync(TestContext.Current.CancellationToken);
+        var catalog = new Catalog(new ComponentKey("heading", 1), new ComponentKey("heading", 2));
+        var keys = await new ListComponents(catalog).ExecuteAsync(TestContext.Current.CancellationToken);
         Assert.Equal(new ComponentKey("heading", 1), Assert.Single(keys));
+    }
+
+    [Fact]
+    public async Task UnsupportedCatalogDoesNotSubstituteADifferentVersion()
+    {
+        var catalog = new Catalog(new ComponentKey("heading", 2), new ComponentKey("unknown", 1));
+        var keys = await new ListComponents(catalog).ExecuteAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(keys);
     }
 
     [Fact]

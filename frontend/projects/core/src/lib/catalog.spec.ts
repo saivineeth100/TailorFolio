@@ -23,3 +23,16 @@ it('rejects unsupported version shapes', async () => {
     'Invalid component version',
   );
 });
+
+it('rejects a missing list', async () => {
+  await expect(load(null)).rejects.toThrow('Invalid component list');
+});
+
+it('rejects a mixed response instead of displaying a partial catalog', async () => {
+  await expect(
+    load([
+      { id: 'heading', version: 1, origin: 'built-in' },
+      { id: 'heading', version: 2, origin: 'private' },
+    ]),
+  ).rejects.toThrow('Invalid component version');
+});
