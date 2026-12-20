@@ -42,7 +42,6 @@ The sample editor currently keeps its title in a local signal. The recipient sam
   - [`03-RESUME-ENGINE.md`](03-RESUME-ENGINE.md) — Specifies bindings, layouts, design tokens and rendering behavior.
   - [`04-INTEGRATIONS.md`](04-INTEGRATIONS.md) — Specifies matching, MCP, delivery and analytics contracts.
   - [`05-ROADMAP.md`](05-ROADMAP.md) — Orders implementation work and defines dependency and evidence requirements.
-  - [`TRACKER.md`](TRACKER.md) — Records the verified milestone and where to resume after review.
   - `CODEMAP.md` — Connects tasks to implementation files, tests and this maintenance workflow.
 
 ## Skill files

@@ -38,4 +38,4 @@ Start with the [roadmap](docs/05-ROADMAP.md). Sections 1.4 and 2 specify the eng
 - [Resume engine](docs/03-RESUME-ENGINE.md) covers field bindings, components, layout and rendering.
 - [Integrations](docs/04-INTEGRATIONS.md) covers matching, MCP, sharing and analytics.
 
-For implementation work, check the current tracker if present, verify the affected behavior and record the results. Follow the roadmap’s local commit rules for completed tasks.
+Verify the affected behavior and report the results in the pull request or handoff. Follow the roadmap’s local commit rules. Pause after each planned pull request until the user asks to resume.
