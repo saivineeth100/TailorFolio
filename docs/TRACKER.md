@@ -2,7 +2,9 @@
 
 **Review rule.** Pause at the end of each planned PR and wait for the user to resume before starting the next task.
 
-## B01 · Verified locally, awaiting commit
+## B01 · Done
+
+Verified implementation commit `19bbad1e1d7180613a9153d85946b58713b64c7a` — chore(repo): scaffold the .NET solution and Angular workspace [B01]
 
 Started from `719905e` with only guidance and planning files. There was no application, dependency graph, CI, test suite or prior schema. This is the first implementation checkpoint for PR-06, PR-07, PR-16 and PR-17. Product acceptance and deployment remain open.
 
@@ -83,4 +85,4 @@ done
 
 ### Next eligible work
 
-Start **Q01** with versioned fixtures for two isolated workspaces and checks for the requirement and scenario matrix. E01, W01, I01 and B02 also become eligible when B01 closes. Full Identity flows, OAuth, live authorization, publishing and persistent editing are outside this checkpoint.
+Paused after B01 for review. On resumption, start **Q01** with versioned fixtures for two isolated workspaces and checks for the requirement and scenario matrix. E01, W01, I01 and B02 are also eligible. Full Identity flows, OAuth, live authorization, publishing and persistent editing are outside this checkpoint.
