@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.ResumeEngine/`
 
 Decides which built-in component versions this renderer can display.

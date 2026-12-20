@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Infrastructure/`
 
 Reserves the boundary for external service adapters. No adapter has been implemented yet.

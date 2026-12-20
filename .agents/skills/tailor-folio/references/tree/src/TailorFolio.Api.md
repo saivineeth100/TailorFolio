@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Api/`
 
 Start here for `GET /v1/designs`, cookie authentication and validation of the `kind` query parameter.

@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/core/`
 
 Reads the owner catalog and validates incoming JSON before exposing component metadata.

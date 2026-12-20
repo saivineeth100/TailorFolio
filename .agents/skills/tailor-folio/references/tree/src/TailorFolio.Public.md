@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Public/`
 
 Hosts recipient-facing HTTP routes. The only current endpoint is the liveness check.

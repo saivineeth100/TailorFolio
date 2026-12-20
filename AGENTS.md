@@ -6,7 +6,8 @@ Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, imple
 
 - Use [$tailor-folio](.agents/skills/tailor-folio/SKILL.md) for C#, ASP.NET Core, Identity, EF Core, MCP and backend workers.
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
-- Use both for changes that affect the API and its frontend consumers. Update the relevant file descriptions when behavior changes, even if the paths stay the same. Follow the [guide maintenance steps](docs/CODEMAP.md#update-a-guide) before committing.
+- Use both for changes that affect the API and its frontend consumers.
+- Maintain the directory trees directly in Markdown in the same change as the code. Follow the [guide maintenance steps](docs/CODEMAP.md#update-a-guide) for additions, moves, deletions and changes in behavior. Do not generate the guides.
 
 ## Shared coding standards
 

@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Mcp.IntegrationTests/`
 
 Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.

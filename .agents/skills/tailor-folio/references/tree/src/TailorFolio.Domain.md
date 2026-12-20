@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Domain/`
 
 Owns the identity and validity rules for versioned component keys.

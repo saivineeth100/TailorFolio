@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/ui-kit/`
 
 Provides the accessible action button used to reset the editor sample.

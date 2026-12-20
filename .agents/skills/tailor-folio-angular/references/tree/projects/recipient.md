@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/recipient/`
 
 Displays the independent read-only résumé sample and adapts the page for printing.

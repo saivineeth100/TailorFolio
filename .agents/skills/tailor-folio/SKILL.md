@@ -21,11 +21,10 @@ Use the [backend directory tree](#directory-tree) to choose a project. Each Mark
 
 ## Maintain the directory tree
 
-Follow the [map update instructions](../../../docs/CODEMAP.md#update-a-guide) whenever a file moves or its responsibility changes. Run [structure.py](scripts/structure.py) against the staged backend files. Keep each explanation in the linked Markdown guide. The project summaries below come from those guides.
+Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as you change backend code. Explain each file’s role, including the behavior covered by tests and the schema changes made by migrations. Keep the project links and summaries below current.
 
 ## Directory tree
 
-<!-- verified-map -->
 - `backend/`
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) — Start here for `GET /v1/designs`, cookie authentication and validation of the `kind` query parameter.
@@ -54,4 +53,3 @@ Follow the [map update instructions](../../../docs/CODEMAP.md#update-a-guide) wh
     - [`TailorFolio.ResumeEngine.UnitTests/`](references/tree/tests/TailorFolio.ResumeEngine.UnitTests.md) — Tests supported and rejected render registrations.
     - [`TailorFolio.Worker.UnitTests/`](references/tree/tests/TailorFolio.Worker.UnitTests.md) — Checks the general worker’s dependency boundary.
   - [`Shared files`](references/tree/workspace.md) — Start here for SDK selection, solution membership, shared build settings and test defaults.
-<!-- /verified-map -->

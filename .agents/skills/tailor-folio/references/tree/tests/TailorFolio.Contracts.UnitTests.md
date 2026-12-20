@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Contracts.UnitTests/`
 
 Guards the public JSON contract consumed by the frontend and MCP.

@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.RenderWorker/`
 
 Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.

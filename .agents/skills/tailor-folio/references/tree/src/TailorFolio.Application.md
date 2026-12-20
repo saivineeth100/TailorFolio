@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Application/`
 
 Coordinates the catalog query shared by the HTTP controller and MCP tool.

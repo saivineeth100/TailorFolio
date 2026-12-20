@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # Shared files in `backend/`
 
 Start here for SDK selection, solution membership, shared build settings and test defaults.

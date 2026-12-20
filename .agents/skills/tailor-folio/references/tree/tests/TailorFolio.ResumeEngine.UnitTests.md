@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.ResumeEngine.UnitTests/`
 
 Tests supported and rejected render registrations.

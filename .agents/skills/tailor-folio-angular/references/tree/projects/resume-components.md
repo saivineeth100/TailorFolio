@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/resume-components/`
 
 Renders the same semantic heading in the editor preview and the recipient sample.

@@ -21,11 +21,10 @@ Use the [frontend directory tree](#directory-tree) to choose a project. Each Mar
 
 ## Maintain the directory tree
 
-Follow the [map update instructions](../../../docs/CODEMAP.md#update-a-guide) whenever a file moves or its responsibility changes. Run [structure.py](scripts/structure.py) against the staged frontend files. Keep each explanation in the linked Markdown guide. The project summaries below come from those guides.
+Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as you change frontend code. Explain what each component, template, stylesheet, service and spec contributes. Keep the project links and summaries below current.
 
 ## Directory tree
 
-<!-- verified-map -->
 - `frontend/`
   - `projects/`
     - [`core/`](references/tree/projects/core.md) — Reads the owner catalog and validates incoming JSON before exposing component metadata.
@@ -35,4 +34,3 @@ Follow the [map update instructions](../../../docs/CODEMAP.md#update-a-guide) wh
     - [`resume-components/`](references/tree/projects/resume-components.md) — Renders the same semantic heading in the editor preview and the recipient sample.
     - [`ui-kit/`](references/tree/projects/ui-kit.md) — Provides the accessible action button used to reset the editor sample.
   - [`Shared files`](references/tree/workspace.md) — Start here for build targets, import rules, shared styles, dependency versions and tooling.
-<!-- /verified-map -->

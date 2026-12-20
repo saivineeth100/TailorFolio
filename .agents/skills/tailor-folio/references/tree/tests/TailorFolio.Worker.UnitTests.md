@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Worker.UnitTests/`
 
 Checks the general worker’s dependency boundary.

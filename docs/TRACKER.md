@@ -87,7 +87,9 @@ done
 
 `c2e5037d46504d82c09c500ce13033e557c4293f` — docs(skills): explain each file in linked Markdown directory trees [B01]
 
-The [code map](CODEMAP.md) connects tasks to source files and tests. The backend and frontend skills link to 32 Markdown guides. A clean run of `scripts/verify.sh` checked one description for each of 108 backend and 63 frontend files. All five guide tests, 21 .NET tests and seven Angular tests passed. The checks detect broken links and missing descriptions. Review the prose against the actual behavior whenever code changes.
+The [code map](CODEMAP.md) connects tasks to source files and tests. The backend and frontend skills link to 32 Markdown guides. At this revision, five guide tests, 21 .NET tests and seven Angular tests passed.
+
+The follow-up review removed the guide generator and its CI checks. Agents now [maintain the guides directly](CODEMAP.md#update-a-guide) and review the links and file descriptions alongside each code change.
 
 ### Next eligible work
 

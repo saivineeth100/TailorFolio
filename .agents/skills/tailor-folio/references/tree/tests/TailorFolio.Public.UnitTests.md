@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Public.UnitTests/`
 
 Checks the public host’s liveness response.

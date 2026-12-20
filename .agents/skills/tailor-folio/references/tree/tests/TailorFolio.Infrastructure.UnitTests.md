@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Infrastructure.UnitTests/`
 
 Guards the external adapter library against database and transport dependencies.

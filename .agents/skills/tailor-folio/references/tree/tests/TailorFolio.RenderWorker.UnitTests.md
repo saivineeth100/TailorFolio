@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.RenderWorker.UnitTests/`
 
 Guards the renderer’s isolation from profile data and application services.

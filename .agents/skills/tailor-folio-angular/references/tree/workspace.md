@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # Shared files in `frontend/`
 
 Start here for build targets, import rules, shared styles, dependency versions and tooling.

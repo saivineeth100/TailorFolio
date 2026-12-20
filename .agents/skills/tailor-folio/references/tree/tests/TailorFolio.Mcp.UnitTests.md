@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Mcp.UnitTests/`
 
 Guards the metadata advertised for the catalog tool.

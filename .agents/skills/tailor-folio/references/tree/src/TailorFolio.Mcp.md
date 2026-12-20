@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Mcp/`
 
 Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.

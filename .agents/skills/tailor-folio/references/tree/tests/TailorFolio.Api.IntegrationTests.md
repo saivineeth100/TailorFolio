@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Api.IntegrationTests/`
 
 Exercises the controller and cookie policy against migrated PostgreSQL.

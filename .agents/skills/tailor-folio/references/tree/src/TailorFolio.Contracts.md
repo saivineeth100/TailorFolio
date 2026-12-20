@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Contracts/`
 
 Defines the response shared by the API and MCP clients.

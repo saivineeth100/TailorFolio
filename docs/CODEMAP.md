@@ -31,8 +31,6 @@ The sample editor currently keeps its title in a local signal. The recipient sam
   - [`check-backend.py`](../scripts/check-backend.py) — Validates solution membership, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) — Starts disposable PostgreSQL, applies migrations, checks for model drift and runs the .NET suite.
   - [`check-results.py`](../scripts/check-results.py) — Reads TRX reports and fails on missing test projects or unsuccessful results.
-  - [`skill_maps.py`](../scripts/skill_maps.py) — Groups staged files by project, renders the linked directory trees and preserves Markdown descriptions.
-  - [`test_skill_maps.py`](../scripts/test_skill_maps.py) — Exercises map updates in temporary Git repositories and checks repository navigation links.
 - `docs/`
   - [`01-PRODUCT.md`](01-PRODUCT.md) — Defines user outcomes, requirements and acceptance scenarios.
   - [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) — Describes storage boundaries, consistency, recovery and failure modes. The roadmap supersedes its stack choices.
@@ -49,19 +47,14 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 | Select the right project and open its annotated Markdown guide | [SKILL.md](../.agents/skills/tailor-folio/SKILL.md) | [SKILL.md](../.agents/skills/tailor-folio-angular/SKILL.md) |
 | Read language and testing rules | [C#](../.agents/skills/tailor-folio/references/csharp.md) | [TypeScript](../.agents/skills/tailor-folio-angular/references/typescript.md) |
 | Check framework-specific requirements | [ASP.NET Core](../.agents/skills/tailor-folio/references/aspnet-core.md) | [Angular](../.agents/skills/tailor-folio-angular/references/angular.md) |
-| Check or refresh the directory tree for one side | [structure.py](../.agents/skills/tailor-folio/scripts/structure.py) | [structure.py](../.agents/skills/tailor-folio-angular/scripts/structure.py) |
 | Configure display name, prompt and activation | [openai.yaml](../.agents/skills/tailor-folio/agents/openai.yaml) | [openai.yaml](../.agents/skills/tailor-folio-angular/agents/openai.yaml) |
 | Supply the skill picker icon | [icon.svg](../.agents/skills/tailor-folio/assets/icon.svg) | [icon.svg](../.agents/skills/tailor-folio-angular/assets/icon.svg) |
 
 ## Update a guide
 
-1. Review the changes and stage only intended application paths. Exclude caches, generated builds, credentials, personal data and sensitive paths. Keep tracked tests, migrations and locks. The scripts use the Git index for file membership and the working Markdown files for descriptions. Run the relevant command from the repository root.
+The agent making a code change maintains the Markdown by hand in the same commit.
 
-   ```bash
-   python3 -B .agents/skills/tailor-folio/scripts/structure.py "$PWD"
-   python3 -B .agents/skills/tailor-folio-angular/scripts/structure.py "$PWD"
-   ```
-
-2. For added, moved or deleted files, review the reported changes and rerun the relevant command with `--write`. The script preserves descriptions by linked path and carries them across staged renames Git detects within that side. Review removed entries before saving. Use `--allow-empty` only after confirming the last tracked file was deliberately removed.
-3. In the affected `references/tree/**/*.md` guide, replace each `TODO` with a concrete explanation. The first paragraph describes the project and appears in the skill index. Each file gets one line explaining its behavior, important symbol or test assertion after the dash. Update that text when behavior changes even if the filename stays the same. Keep implementation details accurate by reading the file.
-4. Rerun with `--write` to refresh project summaries, then run without it. Exit 1 means changes or missing descriptions remain. Resolve any other error before saving. Stage the guides and skill index with the source changes. Update this page if a task entry point or shared file moves.
+1. Read the changed files and open the owning project’s guide from the corresponding skill. For a new project, create a Markdown page under `references/tree/` and link it from the skill’s directory tree with a short summary.
+2. Mirror the real folders with nested bullets. Link each filename to its source using a relative path. Explain the behavior, key symbol or test assertion that would help another agent decide to open the file. See the [persistence guide](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) and [heading guide](../.agents/skills/tailor-folio-angular/references/tree/projects/resume-components.md) for examples.
+3. Revise descriptions whenever behavior changes. Move entries and fix links for renames. Remove entries for deleted files. Update project summaries in `SKILL.md` and the task links on this page when responsibilities move.
+4. Before committing, compare the guides with the actual changes and follow the affected links. Include tracked tests, migrations and lockfiles. Exclude build output, caches, credentials and personal data.

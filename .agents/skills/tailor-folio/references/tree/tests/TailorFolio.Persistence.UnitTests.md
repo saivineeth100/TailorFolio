@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Persistence.UnitTests/`
 
 Checks catalog model boundaries without opening a PostgreSQL connection.

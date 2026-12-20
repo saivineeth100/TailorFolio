@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Persistence/`
 
 Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.

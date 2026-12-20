@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/editor/`
 
 Owns the live title, reset behavior and editor-only preview theme.

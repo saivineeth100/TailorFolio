@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Domain.UnitTests/`
 
 Checks component identity and invalid inputs.

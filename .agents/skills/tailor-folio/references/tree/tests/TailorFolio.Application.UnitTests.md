@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Application.UnitTests/`
 
 Checks catalog filtering and cancellation before database access.

@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `frontend/projects/design-studio/`
 
 Owns the editable section heading field and previews it using the shared renderer.

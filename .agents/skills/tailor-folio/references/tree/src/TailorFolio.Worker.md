@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/src/TailorFolio.Worker/`
 
 Hosts background processing. No job leases or dispatch services are registered yet.

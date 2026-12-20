@@ -1,4 +1,3 @@
-<!-- skill file map -->
 # `backend/tests/TailorFolio.Api.UnitTests/`
 
 Checks controller delegation and the API response shape.
