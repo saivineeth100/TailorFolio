@@ -2,9 +2,12 @@
 
 ## Project skills
 
+Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
+
 - Use [$tailor-folio](.agents/skills/tailor-folio/SKILL.md) for C#, ASP.NET Core, Identity, EF Core, MCP and backend workers.
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
-- Use both for changes that affect the API and its frontend consumers. Update each skill’s inventory from the Git index when its application structure changes.
+- Use both for changes that affect the API and its frontend consumers.
+- Maintain the directory trees directly in Markdown in the same change as the code. Follow the [guide maintenance steps](docs/CODEMAP.md#update-a-guide) for additions, moves, deletions and changes in behavior. Do not generate the guides.
 
 ## Shared coding standards
 
@@ -16,6 +19,15 @@ Apply these rules to backend and frontend code, including tests and code reviews
 - **Reuse (DRY).** Search existing code and tests before adding logic or components. Keep each business rule in one place. For example, have HTTP and MCP handlers call the same application operation. Share code when callers need the same behavior and the same changes. Keep independently evolving rules separate.
 - **Design (SOLID, KISS, YAGNI).** Give each module a clear responsibility and keep dependencies explicit. Prefer the simplest design that meets current requirements. Introduce an abstraction when it protects a real boundary or simplifies existing code. Avoid speculative extension points.
 - **Before committing.** Review the diff for duplication, maintainability, stale documentation and avoidable performance costs such as repeated queries or unnecessary rendering. Run the applicable formatting, analysis and test checks. Verify affected consumers when shared behavior changes.
+
+## Review guidelines
+
+- Prioritize reproducible correctness, security and privacy regressions. Cite the changed line, the affected caller and the smallest failing case.
+- Check API and MCP permission parity, including missing or expired credentials. Keep owner data out of recipient bundles, logs and test artifacts.
+- Check migration rollback and explicit application against disposable PostgreSQL. Flag changes that silently migrate production data or weaken transaction and cancellation behavior.
+- Check the affected Angular library and its consumers for keyboard access, safe text rendering, labels and shared rendering behavior.
+- Flag changes that bypass locked installs, disable tests or analyzers, expose credentials to pull requests, or let a failed or skipped job satisfy `CI Passed`.
+- Request focused regression coverage for uncovered behavior. Codex findings are advisory. This repository requires zero human approvals.
 
 ## Planning documents
 

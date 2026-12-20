@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TailorFolio.Contracts\TailorFolio.Contracts.csproj" />
+    <ProjectReference Include="..\TailorFolio.Application\TailorFolio.Application.csproj" />
+    <ProjectReference Include="..\TailorFolio.Persistence\TailorFolio.Persistence.csproj" />
+    <ProjectReference Include="..\TailorFolio.Infrastructure\TailorFolio.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoDefaultLaunchSettingsFile>True</NoDefaultLaunchSettingsFile>
+  </PropertyGroup>
+
+</Project>

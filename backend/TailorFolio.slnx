@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TailorFolio.Api/TailorFolio.Api.csproj" />
+    <Project Path="src/TailorFolio.Application/TailorFolio.Application.csproj" />
+    <Project Path="src/TailorFolio.Contracts/TailorFolio.Contracts.csproj" />
+    <Project Path="src/TailorFolio.Domain/TailorFolio.Domain.csproj" />
+    <Project Path="src/TailorFolio.Infrastructure/TailorFolio.Infrastructure.csproj" />
+    <Project Path="src/TailorFolio.Mcp/TailorFolio.Mcp.csproj" />
+    <Project Path="src/TailorFolio.Persistence/TailorFolio.Persistence.csproj" />
+    <Project Path="src/TailorFolio.Public/TailorFolio.Public.csproj" />
+    <Project Path="src/TailorFolio.RenderWorker/TailorFolio.RenderWorker.csproj" />
+    <Project Path="src/TailorFolio.ResumeEngine/TailorFolio.ResumeEngine.csproj" />
+    <Project Path="src/TailorFolio.Worker/TailorFolio.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TailorFolio.Api.IntegrationTests/TailorFolio.Api.IntegrationTests.csproj" />
+    <Project Path="tests/TailorFolio.Api.UnitTests/TailorFolio.Api.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Application.UnitTests/TailorFolio.Application.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Contracts.UnitTests/TailorFolio.Contracts.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Domain.UnitTests/TailorFolio.Domain.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Infrastructure.UnitTests/TailorFolio.Infrastructure.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Mcp.IntegrationTests/TailorFolio.Mcp.IntegrationTests.csproj" />
+    <Project Path="tests/TailorFolio.Mcp.UnitTests/TailorFolio.Mcp.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Persistence.UnitTests/TailorFolio.Persistence.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Public.UnitTests/TailorFolio.Public.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.RenderWorker.UnitTests/TailorFolio.RenderWorker.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.ResumeEngine.UnitTests/TailorFolio.ResumeEngine.UnitTests.csproj" />
+    <Project Path="tests/TailorFolio.Worker.UnitTests/TailorFolio.Worker.UnitTests.csproj" />
+  </Folder>
+</Solution>

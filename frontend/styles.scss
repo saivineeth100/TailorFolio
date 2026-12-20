@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  background: #f1f4f0;
+  color: #18342d;
+  font:
+    1rem/1.55 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 38rem;
+  margin: 6vh auto;
+  padding: clamp(1.5rem, 5vw, 4rem);
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 750;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #bccdc4;
+}
+header span {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+h1 {
+  font:
+    500 clamp(2.2rem, 6vw, 3.1rem)/1.1 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  margin: 3rem 0 1rem;
+}
+p {
+  color: #4a6059;
+  margin: 0 0 2rem;
+}
+@media print {
+  body {
+    background: white;
+  }
+  main {
+    margin: 0;
+  }
+}

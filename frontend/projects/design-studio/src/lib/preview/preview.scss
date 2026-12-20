@@ -1,0 +1,26 @@
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.85rem;
+  border: 1px solid #859d95;
+  color: inherit;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+input:focus-visible {
+  outline: 3px solid #237c69;
+  outline-offset: 2px;
+}
+section {
+  margin-top: 1.5rem;
+  padding: 1.8rem;
+  border: 1px solid #d9deda;
+  border-left: 4px solid var(--resume-ink, #203d38);
+  background: white;
+  min-height: 2rem;
+}

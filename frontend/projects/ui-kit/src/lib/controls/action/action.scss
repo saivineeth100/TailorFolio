@@ -1,0 +1,23 @@
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.7rem 1.15rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #165844;
+  color: white;
+  cursor: pointer;
+}
+button:hover:enabled {
+  background: #103e31;
+}
+button:disabled {
+  background: #e2e9e5;
+  color: #52635d;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 3px solid #237c69;
+  outline-offset: 3px;
+}

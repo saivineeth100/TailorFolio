@@ -1,0 +1,13 @@
+<Configuration>
+  <CodeCoverage>
+    <ModulePaths>
+      <Include><ModulePath>.*TailorFolio\.[^.]+\.dll$</ModulePath></Include>
+    </ModulePaths>
+    <Sources>
+      <Exclude>
+        <Source>.*[/\\]Migrations[/\\].*</Source>
+        <Source>.*\.generated\.cs$</Source>
+      </Exclude>
+    </Sources>
+  </CodeCoverage>
+</Configuration>
