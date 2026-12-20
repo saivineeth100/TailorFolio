@@ -28,5 +28,11 @@ Read the root agent guide and inspect the actual changes before editing. Locate 
 ## Verified structure
 
 <!-- verified-map -->
-No verified frontend projects or files yet.
+- [Workspace files](references/inventory-workspace.md) · 11 files
+- [core](references/inventory-8b5dec5822dd9826.md) · `frontend/projects/core/` · 6 files
+- [design-studio](references/inventory-1791770f271157f2.md) · `frontend/projects/design-studio/` · 8 files
+- [editor](references/inventory-a792223dd0b40a0e.md) · `frontend/projects/editor/` · 11 files
+- [recipient](references/inventory-8f3ff8d04a998eb5.md) · `frontend/projects/recipient/` · 11 files
+- [resume-components](references/inventory-e469dc80efd6bbb7.md) · `frontend/projects/resume-components/` · 8 files
+- [ui-kit](references/inventory-82cb1b9dd1c8e21e.md) · `frontend/projects/ui-kit/` · 8 files
 <!-- /verified-map -->

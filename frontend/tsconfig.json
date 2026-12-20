@@ -1,0 +1,69 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "core": ["./dist/core"],
+      "design-studio": ["./dist/design-studio"],
+      "resume-components": ["./dist/resume-components"],
+      "ui-kit": ["./dist/ui-kit"]
+    },
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve"
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./projects/editor/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/editor/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/recipient/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/recipient/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/core/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/core/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/ui-kit/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/ui-kit/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/resume-components/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/resume-components/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/design-studio/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/design-studio/tsconfig.spec.json"
+    }
+  ]
+}

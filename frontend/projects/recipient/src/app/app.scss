@@ -1,0 +1,10 @@
+tf-heading {
+  display: block;
+  padding-top: 2rem;
+  border-top: 1px solid #d9deda;
+}
+@media print {
+  header {
+    display: none;
+  }
+}

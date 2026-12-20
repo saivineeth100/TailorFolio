@@ -1,0 +1,5 @@
+<label for="section-title">Section heading</label>
+<input #field id="section-title" [value]="title()" (input)="titleChange.emit(field.value)" />
+<section aria-label="Heading preview">
+  <tf-heading [text]="title()" />
+</section>

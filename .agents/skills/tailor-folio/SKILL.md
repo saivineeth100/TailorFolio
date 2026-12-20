@@ -28,5 +28,29 @@ Read the root agent guide and inspect the actual changes before editing. Locate 
 ## Verified structure
 
 <!-- verified-map -->
-No verified backend projects or files yet.
+- [Workspace files](references/inventory-workspace.md) · 7 files
+- [TailorFolio.Api](references/inventory-d80dff0bc65634ec.md) · `backend/src/TailorFolio.Api/` · 6 files
+- [TailorFolio.Application](references/inventory-c297ae81be05a2e2.md) · `backend/src/TailorFolio.Application/` · 4 files
+- [TailorFolio.Contracts](references/inventory-8fa8f33b1dc47132.md) · `backend/src/TailorFolio.Contracts/` · 3 files
+- [TailorFolio.Domain](references/inventory-c6df12184c47460f.md) · `backend/src/TailorFolio.Domain/` · 3 files
+- [TailorFolio.Infrastructure](references/inventory-4be8899064172681.md) · `backend/src/TailorFolio.Infrastructure/` · 2 files
+- [TailorFolio.Mcp](references/inventory-3c9f989d9940f04d.md) · `backend/src/TailorFolio.Mcp/` · 6 files
+- [TailorFolio.Persistence](references/inventory-6c5850ae3d94771a.md) · `backend/src/TailorFolio.Persistence/` · 10 files
+- [TailorFolio.Public](references/inventory-3731a622fd71bd75.md) · `backend/src/TailorFolio.Public/` · 6 files
+- [TailorFolio.RenderWorker](references/inventory-6ca82312ddc482f0.md) · `backend/src/TailorFolio.RenderWorker/` · 3 files
+- [TailorFolio.ResumeEngine](references/inventory-9b2e7a905d210856.md) · `backend/src/TailorFolio.ResumeEngine/` · 3 files
+- [TailorFolio.Worker](references/inventory-48e7989c485ec884.md) · `backend/src/TailorFolio.Worker/` · 3 files
+- [TailorFolio.Api.IntegrationTests](references/inventory-37f32182ac887c7f.md) · `backend/tests/TailorFolio.Api.IntegrationTests/` · 4 files
+- [TailorFolio.Api.UnitTests](references/inventory-bb355dc622bb9bfb.md) · `backend/tests/TailorFolio.Api.UnitTests/` · 4 files
+- [TailorFolio.Application.UnitTests](references/inventory-998e31dd2dc9d396.md) · `backend/tests/TailorFolio.Application.UnitTests/` · 4 files
+- [TailorFolio.Contracts.UnitTests](references/inventory-9747f4d3d2fd11a9.md) · `backend/tests/TailorFolio.Contracts.UnitTests/` · 4 files
+- [TailorFolio.Domain.UnitTests](references/inventory-96932949c4e7d283.md) · `backend/tests/TailorFolio.Domain.UnitTests/` · 4 files
+- [TailorFolio.Infrastructure.UnitTests](references/inventory-8c80a8f262a8d82f.md) · `backend/tests/TailorFolio.Infrastructure.UnitTests/` · 4 files
+- [TailorFolio.Mcp.IntegrationTests](references/inventory-f7b5a5636c7566d8.md) · `backend/tests/TailorFolio.Mcp.IntegrationTests/` · 4 files
+- [TailorFolio.Mcp.UnitTests](references/inventory-96f3f6eb0a67ce82.md) · `backend/tests/TailorFolio.Mcp.UnitTests/` · 4 files
+- [TailorFolio.Persistence.UnitTests](references/inventory-2bf49df8ff9d42cd.md) · `backend/tests/TailorFolio.Persistence.UnitTests/` · 4 files
+- [TailorFolio.Public.UnitTests](references/inventory-5cce2f1b75396da1.md) · `backend/tests/TailorFolio.Public.UnitTests/` · 4 files
+- [TailorFolio.RenderWorker.UnitTests](references/inventory-2c763145197c2362.md) · `backend/tests/TailorFolio.RenderWorker.UnitTests/` · 4 files
+- [TailorFolio.ResumeEngine.UnitTests](references/inventory-2148bce9b1c368b9.md) · `backend/tests/TailorFolio.ResumeEngine.UnitTests/` · 4 files
+- [TailorFolio.Worker.UnitTests](references/inventory-4811b1d3351fb864.md) · `backend/tests/TailorFolio.Worker.UnitTests/` · 4 files
 <!-- /verified-map -->
