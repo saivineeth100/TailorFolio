@@ -10,9 +10,19 @@ Started from `719905e` with only guidance and planning files. There was no appli
 
 **Outcome.** The owner editor previews and resets a local heading. A separate recipient sample renders the same primitive. A controller and an MCP tool list permitted built-in component versions through a common query. The B01 fixture is `heading@1` in PostgreSQL migration `20261220004007_InitialCatalog`. The database is created only for the test run. Neither host silently applies migrations.
 
-### Verification
+### Solo PR and CI follow-up
 
-Ran [scripts/verify.sh](../scripts/verify.sh) on a clean export of the Git index in a separate Git directory. The script and [database harness](../scripts/test-backend.sh) contain the exact commands. The GitHub workflow invokes the same script. No remote run or external provider trial has taken place.
+Verified commit `98187095e1e444c8f19032fb162a755b1570939e` — ci(repo): verify backend, Angular and dependency checks for solo PRs [B01]. Continues [PR #1](https://github.com/saivineeth100/TailorFolio/pull/1) and its PR-06, PR-07, PR-16 and PR-17 checks. No migration or product behavior changed.
+
+- Local `scripts/verify.sh` passed with zero build warnings or errors, 26 .NET tests across 13 projects and nine Angular tests across six projects. Both integration suites used the disposable migrated PostgreSQL catalog. The added cases cover missing or empty query parameters, unsupported component versions, expired bearer credentials and malformed frontend data.
+- ESLint, Prettier, architecture checks, actionlint 1.7.12, npm audit and locked NuGet audit passed. Isolated negative checks rejected missing, empty and skipped reports, invalid TypeScript and formatting, and failed, skipped or cancelled jobs. A simulated ruleset requiring an approval failed the solo policy check.
+- Tool changes used `dotnet tool install --local dotnet-coverage` (18.12.0) under backend. Under frontend, ran `npx --no-install ng add angular-eslint@22.8.0 --skip-confirmation --interactive=false`, `npm install --save-dev @vitest/coverage-v8@5.1.2`, `npm pkg set 'scripts.lint=eslint projects --max-warnings=0'` and `npm install --save-dev --save-exact typescript-eslint@8.76.0`. The last change resolved the audit findings from the generator's original selection.
+- See [PR checks](https://github.com/saivineeth100/TailorFolio/pull/1/checks) for the remote result and [maintainer setup](../README.md#solo-maintainer-setup) to verify the external ruleset and native Codex setting. The policy requires CI with zero human approvals.
+- Inventory follow-up pending. The backend inventory passed. The Angular checker reported the new `frontend/eslint.config.mjs` and the environment denied the write to the Angular skill map. Refresh the workspace inventory and its linked file count when permitted.
+
+### Original B01 verification
+
+Ran [scripts/verify.sh](../scripts/verify.sh) on a clean export of the Git index in a separate Git directory. The script and [database harness](../scripts/test-backend.sh) contain the exact commands. The GitHub workflow invokes the same script. The [original PR run](https://github.com/saivineeth100/TailorFolio/actions/runs/50562428641) subsequently passed. No external provider trial took place.
 
 | Check | Result |
 |---|---|
