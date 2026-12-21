@@ -20,7 +20,7 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 ## Shared files
 
 - [`AGENTS.md`](../AGENTS.md) — Sets project-wide coding, testing and skill selection rules.
-- [`README.md`](../README.md) — Explains local startup, verification and explicit database migration.
+- [`README.md`](../README.md) — Links to the live editor and recipient sample and explains local startup, verification and explicit database migration.
 - [`.editorconfig`](../.editorconfig) — Defines shared whitespace and C# formatting conventions.
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.

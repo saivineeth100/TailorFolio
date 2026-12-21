@@ -1,10 +1,12 @@
 # TailorFolio
 
-The first [roadmap](docs/05-ROADMAP.md) milestone provides a local résumé heading editor, a separate recipient sample and a read-only component catalog.
+The first [roadmap](docs/05-ROADMAP.md) milestone provides a résumé heading editor, a separate recipient sample and a read-only component catalog.
+
+Try the live editor at [tailorfolio.saivineeth.com](https://tailorfolio.saivineeth.com/) or open the [recipient sample](https://tailorfolio.saivineeth.com/recipient/).
 
 Use the [code map](docs/CODEMAP.md) to find a feature, open the files that implement it and locate its tests.
 
-For continuous deployment to [tailorfolio.saivineeth.com](https://tailorfolio.saivineeth.com), follow the [Linux setup and rollback guide](deploy/README.md).
+For continuous deployment, follow the [Linux setup and rollback guide](deploy/README.md).
 
 ## Run the samples
 
