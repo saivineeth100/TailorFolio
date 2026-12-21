@@ -16,6 +16,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Change the catalog response | [Response records](../backend/src/TailorFolio.Contracts/Catalog/ComponentList.cs) | [Angular client and runtime validation](../.agents/skills/tailor-folio-angular/references/tree/projects/core.md) | [JSON contract](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Contracts.UnitTests.md) and [client projection](../frontend/projects/core/src/lib/catalog.spec.ts) |
 | Investigate 401 or 403 responses | [API cookie policy](../backend/src/TailorFolio.Api/Program.cs) or [MCP bearer policy](../backend/src/TailorFolio.Mcp/Registration.cs) | Both routes require `catalog.read` before running the query. | [API integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Api.IntegrationTests.md) and [MCP integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
 | Change the catalog schema | [Component key](../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) | [EF mapping, migrations and registration](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) | [Model test](../backend/tests/TailorFolio.Persistence.UnitTests/Catalog/CatalogContextTests.cs) and [disposable database harness](../scripts/test-backend.sh) |
+| Diagnose a print environment failure | [Local setup and asset versions](DEVELOPMENT.md#verify-multilingual-printing) | [Two-page input](../fixtures/print-v1.json) | [Browser, extraction and embedding checks](../frontend/check-print.mjs) |
 | Diagnose a build or dependency failure | [Shared .NET settings](../.agents/skills/tailor-folio/references/tree/workspace.md) or [Angular workspace](../.agents/skills/tailor-folio-angular/references/tree/workspace.md) | [Project references](../scripts/check-backend.py) and [import boundaries](../frontend/check-boundaries.mjs) | [Full verification](../scripts/verify.sh) |
 | Investigate missing acceptance evidence | [Test ownership and redaction](DEVELOPMENT.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [matrix checks](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
 
@@ -29,7 +30,7 @@ The recipient app serves the public resume at `/` without account services. The 
 - [`.gitattributes`](../.gitattributes) - Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) - Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
-  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
+  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Requires the isolated print check, checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) - Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`
@@ -44,9 +45,10 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) - Serves ACME challenges and redirects other requests.
   - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) - Serves static files and page directories directly and proxies the backend routes.
 - `fixtures/`
+  - [`print-v1.json`](../fixtures/print-v1.json) - Supplies two pages of synthetic Latin, Devanagari, Telugu and mixed-script text.
   - [`evidence-v1.json`](../fixtures/evidence-v1.json) - Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
 - `scripts/`
-  - [`verify.sh`](../scripts/verify.sh) - Runs repository and acceptance plan checks, locked restores, builds, formatting and test suites.
+  - [`verify.sh`](../scripts/verify.sh) - Runs repository and acceptance plan checks, locked restores, builds, formatting, test suites and the isolated print stage.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) - Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) - Validates solution membership, development host isolation, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) - Collects coverage for the .NET suite. The [integration fixture](../backend/tests/IntegrationHost.cs) starts PostgreSQL through Aspire and checks migration drift and rollback.

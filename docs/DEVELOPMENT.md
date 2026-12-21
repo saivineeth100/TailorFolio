@@ -81,9 +81,34 @@ Normal host startup never applies migrations. In another terminal, run `curl -i 
 
 Owner sign-in, remote OAuth and live grants are still planned. Use the integration tests to exercise authenticated requests with isolated test credentials.
 
+## Verify multilingual printing
+
+Run the Q02 check on Linux x64 with the Node.js and npm versions above. For Ubuntu 24.04, install the system tools once and run the same locked setup as the isolated CI job from the repository root.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends poppler-utils libnss3 libexpat1
+(cd frontend && npm ci --no-audit --ignore-scripts)
+scripts/verify.sh print
+```
+
+After a normal `npm ci` in the frontend workspace, only the last command is needed. The [print check](../frontend/check-print.mjs) loads [print-v1](../fixtures/print-v1.json) using the locale and time zone in [evidence-v1](../fixtures/evidence-v1.json). It prints two synthetic A4 pages in memory. Poppler's `pdftotext` checks the line order and exact Unicode on each page. `pdffonts` checks that each expected face is embedded, subset and mapped to Unicode. Missing assets, substitutions and extra blank pages fail the job.
+
+The npm lockfile supplies the Linux headless shell through `@sparticuz/chromium@158.0.1`. The test checks the running version `158.0.8127.0`. Playwright Core 1.65.0 targets Chromium build 158.0.8127. Later patches 1.65.1 and 1.65.2 target Chromium 159, and 1.66.1 targets 161. Recheck the browser pair when a matching packaged browser is available. No separate browser download or system Chrome is used.
+
+| Fontsource package | Font revision | WOFF2 subset | Weight and style |
+|---|---|---|---|
+| `@fontsource/noto-sans@5.3.1` | Noto Sans v42 | Latin | 400 normal |
+| `@fontsource/noto-sans-devanagari@5.3.2` | Noto Sans Devanagari v33 | Devanagari | 400 normal |
+| `@fontsource/noto-sans-telugu@5.3.1` | Noto Sans Telugu v30 | Telugu | 400 normal |
+
+The Noto Project Authors license all three faces under [SIL OFL 1.1](https://openfontlicense.org/), which permits embedding in PDFs. Keep the copyright and license notices from each package's `LICENSE` when redistributing font files.
+
+**Staging isolation.** The print job uses a disposable runner with no deployment environment, application database, identity provider or release artifact access. The local command clears inherited credentials and creates a private temporary home for the browser, then removes it on exit. The browser context is offline, with page scripts and service workers disabled. Use only synthetic input. A hosted staging deployment must have separate databases, file stores, identity settings and credentials as described in [architecture section 13.2](02-ARCHITECTURE.md#132-deployment-and-service-health). This smoke test covers the print environment. Layout and full PDF worker checks follow in E07-E09.
+
 ## Verify the baseline
 
-In addition to the Node.js tools above, install .NET SDK 11.0.101, Git, Bash, Python 3.10 or newer, OpenSSL, curl and Docker. Start the Docker engine before running the checks. On Linux x64 the security check downloads actionlint 1.7.12 and verifies its SHA-256 digest. On other platforms install actionlint on your PATH.
+In addition to the Node.js tools above, install .NET SDK 11.0.101, Git, Bash, Python 3.10 or newer, OpenSSL, curl and Docker. Start the Docker engine and install the [Linux print prerequisites](#verify-multilingual-printing) before running the full suite. On Linux x64 the security check downloads actionlint 1.7.12 and verifies its SHA-256 digest. On other platforms install actionlint on your PATH.
 
 From the repository root, run the full suite.
 
@@ -117,12 +142,13 @@ Record each executed case in the PR or handoff with its ID, build SHA, fixture r
 
 ## Pull requests and CI
 
-Open a task branch against `main` and include the roadmap ID in the title. Opening a PR against `main`, reopening it or pushing another commit to it triggers one run with three parallel jobs. Feature branch pushes have no separate push run. A push to `main` verifies the merged commit. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.
+Open a task branch against `main` and include the roadmap ID in the title. Opening a PR against `main`, reopening it or pushing another commit to it triggers one run with four parallel verification jobs. Feature branch pushes have no separate push run. A push to `main` verifies the merged commit. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.
 
 | Job | Stages | Checks |
 |---|---|---|
 | Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
 | Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
+| Isolated print staging | `print` | Locked browser and fonts, two-page extraction, embedding and negative controls |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 
 The job summaries show test counts and measured line coverage. The run retains TRX, JUnit and Cobertura reports for seven days. Missing, empty or skipped tests in a project fail verification. Coverage describes the code exercised by the runners, with backend tests, migrations and generated OpenAPI sources excluded. No percentage threshold applies. Use synthetic data only.

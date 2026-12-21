@@ -9,9 +9,10 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the workspace base URL to `/admin/`, the SCSS generator default, size budgets and shared public assets.
 - [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) - Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
 - [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
+- [`check-print.mjs`](../../../../../frontend/check-print.mjs) - Runs the isolated Q02 Chromium fixture, verifies extracted text and embedded fonts, and tests invalid output.
 - [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) - Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.
 - [`package-lock.json`](../../../../../frontend/package-lock.json) - Pins the resolved npm dependency tree and integrity values used by `npm ci`.
-- [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools and compatible TypeScript range.
+- [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools, exact print browser and font dependencies and compatible TypeScript range.
 - `public/`
   - [`favicon.svg`](../../../../../frontend/public/favicon.svg) - Supplies the shared green tab icon for the editor and recipient pages.
 - [`styles.scss`](../../../../../frontend/styles.scss) - Defines the common page layout, typography, colors and print defaults imported by both applications.
