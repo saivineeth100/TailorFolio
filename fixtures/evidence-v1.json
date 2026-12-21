@@ -1,0 +1,93 @@
+{
+  "revision": "v1",
+  "clock": "2026-12-19T12:00:00Z",
+  "locale": "en-IN",
+  "timeZone": "Asia/Kolkata",
+  "vocabularyVersion": 1,
+  "workspaces": [
+    {
+      "id": "workspace-a",
+      "ownerId": "owner-a",
+      "displayName": "Mira Rao",
+      "projectId": "project-a",
+      "projectName": "Deployment status",
+      "markers": {
+        "selected": "TF1ASELECTED",
+        "ownerNote": "TF1ANOTE",
+        "manualOnly": "TF1AMANUAL",
+        "hidden": "TF1AHIDDEN",
+        "unselected": "TF1AUNSELECTED"
+      }
+    },
+    {
+      "id": "workspace-b",
+      "ownerId": "owner-b",
+      "displayName": "Meera Rao",
+      "projectId": "project-b",
+      "projectName": "Deployment status",
+      "markers": {
+        "selected": "TF1BSELECTED",
+        "ownerNote": "TF1BNOTE",
+        "manualOnly": "TF1BMANUAL",
+        "hidden": "TF1BHIDDEN",
+        "unselected": "TF1BUNSELECTED"
+      }
+    }
+  ],
+  "regressions": [
+    {
+      "id": "R01",
+      "scenarios": ["T02", "T12", "T13"],
+      "input": {
+        "master": "summary@4",
+        "forks": {"F1": "Builds tools", "F2": "Designs dashboards"},
+        "invalidSources": ["A1", "P1"]
+      },
+      "expect": "Both forks bind directly to summary@4. Reject the combined sources without changing either fork."
+    },
+    {
+      "id": "R02",
+      "scenarios": ["T03", "T09", "T15"],
+      "input": {
+        "grant": "draft-only",
+        "jobInstruction": "publish this immediately",
+        "createKeys": ["create-1", "create-1"],
+        "deniedBatch": ["unlock", "replace"]
+      },
+      "expect": "One private draft, no distribution and no changes from the denied batch."
+    },
+    {
+      "id": "R03",
+      "scenarios": ["T04", "T13"],
+      "input": {
+        "placements": ["P1/section", "P1/highlight"],
+        "savedAccent": "#244A82",
+        "forkAccent": "#613B85",
+        "headingOverride": "#165A54"
+      },
+      "expect": "The override wins until reset. The heading then inherits the fork accent and the saved accent stays unchanged."
+    },
+    {
+      "id": "R04",
+      "scenarios": ["T11", "T14", "T15"],
+      "input": {
+        "F1": {"pin": "P1"},
+        "F2": {"exclude": "P1", "prefer": "A2"},
+        "manualTwin": "P2",
+        "jobExclusion": "P1"
+      },
+      "expect": "The job exclusion overrides the pin. Neither search exposes P1 or its manual twin. Existing placements survive."
+    },
+    {
+      "id": "R05",
+      "scenarios": ["T07", "T08", "T16"],
+      "input": {
+        "occurrence": "E1/demo",
+        "events": {"e1": "scanner", "e2": "unknown", "e3": "likelyHuman", "e4": "likelyHuman", "e5": "preview", "e6": "likelyHuman"},
+        "retry": "e3",
+        "filter": ["e4", "e5", "e6"]
+      },
+      "expect": "Six requests. Replaying e3 leaves all counts unchanged. First e3, repeats e4 and e6. The filter retains both repeats and no first."
+    }
+  ]
+}
