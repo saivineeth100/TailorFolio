@@ -81,11 +81,13 @@ jobs:
         run: scripts/verify.sh frontend-tests
       - name: Package the editor and recipient for Nginx
         run: |
-          mkdir -p site/recipient
-          cp -R frontend/dist/editor/browser/. site/
-          cp -R frontend/dist/recipient/browser/. site/recipient/
+          mkdir -p site/admin/editor
+          cp -R frontend/dist/recipient/browser/. site/
+          cp -R frontend/dist/editor/browser/. site/admin/
+          # Both workspace pages load the same assets from /admin/.
+          cp site/admin/index.html site/admin/editor/
           grep -Fq '<base href="/"' site/index.html
-          grep -Fq '<base href="/recipient/"' site/recipient/index.html
+          grep -Fq '<base href="/admin/"' site/admin/index.html
           tar -czf tailorfolio.tar.gz site
       - name: Save the verified site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

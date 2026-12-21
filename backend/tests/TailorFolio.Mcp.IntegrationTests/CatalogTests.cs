@@ -3,14 +3,13 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 
 namespace TailorFolio.Mcp.IntegrationTests;
 
-public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class CatalogTests(IntegrationHost host)
 {
     private HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null)
     {
@@ -30,11 +29,14 @@ public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFi
         return client;
     }
 
-    [Fact]
-    public async Task McpTokenCannotAuthorizeOwnerApi()
+    [Theory]
+    [InlineData("/v1/designs?kind=component")]
+    [InlineData("/v1/access/editor")]
+    [InlineData("/v1/access/admin")]
+    public async Task McpTokenCannotAuthorizeOwnerApi(string path)
     {
         using var client = CreateClient("catalog.read");
-        using var response = await client.GetAsync("/v1/designs?kind=component", TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 

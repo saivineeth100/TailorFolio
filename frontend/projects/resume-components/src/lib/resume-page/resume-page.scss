@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  --resume-ink: #203961;
+}
+article {
+  background: white;
+  color: #243143;
+  padding: clamp(1.3rem, 4vw, 3.4rem);
+  overflow-wrap: anywhere;
+  min-height: 32rem;
+  font:
+    1rem/1.6 system-ui,
+    sans-serif;
+}
+h1 {
+  font:
+    500 2.5rem/1.15 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0;
+  color: var(--resume-ink);
+}
+section {
+  margin-top: 1.6rem;
+  border-top: 1px solid #d8dee6;
+  padding-top: 1rem;
+  break-inside: avoid;
+}
+p {
+  margin: 0.45rem 0 0;
+  white-space: pre-line;
+  color: inherit;
+}

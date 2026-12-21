@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/dev/">
+    <Project Path="dev/TailorFolio.AppHost/TailorFolio.AppHost.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/TailorFolio.Api/TailorFolio.Api.csproj" />
     <Project Path="src/TailorFolio.Application/TailorFolio.Application.csproj" />

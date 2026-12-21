@@ -1,10 +1,38 @@
 # TailorFolio developer guide
 
-For a quick tour of the live samples, see the [README](../README.md). To find a feature and its tests, use the [code map](CODEMAP.md).
+For a tour of the public sample, see the [README](../README.md). To find a feature and its tests, use the [code map](CODEMAP.md).
 
-## Run the samples locally
+## Run locally with Aspire
 
-The Angular samples run without a backend. Use Node.js 26.15.1 and npm 11.21.3. From the repository root, install the locked dependencies, build the shared libraries and start the editor.
+Use .NET SDK 11.0.101, Node.js 26.15.1, npm 11.21.3 and a running Docker engine. From the repository root, prepare a fresh checkout or refresh it after dependency changes.
+
+```bash
+(cd frontend && npm ci)
+(cd backend && dotnet tool restore && dotnet restore --locked-mode)
+```
+
+Start the development stack from the repository root. Running inside `backend/` selects the pinned SDK.
+
+```bash
+(cd backend && dotnet run --project dev/TailorFolio.AppHost --no-restore)
+```
+
+The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI bundle. Open the HTTPS dashboard login link printed in the terminal and keep its token private. If your browser warns about the localhost certificate, follow the [ASP.NET Core development certificate instructions](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#trust-the-aspnet-core-https-development-certificate-on-windows-and-macos).
+
+| Local service | What to expect |
+|---|---|
+| [Public resume](http://localhost:4200/) | The recipient app displays the sample without calling the API. |
+| [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
+| [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
+| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog migration before starting the API. It supplies the connection string to the migration and API processes. |
+
+The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#run-the-backend) for a persistent development database.
+
+Only PostgreSQL runs in Docker. Integration tests start Aspire automatically and need no running development stack. Production uses native PostgreSQL, systemd and Nginx. The AppHost is excluded from publishing.
+
+## Run the public sample without Aspire
+
+Use Node.js 26.15.1 and npm 11.21.3. From the repository root, run the following commands.
 
 ```bash
 cd frontend
@@ -12,19 +40,22 @@ npm ci
 for library in core ui-kit resume-components design-studio; do
   npx ng build "$library"
 done
-npx ng serve editor
+npx ng serve recipient
 ```
 
-Open [the local editor](http://localhost:4200/). Change **Section heading** and check that the preview updates. Select **Reset heading** to restore **Experience**.
+The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace routes and API. Run `npx ng test editor --watch=false` to exercise allowed and denied navigation and the profile and draft workflows without signing in.
 
-To run the recipient sample alongside the editor, open a second terminal at the repository root.
+## Test the editor prototype
 
-```bash
-cd frontend
-npx ng serve recipient --port 4201
-```
+The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Sign-in and account management are planned for B02 and W02. Until then, expect an access notice on both private paths. The editor tests simulate authorized access.
 
-Open [the local recipient sample](http://localhost:4201/). Both apps use the same heading component. The editor keeps changes in memory and the recipient renders fixed sample data. Neither app loads private account data or queries the catalog.
+The following walkthrough assumes an authorized editor session. The editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
+
+1. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
+2. Choose **Create a resume** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
+3. Choose **Start empty** and confirm to try an incomplete profile. This prototype models one entry per section. Reload to restore Mira's examples.
+
+The public app renders a fixed synthetic sample with the same presentation model. It has no access to edits in the demo.
 
 ## Run the backend
 
@@ -33,6 +64,7 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 | Endpoint | Purpose | Access |
 |---|---|---|
 | `GET /health/live` | Check that the host is running | Public |
+| `GET /v1/access/editor` and `GET /v1/access/admin` | Check page access | Application cookie with the corresponding role |
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Bearer token with `catalog.read` |
 
@@ -61,7 +93,7 @@ scripts/verify.sh
 
 The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
 
-The [backend test script](../scripts/test-backend.sh) creates a disposable PostgreSQL database on an ephemeral loopback port, applies the catalog migration, checks for model drift, runs all 13 test assemblies and stops the container. It overrides the connection string for the test process. Test results stay in the ignored `backend/TestResults/` folder.
+The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblies with coverage. The API and MCP suites each start the database-only AppHost through `Aspire.Hosting.Testing`. Their [fixture](../backend/tests/IntegrationHost.cs) waits for PostgreSQL, checks for model drift, applies, rolls back and reapplies catalog migrations, then supplies the isolated connection to the in-process API. Aspire removes each container on teardown. Test results stay in the ignored `backend/TestResults/` folder.
 
 ## Acceptance evidence
 

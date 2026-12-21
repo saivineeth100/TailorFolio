@@ -30,8 +30,8 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
   - `projects/`
     - [`core/`](references/tree/projects/core.md) - Reads the owner catalog and validates incoming JSON before exposing component metadata.
     - [`design-studio/`](references/tree/projects/design-studio.md) - Owns the editable section heading field and previews it using the shared renderer.
-    - [`editor/`](references/tree/projects/editor.md) - Owns the live title, reset behavior and editor-only preview theme.
-    - [`recipient/`](references/tree/projects/recipient.md) - Displays the independent read-only resume sample and adapts the page for printing.
-    - [`resume-components/`](references/tree/projects/resume-components.md) - Renders the same semantic heading in the editor preview and the recipient sample.
+    - [`editor/`](references/tree/projects/editor.md) - Checks workspace access before showing administration or the profile and draft editor.
+    - [`recipient/`](references/tree/projects/recipient.md) - Displays the public resume at the site root and adapts the page for printing.
+    - [`resume-components/`](references/tree/projects/resume-components.md) - Renders typed resume pages and section headings in both applications.
     - [`ui-kit/`](references/tree/projects/ui-kit.md) - Provides the accessible action button used to reset the editor sample.
   - [`Shared files`](references/tree/workspace.md) - Start here for build targets, import rules, shared styles, dependency versions and tooling.

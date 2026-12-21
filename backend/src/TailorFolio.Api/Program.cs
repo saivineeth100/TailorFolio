@@ -10,9 +10,12 @@ builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(connection);
 builder.Services.AddAuthentication()
     .AddCookie(IdentityConstants.ApplicationScheme, options => options.Cookie.HttpOnly = true);
-builder.Services.AddAuthorizationBuilder().AddPolicy(ListComponents.ReadScope,
-    policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
-        .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("OwnerSession", policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
+        .RequireAuthenticatedUser())
+    .AddPolicy(ListComponents.ReadScope,
+        policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
+            .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
 builder.Services.AddCatalogMcp();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();

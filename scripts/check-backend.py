@@ -28,10 +28,15 @@ def verify_project(name, project):
     for ref in project.iter("ProjectReference"):
         target = Path(ref.get("Include").replace("\\", "/")).stem.removeprefix("TailorFolio.")
         allowed = ALLOWED.get(name, {name.split(".")[0]})
-        if name == "Mcp.IntegrationTests":
+        if name in {"Api.IntegrationTests", "Mcp.IntegrationTests"}:
+            allowed = {"Api", "AppHost"}
+        elif name == "AppHost":
             allowed = {"Api"}
         require(target in allowed, f"Forbidden reference: {name} -> {target}")
     for ref in project.iter("PackageReference"):
+        if ref.get("Include", "").lower().startswith("aspire.hosting"):
+            require(name == "AppHost" or name.endswith(".IntegrationTests"),
+                    f"Development hosting dependency in {name}")
         for attr in ("Version", "VersionOverride"):
             require(attr not in ref.attrib and ref.find(attr) is None, f"Local {attr} in {name}")
     require(project.find(".//PackageVersion") is None, f"Local package version in {name}")
@@ -39,13 +44,15 @@ def verify_project(name, project):
 
 
 def negative_checks():
-    for entry in (
-        '<ProjectReference Include="../TailorFolio.Persistence/TailorFolio.Persistence.csproj"/>',
-        '<PackageReference Include="Example" Version="1.0.0"/>',
-        '<PackageReference Include="Example"><VersionOverride>1.0.0</VersionOverride></PackageReference>',
+    for name, entry in (
+        ("Api", '<ProjectReference Include="../../dev/TailorFolio.AppHost/TailorFolio.AppHost.csproj"/>'),
+        ("Api", '<PackageReference Include="Aspire.Hosting.PostgreSQL"/>'),
+        ("Domain", '<ProjectReference Include="../TailorFolio.Persistence/TailorFolio.Persistence.csproj"/>'),
+        ("Domain", '<PackageReference Include="Example" Version="1.0.0"/>'),
+        ("Domain", '<PackageReference Include="Example"><VersionOverride>1.0.0</VersionOverride></PackageReference>'),
     ):
         try:
-            verify_project("Domain", ET.fromstring(f"<Project><ItemGroup>{entry}</ItemGroup></Project>"))
+            verify_project(name, ET.fromstring(f"<Project><ItemGroup>{entry}</ItemGroup></Project>"))
         except ValueError:
             continue
         raise AssertionError(f"Accepted forbidden fixture {entry}")
@@ -60,7 +67,7 @@ def main():
         require(props.findtext(f".//{flag}") == "true", f"Missing policy: {flag}")
 
     expected = set(ALLOWED) | {name + ".UnitTests" for name in ALLOWED}
-    expected.update({"Api.IntegrationTests", "Mcp.IntegrationTests"})
+    expected.update({"Api.IntegrationTests", "Mcp.IntegrationTests", "AppHost"})
     solution = ET.parse(ROOT / "TailorFolio.slnx")
     paths = {ROOT / item.get("Path") for item in solution.iter("Project")}
     require(paths == set(ROOT.glob("*/*/*.csproj")), "Solution membership differs from disk")
@@ -68,7 +75,11 @@ def main():
     for path in paths:
         name = path.stem.removeprefix("TailorFolio.")
         require(path.with_name("packages.lock.json").is_file(), f"Missing lockfile in {name}")
-        verify_project(name, ET.parse(path))
+        project = ET.parse(path)
+        if name == "AppHost":
+            require(path.parent.parent == ROOT / "dev", "AppHost must stay under dev")
+            require(project.findtext(".//IsPublishable") == "false", "AppHost must not be published")
+        verify_project(name, project)
     print(f"Verified {len(paths)} projects, central policy and negative fixtures.")
 
 

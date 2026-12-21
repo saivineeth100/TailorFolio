@@ -28,13 +28,15 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 
 | HTTPS path | Expected result |
 |---|---|
-| [Editor](https://tailorfolio.saivineeth.com/) | Angular editor |
-| [Recipient](https://tailorfolio.saivineeth.com/recipient/) | Independent Angular recipient app |
+| [Public resume](https://tailorfolio.saivineeth.com/) | Read-only recipient app |
+| [Editor](https://tailorfolio.saivineeth.com/admin/editor/) | Workspace checks for the `User` role |
+| [Administration](https://tailorfolio.saivineeth.com/admin/) | Workspace checks for the `Admin` role |
+| `GET /v1/access/editor` and `GET /v1/access/admin` | 401 without an owner session, 403 without the role, 204 with the role |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
 | `POST /mcp` | 401 without a valid bearer token |
 
-The current application has no live sign-in or token issuance. Authentication checks use test credentials in CI. The existing site's sessions grant no access here.
+Run setup once to install the new Nginx routes when upgrading. The site serves three page directories directly and returns 404 for missing files and unknown routes. The current application has no live sign-in or token issuance. Authentication checks use test credentials in CI. The existing site's sessions grant no access here.
 
 ## Updates and recovery
 

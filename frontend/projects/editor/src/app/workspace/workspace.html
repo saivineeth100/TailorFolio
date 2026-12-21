@@ -1,0 +1,100 @@
+@let item = draft();
+@let key = selected();
+<div class="scope">
+  <button (click)="leave.emit()">My resumes</button>
+  <div role="status">
+    <strong>
+      @if (item) {
+        Draft #{{ item.id }} only - {{ item.role }}
+      } @else {
+        Master profile only
+      }
+    </strong>
+    <span>Changes kept in this tab until reload</span>
+  </div>
+  @if (item) {
+    <button class="primary" (click)="reader.showModal()">Recipient preview</button>
+  }
+</div>
+<nav aria-label="Editor views">
+  @for (view of views; track view) {
+    @if (item || view !== 'Design') {
+      <button [attr.aria-pressed]="tab() === view" (click)="tab.set(view)">{{ view }}</button>
+    }
+  }
+</nav>
+<main [attr.data-view]="tab()">
+  <aside>
+    <small>Sections</small>
+    @for (section of sections; track section) {
+      <button [attr.aria-pressed]="section === key" (click)="selected.set(section)">
+        {{ headings[section] }}
+      </button>
+    }
+  </aside>
+  <div class="settings">
+    <section class="content">
+      @if (!item) {
+        <label
+          >Display name<input
+            #name
+            [value]="profile().values.name"
+            (input)="editProfile('name', name.value)"
+        /></label>
+        <label
+          >Email<input
+            #email
+            type="email"
+            [value]="profile().values.email"
+            (input)="editProfile('email', email.value)"
+        /></label>
+      }
+      @if (item) {
+        <small>{{ tailored() ? 'Tailored here' : 'From profile' }}</small>
+      }
+      <label
+        >{{ headings[key]
+        }}<textarea #field rows="5" [value]="text()" (input)="edit(field.value)"></textarea>
+      </label>
+      @if (item) {
+        <details>
+          <summary>Compare with profile</summary>
+          <p>Original - {{ item.source[key] || 'Empty' }}</p>
+          @if (item.source[key] !== profile().values[key]) {
+            <p>Current - {{ profile().values[key] || 'Empty' }}</p>
+          }
+          <tf-action [disabled]="!tailored()" (activated)="reset(item)"
+            >Reset to original</tf-action
+          >
+        </details>
+      } @else {
+        <label
+          >Private note<textarea
+            #memo
+            [value]="profile().note"
+            (input)="note(memo.value)"
+          ></textarea>
+        </label>
+      }
+    </section>
+    @if (item) {
+      <section class="design">
+        <small>Design - {{ headings[key] }}</small>
+        <tf-preview [title]="item.titles[key]" (titleChange)="title(item, $event)" />
+        <tf-action
+          [disabled]="item.titles[key] === headings[key]"
+          (activated)="title(item, headings[key])"
+          >Reset heading</tf-action
+        >
+      </section>
+    }
+  </div>
+  <div class="preview">
+    <small>Live preview</small>
+    <tf-resume-page [page]="page()" />
+  </div>
+</main>
+<dialog #reader aria-label="Recipient preview">
+  <button (click)="reader.close()">Back to editor</button>
+  <tf-resume-page [page]="page()" />
+</dialog>

@@ -1,10 +1,14 @@
-tf-heading {
-  display: block;
-  padding-top: 2rem;
-  border-top: 1px solid #d9deda;
+main {
+  padding: 1rem;
+}
+header {
+  margin-bottom: 1rem;
 }
 @media print {
   header {
     display: none;
+  }
+  main {
+    padding: 0;
   }
 }

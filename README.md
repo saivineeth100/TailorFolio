@@ -1,20 +1,16 @@
 # TailorFolio
 
-TailorFolio is a resume editor in development. In the current demo, you can try different section headings and see the results as you type. No account is needed.
+TailorFolio is a resume editor in development. You can [view Mira Rao's sample resume](https://tailorfolio.saivineeth.com/) without an account.
 
-## Preview a heading
+## Explore the sample
 
-1. [Open the editor](https://tailorfolio.saivineeth.com/).
-2. In **Section heading**, replace **Experience** with **Selected projects** or a title of your own.
-3. Check the preview below the field. Select **Reset heading** to bring back **Experience**.
+The sample shows how a platform engineer presents her projects, achievements and education. Open it on a phone or desktop to see how the layout adapts. Use your browser's print preview to see the resume without the site header.
 
-Your changes stay in this tab. Reloading the page clears them.
+## Can I create my own resume?
 
-## View a sample resume
+The public sample is read-only. The editor is currently a private prototype for creating job-specific drafts from one profile. Public sign-in and account creation are not available yet.
 
-[Open the sample resume](https://tailorfolio.saivineeth.com/recipient/) to see how the heading looks above Alex Rivera's work experience. This read-only example stays the same when you edit your own heading.
-
-The demo only edits one heading. You can't save, share or export a full resume yet.
+If you see **Access restricted** in the workspace, choose **View public resume** to return to the sample.
 
 ## For developers
 
