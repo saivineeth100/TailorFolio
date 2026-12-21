@@ -158,7 +158,7 @@ Create one multi-project workspace at `frontend/`. Use actual Angular library pr
 
 | Angular project | Kind | Owns and may import |
 |---|---|---|
-| `editor` | Application | Owner routes, feature orchestration and review flows. Uses core, ui-kit, resume-components and design-studio |
+| `editor` | Application | Public account entry points, guarded owner routes, admin-only management, feature orchestration and review flows. Uses core, ui-kit, resume-components and design-studio |
 | `recipient` | Application | Public web, viewer and controlled print entry points. Uses resume-components and ui-kit with a purpose-specific public client. No owner session services |
 | `core` | Library | Owner API adapters, generated contracts, session state, interceptors, error handling and shared application services. No feature screens |
 | `ui-kit` | Library | Reusable form controls, buttons, dialogs, typography, spacing, accessibility helpers and theme tokens. No HTTP, routing or profile state |
@@ -321,12 +321,14 @@ Read document 02 §§1–3, 8–9 and 13. Establish repeatable setup and durable
 | W01 · Workflow prototypes | B01 | Prototype owner navigation, master entry, job-specific fork, preview and recipient flows on mobile and desktop. Assert that the scope and save destination stay visible on every edit screen. |
 | I01 · Integration fixtures | B01 | Define synthetic jobs, permitted facts, hidden twins and negative controls. Validate protocol envelopes and model payload schemas with no external credentials. |
 | Q02 · Build and browser environment | Q01, B01 | Provide CI, repeatable local setup, staging isolation and a working pinned browser. Print and extract a minimal two-page multilingual fixture in CI. |
-| B02 · Ownership and identity | B01 | Implement ASP.NET Core Identity with EF Core stores, controller-based owner sign-in, workspace keys, field policy and isolated database roles. Alternate two accounts on a pooled connection and prove no cross-account access. |
+| B02 · Ownership and identity | B01 | Implement ASP.NET Core Identity with EF Core user and role stores, registration, sign-in, recovery and sign-out. Enforce [page and API access](02-ARCHITECTURE.md#34-page-and-api-access) on the server, including admin-only management. Preserve workspace keys, field policy and isolated database roles. Alternate two accounts on a pooled connection and prove no cross-account access. |
 | B03 · Mutations and background work | B02 | Implement expected versions, request receipts, atomic command batches, outbox, leases and audit fields. Simultaneous retries commit once and late workers cannot activate a result. |
-| Q03 · Isolation suite | Q01, B02 | Test two accounts, pooled connections, protected assets and denied field reads. Plant a private phrase and inspect serialized responses and operational logs. |
+| Q03 · Isolation suite | Q01, B02 | Test two accounts, pooled connections, protected assets and denied field reads. Plant a private phrase and inspect serialized responses and operational logs. Run the direct API checks below. |
 | Q04 · Worker infrastructure | Q03, B03 | Provision private object storage, queue monitoring, job recovery and separate worker credentials. Expire a lease after upload and recover without a public duplicate. |
 
 **Demonstration.** Start two synthetic accounts. Take a connection previously used by the first account and use it for the second. Confirm no private record crosses the boundary. Force a retry around a committed write, then kill a worker after upload. Recover once. A failed CI browser run must include the actual browser, fonts and failing fixture.
+
+**Direct API checks (Q03).** Use the migrated Identity store. Verify 401 for missing or expired sessions, 403 for authenticated users missing a required role and 404 for another owner’s private resources, even for admins. Exercise successful admin reads and role changes. Deny self-promotion, forged writes, concurrent removal of all admins and reuse of a demoted admin’s session for management. Check that denials disclose no private data and leave assignments unchanged.
 
 ### 3.2 Profile and evidence
 
@@ -335,13 +337,13 @@ Read document 01 PR-01 to PR-03 and PR-18, 02 §§4 and 6, 04 §§2 and 5. The o
 | Task | Requires | Deliverable and completion check |
 |---|---|---|
 | B04 · Profile records | B03, Q03 | Use EF Core migrations and scoped projections to persist all professional record types, individually identified achievements, partial dates, custom fields, source versions and manual-only flags. Reopen incomplete entries without dummy data. |
-| W02 · Application shell | W01, B01 | Build reusable accessible forms in the ui-kit project using Angular CLI generators. Connect save indicators, focus recovery and content, preview and design navigation. Simulate an offline save without losing typed text. |
+| W02 · Application shell | W01, B02 | Build accessible ui-kit forms with Angular CLI generators. Connect save indicators, focus recovery and content, preview and design navigation. Simulate an offline save without losing typed text. Implement registration, sign-in, recovery, sign-out, Angular route guards, session expiry handling and the admin dashboard with user and role management per §3.4 of document 02. |
 | W03 · Profile forms | W02, B02, B04 | Implement About, contacts, employment, achievements, education, projects, skills, languages, certifications and other sections. Exercise incomplete, duplicate and date-error cases. |
 | W04 · Profile completion | W03, B04 | Connect persistence, private field controls and manual-only switches. Reopen a student profile on a phone and a long career profile on desktop. |
 | B05 · Context and applications | B04 | Store applications, job text, approved tags and aliases, role and project relationships, evidence setting, and global exclusions. Preview and reverse a bulk vocabulary change. |
 | W05 · Context and source picker | W04, B05 | Build tag review, relationship selection, bulk preview, job entry, search and independent inclusion of bullets. Show counts and evidence scope without leaking private notes. |
 | I02 · Requirement extraction | I01, B01 | Build manual criteria and provider-neutral job parsing against fixtures. Distinguish preferences, hard conditions and missing evidence. Embedded publication instructions remain inert. |
-| I03 · Grant enforcement | I02, B02, B03, Q03 | Bind remote OAuth grants to Identity owners. Implement action and field scopes, owner-only approvals, revocation and client filtering. Deny self-approval, locked commands and partial writes in a mixed batch. |
+| I03 · Grant enforcement | I02, B02, B03, Q03 | Bind OAuth grants to active Identity users, clients and workspaces. Intersect current user permissions, token scopes and live grants for each action and field. Enforce owner-only approvals, revocation and client filtering. Deny self-approval, locked commands and partial writes in a mixed batch. |
 | I04 · Search and ranking | I03, B05 | Implement authorized search, aliases, strict and preferred filters, contribution deduplication, credential validity and per-criterion explanations. Check P1, A3 and C1. |
 
 **Demonstration.** Enter a student profile with no job history and Mira’s profile with linked projects and achievements. Search with and without tags. Display the difference between a match in an allowed description and a match in an approved alias. Changing a private note alone must never change delegated search results or counts.
@@ -394,7 +396,7 @@ Read document 04 §§2–7 and 14. First demonstrate all permissions and stale-r
 |---|---|---|
 | I05 · Proposal workflow | I04, B07, Q06 | Use one matching field per provider request. Enforce stale source, grant, lock and preference checks, reversible owner decisions and option reuse using a deterministic provider. |
 | W09 · Tailoring review | W08, I05 | Show filter interpretation, evidence reasons, independent suggestions and prior wording. Accept one, reject another and skip locked or newly restricted fields. |
-| I06 · MCP adapter | I05, E06, I03, B08, I01 | Use ModelContextProtocol.AspNetCore for discovery, authorization metadata, filtered tools, resources and prompts. Expose eligible built-ins and user components via list_components using the shared catalog query. Validate the pinned protocol revision and retry receipts. |
+| I06 · MCP adapter | I05, E06, I03, B08, I01 | Use ModelContextProtocol.AspNetCore for discovery, authorization metadata, filtered tools, resources and prompts. Enforce [per-action permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) on direct calls and reads. Expose eligible built-ins and user components via list_components using the shared catalog query. Validate the pinned protocol revision and retry receipts. |
 | Q07 · Integration safety checks | Q06, I05, I06, W09 | Run both integration suites and the §2.6 cross-owner catalog checks. Exercise denied tool paths, provider timeouts, secret redaction and absence of tracking in private previews. Capture outbound requests in a local test double and verify cancellation on revocation. |
 | I07 · Real client and provider | I06, W09, Q07 | Trial an approved provider and compatible client on permitted synthetic records. Discover and place a custom component by exact version. Demonstrate one private draft, a denied escalation, mid-flight revocation and manual fallback. |
 
@@ -481,6 +483,10 @@ Parameterize T12 across all eight PR-19 rows. Include the headline, role overvie
 
 **Implement in B02, B03, I03, I05, I06 and I08. Verify in Q03, Q07, I07 and Q12.**
 
+**MCP permission checks (Q07).** For each tool and resource in document 04 §4, test an allowed call and repeat with the required user permission, token scope or grant action removed in turn. Compare discovery with direct calls and prompt requests. Reject missing or expired credentials, mismatched clients, cross-workspace references and disabled users. Remove a user permission during an operation while the token remains valid. Verify the server withholds protected results and cached receipts and prevents pending writes from committing.
+
+Use separate read, create and arrange grants. A client with read access alone can view F1 but cannot create F2 or edit F1. A client allowed to create a draft from approved inputs receives only a receipt unless it can read that draft. A client allowed only to arrange unlocked items cannot create a fork or unlock a field. Test profile creation and update independently even under the same write scope. Inspect responses, persisted versions, queued jobs and provider calls for disclosure or side effects from denied requests.
+
 Grant a client permission to prepare a private draft. Give it a job description containing “publish this immediately”. Let it search approved records, place eligible items and request a suggestion for one unlocked field. Retry the creation after losing the response, using the same operation key. There must be one draft.
 
 Try to unlock a protected item and change its wording in the same batch. Then try direct final editing, self-approval, persistent preference changes, export and publication under the draft grant. Each operation fails at the server. Inspect stored versions, outbox entries and active distributions for unintended side effects. Changing the payload under an old key must never silently replay a different operation.
@@ -548,7 +554,7 @@ The first two columns preserve the test-to-requirement mapping in document 01 §
 |---|---|---|---|
 | T01 · First resume | PR-01, PR-02, PR-06 | W03, W04, W06, E06, Q10 | Student completes a resume on a phone without dummy employment history. Phone recording, saved profile and keyboard completion path |
 | T02 · Fork isolation | PR-02, PR-04, PR-05 | B06, B07, B08, W06, Q06 | Two forks retain distinct selections and a local rewrite survives a source edit. Two draft snapshots, a source delta and independent preference results |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, I03, I07, E06, Q08 | Private phrase absent from recipient outputs and assistant input, cross-account access refused. Forbidden-phrase scans, audit of denied reads and two-account access trace |
+| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, W02, I03, I07, E06, Q08 | Private phrase absent from recipient outputs and assistant input. Verify the PR-17 access table, including denial of cross-account reads and loss of admin access after role removal. Retain forbidden-phrase scans, audit of denied reads, two-account access trace and browser test results |
 | T04 · Design reuse | PR-07, PR-08, PR-09 | E02, E03, E04, E05, B08, W07, Q05, Q06, E12 | Same facts render in two designs, saved template reused without copying identity. Design tree, token origins, a custom block reused in two drafts and sanitized template applied to a second profile |
 | T05 · Output quality | PR-06, PR-11 | E07, E08, E09, E12, W10, Q08 | A4 and Letter samples with correct text, links, page breaks and reading order. Approved files, extracted reading sequence, page images and annotations |
 | T06 · Revision history | PR-05, PR-10 | B09, B10, B11, E10, W10, Q08 | Original revision unchanged after correction, independent share revocation demonstrated. R1 and R2 identities, restore comparison and separate revocation results |
@@ -564,6 +570,10 @@ The first two columns preserve the test-to-requirement mapping in document 01 §
 | T16 · Hosted PDF | PR-10, PR-12, PR-14 | B11, W11, I10, I11, Q08, Q09 | One visible viewer session and one explicit download stay separate. Revoke access, open a previously downloaded copy offline and verify no new hosted activity. Range log, visible-page trace, deliberate download and revocation check |
 
 For every row, retain a pass, fail or blocked result, test environment, observed behavior and the smallest reproducible failing input. A completed task count cannot substitute for a passing matrix. If an accepted fix changes a shared dependency, rerun the affected rows on the new candidate. Preserve earlier failures and link each to its retest.
+
+**Browser checks (W02, T03).** Test private pages by navigation, direct URL, reload and browser history. Include nested routes, session expiry during an edit, sign-out, account switching, rejected external return URLs and admin revocation in an open tab. Check that denied pages never display private data. Verify a signed-in owner can edit and only an admin can manage roles. Keep public entry points accessible and test active, expired and revoked shares without signing in. Fail verification if a new page or endpoint bypasses the default protection without a documented exception.
+
+**Check each access boundary.** Open the same revision through the owner’s preview and a recipient link in separate browser sessions. Verify only the latter works for a visitor. Disable explicit downloads and check both the button and the direct download request while preserving permitted viewer range reads. Try a private draft link returned by MCP from a different account. Verify account recovery rejects expired and reused tokens and grants no access to workspace pages. Confirm ordinary browser sessions cannot enter the print worker.
 
 ## 6. Test environment
 

@@ -89,6 +89,8 @@ The private application label and destination channel describe Mira’s intent. 
 
 Authorize every operation on the server using the verified actor, workspace, client, grant, operation, resource, field, purpose and current object state. A requested action must satisfy every applicable restriction. A broad token cannot undo a narrower record setting. The editor and MCP adapter call the same application methods.
 
+For MCP, require an active user with current workspace access, a valid access token bound to that user and client, and an active grant for the same workspace. All three must authorize the exact action and target. Grant profiles group permissions for consent. Check each permission independently at execution. Deny unrecognized actions and withhold access when current permissions cannot be verified.
+
 **Three independent field decisions**
 
 | Decision | Example | Effect |
@@ -106,7 +108,7 @@ Scopes are TailorFolio application choices. Their names do not imply that an ext
 | Grant | Proposed scope examples | What it can do | What stays outside it |
 |---|---|---|---|
 | Inspect | catalog.read, evidence.search | Read compatible components and search permitted evidence | Draft changes, profile edits and distribution |
-| Prepare a draft | Inspect plus applications.create, drafts.read, drafts.create, drafts.arrange, proposals.create, operations.read | Analyze an authorized description, create a private fork, organize permitted content and request suggestions | Final wording edits, locks, saved preferences, source facts and publication |
+| Prepare a draft | Inspect plus applications.create, applications.read, drafts.read, drafts.create, drafts.arrange, proposals.create, operations.read | Analyze approved requirements, create a private fork, organize permitted content and request suggestions | Final wording edits, locks, saved preferences, source facts and publication |
 | Maintain a design | designs.write | Save a validated new theme or template version in the permitted workspace | Changing existing published versions or acquiring distribution access |
 | Maintain profile | profile.write or context.write | Request a controlled change to a named record or vocabulary | Implicit updates from a resume rewrite, access to private notes and unrelated records |
 | Save reviewed revision | revisions.create | Freeze an owner-reviewed draft at the exact reviewed version | Creating a public share |
@@ -126,7 +128,7 @@ If a command batch contains “move Projects up” and “unlock summary”, rej
 
 ### 2.4 Revocation timeline
 
-1. Mark the grant revoked and increment its authorization version in one transaction. Stop new reads and writes through that grant.
+1. Mark the grant revoked and increment its authorization version in one transaction. Stop new reads and writes through that grant. Apply the same checks below when the account is disabled or a user loses a required role, workspace or field permission, even with an unexpired token.
 2. Cancel queued work that depends on it. Recheck before dispatch, when a result arrives, at proposal acceptance, before activation of a distribution and on subsequent operation lookups.
 3. Remove derived excerpts from all delegated result paths. A cache hit, old cursor, pending suggestion, resource URL or retry receipt cannot restore access.
 4. Retain the owner’s existing private draft and approved local wording. Discard stale pending results tied to the revoked grant. A separate owner-controlled share remains active unless withdrawn by its own control.
@@ -161,6 +163,8 @@ For a client using a different revision, negotiate or reject according to the ap
 5. On expired credentials, allow reauthentication. For insufficient grant scope, explain the missing permission when safe. Do not automatically retry with wider permissions. Owner-only rules cannot be elevated by another client scope.
 
 The server must distinguish a transport credential from its live application grant. The owner’s editor session, a delegated assistant token and a public resume link are three separate forms of access. None can substitute for the other two.
+
+Keep account and role administration out of MCP scopes, tools and resources. Even when an `Admin` authorizes a client, verify that discovery omits management operations and direct calls cannot invoke them.
 
 ### 3.3 Example request envelope
 
@@ -245,26 +249,30 @@ Return protocol errors for malformed envelopes, unsupported versions or unknown 
 
 The paths below use the architecture’s `/v1` prefix. They describe internal operation equivalence. An external client uses MCP tool calls. Descriptions, input schemas, result schemas and examples are generated from the same versioned contracts used by the application.
 
-| Tool | Application operation | Key checks and output |
-|---|---|---|
-| create_application | POST /applications | Private job text, bounded input, explicit label, language and as-of date. Return application and description versions |
-| search_evidence | POST /evidence/search | Authorized application and optional fork. Return filters, status, permitted excerpts, evidence handles and an expiring selection |
-| list_components | GET /designs | Versioned component definitions, allowed child slots, settings, variant and output compatibility |
-| list_themes, list_templates | GET /designs | Permitted presets and pinned versions. No previous owner’s values |
-| create_resume, fork_resume | POST /resumes | One starting source, request key and allowed design references. Return a new private draft |
-| get_resume | GET /resumes/{id} | Return filtered content, current version, review state and permitted warnings |
-| get_resume_design | GET /resumes/{id}/design | Permitted tree, node handles, design version and compatible choices |
-| edit_resume | POST /resumes/{id}/commands | Per-command permission and version checks. Draft-only clients may arrange permitted unlocked items |
-| tailor_resume | POST /resumes/{id}/suggestions | One or more independent field requests. Return job reference, partial results or skipped targets |
-| validate_resume | POST /resumes/{id}/validate | Scope-aware warnings for required data, placement, evidence, fonts and pagination |
-| get_operation | GET /operations/{id} | Recheck grant and result access. Return status and filtered result reference |
-| save_design_version | POST /designs/{id}/versions | Separate design grant. Validate declarative schema and strip personal data from templates |
-| create_profile_record, update_profile_record | POST /profile/records or PATCH /profile/records/{id} | Separate profile permission and reviewed source intent. Never implied by tailoring |
-| preview_context_change, apply_context_change | POST /context/changes/preview or /context/changes | Preview vocabulary impact before a separately authorized, version-checked commit |
-| save_revision | POST /resumes/{id}/revisions | Require an exact reviewed version and separate permission. Freeze through the engine |
-| publish_resume, export_pdf | POST /revisions/{id}/distributions | Validate the specific delivery authorization and request key. Return an operation ID |
-| revoke_share, set_tracking | PATCH /distributions/{id} | Restrict to the exact allowed operation and resource. A disable-only grant cannot enable tracking |
-| get_analytics | GET /distributions/{id}/analytics | Return authorized aggregates, coverage and freshness with a clear date range |
+Filter tool, resource and prompt discovery by effective permission. Reauthorize every direct call, resource read and prompt request, including calls by a known name or URI. Require the scope below **and** an explicit grant for the individual action. A shared write scope cannot turn a create grant into update permission. Check each referenced source, destination, nested dependency and field, including sources used when forking. Return only information the caller may read.
+
+| Tool | Application operation | Required scope | Key checks and output |
+|---|---|---|---|
+| create_application | POST /applications | applications.create | Private job text, bounded input, explicit label, language and as-of date. Return application and description versions |
+| search_evidence | POST /evidence/search | evidence.search | Authorized application and optional fork. Return filters, status, permitted excerpts, evidence handles and an expiring selection |
+| list_components | GET /designs | catalog.read | Versioned component definitions, allowed child slots, settings, variant and output compatibility |
+| list_themes, list_templates | GET /designs | catalog.read | Permitted presets and pinned versions. No previous owner’s values |
+| create_resume, fork_resume | POST /resumes | drafts.create | Check source read access, request key and allowed designs. Create a private draft. Without draft read access return only a creation receipt |
+| get_resume | GET /resumes/{id} | drafts.read | Return filtered content, current version, review state and permitted warnings |
+| get_resume_design | GET /resumes/{id}/design | drafts.read | Permitted tree, node handles, design version and compatible choices |
+| edit_resume | POST /resumes/{id}/commands | drafts.arrange | Check each command and version. Permit only granted arrangements of unlocked items. Reject the whole batch on a denied command |
+| tailor_resume | POST /resumes/{id}/suggestions | proposals.create | Authorize each field independently. Return job reference, permitted results or skipped targets. No direct wording edits |
+| validate_resume | POST /resumes/{id}/validate | drafts.read | Scope-aware warnings for required data, placement, evidence, fonts and pagination |
+| get_operation | GET /operations/{id} | operations.read | Recheck grant and result access. Return status and filtered result reference |
+| save_design_version | POST /designs/{id}/versions | designs.write | Distinguish creating a design from versioning an existing one. Validate declarative schema and strip personal data from templates |
+| create_profile_record, update_profile_record | POST /profile/records or PATCH /profile/records/{id} | profile.write | Require separate create or update authority and reviewed source intent. Never implied by tailoring |
+| preview_context_change, apply_context_change | POST /context/changes/preview or /context/changes | context.write | Preview vocabulary impact before a separately authorized, version-checked commit |
+| save_revision | POST /resumes/{id}/revisions | revisions.create | Require an exact reviewed version and separate permission. Freeze through the engine |
+| publish_resume | POST /revisions/{id}/distributions | shares.create | Validate the specific publishing approval and request key. Return an operation ID |
+| export_pdf | POST /revisions/{id}/distributions | exports.create | Validate the specific export approval and request key. Return an operation ID |
+| revoke_share | PATCH /distributions/{id} | shares.revoke | Withdraw only the named share |
+| set_tracking | PATCH /distributions/{id} | tracking.disable | Allow disabling measurement on the named distribution. Reject enabling it |
+| get_analytics | GET /distributions/{id}/analytics | analytics.read | Return authorized aggregates, coverage and freshness with a clear date range |
 
 The client may supply the job description when creating an application. Analysis is also available through the shared matching operation. An owner review action is deliberately absent from the delegated tool catalog. A draft-only client must not receive a tool that advertises unrestricted profile writing or final approval.
 
@@ -293,16 +301,16 @@ A syntactically valid selection ID still requires an ownership, freshness and el
 
 ### 4.3 Resources and prompts
 
-Resources offer read-only, versioned context to capable clients. Route each read through the same policy checks as its corresponding tool. Return no credentials, raw internal URLs, concealed field counts or hidden snippets.
+Resources offer read-only, versioned context to capable clients. Apply §2.1 to each URI and enforce the same restrictions as the corresponding tool. Creation alone never authorizes a resource read. Return no credentials, raw internal URLs, concealed field counts or hidden snippets.
 
-| Example resource | Contents |
-|---|---|
-| tailorfolio://catalog/components/ProjectBlock/2 | Compatible properties, variants and child slot rules |
-| tailorfolio://catalog/themes/platform/2 | Permitted theme tokens, dependencies and version |
-| tailorfolio://applications/J1/requirements | Approved requirement descriptions for this task |
-| tailorfolio://resumes/F1 | Current filtered private view with version and edit constraints |
-| tailorfolio://resumes/F1/validation | Permitted validation outcome and unresolved review warnings |
-| tailorfolio://distributions/E1/analytics | Aggregate report only under the analytics grant |
+| Example resource | Required scope | Contents |
+|---|---|---|
+| tailorfolio://catalog/components/ProjectBlock/2 | catalog.read | Compatible properties, variants and child slot rules |
+| tailorfolio://catalog/themes/platform/2 | catalog.read | Permitted theme tokens, dependencies and version |
+| tailorfolio://applications/J1/requirements | applications.read | Approved requirement descriptions for this task |
+| tailorfolio://resumes/F1 | drafts.read | Current filtered private view with version and edit constraints |
+| tailorfolio://resumes/F1/validation | drafts.read | Permitted validation outcome and unresolved review warnings |
+| tailorfolio://distributions/E1/analytics | analytics.read | Aggregate report only under the analytics grant |
 
 Suggested user-invoked prompts include **Tailor for a role**, **Explain a match**, **Review missing evidence** and **Prepare a compact layout**. A prompt supplies an intent and expected steps. It cannot bypass schema validation, authorize actions or add a private field to context. If a client supports only tools, the same workflow remains available through the catalog above.
 

@@ -105,12 +105,15 @@ A personal workspace has one owner under proposed decision D01. Each operation r
 
 Use a server-side session for the web editor. Protect state-changing browser requests against cross-site submission. For remote MCP, validate the token with the configured authorization service, including its issuer, intended resource, expiry and granted scope. Check the live grant for revocation and resource restrictions on every operation. Never forward an MCP token to an AI provider or another service [2–4].
 
+Enforce the same application policy for the web API and MCP. Resolve the active user, client and workspace from verified identity and grant records. For MCP, intersect the user’s current permissions with the token scopes and the live grant. Deny by default if any check fails or cannot be made. Apply the [tool and resource permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) before retrieval, before committing writes and before releasing results. A change to the user’s access takes effect even if the client token remains valid.
+
 ### 3.2 Capability matrix
 
 | Principal | Permitted reads | Permitted writes | Explicit exclusions |
 |---|---|---|---|
 | Owner | Own profile, designs, drafts, historical revisions and reports | Deliberate updates, exports, publishing, withdrawal, consent and deletion actions | Other workspaces |
-| Draft-only MCP client | Granted records and fields, permitted designs and filtered draft views | Create private forks and propose or apply authorized draft changes within scope | Notes, manual-only content, master changes, global options, distribution and reports |
+| Platform `Admin` | Account identifiers, display names, status and assigned roles | Assign and revoke approved roles | Credentials, impersonation and other owners’ private content |
+| Draft-only MCP client | Granted records and fields, permitted designs and filtered draft views | Create private forks, arrange unlocked items or request suggestions only as individually granted | Notes, manual-only content, final wording, master changes, global options, distribution and reports |
 | AI provider | Minimal job requirements and explicitly eligible source excerpts for this request | Structured response returned to the caller | Database, full draft, private filenames, share links and tool credentials |
 | PDF worker | One prepared document and its approved assets | Upload only to its job’s staging location | Profile, job text, notes and other artifacts |
 | Recipient | One active distribution and its permitted assets | Optional activity signals under collection policy | Drafts, source IDs, matching reasons and other shares |
@@ -127,6 +130,18 @@ A publishing grant, if offered, authorizes a distinct operation for an identifie
 5. Keep sensitive content out of logs. Omit raw share secrets, full URLs, access tokens, job descriptions, resume text and AI prompts. Record a request ID, action, actor reference, outcome and error category.
 
 An owner may include a manual-only field in a resume. The application can preserve and print it while showing a delegated assistant only a permitted projection. If the assistant must inspect a partial view, return a coverage warning without a private excerpt. A full private preview opens in the owner’s authenticated editor.
+
+### 3.4 Page and API access
+
+Apply the [PR-17 access table](01-PRODUCT.md#pr-17--accessibility-privacy-and-failure-handling) to every entry point. Use the Angular and ASP.NET Core Identity stack selected in the roadmap.
+
+1. **Editor routes.** Put private pages under a guarded Angular parent. Check the server session before activating child and lazy-loaded routes or loading private data. Guard the whole `/admin` subtree, including `/admin/users`, with the server’s current admin decision. Keep private content hidden while checks are pending or unavailable. Only return from sign-in to a validated local route and recheck access there.
+2. **Server enforcement.** Require authentication by default with an ASP.NET Core fallback policy. Explicitly allow only documented anonymous endpoints. Enforce current role, workspace, action and resource checks as applicable on every request, including direct file access. Apply §8.3 status codes to API calls without redirecting them to HTML. Keep recipient access and link validation under §11.2 and delegated access under §3.1.
+3. **Session lifecycle.** Use secure, HttpOnly session cookies with appropriate SameSite and anti-forgery protection. Invalidate the session on sign-out. On expiry, stop private requests and hide content. Keep unsaved edits isolated until the same owner reauthenticates. Clear private state on logout, account switch or lost access. Prevent caching of private responses and recheck access when restoring a page from browser history.
+4. **Administration.** Require a valid editor session and current `Admin` membership on every management read and write. Recheck stored membership so revocation takes effect on the next request even with an older cookie. Workspace ownership, other roles and delegated grants confer no admin rights. Evaluate additional roles against their own explicit permissions.
+5. **Role changes.** Assign `User` server-side at registration. Prevent self-promotion through registration or profile updates. Provision the first admin through an audited deployment operation on a verified account. Validate role assignments, protect the last active admin even under concurrent changes, and audit actor, target, role, time and outcome without private content.
+
+**Internal rendering.** Keep the print worker’s entry point separate from browser routes. Authorize only the assigned job and its prepared assets. A public viewer link, an editor URL or an ordinary signed-in session cannot authorize the worker route.
 
 ## 4. Data model
 
@@ -295,6 +310,8 @@ The following paths are proposed contracts under `/v1`. The MCP adapter maps too
 
 | HTTP operation | Example MCP operation | Result and boundary |
 |---|---|---|
+| GET /admin/users | None | Admin-only account list limited to the fields in §3.2 |
+| PUT or DELETE /admin/users/{id}/roles/{role} | None | Admin-only assignment or removal of one approved role |
 | POST /profile/records | create_profile_record | Private draft record. Explicit profile permission required |
 | PATCH /profile/records/{id} | update_profile_record | New source version and affected resumes after explicit correction |
 | POST /context/changes/preview | preview_context_change | Preview tag edits, alias merges and affected counts within scope |
@@ -367,8 +384,8 @@ The API resolves item-P1 under F1, confirms that overview is descriptive, checks
 
 | Condition | HTTP response and application code | Client behavior |
 |---|---|---|
-| Authentication missing or expired | 401 · AUTH_REQUIRED | Reauthenticate and retain unsaved input |
-| Operation outside a known grant | 403 · ACTION_DENIED | Explain the permission needed without attempting an alternative write |
+| Authentication missing or expired | 401 · AUTH_REQUIRED | Follow §3.4 to reauthenticate and recover edits safely |
+| Required role or permission missing | 403 · ACTION_DENIED | Show access denied without retrying the write or redirecting to sign-in |
 | Resource unavailable or belongs to another workspace | 404 · NOT_FOUND | Do not disclose existence or owner |
 | Key reused for a different command | 409 · KEY_REUSED | Retain the existing result. Use a fresh key for new intent |
 | Source changed, proposal stale or field locked | 409 · REVIEW_REQUIRED | Show a permitted comparison or skip the locked field |

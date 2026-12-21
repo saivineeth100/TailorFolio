@@ -327,11 +327,13 @@ For Mira’s profile, a job requiring Kubernetes may have no supporting record. 
 
 ### PR-16 · Create through an authorized MCP client
 
+**Permission to act.** An assistant can act only while the authorizing user still has permission for that action in the workspace and the client has a valid grant covering it. Check reading, creating and modifying separately. For example, Mira may let a client read F1 without allowing it to change F1 or create F2. Granting creation alone gives no right to reopen or change the new draft.
+
 An applicant can ask a connected assistant to “Create a one-page platform engineer draft from this job description using my compact experience blocks and blue theme.” The client can discover available components, variants, themes and templates, query permitted records by the same context filters as the web editor, inspect supporting facts and create the same kind of fork. A rewrite request identifies the target fork, item, field and expected draft version. The response shows the proposed text, supporting records, conflicts and any skipped locked fields.
 
 | Step | Product behavior |
 |---|---|
-| Connect | Show the client name and requested permissions. Allow revocation |
+| Connect | Show the client, which data it can read, what it can create or change, and when access expires. Allow revocation |
 | Select | Limit records and fields to the granted scope. Keep private notes out |
 | Compose | Resolve registered components and themes. Report incompatible choices and suggest available alternatives |
 | Validate | Check supporting evidence, layout issues, required fields and unplaced content |
@@ -368,6 +370,26 @@ The profile picker, AI assistant and MCP server share one set of matching rules.
 
 ### PR-17 · Accessibility, privacy and failure handling
 
+**Page access.** Every page requires sign-in by default, including new pages. Document and test each exception. Apply the same restrictions to direct links, bookmarks, reloads and the underlying API calls.
+
+| Access | Pages and actions | Boundary |
+|---|---|---|
+| Public | Landing page, general help and privacy notices, generic error and unavailable pages | Show only public information and synthetic examples. Never identify the owner of an unavailable share |
+| Public | Sign-in, registration and requesting account recovery | Recovery requests must not reveal whether an account exists |
+| Valid account link | Verify an email address or reset a password | Require an unexpired, single-use token for that account and action. The link grants no workspace access |
+| Valid share | Shared web resume, hosted PDF viewer, associated assets, recipient tracking notice and opt-out | No account required. Check the active share and serve only the published revision. Allow explicit downloads only when enabled |
+| Valid tracked link | Follow a published destination | Check the link’s own status and lifetime. Following a link grants no access to the resume |
+| Signed-in owner | Dashboard, My resumes, onboarding, profile, achievements, tags, jobs, applications, evidence search and uploads | Limit lists, results, counts and files to the current workspace |
+| Signed-in owner | Create, fork and edit resumes, review AI matches and suggestions, compare or restore versions | A draft URL, including one returned by an assistant, requires the same ownership check as opening it from My resumes |
+| Signed-in owner | Design studio, component and template library, theme editor, live preview, print preview and diagnostics | Keep saved designs and previews private. Publishing a revision leaves the editor and previews private |
+| Signed-in owner | Revision history, publishing, export creation and status, private downloads and sharing controls | Only the owner can use these screens to issue copies, change download or tracking settings, set expiry or revoke links |
+| Signed-in owner | Analytics dashboard, activity reports, account settings, deletion, connected apps, permission approval and revocation | A recipient link never opens reports or settings. Approving an assistant requires the owner’s session |
+| Admin only | Admin dashboard, account list and role management | Check the current `Admin` role. Administrative access grants no right to read another owner’s private data |
+
+Send signed-out visitors to sign-in before displaying private content. Show an access-denied message to signed-in users who lack the required role. Hide unavailable navigation items. New accounts start as `User`. Additional roles receive only explicitly defined permissions.
+
+**Example.** An applicant sends a recruiter the address from the editor’s print preview. The recruiter must sign in and still cannot open someone else’s preview. The applicant can instead send a hosted PDF share. The recruiter can read that revision without an account and download it only if the applicant enabled downloads.
+
 - **Accessible editing.** All essential actions work without a mouse. Preserve focus after reordering. Give controls accessible names, announce save errors and explain warnings in text as well as color. Test narrow screens, 200% zoom and long labels.
 - **Data isolation.** Test two unrelated accounts. Neither can see the other’s drafts, unpublished revisions, uploaded assets, job descriptions or analytics. A recipient receives only the intended published fields.
 - **Measurement limits.** Minimize retained event detail. Avoid invasive fingerprinting. Show the owner what is collected, how long it is kept and how to disable or erase it. Set the retention policy before enabling production tracking.
@@ -375,6 +397,7 @@ The profile picker, AI assistant and MCP server share one set of matching rules.
 
 | Failure | What the owner sees | Recovery test |
 |---|---|---|
+| Session expires during editing | Private content is hidden and sign-in is required | Resume unsaved work only after the same account signs back in and access is rechecked. Switching accounts reveals no prior content |
 | Two tabs edit the same draft | A newer version warning and comparison | Keep both changes through review or save a separate fork |
 | Autosave loses connectivity | Unsaved indicator and retained edits | Retry after reconnecting without duplicating records |
 | Font unavailable | Named fallback and affected page count | Review and accept the fallback or choose another font |
@@ -392,7 +415,7 @@ Use the fictional profiles in sections 3 and 4. Record the revision, distributio
 |---|---|---|
 | T01 · First resume | PR-01, PR-02, PR-06 | Student completes a resume on a phone without dummy employment history |
 | T02 · Fork isolation | PR-02, PR-04, PR-05 | Two forks retain distinct selections and a local rewrite survives a source edit |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | Private phrase absent from recipient outputs and assistant input, cross-account access refused |
+| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | Private phrase absent from recipient outputs and assistant input. Verify the PR-17 access table, including denial of cross-account reads and loss of admin access after role removal |
 | T04 · Design reuse | PR-07, PR-08, PR-09 | Same facts render in two designs, saved template reused without copying identity |
 | T05 · Output quality | PR-06, PR-11 | A4 and Letter samples with correct text, links, page breaks and reading order |
 | T06 · Revision history | PR-05, PR-10 | Original revision unchanged after correction, independent share revocation demonstrated |
