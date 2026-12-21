@@ -1,0 +1,16 @@
+<article aria-label="Résumé">
+  @if (page().name.trim()) {
+    <h1>{{ page().name }}</h1>
+  }
+  @if (page().email.trim()) {
+    <p>{{ page().email }}</p>
+  }
+  @for (section of page().sections; track $index) {
+    @if (section.text.trim()) {
+      <section>
+        <tf-heading [text]="section.heading" />
+        <p>{{ section.text }}</p>
+      </section>
+    }
+  }
+</article>

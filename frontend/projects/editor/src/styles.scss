@@ -1,1 +1,70 @@
 @use '../../../styles';
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #f6f6ef;
+  color: #1b352d;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  padding: 0.65rem 1rem;
+}
+button:hover,
+button[aria-current='page'],
+button[aria-pressed='true'] {
+  background: #dfeae1;
+  border-radius: 0.65rem;
+}
+button.primary {
+  background: #164e40;
+  color: white;
+  border-radius: 0.65rem;
+  padding-inline: 1.3rem;
+}
+button.primary:hover {
+  background: #09382c;
+}
+:focus-visible {
+  outline: 3px solid #90651f;
+  outline-offset: 3px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 1.2rem;
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  background: white;
+  border: 1px solid #82958c;
+  padding: 0.7rem;
+  border-radius: 0.5rem;
+  font-weight: 400;
+  margin-top: 0.4rem;
+}
+textarea {
+  resize: vertical;
+}
+small {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #49675a;
+}

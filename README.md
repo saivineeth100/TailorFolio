@@ -1,6 +1,6 @@
 # TailorFolio
 
-The first [roadmap](docs/05-ROADMAP.md) milestone provides a résumé heading editor, a separate recipient sample and a read-only component catalog.
+The [roadmap](docs/05-ROADMAP.md) W01 prototype demonstrates a master profile, independent job drafts and a recipient preview. The read-only component catalog is separate.
 
 Try the live editor at [tailorfolio.saivineeth.com](https://tailorfolio.saivineeth.com/) or open the [recipient sample](https://tailorfolio.saivineeth.com/recipient/).
 
@@ -21,7 +21,13 @@ done
 npx ng serve editor
 ```
 
-The editor runs at `http://localhost:4200`. Type a heading, check the preview, then use **Reset heading**. Reloading also discards the change. Run `npx ng serve recipient --port 4201` from a second terminal in `frontend/` to view the independent sample. Both use the same heading component. Neither page loads private account data.
+The editor runs at `http://localhost:4200`. This public landing-page demo uses synthetic data. Use sample details only. Edits stay in memory until reload. No account, profile API, publication or persistent storage is involved.
+
+1. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
+2. Choose **Create a résumé** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
+3. Choose **Start empty** and confirm to try an incomplete profile. This prototype models one entry per section. Reload to restore Mira’s examples.
+
+Run `npx ng serve recipient --port 4201` from a second terminal in `frontend/` to view a fixed synthetic sample. Both applications render the same presentation model. The recipient application has no access to edits in the demo.
 
 ## Verify the baseline
 

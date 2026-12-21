@@ -1,0 +1,22 @@
+import { TestBed } from '@angular/core/testing';
+import { Workspace } from './workspace';
+import { mira, examples } from '../workflow';
+it('keeps scope visible and resets the draft heading independently', () => {
+  const view = TestBed.createComponent(Workspace);
+  view.componentRef.setInput('profile', mira);
+  view.componentRef.setInput('draft', examples[0]);
+  view.componentInstance.changed.subscribe((value) => view.componentRef.setInput('draft', value));
+  view.detectChanges();
+  const root: HTMLElement = view.nativeElement;
+  const input = root.querySelector('input');
+  if (!input) throw Error('Missing heading');
+  input.value = 'About me';
+  input.dispatchEvent(new Event('input'));
+  view.detectChanges();
+  expect(root.querySelector('tf-resume-page h2')?.textContent).toBe('About me');
+  root.querySelector<HTMLButtonElement>('.design button')?.click();
+  view.detectChanges();
+  expect(input.value).toBe('Summary');
+  expect(root.querySelector('textarea')?.value).toBe(examples[0].edits.summary);
+  expect(root.querySelector('[role=status]')?.textContent).toContain('until reload');
+});
