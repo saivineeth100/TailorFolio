@@ -28,12 +28,15 @@ def verify_project(name, project):
     for ref in project.iter("ProjectReference"):
         target = Path(ref.get("Include").replace("\\", "/")).stem.removeprefix("TailorFolio.")
         allowed = ALLOWED.get(name, {name.split(".")[0]})
-        if name in {"Mcp.IntegrationTests", "AppHost"}:
+        if name in {"Api.IntegrationTests", "Mcp.IntegrationTests"}:
+            allowed = {"Api", "AppHost"}
+        elif name == "AppHost":
             allowed = {"Api"}
         require(target in allowed, f"Forbidden reference: {name} -> {target}")
     for ref in project.iter("PackageReference"):
         if ref.get("Include", "").lower().startswith("aspire.hosting"):
-            require(name == "AppHost", f"Development hosting dependency in {name}")
+            require(name == "AppHost" or name.endswith(".IntegrationTests"),
+                    f"Development hosting dependency in {name}")
         for attr in ("Version", "VersionOverride"):
             require(attr not in ref.attrib and ref.find(attr) is None, f"Local {attr} in {name}")
     require(project.find(".//PackageVersion") is None, f"Local package version in {name}")

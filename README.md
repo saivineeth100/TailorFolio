@@ -2,7 +2,7 @@
 
 The [roadmap](docs/05-ROADMAP.md) W01 prototype demonstrates a master profile, independent job drafts and a recipient preview. The read-only component catalog is separate.
 
-Try the live editor at [tailorfolio.saivineeth.com](https://tailorfolio.saivineeth.com/) or open the [recipient sample](https://tailorfolio.saivineeth.com/recipient/).
+The [public site](https://tailorfolio.saivineeth.com/) opens the read-only résumé at `/`. The separate workspace serves `/admin/editor/` for the `User` role and `/admin/` for the `Admin` role. Each role grants access only to its own page. Sign-in and account management are planned for B02 and W02. Until then, visitors see an access notice on both private paths.
 
 Use the [code map](docs/CODEMAP.md) to find a feature, open the files that implement it and locate its tests.
 
@@ -27,14 +27,14 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 
 | Local service | What to expect |
 |---|---|
-| [Editor](http://localhost:4200/) | The Angular development server forwards `/v1/` requests to the API. An anonymous catalog request returns 401. |
-| [Recipient](http://localhost:4201/) | The independent Angular sample runs without the owner API proxy. |
+| [Public résumé](http://localhost:4200/) | The recipient app displays the sample without calling the API. |
+| [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
 | PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog migration before starting the API. It supplies the connection string to the migration and API processes. |
 
 The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#backend-scope) for a persistent development database.
 
-Only PostgreSQL runs in Docker. Integration tests create their own disposable database and can run without Aspire. Production uses native PostgreSQL, systemd and Nginx. The AppHost is excluded from publishing.
+Only PostgreSQL runs in Docker. Integration tests start Aspire automatically and need no running development stack. Production uses native PostgreSQL, systemd and Nginx. The AppHost is excluded from publishing.
 
 ## Run the samples
 
@@ -46,22 +46,24 @@ npm ci
 for library in core ui-kit resume-components design-studio; do
   npx ng build "$library"
 done
-npx ng serve editor
+npx ng serve recipient
 ```
 
-The editor runs at `http://localhost:4200`. This public landing-page demo uses synthetic data. Use sample details only. Edits stay in memory until reload. No account, profile API, publication or persistent storage is involved.
+The public résumé runs at `http://localhost:4200/`. Use Aspire for the workspace routes and API. Run `npx ng test editor --watch=false` to exercise allowed and denied navigation and the profile and draft workflows without signing in.
+
+The role-gated editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
 
 1. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
 2. Choose **Create a résumé** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
 3. Choose **Start empty** and confirm to try an incomplete profile. This prototype models one entry per section. Reload to restore Mira’s examples.
 
-Run `npx ng serve recipient --port 4201` from a second terminal in `frontend/` to view a fixed synthetic sample. Both applications render the same presentation model. The recipient application has no access to edits in the demo.
+The public app renders a fixed synthetic sample with the same presentation model. It has no access to edits in the demo.
 
 ## Verify the baseline
 
 Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Python 3.10 or newer, OpenSSL, curl and a running local Docker engine. On Linux x64 the security check downloads actionlint 1.7.12 and verifies its SHA-256 digest. On other platforms install actionlint on your PATH. Run `scripts/verify.sh` from the repository root. The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
 
-The [backend test script](scripts/test-backend.sh) creates a disposable PostgreSQL database on an ephemeral loopback port, applies the catalog migration, checks for model drift, runs all 13 test assemblies and stops the container. It overrides the connection string for the test process. Test results stay in the ignored `backend/TestResults/` folder.
+The [backend test script](scripts/test-backend.sh) runs all 13 test assemblies with coverage. The API and MCP suites each start the database-only AppHost through `Aspire.Hosting.Testing`. Their [fixture](backend/tests/IntegrationHost.cs) waits for PostgreSQL, checks for model drift, applies, rolls back and reapplies catalog migrations, then supplies the isolated connection to the in-process API. Aspire removes each container on teardown. Test results stay in the ignored `backend/TestResults/` folder.
 
 ## Acceptance evidence
 
@@ -130,4 +132,4 @@ dotnet ef database update --context CatalogContext --project src/TailorFolio.Per
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 ```
 
-Normal host startup never applies migrations. Anonymous requests are denied. Use the integration tests to exercise authenticated requests until account and grant support is ready.
+Normal host startup never applies migrations. The catalog, MCP and page access checks deny anonymous requests. Use the integration tests to exercise authenticated requests until account and grant support is ready.

@@ -9,5 +9,6 @@ Start here for SDK selection, solution membership, shared build settings and tes
 - [`TailorFolio.slnx`](../../../../../backend/TailorFolio.slnx) — Groups production and test projects and builds the development-only Aspire AppHost under `dev/`.
 - [`global.json`](../../../../../backend/global.json) — Requires SDK `11.0.101` and disables automatic SDK roll-forward.
 - `tests/`
-  - [`Directory.Build.props`](../../../../../backend/tests/Directory.Build.props) — Imports the backend defaults, marks test assemblies as non-packable test projects and shares `RuntimeDependencies.cs` across them.
+  - [`Directory.Build.props`](../../../../../backend/tests/Directory.Build.props) — Imports the backend defaults, marks test assemblies as non-packable test projects and shares `RuntimeDependencies.cs` across them. Links the database fixture into integration suites only.
+  - [`IntegrationHost.cs`](../../../../../backend/tests/IntegrationHost.cs) — Starts the database-only AppHost through Aspire.Hosting.Testing once per assembly. Checks catalog model drift and migration rollback, configures the in-process API with that database and disposes its resources.
   - [`RuntimeDependencies.cs`](../../../../../backend/tests/RuntimeDependencies.cs) — Reads each test assembly’s `.deps.json` so isolation tests can detect forbidden runtime libraries, including transitive dependencies.

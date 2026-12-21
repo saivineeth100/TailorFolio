@@ -6,9 +6,10 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 
 | Task | Start here | Follow the behavior | Check the result |
 |---|---|---|---|
-| Start the development stack | [Aspire setup](../README.md#run-locally-with-aspire) | [AppHost resources](../.agents/skills/tailor-folio/references/tree/dev/TailorFolio.AppHost.md) and [editor proxy](../frontend/aspire.proxy.cjs) | Check the dashboard, migration exit code and local HTTP responses. [Boundary checks](../scripts/check-backend.py) keep Aspire out of production projects. |
+| Start the development stack | [Aspire setup](../README.md#run-locally-with-aspire) | [AppHost resources](../.agents/skills/tailor-folio/references/tree/dev/TailorFolio.AppHost.md) and [development proxy](../frontend/aspire.proxy.cjs) | Check the dashboard, migration exit code and local HTTP responses. [Boundary checks](../scripts/check-backend.py) keep Aspire out of production projects. |
 | Investigate a rejected résumé rewrite | [Field binding](../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) | [Bound field](../backend/src/TailorFolio.ResumeEngine/Resumes/BoundField.cs) checks the exact source and lock. [Original local text](../backend/src/TailorFolio.ResumeEngine/Resumes/ResumeOnlyField.cs) has its own type. | [Two drafts and invalid sources](../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) |
 | Trace a field or link across placements | [Field identities](../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) | [Node, placement and link keys](../backend/src/TailorFolio.Domain/Resumes/DesignIdentities.cs) | [Identity checks](../backend/tests/TailorFolio.Domain.UnitTests/Resumes/IdentityTests.cs) |
+| Trace private page access | [Workspace routes](../frontend/projects/editor/src/app/app.routes.ts) | [Cookie and role checks](../backend/src/TailorFolio.Api/Controllers/PageAccessController.cs) | [Route tests](../frontend/projects/editor/src/app/access/access.spec.ts) and [API tests](../backend/tests/TailorFolio.Api.IntegrationTests/CatalogTests.cs) |
 | Edit a draft heading or reset it | [Draft workspace](../.agents/skills/tailor-folio-angular/references/tree/projects/editor.md) | [Preview input and output](../.agents/skills/tailor-folio-angular/references/tree/projects/design-studio.md) and [action button](../.agents/skills/tailor-folio-angular/references/tree/projects/ui-kit.md) | [Edit and reset test](../frontend/projects/editor/src/app/workspace/workspace.spec.ts) |
 | Change heading semantics or wrapping | [Shared heading renderer](../.agents/skills/tailor-folio-angular/references/tree/projects/resume-components.md) | [Recipient markup and print styles](../.agents/skills/tailor-folio-angular/references/tree/projects/recipient.md) | [Text escaping](../frontend/projects/resume-components/src/lib/primitives/heading/heading.spec.ts) and [read-only rendering](../frontend/projects/recipient/src/app/app.spec.ts) |
 | Debug a missing catalog component | [HTTP controller](../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) or [MCP tool](../backend/src/TailorFolio.Mcp/Tools/CatalogTools.cs) | [Shared query](../backend/src/TailorFolio.Application/Catalog/ListComponents.cs), [PostgreSQL reader](../backend/src/TailorFolio.Persistence/Catalog/ComponentCatalog.cs) and [supported versions](../backend/src/TailorFolio.ResumeEngine/Catalog/BuiltIns.cs) | [Filtering and cancellation](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Application.UnitTests.md) |
@@ -18,12 +19,12 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Diagnose a build or dependency failure | [Shared .NET settings](../.agents/skills/tailor-folio/references/tree/workspace.md) or [Angular workspace](../.agents/skills/tailor-folio-angular/references/tree/workspace.md) | [Project references](../scripts/check-backend.py) and [import boundaries](../frontend/check-boundaries.mjs) | [Full verification](../scripts/verify.sh) |
 | Investigate missing acceptance evidence | [Test ownership and redaction](../README.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [matrix checks](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
 
-The public workflow demo keeps all edits in memory. [Draft snapshots and projection](../frontend/projects/editor/src/app/workflow.ts) supply the same read-only renderer as the independent recipient sample. [Workflow tests](../frontend/projects/editor/src/app/app.spec.ts) check isolation and incomplete profiles. Neither app loads private data.
+The recipient app serves the public résumé at `/` without account services. The private app checks access independently for management at `/admin/` and the editor at `/admin/editor/`. The editor keeps all edits in memory. [Draft snapshots and projection](../frontend/projects/editor/src/app/workflow.ts) supply the same read-only renderer as the independent recipient sample. [Workflow tests](../frontend/projects/editor/src/app/app.spec.ts) check isolation and incomplete profiles. Neither app loads private data.
 
 ## Shared files
 
 - [`AGENTS.md`](../AGENTS.md) — Sets project-wide coding, testing and skill selection rules.
-- [`README.md`](../README.md) — Links to the live samples and explains local Aspire orchestration, standalone startup, verification and explicit database migration.
+- [`README.md`](../README.md) — Describes the public and private pages and explains local Aspire orchestration, standalone startup, verification and explicit database migration.
 - [`.editorconfig`](../.editorconfig) — Defines shared whitespace and C# formatting conventions.
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
@@ -37,18 +38,18 @@ The public workflow demo keeps all edits in memory. [Draft snapshots and project
   - [`send.sh`](../deploy/send.sh) — Verifies the RSA host fingerprint pinned in the workflow and streams the packages over SSH on port 222.
   - [`setup.sh`](../deploy/setup.sh) — Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
   - [`runtime.sh`](../deploy/runtime.sh) — Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
-  - [`release.sh`](../deploy/release.sh) — Switches versions, checks HTTPS responses and rolls back a failed release.
+  - [`release.sh`](../deploy/release.sh) — Switches versions, checks the public résumé, workspace pages and API responses over HTTPS and rolls back a failed release.
   - [`test.sh`](../deploy/test.sh) — Checks runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
   - [`tailorfolio.service`](../deploy/tailorfolio.service) — Runs the API, MCP and public routes on one loopback socket.
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) — Serves ACME challenges and redirects other requests.
-  - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) — Serves both Angular builds and proxies the backend routes.
+  - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) — Serves static files and page directories directly and proxies the backend routes.
 - `fixtures/`
   - [`evidence-v1.json`](../fixtures/evidence-v1.json) — Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
 - `scripts/`
   - [`verify.sh`](../scripts/verify.sh) — Runs repository and acceptance plan checks, locked restores, builds, formatting and test suites.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) — Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) — Validates solution membership, development host isolation, project dependencies and central package policy.
-  - [`test-backend.sh`](../scripts/test-backend.sh) — Starts disposable PostgreSQL, applies migrations, checks for model drift and runs the .NET suite.
+  - [`test-backend.sh`](../scripts/test-backend.sh) — Collects coverage for the .NET suite. The [integration fixture](../backend/tests/IntegrationHost.cs) starts PostgreSQL through Aspire and checks migration drift and rollback.
   - [`check-results.py`](../scripts/check-results.py) — Reconciles TRX and JUnit totals with individual results and reports discovery and coverage by project.
   - [`evidence.py`](../scripts/evidence.py) — Loads independent fixture data, checks markers by audience and scans XML artifacts before upload.
   - [`test_evidence.py`](../scripts/test_evidence.py) — Checks requirement mappings, scenario and regression ownership, fixture isolation and permitted output.

@@ -3,7 +3,7 @@ import { Workspace } from './workspace/workspace';
 import { empty, examples, fork, mira, type Draft } from './workflow';
 type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty';
 @Component({
-  selector: 'app-root',
+  selector: 'app-editor',
   imports: [Workspace],
   templateUrl: './app.html',
   styleUrl: './app.scss',

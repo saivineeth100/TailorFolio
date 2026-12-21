@@ -14,13 +14,13 @@ using TailorFolio.Persistence.Catalog;
 
 namespace TailorFolio.Api.IntegrationTests;
 
-public sealed class CatalogTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class CatalogTests
 {
-    private readonly WebApplicationFactory<Program> host;
+    private readonly IntegrationHost host;
 
-    public CatalogTests(WebApplicationFactory<Program> host) => this.host = host;
+    public CatalogTests(IntegrationHost host) => this.host = host;
 
-    private HttpClient CreateClient(string? scope)
+    private HttpClient CreateClient(string? scope, string? role = null)
     {
         var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         if (scope is null)
@@ -31,9 +31,28 @@ public sealed class CatalogTests : IClassFixture<WebApplicationFactory<Program>>
         var scheme = IdentityConstants.ApplicationScheme;
         var options = host.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
         var identity = new ClaimsIdentity([new Claim("scope", scope)], scheme);
+        if (role is not null)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, role));
+        }
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), scheme);
         client.DefaultRequestHeaders.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
         return client;
+    }
+
+    [Theory]
+    [InlineData("editor", null, HttpStatusCode.Unauthorized)]
+    [InlineData("admin", null, HttpStatusCode.Unauthorized)]
+    [InlineData("editor", "Admin", HttpStatusCode.Forbidden)]
+    [InlineData("admin", "User", HttpStatusCode.Forbidden)]
+    [InlineData("editor", "User", HttpStatusCode.NoContent)]
+    [InlineData("admin", "Admin", HttpStatusCode.NoContent)]
+    public async Task PrivatePagesRequireTheirOwnRole(string page, string? role, HttpStatusCode expected)
+    {
+        using var client = CreateClient(role is null ? null : "catalog.read", role);
+        using var response = await client.GetAsync($"/v1/access/{page}", TestContext.Current.CancellationToken);
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
