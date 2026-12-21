@@ -1,7 +1,11 @@
 # `backend/src/TailorFolio.Domain/`
 
-Owns the identity and validity rules for versioned component keys.
+Defines versioned component keys and immutable résumé identities.
 
+- `Resumes/`
+  - [`FieldIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) — Scopes records and drafts to a workspace, fields to their items or master records, and accepted versions to a master field.
+  - [`DesignIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/DesignIdentities.cs) — Separates draft nodes and placements from logical links identified by placement and slot.
+  - [`FieldBinding.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) — Derives one matching master key from the selected record and draft field. Copies keep the accepted source version within the same workspace.
 - `Catalog/`
   - [`ComponentKey.cs`](../../../../../../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) — Pairs an ID with a positive version for value equality. Rejects blank IDs and nonpositive versions at construction.
 - [`TailorFolio.Domain.csproj`](../../../../../../backend/src/TailorFolio.Domain/TailorFolio.Domain.csproj) — Builds the domain library without project or package dependencies.
