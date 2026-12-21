@@ -24,7 +24,7 @@ This design covers the full product, including private profile entry, design too
 
 ### 1.1 Deployment boundaries
 
-Keep the business rules in one codebase. Run separate processes wherever a failure or a permission difference matters. For example, a browser rendering a long PDF must have neither access to an applicant’s complete profile nor the ability to exhaust all editor connections.
+The owner API, MCP adapter and public routes share one ASP.NET Core process. The diagram shows logical access boundaries within that host. Keep the business rules in one codebase. Run separate processes wherever a failure or a permission difference matters. For example, a browser rendering a long PDF must have neither access to an applicant’s complete profile nor the ability to exhaust all editor connections.
 
 ```mermaid
 flowchart TD

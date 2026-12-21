@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Invoked as root in an unpacked, verified GitHub Actions release.
+set -euo pipefail
+umask 022
+base=/opt/tailorfolio
+domain=tailorfolio.saivineeth.com
+
+switch_to() {
+  ln -sfn "$1" "$base/.next"
+  mv -Tf "$base/.next" "$base/current"
+}
+
+check_origin() {
+  local request=(curl -q -sS --max-time 5 --noproxy '*' --resolve "$domain:443:127.0.0.1")
+  local url="https://$domain"
+  "${request[@]}" -f "$url/" | cmp -s - site/index.html || return 1
+  "${request[@]}" -f "$url/recipient/" | cmp -s - site/recipient/index.html || return 1
+  request+=(-o /dev/null -w '%{http_code}')
+  [[ $("${request[@]}" "$url/health/live") == 204 ]] &&
+    [[ $("${request[@]}" "$url/v1/designs?kind=component") == 401 ]] &&
+    [[ $("${request[@]}" -X POST "$url/mcp") == 401 ]]
+}
+
+activate() {
+  local release=$1 previous
+  previous=$(readlink "$base/current" || true)
+  switch_to "$release"
+  if systemctl restart tailorfolio.service; then
+    for attempt in {1..30}; do
+      if systemctl is-active --quiet tailorfolio.service && check_origin; then
+        echo 'Both pages, public liveness and API/MCP authentication checks passed.'
+        return 0
+      fi
+      sleep 1
+    done
+  fi
+
+  echo 'Health check failed. Reverting TailorFolio.' >&2
+  if [[ -n $previous ]]; then
+    switch_to "$previous"
+    systemctl restart tailorfolio.service
+  else
+    systemctl stop tailorfolio.service
+    unlink "$base/current"
+  fi
+  return 1
+}
+
+main() {
+  exec 9>/run/lock/tailorfolio-deploy.lock
+  flock -n 9
+  /usr/bin/dotnet --list-runtimes | grep -E '^Microsoft.AspNetCore.App 11\.'
+  grep -Fq '<base href="/"' site/index.html
+  grep -Fq '<base href="/recipient/"' site/recipient/index.html
+  for assembly in Api Mcp Public; do test -s "api/TailorFolio.$assembly.dll"; done
+  if [[ $1 == setup ]]; then
+    bash deploy/setup.sh
+  elif [[ ! -f $base/.ready ]]; then
+    echo 'Run Verify TailorFolio on main with first-time setup enabled.' >&2
+    exit 1
+  fi
+  runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
+    "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
+  local release
+  release=$(mktemp -d "$base/releases/release-XXXXXXXX")
+  cp -R api site "$release/"
+  chmod -R u=rwX,go=rX "$release"
+  activate "$release"
+  # Keep two prior releases for operator rollback. Never prune the current target.
+  find "$base/releases" -mindepth 1 -maxdepth 1 -type d -name 'release-*' \
+    ! -samefile "$release" -printf '%T@ %p\n' | sort -rn | tail -n +3 |
+    while read -r _ old; do rm -rf -- "$old"; done
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

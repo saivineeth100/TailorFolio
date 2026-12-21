@@ -4,6 +4,8 @@ The first [roadmap](docs/05-ROADMAP.md) milestone provides a local résumé head
 
 Use the [code map](docs/CODEMAP.md) to find a feature, open the files that implement it and locate its tests.
 
+For continuous deployment to [tailorfolio.saivineeth.com](https://tailorfolio.saivineeth.com), follow the [Linux setup and rollback guide](deploy/README.md).
+
 ## Run the samples
 
 Use Node.js 26.15.1 and npm 11.21.3. From the repository root, run the following commands.
@@ -61,17 +63,15 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Backend scope
 
-The API serves `GET /v1/designs?kind=component` and the separate MCP host exposes `list_components` at `/mcp`. Both require `catalog.read` and read the same migrated catalog. The integration tests issue isolated test credentials. Owner sign-in, remote OAuth and live grants are future tasks. The public host exposes `GET /health/live`. The workers are empty hosts.
+One ASP.NET Core process serves the owner API at `GET /v1/designs?kind=component`, the MCP tool `list_components` at `/mcp` and public liveness at `GET /health/live`. The owner API requires an application cookie and MCP requires a bearer token. Both require `catalog.read` and read the same migrated catalog. The integration tests issue isolated test credentials. Owner sign-in, remote OAuth and live grants are future tasks. The workers are empty hosts.
 
-For local API or MCP startup, configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated development database. From `backend/`, restore the tools and packages, apply the migration explicitly and start the chosen host.
+For local startup, configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated development database. From `backend/`, restore the tools and packages, apply the migration explicitly and start the shared host.
 
 ```bash
 dotnet tool restore
 dotnet restore --locked-mode
 dotnet ef database update --context CatalogContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
-# In a separate shell with the same database configuration
-dotnet run --project src/TailorFolio.Mcp -- --urls http://127.0.0.1:5102
 ```
 
 Normal host startup never applies migrations. Anonymous requests are denied. Use the integration tests to exercise authenticated requests until account and grant support is ready.

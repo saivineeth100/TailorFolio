@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      setup:
+        description: Install PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,6 +37,16 @@ jobs:
         run: scripts/verify.sh backend-quality
       - name: Run unit, PostgreSQL, API and MCP tests
         run: scripts/verify.sh backend-tests
+      - name: Publish the shared ASP.NET Core host and baseline SQL
+        run: bash deploy/publish.sh
+      - name: Save the server package
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tailorfolio-server
+          path: server.tar.gz
+          retention-days: 7
+          if-no-files-found: error
       - name: Save TRX and coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -60,6 +75,22 @@ jobs:
         run: scripts/verify.sh frontend-quality
       - name: Build and test both applications and all libraries
         run: scripts/verify.sh frontend-tests
+      - name: Package the editor and recipient for Nginx
+        run: |
+          mkdir -p site/recipient
+          cp -R frontend/dist/editor/browser/. site/
+          cp -R frontend/dist/recipient/browser/. site/recipient/
+          grep -Fq '<base href="/"' site/index.html
+          grep -Fq '<base href="/recipient/"' site/recipient/index.html
+          tar -czf tailorfolio.tar.gz site
+      - name: Save the verified site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tailorfolio-site
+          path: tailorfolio.tar.gz
+          retention-days: 7
+          if-no-files-found: error
       - name: Save JUnit and coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -88,6 +119,8 @@ jobs:
         with:
           node-version-file: frontend/.nvmrc
           package-manager-cache: false
+      - name: Test deployment isolation and rollback
+        run: bash deploy/test.sh
       - name: Lint Actions and audit npm and NuGet dependencies
         run: scripts/verify.sh security
 
@@ -103,3 +136,40 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")'
+
+  deploy:
+    name: Deploy TailorFolio
+    needs: required
+    if: >-
+      needs.required.result == 'success' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    environment:
+      name: production
+      url: https://tailorfolio.saivineeth.com
+    concurrency:
+      group: tailorfolio-production
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tailorfolio-*
+          merge-multiple: true
+      - name: Extract the packages from this run
+        run: |
+          tar -xzf server.tar.gz
+          tar -xzf tailorfolio.tar.gz
+      - name: Reject stale runs before deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Deploy over SSH
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SETUP: ${{ github.event_name == 'workflow_dispatch' && inputs.setup }}
+        run: bash deploy/send.sh

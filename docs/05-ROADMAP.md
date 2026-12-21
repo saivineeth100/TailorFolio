@@ -87,7 +87,7 @@ Pin the selected SDK and dependency graph for reproducibility. Use the repositor
 
 ### 2.2 Backend solution
 
-Use a single solution under `backend/` with production projects in `src/` and tests in `tests/`. Each row below is a separate project named `TailorFolio.<Name>` in its own matching directory. The two HTTP hosts and workers compose dependencies at startup. Organize each project internally by capability, such as Profiles, Applications, Resumes, Catalog, Distributions or Analytics.
+Use a single solution under `backend/` with production projects in `src/` and tests in `tests/`. Each row below is a separate project named `TailorFolio.<Name>` in its own matching directory. One ASP.NET Core host, `TailorFolio.Api`, loads the Mcp and Public libraries and serves all three HTTP surfaces in the same process. Workers remain independent. Organize each project internally by capability, such as Profiles, Applications, Resumes, Catalog, Distributions or Analytics.
 
 | Project | Owns | Allowed project dependencies |
 |---|---|---|
@@ -97,8 +97,8 @@ Use a single solution under `backend/` with production projects in `src/` and te
 | Application | Commands, queries, validation, actor checks, operations and ports for storage, jobs and provider calls | Domain, ResumeEngine |
 | Persistence | EF Core contexts, Identity stores, entity configurations, migrations, projections, receipts, outbox and database implementations of ports | Application, Domain |
 | Infrastructure | Model clients, object storage, clock, messaging and external service adapters | Application, Domain |
-| Api | ASP.NET Core controllers, owner sessions, transport validation, OpenAPI, mappings and service registration | Contracts, Application. Wire Persistence and Infrastructure at startup |
-| Mcp | Official SDK host, client authorization, tools, resources, prompts and protocol mapping | Contracts, Application. Wire Persistence and Infrastructure at startup |
+| Api | ASP.NET Core controllers, owner sessions, transport validation, OpenAPI, mappings and service registration | Contracts, Application. Compose Mcp, Public, Persistence and Infrastructure at startup |
+| Mcp | Official SDK registration, client authorization, tools, resources, prompts and protocol mapping | Contracts, Application |
 | Public | Recipient web, viewer, range and redirect controllers with restricted access | Contracts, Application. Register only recipient-safe adapters |
 | Worker | Leased background processing, retries and cleanup | Application. Register only adapters authorized for each job |
 | RenderWorker | Isolated browser, pinned fonts, approved input package and staged output | Contracts and scoped rendering adapters. No profile database reference |
@@ -107,7 +107,7 @@ Keep application interfaces close to the operations using them. For example, `Ap
 
 **API and accounts.** Register controllers with `AddControllers()` and `MapControllers()`. Use `[ApiController]`, route attributes, typed request models, cancellation and consistent problem responses. Keep product HTTP routes on controllers, including owner account endpoints that use Identity services. Use Identity’s user and sign-in managers, EF stores and configured account recovery. Keep workspace membership, field permissions and delegated grants as distinct application checks. Apply the appropriate anti-forgery protection to state-changing cookie-authenticated actions.
 
-**MCP host.** Install the official `ModelContextProtocol.AspNetCore` NuGet package in Mcp. Use the SDK transport and tool registration. Its protocol endpoint is separate from the product controller API. Use Identity for the owner account and a compatible OAuth authorization service for remote MCP. Validate the intended resource, grant, caller and current scopes on every operation. Never hand an owner session cookie to an MCP client. Keep the OAuth service selection and compatibility trial explicit in I03 and I07.
+**MCP endpoint.** Install the official `ModelContextProtocol.AspNetCore` NuGet package in Mcp. Use the SDK transport and tool registration. Map `/mcp` in the API process with a bearer-only policy separate from the owner controller cookie policy. Use Identity for the owner account and a compatible OAuth authorization service for remote MCP. Validate the intended resource, grant, caller and current scopes on every operation. Never hand an owner session cookie to an MCP client. Keep the OAuth service selection and compatibility trial explicit in I03 and I07.
 
 **Persistence.** Use EF Core with the compatible Npgsql provider. Keep context configuration, migrations and schema ownership in Persistence. Configure Identity stores there. Keep identity and product data boundaries explicit. Project to permitted fields before returning data, use concurrency tokens for versioned writes and commit the operation receipt and outbox within the corresponding transaction. Review generated migrations against both an empty database and a populated prior schema. Never let a request or a normal production startup silently migrate a database.
 
@@ -139,7 +139,7 @@ dotnet new classlib --name TailorFolio.Domain --output src/TailorFolio.Domain
 dotnet new classlib --name TailorFolio.Application --output src/TailorFolio.Application
 dotnet new classlib --name TailorFolio.Persistence --output src/TailorFolio.Persistence
 dotnet new webapi --use-controllers --no-openapi --name TailorFolio.Api --output src/TailorFolio.Api
-dotnet new web --name TailorFolio.Mcp --output src/TailorFolio.Mcp
+dotnet new classlib --name TailorFolio.Mcp --output src/TailorFolio.Mcp
 dotnet sln add src/TailorFolio.Domain/TailorFolio.Domain.csproj src/TailorFolio.Application/TailorFolio.Application.csproj src/TailorFolio.Persistence/TailorFolio.Persistence.csproj src/TailorFolio.Api/TailorFolio.Api.csproj src/TailorFolio.Mcp/TailorFolio.Mcp.csproj
 dotnet reference add src/TailorFolio.Domain --project src/TailorFolio.Application
 dotnet package add ModelContextProtocol.AspNetCore --project src/TailorFolio.Mcp
@@ -202,7 +202,7 @@ Include generator and installation commands in the task record. Verify changed p
 
 ### 2.6 User-created resume components and MCP discovery
 
-A developer creates a trusted Angular component through the CLI. An applicant creates a reusable component in the design studio by composing approved blocks and mapping typed slots. The latter is a versioned design record, with no compilation or package installation. A new user component becomes available to eligible clients on save without rebuilding the application or restarting the MCP host.
+A developer creates a trusted Angular component through the CLI. An applicant creates a reusable component in the design studio by composing approved blocks and mapping typed slots. The latter is a versioned design record, with no compilation or package installation. A new user component becomes available to eligible clients on save without rebuilding the application or restarting the API host.
 
 **Example.** Mira creates “Project highlight” from a heading, a project overview and a demo link. She chooses compact spacing and inherited heading color. Save the allowed structure, compatible record kind, slot mapping and token references. When she uses the component, bind the overview to the selected project’s overview and the link to that project’s approved destination. Her wording remains local to the resume. Another project can use the same component without inheriting the first project’s name, link or text.
 
@@ -269,8 +269,8 @@ Under `backend/tests/`, create a matching unit-test project for each production 
 
 Create **two additional integration test projects** directly under `backend/tests/`.
 
-- `TailorFolio.Api.IntegrationTests` hosts the actual controller pipeline using ASP.NET Core test hosting and disposable PostgreSQL with real migrations. Exercise sign-in, Identity cookies, authorization, anti-forgery, validation, concurrency, transactions, outbox, catalog CRUD and recipient behavior through a separate Public host fixture. Include unauthenticated, forbidden and two-workspace cases. An in-memory EF substitute cannot prove PostgreSQL behavior.
-- `TailorFolio.Mcp.IntegrationTests` connects an official SDK client to a real test MCP host over the supported transport. Check discovery, auth challenges, scope-filtered tools, listing built-in and custom components, pagination isolation, private draft creation, denied escalation, idempotent retries, stale versions, revocation and the separately approved delivery path. Use a deterministic provider for CI. Keep the real-client and provider trial in I07.
+- `TailorFolio.Api.IntegrationTests` hosts the actual controller pipeline using ASP.NET Core test hosting and disposable PostgreSQL with real migrations. Exercise sign-in, Identity cookies, authorization, anti-forgery, validation, concurrency, transactions, outbox, catalog CRUD and recipient behavior through the public routes of the same host. Include unauthenticated, forbidden and two-workspace cases. An in-memory EF substitute cannot prove PostgreSQL behavior.
+- `TailorFolio.Mcp.IntegrationTests` connects an official SDK client to the shared API host at `/mcp` over the supported transport. Check discovery, auth challenges, scope-filtered tools, listing built-in and custom components, pagination isolation, private draft creation, denied escalation, idempotent retries, stale versions, revocation and the separately approved delivery path. Use a deterministic provider for CI. Keep the real-client and provider trial in I07.
 
 Use CLI scaffolding for tests, solution membership, references and dependencies. For a fresh xUnit v3 setup, check the latest compatible stable template and its central management options before creating a test project. Use the centrally compatible test runner and adapter versions selected for this solution. Keep every test project independently discoverable.
 

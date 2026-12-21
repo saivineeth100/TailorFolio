@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\TailorFolio.Mcp\TailorFolio.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\TailorFolio.Api\TailorFolio.Api.csproj" />
   </ItemGroup>
 
 </Project>

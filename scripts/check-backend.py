@@ -11,8 +11,8 @@ ALLOWED = {
     "Application": {"Domain", "ResumeEngine"},
     "Infrastructure": {"Application", "Domain"},
     "Persistence": {"Application", "Domain"},
-    "Api": {"Contracts", "Application", "Persistence", "Infrastructure"},
-    "Mcp": {"Contracts", "Application", "Persistence", "Infrastructure"},
+    "Api": {"Contracts", "Application", "Persistence", "Infrastructure", "Mcp", "Public"},
+    "Mcp": {"Contracts", "Application"},
     "Public": {"Contracts", "Application"},
     "Worker": {"Application"},
     "RenderWorker": {"Contracts"},
@@ -27,7 +27,9 @@ def require(condition, message):
 def verify_project(name, project):
     for ref in project.iter("ProjectReference"):
         target = Path(ref.get("Include").replace("\\", "/")).stem.removeprefix("TailorFolio.")
-        allowed = ALLOWED[name] if name in ALLOWED else {name.split(".")[0]}
+        allowed = ALLOWED.get(name, {name.split(".")[0]})
+        if name == "Mcp.IntegrationTests":
+            allowed = {"Api"}
         require(target in allowed, f"Forbidden reference: {name} -> {target}")
     for ref in project.iter("PackageReference"):
         for attr in ("Version", "VersionOverride"):

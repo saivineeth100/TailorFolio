@@ -1,0 +1,48 @@
+# Deploy TailorFolio on Linux
+
+The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and tests the application on GitHub. After **CI Passed**, a push to `main` or a manual run on `main` can deploy those same packages through SSH on port **222**. Pull requests never run the deployment job.
+
+## First installation
+
+1. Point `tailorfolio.saivineeth.com` to the server. Check any AAAA record too. Ports 80 and 443 must reach Nginx, including the HTTP challenge path. The GitHub runner must be able to reach SSH on port 222.
+2. Use a Debian or Ubuntu server with systemd, Bash, Python 3, curl, GNU tar, a running Nginx that includes `/etc/nginx/sites-enabled/*` and ASP.NET Core **11** available through `/usr/bin/dotnet --list-runtimes`. Setup uses the existing Certbot account for the shared server or a certificate already under `/etc/letsencrypt/live/tailorfolio.saivineeth.com`. It does not install a .NET runtime.
+3. In [Actions settings](https://github.com/saivineeth100/TailorFolio/settings/secrets/actions), configure the values below. Prefer a protected `production` environment restricted to `main`. The deployment key has administrative access. Review changes to the workflow and deployment scripts before merging.
+4. Once this workflow is on `main`, open [Actions → Verify TailorFolio](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
+5. Confirm **Deploy TailorFolio** passes. Check both site names externally. The workflow checks HTTPS on the origin, bypassing public DNS and any CDN.
+
+| Actions setting | Value |
+|---|---|
+| Secret `SERVER_IP` | Server IP only |
+| Secret `SSH_KEY` | Multiline private deployment key usable in batch mode |
+| Variable `SSH_USER` | Linux account that can run `sudo -n bash`, or root |
+| Variable `SSH_HOST_KEY` | Public host key obtained through the trusted server console with `cat /etc/ssh/ssh_host_ed25519_key.pub`. Use the entire public line beginning with `ssh-ed25519` |
+
+Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies only the idempotent `20261220004007_InitialCatalog` migration and grants the system account `tailorfolio_api` read access to the catalog. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
+
+## Routing and verification
+
+Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The server blocks use the exact hostname and their own ACME webroot and certificate. Setup runs `nginx -t` before graceful reloads. Normal releases leave Nginx configuration alone. One native service, `tailorfolio.service`, listens on `127.0.0.1:15101`. The server requires neither Docker nor Node.js.
+
+| HTTPS path | Expected result |
+|---|---|
+| [Editor](https://tailorfolio.saivineeth.com/) | Angular editor |
+| [Recipient](https://tailorfolio.saivineeth.com/recipient/) | Independent Angular recipient app |
+| `GET /health/live` | 204 with no body |
+| `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
+| `POST /mcp` | 401 without a valid bearer token |
+
+The current application has no live sign-in or token issuance. Authentication checks use test credentials in CI. The existing site's sessions grant no access here.
+
+## Updates and recovery
+
+Leave setup unchecked for normal releases. CD serializes deployments, rejects stale commits, checks database access, switches `/opt/tailorfolio/current` to a fresh directory and restarts only `tailorfolio.service`. Backend requests may briefly fail during restart. On a failed origin check, CD switches back and restarts the previous release. A failed initial release stops the service. No database changes are reversed.
+
+Inspect `sudo journalctl -u tailorfolio.service -n 100` and `sudo nginx -t` on failure. For a manual rollback, pause deployments, inspect `readlink -f /opt/tailorfolio/current` and `ls -lt /opt/tailorfolio/releases`, and select a compatible, previously successful directory. Replace `release-XXXXXXXX` below with its actual name.
+
+```bash
+cd /opt/tailorfolio
+sudo ln -s /opt/tailorfolio/releases/release-XXXXXXXX .rollback
+sudo mv -Tf .rollback current
+sudo systemctl restart tailorfolio.service
+curl -fsS --resolve tailorfolio.saivineeth.com:443:127.0.0.1 https://tailorfolio.saivineeth.com/health/live
+```
