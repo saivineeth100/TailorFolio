@@ -368,6 +368,18 @@ The profile picker, AI assistant and MCP server share one set of matching rules.
 
 ### PR-17 · Accessibility, privacy and failure handling
 
+**Page access.** Every page requires sign-in by default, including new pages. Document and test each exception. Apply the same restrictions to direct links, bookmarks, reloads and the underlying API calls.
+
+| Area | Who can access it |
+|---|---|
+| Landing page, sign-in, registration and account recovery | Visitors. Password reset requires valid recovery proof |
+| Shared web resume, hosted PDF, downloads and related assets | Recipients with a valid, active share covering the requested content. No account required |
+| Tracked links | Anyone with a valid link to an enabled destination, subject to its independent lifetime |
+| Editor, My resumes, profile, design studio, previews, exports, analytics and settings | Signed-in users within their own workspace and permitted actions |
+| Admin dashboard and Users and roles | Only signed-in users with the current `Admin` role. Administrators can manage role assignments. This grants no access to other users’ private resumes |
+
+Send signed-out visitors to sign-in before displaying private content. Show an access-denied message to signed-in users who lack the required role. Hide unavailable navigation items. New accounts start as `User`. Additional roles receive only explicitly defined permissions.
+
 - **Accessible editing.** All essential actions work without a mouse. Preserve focus after reordering. Give controls accessible names, announce save errors and explain warnings in text as well as color. Test narrow screens, 200% zoom and long labels.
 - **Data isolation.** Test two unrelated accounts. Neither can see the other’s drafts, unpublished revisions, uploaded assets, job descriptions or analytics. A recipient receives only the intended published fields.
 - **Measurement limits.** Minimize retained event detail. Avoid invasive fingerprinting. Show the owner what is collected, how long it is kept and how to disable or erase it. Set the retention policy before enabling production tracking.
@@ -375,6 +387,7 @@ The profile picker, AI assistant and MCP server share one set of matching rules.
 
 | Failure | What the owner sees | Recovery test |
 |---|---|---|
+| Session expires during editing | Private content is hidden and sign-in is required | Resume unsaved work only after the same account signs back in and access is rechecked. Switching accounts reveals no prior content |
 | Two tabs edit the same draft | A newer version warning and comparison | Keep both changes through review or save a separate fork |
 | Autosave loses connectivity | Unsaved indicator and retained edits | Retry after reconnecting without duplicating records |
 | Font unavailable | Named fallback and affected page count | Review and accept the fallback or choose another font |
@@ -392,7 +405,7 @@ Use the fictional profiles in sections 3 and 4. Record the revision, distributio
 |---|---|---|
 | T01 · First resume | PR-01, PR-02, PR-06 | Student completes a resume on a phone without dummy employment history |
 | T02 · Fork isolation | PR-02, PR-04, PR-05 | Two forks retain distinct selections and a local rewrite survives a source edit |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | Private phrase absent from recipient outputs and assistant input, cross-account access refused |
+| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | Private phrase absent from recipient outputs and assistant input. Verify the PR-17 access table, including denial of cross-account reads and loss of admin access after role removal |
 | T04 · Design reuse | PR-07, PR-08, PR-09 | Same facts render in two designs, saved template reused without copying identity |
 | T05 · Output quality | PR-06, PR-11 | A4 and Letter samples with correct text, links, page breaks and reading order |
 | T06 · Revision history | PR-05, PR-10 | Original revision unchanged after correction, independent share revocation demonstrated |

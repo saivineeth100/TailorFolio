@@ -158,7 +158,7 @@ Create one multi-project workspace at `frontend/`. Use actual Angular library pr
 
 | Angular project | Kind | Owns and may import |
 |---|---|---|
-| `editor` | Application | Owner routes, feature orchestration and review flows. Uses core, ui-kit, resume-components and design-studio |
+| `editor` | Application | Public account entry points, guarded owner routes, admin-only management, feature orchestration and review flows. Uses core, ui-kit, resume-components and design-studio |
 | `recipient` | Application | Public web, viewer and controlled print entry points. Uses resume-components and ui-kit with a purpose-specific public client. No owner session services |
 | `core` | Library | Owner API adapters, generated contracts, session state, interceptors, error handling and shared application services. No feature screens |
 | `ui-kit` | Library | Reusable form controls, buttons, dialogs, typography, spacing, accessibility helpers and theme tokens. No HTTP, routing or profile state |
@@ -321,12 +321,14 @@ Read document 02 §§1–3, 8–9 and 13. Establish repeatable setup and durable
 | W01 · Workflow prototypes | B01 | Prototype owner navigation, master entry, job-specific fork, preview and recipient flows on mobile and desktop. Assert that the scope and save destination stay visible on every edit screen. |
 | I01 · Integration fixtures | B01 | Define synthetic jobs, permitted facts, hidden twins and negative controls. Validate protocol envelopes and model payload schemas with no external credentials. |
 | Q02 · Build and browser environment | Q01, B01 | Provide CI, repeatable local setup, staging isolation and a working pinned browser. Print and extract a minimal two-page multilingual fixture in CI. |
-| B02 · Ownership and identity | B01 | Implement ASP.NET Core Identity with EF Core stores, controller-based owner sign-in, workspace keys, field policy and isolated database roles. Alternate two accounts on a pooled connection and prove no cross-account access. |
+| B02 · Ownership and identity | B01 | Implement ASP.NET Core Identity with EF Core user and role stores, registration, sign-in, recovery and sign-out. Enforce [page and API access](02-ARCHITECTURE.md#34-page-and-api-access) on the server, including admin-only management. Preserve workspace keys, field policy and isolated database roles. Alternate two accounts on a pooled connection and prove no cross-account access. |
 | B03 · Mutations and background work | B02 | Implement expected versions, request receipts, atomic command batches, outbox, leases and audit fields. Simultaneous retries commit once and late workers cannot activate a result. |
-| Q03 · Isolation suite | Q01, B02 | Test two accounts, pooled connections, protected assets and denied field reads. Plant a private phrase and inspect serialized responses and operational logs. |
+| Q03 · Isolation suite | Q01, B02 | Test two accounts, pooled connections, protected assets and denied field reads. Plant a private phrase and inspect serialized responses and operational logs. Run the direct API checks below. |
 | Q04 · Worker infrastructure | Q03, B03 | Provision private object storage, queue monitoring, job recovery and separate worker credentials. Expire a lease after upload and recover without a public duplicate. |
 
 **Demonstration.** Start two synthetic accounts. Take a connection previously used by the first account and use it for the second. Confirm no private record crosses the boundary. Force a retry around a committed write, then kill a worker after upload. Recover once. A failed CI browser run must include the actual browser, fonts and failing fixture.
+
+**Direct API checks (Q03).** Use the migrated Identity store. Verify 401 for missing or expired sessions, 403 for authenticated users missing a required role and 404 for another owner’s private resources, even for admins. Exercise successful admin reads and role changes. Deny self-promotion, forged writes, concurrent removal of all admins and reuse of a demoted admin’s session for management. Check that denials disclose no private data and leave assignments unchanged.
 
 ### 3.2 Profile and evidence
 
@@ -335,7 +337,7 @@ Read document 01 PR-01 to PR-03 and PR-18, 02 §§4 and 6, 04 §§2 and 5. The o
 | Task | Requires | Deliverable and completion check |
 |---|---|---|
 | B04 · Profile records | B03, Q03 | Use EF Core migrations and scoped projections to persist all professional record types, individually identified achievements, partial dates, custom fields, source versions and manual-only flags. Reopen incomplete entries without dummy data. |
-| W02 · Application shell | W01, B01 | Build reusable accessible forms in the ui-kit project using Angular CLI generators. Connect save indicators, focus recovery and content, preview and design navigation. Simulate an offline save without losing typed text. |
+| W02 · Application shell | W01, B02 | Build accessible ui-kit forms with Angular CLI generators. Connect save indicators, focus recovery and content, preview and design navigation. Simulate an offline save without losing typed text. Implement registration, sign-in, recovery, sign-out, Angular route guards, session expiry handling and the admin dashboard with user and role management per §3.4 of document 02. |
 | W03 · Profile forms | W02, B02, B04 | Implement About, contacts, employment, achievements, education, projects, skills, languages, certifications and other sections. Exercise incomplete, duplicate and date-error cases. |
 | W04 · Profile completion | W03, B04 | Connect persistence, private field controls and manual-only switches. Reopen a student profile on a phone and a long career profile on desktop. |
 | B05 · Context and applications | B04 | Store applications, job text, approved tags and aliases, role and project relationships, evidence setting, and global exclusions. Preview and reverse a bulk vocabulary change. |
@@ -548,7 +550,7 @@ The first two columns preserve the test-to-requirement mapping in document 01 §
 |---|---|---|---|
 | T01 · First resume | PR-01, PR-02, PR-06 | W03, W04, W06, E06, Q10 | Student completes a resume on a phone without dummy employment history. Phone recording, saved profile and keyboard completion path |
 | T02 · Fork isolation | PR-02, PR-04, PR-05 | B06, B07, B08, W06, Q06 | Two forks retain distinct selections and a local rewrite survives a source edit. Two draft snapshots, a source delta and independent preference results |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, I03, I07, E06, Q08 | Private phrase absent from recipient outputs and assistant input, cross-account access refused. Forbidden-phrase scans, audit of denied reads and two-account access trace |
+| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, W02, I03, I07, E06, Q08 | Private phrase absent from recipient outputs and assistant input, cross-account access refused. Forbidden-phrase scans, audit of denied reads, two-account access trace and browser checks against the PR-17 access table |
 | T04 · Design reuse | PR-07, PR-08, PR-09 | E02, E03, E04, E05, B08, W07, Q05, Q06, E12 | Same facts render in two designs, saved template reused without copying identity. Design tree, token origins, a custom block reused in two drafts and sanitized template applied to a second profile |
 | T05 · Output quality | PR-06, PR-11 | E07, E08, E09, E12, W10, Q08 | A4 and Letter samples with correct text, links, page breaks and reading order. Approved files, extracted reading sequence, page images and annotations |
 | T06 · Revision history | PR-05, PR-10 | B09, B10, B11, E10, W10, Q08 | Original revision unchanged after correction, independent share revocation demonstrated. R1 and R2 identities, restore comparison and separate revocation results |
@@ -564,6 +566,8 @@ The first two columns preserve the test-to-requirement mapping in document 01 §
 | T16 · Hosted PDF | PR-10, PR-12, PR-14 | B11, W11, I10, I11, Q08, Q09 | One visible viewer session and one explicit download stay separate. Revoke access, open a previously downloaded copy offline and verify no new hosted activity. Range log, visible-page trace, deliberate download and revocation check |
 
 For every row, retain a pass, fail or blocked result, test environment, observed behavior and the smallest reproducible failing input. A completed task count cannot substitute for a passing matrix. If an accepted fix changes a shared dependency, rerun the affected rows on the new candidate. Preserve earlier failures and link each to its retest.
+
+**Browser checks (W02, T03).** Test private pages by navigation, direct URL, reload and browser history. Include nested routes, session expiry during an edit, sign-out, account switching, rejected external return URLs and admin revocation in an open tab. Check that denied pages never display private data. Verify a signed-in owner can edit and only an admin can manage roles. Keep public entry points accessible and test active, expired and revoked shares without signing in. Fail verification if a new page or endpoint bypasses the default protection without a documented exception.
 
 ## 6. Test environment
 

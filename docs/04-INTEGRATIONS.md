@@ -162,6 +162,8 @@ For a client using a different revision, negotiate or reject according to the ap
 
 The server must distinguish a transport credential from its live application grant. The owner’s editor session, a delegated assistant token and a public resume link are three separate forms of access. None can substitute for the other two.
 
+Keep account and role administration out of MCP scopes, tools and resources. Even when an `Admin` authorizes a client, verify that discovery omits management operations and direct calls cannot invoke them.
+
 ### 3.3 Example request envelope
 
 This example asks for a private draft from a permitted selection. The illustrative header value is a placeholder. Values that reveal personal data belong only in authorized payloads, never in routing headers.
