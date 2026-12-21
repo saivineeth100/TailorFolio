@@ -14,8 +14,10 @@ The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and te
 |---|---|
 | Secret `SERVER_IP` | Server IP only |
 | Secret `SSH_KEY` | Multiline private deployment key usable in batch mode |
-| Variable `SSH_USER` | Linux account that can run `sudo -n bash`, or root |
-| Variable `SSH_HOST_KEY` | Public host key obtained through the trusted server console with `cat /etc/ssh/ssh_host_ed25519_key.pub`. Use the entire public line beginning with `ssh-ed25519` |
+| Secret or variable `SSH_USER` | Linux account that can run `sudo -n bash`, or root |
+| Secret or variable `SSH_HOST_KEY` | Public host key obtained through the trusted server console with `cat /etc/ssh/ssh_host_ed25519_key.pub`. Use the entire public line beginning with `ssh-ed25519` |
+
+If both a secret and a variable have the same name, the secret takes precedence.
 
 Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies only the idempotent `20261220004007_InitialCatalog` migration and grants the system account `tailorfolio_api` read access to the catalog. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
 
