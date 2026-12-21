@@ -1,0 +1,41 @@
+name: Record the TailorFolio SSH host key
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 3
+    steps:
+      - name: Record the public host key before transferring any release
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}
+          SSH_USER: ${{ secrets.SSH_USER || vars.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SERVER_IP:?Missing server address}" "${SSH_KEY:?Missing deployment key}" "${SSH_USER:?Missing login}"
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$keys/deploy"
+          unset SSH_KEY
+          ssh -T -i "$keys/deploy" -p 222 -l "$SSH_USER" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o HostKeyAlias=tailorfolio -o HostKeyAlgorithms=ssh-ed25519 \
+            -o StrictHostKeyChecking=accept-new -o UpdateHostKeys=no \
+            -o UserKnownHostsFile="$keys/known_hosts" \
+            -- "$SERVER_IP" true
+          awk '$2 == "ssh-ed25519" {print $2, $3}' "$keys/known_hosts" > host.pub
+          ssh-keygen -lf host.pub
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-public-key
+          path: host.pub
+          retention-days: 1
+          if-no-files-found: error

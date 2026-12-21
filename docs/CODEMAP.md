@@ -25,6 +25,7 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
+  - [`workflows/first-connection.yml`](../.github/workflows/first-connection.yml) — Records the public SSH host key on an explicit main-only run before the first deployment.
   - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Runs one check suite per PR revision targeting main and verifies pushes to main. Checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) — Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) — Prompts authors to record tests, privacy impact and rollback steps.
