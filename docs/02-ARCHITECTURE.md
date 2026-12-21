@@ -105,13 +105,15 @@ A personal workspace has one owner under proposed decision D01. Each operation r
 
 Use a server-side session for the web editor. Protect state-changing browser requests against cross-site submission. For remote MCP, validate the token with the configured authorization service, including its issuer, intended resource, expiry and granted scope. Check the live grant for revocation and resource restrictions on every operation. Never forward an MCP token to an AI provider or another service [2–4].
 
+Enforce the same application policy for the web API and MCP. Resolve the active user, client and workspace from verified identity and grant records. For MCP, intersect the user’s current permissions with the token scopes and the live grant. Deny by default if any check fails or cannot be made. Apply the [tool and resource permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) before retrieval, before committing writes and before releasing results. A change to the user’s access takes effect even if the client token remains valid.
+
 ### 3.2 Capability matrix
 
 | Principal | Permitted reads | Permitted writes | Explicit exclusions |
 |---|---|---|---|
 | Owner | Own profile, designs, drafts, historical revisions and reports | Deliberate updates, exports, publishing, withdrawal, consent and deletion actions | Other workspaces |
 | Platform `Admin` | Account identifiers, display names, status and assigned roles | Assign and revoke approved roles | Credentials, impersonation and other owners’ private content |
-| Draft-only MCP client | Granted records and fields, permitted designs and filtered draft views | Create private forks and propose or apply authorized draft changes within scope | Notes, manual-only content, master changes, global options, distribution and reports |
+| Draft-only MCP client | Granted records and fields, permitted designs and filtered draft views | Create private forks, arrange unlocked items or request suggestions only as individually granted | Notes, manual-only content, final wording, master changes, global options, distribution and reports |
 | AI provider | Minimal job requirements and explicitly eligible source excerpts for this request | Structured response returned to the caller | Database, full draft, private filenames, share links and tool credentials |
 | PDF worker | One prepared document and its approved assets | Upload only to its job’s staging location | Profile, job text, notes and other artifacts |
 | Recipient | One active distribution and its permitted assets | Optional activity signals under collection policy | Drafts, source IDs, matching reasons and other shares |

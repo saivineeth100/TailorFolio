@@ -327,11 +327,13 @@ For Mira’s profile, a job requiring Kubernetes may have no supporting record. 
 
 ### PR-16 · Create through an authorized MCP client
 
+**Permission to act.** An assistant can act only while the authorizing user still has permission for that action in the workspace and the client has a valid grant covering it. Check reading, creating and modifying separately. For example, Mira may let a client read F1 without allowing it to change F1 or create F2. Granting creation alone gives no right to reopen or change the new draft.
+
 An applicant can ask a connected assistant to “Create a one-page platform engineer draft from this job description using my compact experience blocks and blue theme.” The client can discover available components, variants, themes and templates, query permitted records by the same context filters as the web editor, inspect supporting facts and create the same kind of fork. A rewrite request identifies the target fork, item, field and expected draft version. The response shows the proposed text, supporting records, conflicts and any skipped locked fields.
 
 | Step | Product behavior |
 |---|---|
-| Connect | Show the client name and requested permissions. Allow revocation |
+| Connect | Show the client, which data it can read, what it can create or change, and when access expires. Allow revocation |
 | Select | Limit records and fields to the granted scope. Keep private notes out |
 | Compose | Resolve registered components and themes. Report incompatible choices and suggest available alternatives |
 | Validate | Check supporting evidence, layout issues, required fields and unplaced content |

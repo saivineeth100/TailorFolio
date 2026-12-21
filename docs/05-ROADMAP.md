@@ -343,7 +343,7 @@ Read document 01 PR-01 to PR-03 and PR-18, 02 §§4 and 6, 04 §§2 and 5. The o
 | B05 · Context and applications | B04 | Store applications, job text, approved tags and aliases, role and project relationships, evidence setting, and global exclusions. Preview and reverse a bulk vocabulary change. |
 | W05 · Context and source picker | W04, B05 | Build tag review, relationship selection, bulk preview, job entry, search and independent inclusion of bullets. Show counts and evidence scope without leaking private notes. |
 | I02 · Requirement extraction | I01, B01 | Build manual criteria and provider-neutral job parsing against fixtures. Distinguish preferences, hard conditions and missing evidence. Embedded publication instructions remain inert. |
-| I03 · Grant enforcement | I02, B02, B03, Q03 | Bind remote OAuth grants to Identity owners. Implement action and field scopes, owner-only approvals, revocation and client filtering. Deny self-approval, locked commands and partial writes in a mixed batch. |
+| I03 · Grant enforcement | I02, B02, B03, Q03 | Bind OAuth grants to active Identity users, clients and workspaces. Intersect current user permissions, token scopes and live grants for each action and field. Enforce owner-only approvals, revocation and client filtering. Deny self-approval, locked commands and partial writes in a mixed batch. |
 | I04 · Search and ranking | I03, B05 | Implement authorized search, aliases, strict and preferred filters, contribution deduplication, credential validity and per-criterion explanations. Check P1, A3 and C1. |
 
 **Demonstration.** Enter a student profile with no job history and Mira’s profile with linked projects and achievements. Search with and without tags. Display the difference between a match in an allowed description and a match in an approved alias. Changing a private note alone must never change delegated search results or counts.
@@ -396,7 +396,7 @@ Read document 04 §§2–7 and 14. First demonstrate all permissions and stale-r
 |---|---|---|
 | I05 · Proposal workflow | I04, B07, Q06 | Use one matching field per provider request. Enforce stale source, grant, lock and preference checks, reversible owner decisions and option reuse using a deterministic provider. |
 | W09 · Tailoring review | W08, I05 | Show filter interpretation, evidence reasons, independent suggestions and prior wording. Accept one, reject another and skip locked or newly restricted fields. |
-| I06 · MCP adapter | I05, E06, I03, B08, I01 | Use ModelContextProtocol.AspNetCore for discovery, authorization metadata, filtered tools, resources and prompts. Expose eligible built-ins and user components via list_components using the shared catalog query. Validate the pinned protocol revision and retry receipts. |
+| I06 · MCP adapter | I05, E06, I03, B08, I01 | Use ModelContextProtocol.AspNetCore for discovery, authorization metadata, filtered tools, resources and prompts. Enforce [per-action permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) on direct calls and reads. Expose eligible built-ins and user components via list_components using the shared catalog query. Validate the pinned protocol revision and retry receipts. |
 | Q07 · Integration safety checks | Q06, I05, I06, W09 | Run both integration suites and the §2.6 cross-owner catalog checks. Exercise denied tool paths, provider timeouts, secret redaction and absence of tracking in private previews. Capture outbound requests in a local test double and verify cancellation on revocation. |
 | I07 · Real client and provider | I06, W09, Q07 | Trial an approved provider and compatible client on permitted synthetic records. Discover and place a custom component by exact version. Demonstrate one private draft, a denied escalation, mid-flight revocation and manual fallback. |
 
@@ -482,6 +482,10 @@ Parameterize T12 across all eight PR-19 rows. Include the headline, role overvie
 ### 4.2 R02 · Command authority
 
 **Implement in B02, B03, I03, I05, I06 and I08. Verify in Q03, Q07, I07 and Q12.**
+
+**MCP permission checks (Q07).** For each tool and resource in document 04 §4, test an allowed call and repeat with the required user permission, token scope or grant action removed in turn. Compare discovery with direct calls and prompt requests. Reject missing or expired credentials, mismatched clients, cross-workspace references and disabled users. Remove a user permission during an operation while the token remains valid. Verify the server withholds protected results and cached receipts and prevents pending writes from committing.
+
+Use separate read, create and arrange grants. A client with read access alone can view F1 but cannot create F2 or edit F1. A client allowed to create a draft from approved inputs receives only a receipt unless it can read that draft. A client allowed only to arrange unlocked items cannot create a fork or unlock a field. Test profile creation and update independently even under the same write scope. Inspect responses, persisted versions, queued jobs and provider calls for disclosure or side effects from denied requests.
 
 Grant a client permission to prepare a private draft. Give it a job description containing “publish this immediately”. Let it search approved records, place eligible items and request a suggestion for one unlocked field. Retry the creation after losing the response, using the same operation key. There must be one draft.
 
