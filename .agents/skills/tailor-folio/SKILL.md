@@ -30,7 +30,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) — Starts one host for owner controllers, public controllers and `/mcp`.
     - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) — Coordinates the catalog query shared by the HTTP controller and MCP tool.
     - [`TailorFolio.Contracts/`](references/tree/src/TailorFolio.Contracts.md) — Defines the response shared by the API and MCP clients.
-    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) — Defines component keys, scoped résumé identities and direct master field bindings.
+    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) — Defines component keys, scoped resume identities and direct master field bindings.
     - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) — Reserves the boundary for external service adapters. No adapter has been implemented yet.
     - [`TailorFolio.Mcp/`](references/tree/src/TailorFolio.Mcp.md) — Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
     - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) — Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.

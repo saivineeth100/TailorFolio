@@ -5,7 +5,7 @@ Owns the live title, reset behavior and editor-only preview theme.
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) — Registers the Angular router, global browser error listeners and HTTP client for owner services.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) — Binds the preview to the title signal and disables the reset button when the sample is already at its initial value.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) — Labels the resume heading preview, binds it to the title signal and disables the reset button when the sample is already at its initial value.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) — Defines the editor’s currently empty route list. The heading sample renders in the root component.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) — Scopes the blue `--resume-ink` override to the preview and separates the reset control from it.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) — Enters a new title, verifies the rendered `h2` and resets the field and heading through the shared button.

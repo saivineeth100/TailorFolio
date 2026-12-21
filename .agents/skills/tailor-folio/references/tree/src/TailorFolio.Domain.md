@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.Domain/`
 
-Defines versioned component keys and immutable résumé identities.
+Defines versioned component keys and immutable resume identities.
 
 - `Resumes/`
   - [`FieldIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) — Scopes records and drafts to a workspace, fields to their items or master records, and accepted versions to a master field.

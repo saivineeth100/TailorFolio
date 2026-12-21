@@ -1,6 +1,6 @@
 # `backend/tests/TailorFolio.Domain.UnitTests/`
 
-Checks component keys and résumé identities.
+Checks component keys and resume identities.
 
 - `Resumes/`
   - [`IdentityTests.cs`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/Resumes/IdentityTests.cs) — Checks draft and link identity, invalid keys, positive source versions and cross-workspace denial.

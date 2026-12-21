@@ -1,11 +1,11 @@
 # TailorFolio
-## 03 · Resume engine
+## 03 - Resume engine
 
-**Design proposal 1.0 · 19 December 2026 · Based on Product 1.1 and Architecture 1.1**
+**Design proposal 1.0 - 19 December 2026 - Based on Product 1.1 and Architecture 1.1**
 
 **The core rule is one master field per tailored field.** Mira can use two versions of her summary, both linked directly to her master summary. Switching from a single column to a sidebar changes where the summary appears. It never changes which text she wrote, which source she accepted or whether she locked it.
 
-The engine takes a saved resume, the design it uses and the caller’s permissions. It produces a preview, reports problems and prepares a reviewed document for web or PDF delivery. The engine owns how selected content is assembled. The application owns who can edit, approve and distribute it. An AI assistant uses the same catalog, commands and validation.
+The engine takes a saved resume, the design it uses and the caller's permissions. It produces a preview, reports problems and prepares a reviewed document for web or PDF delivery. The engine owns how selected content is assembled. The application owns who can edit, approve and distribute it. An AI assistant uses the same catalog, commands and validation.
 
 This is a specification for the full product. Concrete IDs, sample text, token values and measured-height inputs are illustrative. Sections 11 and 14 distinguish arithmetic examples from checks that require a working renderer.
 
@@ -13,12 +13,12 @@ This is a specification for the full product. Concrete IDs, sample text, token v
 
 | Question | Sections |
 |---|---|
-| What is the engine responsible for? | [1. Boundaries](#1-boundaries) · [2. Components](#2-components) |
-| How does it remember what the user meant? | [3. Identity](#3-identity) · [4. Saved design](#4-saved-design) · [5. Wording](#5-wording) |
-| How do I reuse a design without copying someone’s data? | [6. Themes](#6-themes) · [7. Templates](#7-templates) |
-| How are edits and permissions enforced? | [8. Editing](#8-editing) · [9. Resolution](#9-resolution) |
-| How does the same resume reach a browser and a PDF? | [10. Rendering](#10-rendering) · [11. Pagination](#11-pagination) · [12. Distribution](#12-distribution) |
-| How do we change the engine and verify it? | [13. Compatibility](#13-compatibility) · [14. Verification](#14-verification) · [15. Handoff](#15-handoff) · [References](#references) |
+| What is the engine responsible for? | [1. Boundaries](#1-boundaries), [2. Components](#2-components) |
+| How does it remember what the user meant? | [3. Identity](#3-identity), [4. Saved design](#4-saved-design), [5. Wording](#5-wording) |
+| How do I reuse a design without copying someone's data? | [6. Themes](#6-themes), [7. Templates](#7-templates) |
+| How are edits and permissions enforced? | [8. Editing](#8-editing), [9. Resolution](#9-resolution) |
+| How does the same resume reach a browser and a PDF? | [10. Rendering](#10-rendering), [11. Pagination](#11-pagination), [12. Distribution](#12-distribution) |
+| How do we change the engine and verify it? | [13. Compatibility](#13-compatibility), [14. Verification](#14-verification), [15. Handoff](#15-handoff), [References](#references) |
 
 ## 1. Boundaries
 
@@ -120,7 +120,7 @@ The following is the proposed serializable definition for a project. The API can
 }
 ```
 
-The catalog’s field class is an upper limit on editing. The source definition can impose tighter restrictions. A template cannot turn an official credential title into a rewritable field, even if both values are strings. A slot accepting an achievement requires a real, permitted relationship to that project. A bullet attached to employment alone cannot appear as an achievement of an unrelated project.
+The catalog's field class is an upper limit on editing. The source definition can impose tighter restrictions. A template cannot turn an official credential title into a rewritable field, even if both values are strings. A slot accepting an achievement requires a real, permitted relationship to that project. A bullet attached to employment alone cannot appear as an achievement of an unrelated project.
 
 **Adding a component.** Register its type and immutable version, property schema, compatible slots, supported purposes, token dependencies, semantic expansion, break policy, migration and test examples. Supply an empty, ordinary, long and restricted case. A component without a compatible print representation cannot enter a design that promises PDF export. Report incompatibility during selection.
 
@@ -144,7 +144,7 @@ A number embedded in a sentence is still a fact. The engine can compare known nu
 - An optional slot with no value emits nothing. Insert separators only between surviving siblings. Remove padding and dividers belonging to an empty group.
 - An intentionally hidden item remains in the draft. Collapse its visual space and exclude its text from recipient markup, accessibility labels and PDF annotations.
 - A section with no visible records omits its heading, associated spacer and divider. An owner may see an editor affordance to add a record.
-- A selected record missing a required fact produces a repair issue on the owner’s draft. Do not quietly drop the selected record to make validation pass.
+- A selected record missing a required fact produces a repair issue on the owner's draft. Do not quietly drop the selected record to make validation pass.
 - A selected component with an unavailable implementation version stays recoverable. Preserve the design, show the incompatible node and offer a preview of a supported migration.
 
 ## 3. Identity
@@ -170,7 +170,7 @@ Scope all references to their authorized workspace and draft. The abbreviated ID
 
 ### 3.2 Shared wording and placement-specific captions
 
-Suppose Mira places P1 in both a one-line highlight and a full project section. Both use the same draft item and master overview. The highlight may override the caption for its own placement. The main project retains its full wording. Both remain linked to P1’s overview.
+Suppose Mira places P1 in both a one-line highlight and a full project section. Both use the same draft item and master overview. The highlight may override the caption for its own placement. The main project retains its full wording. Both remain linked to P1's overview.
 
 | Action | Expected result |
 |---|---|
@@ -190,7 +190,7 @@ A shared AI lock protects every placement of a field. A placement lock also prev
 
 Store the active design in `draft_design_versions`. The root and ordered child lists determine section, column, block, bullet and link order. A placement lookup is a derived index. Field bindings, local wording, selection status, matching preferences and AI locks are kept in their respective resume records.
 
-**Worked design F1.** This is a complete small tree for the platform application. The component name includes its pinned version. Omitted settings use that component version’s declared defaults. The page region in this example reserves combined header and footer space of 12 mm. Section titles are catalog label keys. Names, descriptions and link values are resolved separately.
+**Worked design F1.** This is a complete small tree for the platform application. The component name includes its pinned version. Omitted settings use that component version's declared defaults. The page region in this example reserves combined header and footer space of 12 mm. Section titles are catalog label keys. Names, descriptions and link values are resolved separately.
 
 ```json
 {
@@ -278,7 +278,7 @@ Restoring a revision creates a new private draft. Recheck source availability an
 
 Two content kinds are sufficient. A bound field resolves one stored master value. A resume-only field contains original text deliberately authored for this draft. The editor labels the difference. Empty master data never authorizes the engine to assemble a substitute from employment history.
 
-The following records illustrate the private binding state. A scoped edit is separate from the field’s identity. The lock and visibility flags survive changes to presentation.
+The following records illustrate the private binding state. A scoped edit is separate from the field's identity. The lock and visibility flags survive changes to presentation.
 
 ```json
 [
@@ -318,7 +318,7 @@ The server derives the source from the item and field. A client can provide an e
 
 ### 5.2 Summary lifecycle
 
-Mira’s master summary v4 reads “Backend engineer who builds deployment tools and mentors developers.” The wording in each fork above draws only on that field. A job description can suggest emphasis. A tag, credential or unrelated achievement cannot supply additional facts for the rewrite.
+Mira's master summary v4 reads "Backend engineer who builds deployment tools and mentors developers." The wording in each fork above draws only on that field. A job description can suggest emphasis. A tag, credential or unrelated achievement cannot supply additional facts for the rewrite.
 
 | Step | Platform resume F1 | Team lead resume F2 | Master and history |
 |---|---|---|---|
@@ -350,7 +350,7 @@ A saved wording option has one owner, source record, field key, source version, 
 
 An AI proposal refers to a single target with expected draft, binding, policy, grant and effective preference versions. Proposals never enter the recipient output until accepted. At acceptance check that the field remains unlocked, its source is eligible and the initiating authorization is still valid. The owner can reject a proposal without changing the last saved text. If an accepted edit is later undone, restore its previous local state rather than blindly resetting to the master.
 
-**Boundary case.** A bulk “shorten this resume” request can return separate proposals for summary, P1 overview, C1 description and individual achievements. Skip locked or disallowed fields. Show independent decisions. Never fold A1 into P1 or derive the master summary from a list of bullets.
+**Boundary case.** A bulk "shorten this resume" request can return separate proposals for summary, P1 overview, C1 description and individual achievements. Skip locked or disallowed fields. Show independent decisions. Never fold A1 into P1 or derive the master summary from a list of bullets.
 
 ## 6. Themes
 
@@ -394,7 +394,7 @@ A **theme** is a versioned collection of named style values. A **ThemeProvider**
 
 ### 6.2 Resolve tokens predictably
 
-At the root, start with system defaults, apply the saved base chain from oldest to newest, apply the selected theme, then resume adjustments. For each nested provider inherit the parent’s declarations and overlay only its declared changes. Component defaults can supply missing role values. Explicit local block adjustments win for that block and its inheriting descendants. No sibling should inherit a local adjustment.
+At the root, start with system defaults, apply the saved base chain from oldest to newest, apply the selected theme, then resume adjustments. For each nested provider inherit the parent's declarations and overlay only its declared changes. Component defaults can supply missing role values. Explicit local block adjustments win for that block and its inheriting descendants. No sibling should inherit a local adjustment.
 
 When a nested provider references a saved preset, apply only its explicitly declared overlay unless the owner selected **Replace subtree theme**. Preview replacement as a distinct action. The root page size, margins and header reservations remain root-owned. In the saved design, explicit page settings override theme page defaults once.
 
@@ -415,7 +415,7 @@ In the section 4 tree the project heading explicitly uses dark green. The theme 
 | Project demo link | #244A82 | #613B85 | #613B85 |
 | Another fork using the saved theme | #244A82 | #244A82 | #244A82 |
 
-**Reset to inherited** removes one local declaration. It does not copy today’s inherited color into the local block. A later accent change must still flow through. The editor should show the current color, its source and the value that reset would reveal.
+**Reset to inherited** removes one local declaration. It does not copy today's inherited color into the local block. A later accent change must still flow through. The editor should show the current color, its source and the value that reset would reveal.
 
 Provide distinct commands for **Apply to this resume**, **Save as new theme** and **Save new theme version**. A company name is an organizational label for the owner. It cannot load untrusted styles, infer a logo, leak a job target into output or change another application. Workspace dark mode is independent.
 
@@ -429,9 +429,9 @@ Record font asset ID, face, weight, language coverage and permission to embed. T
 
 ### 7.1 Portable structure
 
-A saved template describes the layout, component versions, slot purposes, variants, default theme, token adjustments and page behavior. It uses roles such as “main projects” to request selected items of a compatible kind. It cannot fetch arbitrary profile fields or select all master records.
+A saved template describes the layout, component versions, slot purposes, variants, default theme, token adjustments and page behavior. It uses roles such as "main projects" to request selected items of a compatible kind. It cannot fetch arbitrary profile fields or select all master records.
 
-The following is a portable template recipe. It compiles into concrete nodes with fresh IDs when applied. The `selected` keyword refers to the candidate’s approved selection. The navigation order follows the ordered regions.
+The following is a portable template recipe. It compiles into concrete nodes with fresh IDs when applied. The `selected` keyword refers to the candidate's approved selection. The navigation order follows the ordered regions.
 
 ```json
 {
@@ -474,7 +474,7 @@ Construct a new recipe from an allowlist of structural properties. Never seriali
 
 Exclude resume IDs, item IDs, source versions, personal text, images of the owner, saved wording, lock state, hidden content, internal job labels, tag names, AI excerpts, actual link targets, share secrets, tracking IDs and asset metadata that identifies the user. A font or icon reference must be an approved reusable asset. A missing license or unavailable design dependency requires a substitute or a repair.
 
-**Transfer check.** Export Mira’s template and apply it to a student who selected only identity, degree and project. The student sees no Mira, Northwind, tracking token, hidden C1 description or empty employment heading. This particular sidebar recipe has no education slot. The degree must appear under **Needs placement**. Offer a new Education section in the main column. The student must be able to place it before exporting.
+**Transfer check.** Export Mira's template and apply it to a student who selected only identity, degree and project. The student sees no Mira, Northwind, tracking token, hidden C1 description or empty employment heading. This particular sidebar recipe has no education slot. The degree must appear under **Needs placement**. Offer a new Education section in the main column. The student must be able to place it before exporting.
 
 ### 7.3 Applying a design without losing work
 
@@ -484,22 +484,22 @@ Exclude resume IDs, item IDs, source versions, personal text, images of the owne
 | Match | Match purpose, item kind and compatible fields. Reuse a placement only when its purpose and bound item agree | Old and proposed location for each section |
 | Preserve | Transfer surviving placement references, local style choices, field locks and hidden choices | Summary of carried-over changes |
 | Review | List unmatched selected items, conflicting variants, extra captions and any affected lock | Place, explicitly omit or cancel |
-| Preview | Resolve with the current theme first. Separately offer the template’s suggested theme | Page count, changed styles, missing fonts and active warnings |
+| Preview | Resolve with the current theme first. Separately offer the template's suggested theme | Page count, changed styles, missing fonts and active warnings |
 | Commit | Recheck draft and design versions, then save all changes atomically | A single undoable template change |
 
 Never use fuzzy title matching to decide that two unrelated fields are equivalent. If two placements of the same project become one, present both caption choices to the owner. Keep the other placement recoverable. A draft-only client cannot remove a locked field by hiding its parent, changing a template or choosing a variant that drops it.
 
 ### 7.4 F1 and F2 after a switch
 
-F1’s working tree appears in section 4. F2 uses the same registry with different selections. Before applying the sidebar template, F2 has A2 and a locally reworded A3, a team-oriented P1 summary and C1’s access-management description. A1 is absent. The following is the expected active structure after the owner selects the sidebar and its charcoal theme.
+F1's working tree appears in section 4. F2 uses the same registry with different selections. Before applying the sidebar template, F2 has A2 and a locally reworded A3, a team-oriented P1 summary and C1's access-management description. A1 is absent. The following is the expected active structure after the owner selects the sidebar and its charcoal theme.
 
 | Ordered path in F2 | Content and binding | Preservation check |
 |---|---|---|
-| Header → identity → summary | Profile summary v4, mentoring wording | Independent of F1’s locked summary |
-| Main → experience → role | A2 then A3, each with its own text source | No new A1 and no automatic A3 rewrite |
-| Main → projects → compact P1 | P1 overview v3, “Built a dashboard that gave two teams a shared view of deployments” | F2’s hidden demo label stays hidden. Suppress the whole link if it lacks an approved accessible label |
-| Sidebar → credentials → C1 | C1 description v2, “Coursework in access management” | Hiding and showing returns that wording. Official issuer remains Northwind Academy |
-| Sidebar → skills | Only explicitly selected skills | Collapse when empty. Do not promote matching tags |
+| Header / identity / summary | Profile summary v4, mentoring wording | Independent of F1's locked summary |
+| Main / experience / role | A2 then A3, each with its own text source | No new A1 and no automatic A3 rewrite |
+| Main / projects / compact P1 | P1 overview v3, "Built a dashboard that gave two teams a shared view of deployments" | F2's hidden demo label stays hidden. Suppress the whole link if it lacks an approved accessible label |
+| Sidebar / credentials / C1 | C1 description v2, "Coursework in access management" | Hiding and showing returns that wording. Official issuer remains Northwind Academy |
+| Sidebar / skills | Only explicitly selected skills | Collapse when empty. Do not promote matching tags |
 
 Moving C1 into a narrow sidebar changes wrapping. If the credential cannot fit legally, show its specific placement and offer to move it to the main column. A compact variant cannot shorten or omit the credential without an explicit content edit.
 
@@ -518,15 +518,15 @@ On a wide screen show the ordered component tree, current preview and selected p
 | Set project heading color | Write a local token declaration | Update paint and contrast checks |
 | Set a new body font | Set a resume token or pin a new theme | Remeasure every inheriting run |
 | Choose another template | Apply a reviewed mapping plan | Rebuild the design and all pages |
-| Select Reset wording | Clear one scope’s replacement | Restore the next eligible value and refresh its preview |
+| Select Reset wording | Clear one scope's replacement | Restore the next eligible value and refresh its preview |
 
-**Distinguish reset actions.** “Reset wording” restores text. “Reset style” removes a local token. “Use latest profile value” changes an accepted source version after review. “Remove from layout” preserves the item for recovery. Avoid an ambiguous global Reset on a record.
+**Distinguish reset actions.** "Reset wording" restores text. "Reset style" removes a local token. "Use latest profile value" changes an accepted source version after review. "Remove from layout" preserves the item for recovery. Avoid an ambiguous global Reset on a record.
 
 ### 8.2 Commands and recovery
 
 Each command supplies a target resume, expected draft version, stable target and typed parameters. Structural operations also include the expected design version. The service derives the actor, checks permissions, simulates the complete change and validates the resulting tree. One denied write cancels the whole batch. Independent generation requests may report skipped locked fields.
 
-Store the information needed to reverse a command, including the former parent and child position for moves. Undo and redo are new authorized changes. They cannot restore denied data or roll back an unrelated owner’s later save. Changing an approved suggestion requires the same checks as changing any saved wording.
+Store the information needed to reverse a command, including the former parent and child position for moves. Undo and redo are new authorized changes. They cannot restore denied data or roll back an unrelated owner's later save. Changing an approved suggestion requires the same checks as changing any saved wording.
 
 On a version mismatch keep local input in the active editor. Show the current saved version and explain which field changed. Let the owner reload deliberately or preserve the local state as a separate private draft after rechecking permissions. Retrying a network request reuses its operation key. Reordering a list cannot create another record.
 
@@ -544,7 +544,7 @@ On a version mismatch keep local input in the active editor. Show the current sa
 
 The assistant can arrange eligible unlocked items and request independent rewrites. It cannot accept a suggestion, edit final wording directly, alter saved preferences, unlock text or publish under a draft-only grant. A private editor URL returned to a client requires owner authentication. An owner preview is never an input to the assistant.
 
-**Fork preference example.** Under one application, pin P1 in the technical fork and exclude it in a leadership fork. Both can retain previously saved text. A new search follows each fork’s current preferences. Exclusion from matching does not quietly erase a selected block. Marking P1 manual-only withholds its text from both AI requests. Neither a pin nor an old cache can grant access.
+**Fork preference example.** Under one application, pin P1 in the technical fork and exclude it in a leadership fork. Both can retain previously saved text. A new search follows each fork's current preferences. Exclusion from matching does not quietly erase a selected block. Marking P1 manual-only withholds its text from both AI requests. Neither a pin nor an old cache can grant access.
 
 ## 9. Resolution
 
@@ -593,7 +593,7 @@ The following shows a fragment of the recipient-safe semantic model before distr
 }
 ```
 
-“Deployment dashboard” and the link labels are illustrative selected values. The example contains no source references, job description, hidden certificate text or internal share labels. A recipient should receive only links included in the reviewed inventory.
+"Deployment dashboard" and the link labels are illustrative selected values. The example contains no source references, job description, hidden certificate text or internal share labels. A recipient should receive only links included in the reviewed inventory.
 
 ### 9.3 Diagnostics
 
@@ -617,7 +617,7 @@ A private draft can save incomplete content. A structurally malformed tree or un
 
 ### 10.1 One semantic document, multiple presentations
 
-The semantic document preserves headings, paragraphs, lists, contact methods, ordered records and logical links. Render ordinary text as selectable text. Declare the document language and identify language or direction changes where known. Decorative icons add no duplicate spoken labels. A date such as “2023” stays a year when no month is recorded.
+The semantic document preserves headings, paragraphs, lists, contact methods, ordered records and logical links. Render ordinary text as selectable text. Declare the document language and identify language or direction changes where known. Decorative icons add no duplicate spoken labels. A date such as "2023" stays a year when no month is recorded.
 
 | View | Layout behavior | Agreement required |
 |---|---|---|
@@ -659,7 +659,7 @@ For the worked design, all four margins are 15 mm. The running header and footer
 
 | Measurement | A4 | US Letter |
 |---|---:|---:|
-| Paper width × height | 210 × 297 mm | 215.9 × 279.4 mm |
+| Paper width x height | 210 x 297 mm | 215.9 x 279.4 mm |
 | Usable width after side margins | 180 mm | 185.9 mm |
 | Height after vertical margins | 267 mm | 249.4 mm |
 | Usable body height after both reserves | 255 mm | 237.4 mm |
@@ -667,11 +667,11 @@ For the worked design, all four margins are 15 mm. The running header and footer
 | Main width with 2 to 1 weights and 6 mm gap | 116 mm | 119.93 mm |
 | Sidebar width with the same gap | 58 mm | 59.97 mm |
 
-For columns, subtract the gap before dividing the remaining width by the sum of the weights. Apply each column’s own padding before measuring text. A full-width identity band placed above the columns consumes height once on that page. Repeating page decorations occupy only the space reserved for them.
+For columns, subtract the gap before dividing the remaining width by the sum of the weights. Apply each column's own padding before measuring text. A full-width identity band placed above the columns consumes height once on that page. Repeating page decorations occupy only the space reserved for them.
 
 ### 11.2 Legal breaks and progress
 
-Components publish eligible break positions with the smallest amount of meaningful content that must follow their heading. Honor explicit new-page instructions at valid boundaries. Otherwise keep a compact block together when it fits on an empty page. CSS break hints supplement the engine’s measured plan. Reference 4 describes the relevant fragmentation mechanisms.
+Components publish eligible break positions with the smallest amount of meaningful content that must follow their heading. Honor explicit new-page instructions at valid boundaries. Otherwise keep a compact block together when it fits on an empty page. CSS break hints supplement the engine's measured plan. Reference 4 describes the relevant fragmentation mechanisms.
 
 | Element | First choice | If it does not fit a fresh page |
 |---|---|---|
@@ -739,7 +739,7 @@ The next fixture isolates the choice of paper size. Its block heights are synthe
 | Projects | 216 mm | 39 mm | 21.4 mm |
 | Certificates | 248 mm | 7 mm | Moved to page two |
 
-The 32 mm certificate group is 10.6 mm taller than the remaining Letter space. Keep its heading and entry together. A one-page preference can show “Reduce the layout by at least 10.6 mm in this preview” and offer a compact experience variant, smaller approved spacing or an owner-selected omission. Only a new measurement can confirm that an option works. The owner can always keep both pages.
+The 32 mm certificate group is 10.6 mm taller than the remaining Letter space. Keep its heading and entry together. A one-page preference can show "Reduce the layout by at least 10.6 mm in this preview" and offer a compact experience variant, smaller approved spacing or an owner-selected omission. Only a new measurement can confirm that an option works. The owner can always keep both pages.
 
 ### 11.4 Oversized content fixture
 
@@ -753,7 +753,7 @@ Use one source for page geometry. A recommended implementation builds explicit p
 
 Use stable space for page numbers, including transitions such as page 9 to page 10. If a footer changes size after the total page count is known, recompute and compare the ordered break positions. Stop if a prior plan recurs without convergence or a configured pass limit is reached. Return a diagnostic for review. Never ship a truncated fallback.
 
-The worker compares the resulting file against the planned page count, paper dimensions, selected text and annotations. Verify actual margins, page edges and fragment order using the generated output. A browser’s automatic break can diverge from a measured plan. If it does, retain the failed job privately for permitted diagnostics and withhold the affected artifact.
+The worker compares the resulting file against the planned page count, paper dimensions, selected text and annotations. Verify actual margins, page edges and fragment order using the generated output. A browser's automatic break can diverge from a measured plan. If it does, retain the failed job privately for permitted diagnostics and withhold the affected artifact.
 
 ## 12. Distribution
 
@@ -782,7 +782,7 @@ Each approved link slot has a stable identity within its placement. The delivery
 
 The IDs above are local to this example. Group click history by distribution and occurrence. A first click on Demo, first click on Repository and another click on Demo must classify as first, first and repeat. A replay of the same event adds nothing. Never group the two project links by their containing component.
 
-A rendered preview has no recipient activity. Hosted viewer visibility, byte requests, deliberate downloads and redirects are different events. A downloaded file’s offline opens remain unavailable. No PDF JavaScript or external image fetch is required. Document 04 owns collection eligibility, event classifications, access expiry and behavior when measurement is disabled.
+A rendered preview has no recipient activity. Hosted viewer visibility, byte requests, deliberate downloads and redirects are different events. A downloaded file's offline opens remain unavailable. No PDF JavaScript or external image fetch is required. Document 04 owns collection eligibility, event classifications, access expiry and behavior when measurement is disabled.
 
 ### 12.3 Output comparison
 
@@ -838,32 +838,32 @@ Use the JSON examples in this document as small design fixtures. They define the
 
 | Test | Engine check | Evidence required from implementation |
 |---|---|---|
-| T01 · First resume | Use a student identity, degree and project without employment | Mobile preview and exported page have no empty heading, default filler or unused separator |
-| T02 · Fork isolation | F1 and F2 select different achievements, summaries and matching preferences | Compare master records, both drafts, changed fields and effective filters after a save |
-| T03 · Private fields | Inject a private test phrase and a selected manual-only field | No private phrase in recipient output or AI context. Manual-only text appears only where permitted |
-| T04 · Design reuse | Switch themes, apply the sidebar recipe to a student and reopen a local style change | No copied identity, no lost degree, original theme unchanged and recovered nested layout |
-| T05 · Output quality | Render both paper sizes, long paragraphs, wrapped links and mixed scripts | Page images, text extraction, annotation checks, font coverage and reading sequence |
-| T06 · Revision history | Freeze A1 at 28%, correct to 26% and issue a new revision | Original artifact remains unchanged. Only the reviewed revision contains the correction |
-| T07 · Measurement controls | Build clean and tracked link inventories for the same revision | Direct links stay direct and switching off analytics preserves authorized destinations |
-| T08 · Event counts | Use two project links, a second placement, a repeat and a replay | Distinct occurrence mapping and expected first and repeat counts from document 04 |
-| T09 · Assisted draft | Ask a delegated client to create a draft, unlock a field and approve its own change | Valid creation stays private. Denied writes leave locks, draft version and distribution list unchanged |
-| T10 · Recovery | Move by keyboard, retry a failed save and simulate two tabs | Order and focus survive, one operation is applied and unsaved text remains recoverable |
-| T11 · Context and search | Change per-fork exclusions and approved aliases | Selected blocks stay intact. Matching changes only within the authorized scope |
-| T12 · Wording isolation | Exercise hide, show, reset, move, fork and restore for every descriptive record family | Every bound field still points to its corresponding master field. Original local text remains distinct |
-| T13 · Reuse and conflicts | Save a summary option from v4, change to v5, switch templates and replay a proposal | Option needs review. Independent local edits persist. The stale proposal cannot apply |
-| T14 · Evidence quality | Present coursework, actual employment and an unknown credential expiration | No inferred hands-on claim, current status or formal title. No achievement folded into another field |
-| T15 · Web and MCP parity | Resolve the same permitted selections and then revoke a grant mid-request | Equivalent eligible content, no restricted snippets, active locks and no stale proposal acceptance |
-| T16 · Hosted PDF | Load the approved PDF, navigate and explicitly download | Viewer uses the frozen artifact. A byte-range request is not counted as a second download |
+| T01 - First resume | Use a student identity, degree and project without employment | Mobile preview and exported page have no empty heading, default filler or unused separator |
+| T02 - Fork isolation | F1 and F2 select different achievements, summaries and matching preferences | Compare master records, both drafts, changed fields and effective filters after a save |
+| T03 - Private fields | Inject a private test phrase and a selected manual-only field | No private phrase in recipient output or AI context. Manual-only text appears only where permitted |
+| T04 - Design reuse | Switch themes, apply the sidebar recipe to a student and reopen a local style change | No copied identity, no lost degree, original theme unchanged and recovered nested layout |
+| T05 - Output quality | Render both paper sizes, long paragraphs, wrapped links and mixed scripts | Page images, text extraction, annotation checks, font coverage and reading sequence |
+| T06 - Revision history | Freeze A1 at 28%, correct to 26% and issue a new revision | Original artifact remains unchanged. Only the reviewed revision contains the correction |
+| T07 - Measurement controls | Build clean and tracked link inventories for the same revision | Direct links stay direct and switching off analytics preserves authorized destinations |
+| T08 - Event counts | Use two project links, a second placement, a repeat and a replay | Distinct occurrence mapping and expected first and repeat counts from document 04 |
+| T09 - Assisted draft | Ask a delegated client to create a draft, unlock a field and approve its own change | Valid creation stays private. Denied writes leave locks, draft version and distribution list unchanged |
+| T10 - Recovery | Move by keyboard, retry a failed save and simulate two tabs | Order and focus survive, one operation is applied and unsaved text remains recoverable |
+| T11 - Context and search | Change per-fork exclusions and approved aliases | Selected blocks stay intact. Matching changes only within the authorized scope |
+| T12 - Wording isolation | Exercise hide, show, reset, move, fork and restore for every descriptive record family | Every bound field still points to its corresponding master field. Original local text remains distinct |
+| T13 - Reuse and conflicts | Save a summary option from v4, change to v5, switch templates and replay a proposal | Option needs review. Independent local edits persist. The stale proposal cannot apply |
+| T14 - Evidence quality | Present coursework, actual employment and an unknown credential expiration | No inferred hands-on claim, current status or formal title. No achievement folded into another field |
+| T15 - Web and MCP parity | Resolve the same permitted selections and then revoke a grant mid-request | Equivalent eligible content, no restricted snippets, active locks and no stale proposal acceptance |
+| T16 - Hosted PDF | Load the approved PDF, navigate and explicitly download | Viewer uses the frozen artifact. A byte-range request is not counted as a second download |
 
 ### 14.3 Regression scenarios from the architecture review
 
 | Finding | Gate before sign-off |
 |---|---|
-| R01 · One source | Reject multiple source fields, project-to-summary substitution and a saved option from another project. Verify direct master references after a second fork |
-| R02 · Command authority | Reject delegated unlock plus rewrite atomically. A proposal for an unlocked permitted field remains possible |
-| R03 · Persistent design | Save a nested layout, custom color and hidden C1 wording. Reopen, fork, reset the copy and restore the original. Check all settings and IDs |
-| R04 · Fork preferences | Warm both search caches. Pin P1 in one fork and exclude it in the other. Invalidate pending work on a relevant change. Verify restrictions win |
-| R05 · Link occurrence | Track Demo and Repository independently, including a multiline label, a duplicate event and a fresh distribution |
+| R01 - One source | Reject multiple source fields, project-to-summary substitution and a saved option from another project. Verify direct master references after a second fork |
+| R02 - Command authority | Reject delegated unlock plus rewrite atomically. A proposal for an unlocked permitted field remains possible |
+| R03 - Persistent design | Save a nested layout, custom color and hidden C1 wording. Reopen, fork, reset the copy and restore the original. Check all settings and IDs |
+| R04 - Fork preferences | Warm both search caches. Pin P1 in one fork and exclude it in the other. Invalidate pending work on a relevant change. Verify restrictions win |
+| R05 - Link occurrence | Track Demo and Repository independently, including a multiline label, a duplicate event and a fresh distribution |
 
 ### 14.4 Boundary cases for the rendering team
 
@@ -876,9 +876,9 @@ Use the JSON examples in this document as small design fixtures. They define the
 
 ## 15. Handoff
 
-**For document 04 — Integrations.** The engine supplies catalog metadata, per-purpose content, independent one-field proposals, stable logical link slots, validated recipient bundles and job diagnostics. Specify the model request and response schemas, client authorization, grant revocation, matching quality tests, publication operations, redirect eligibility and measurement policy. Carry forward the two-link example and the six-request sequence from architecture section 12.2.
+**For document 04 - Integrations.** The engine supplies catalog metadata, per-purpose content, independent one-field proposals, stable logical link slots, validated recipient bundles and job diagnostics. Specify the model request and response schemas, client authorization, grant revocation, matching quality tests, publication operations, redirect eligibility and measurement policy. Carry forward the two-link example and the six-request sequence from architecture section 12.2.
 
-**For document 05 — Roadmap.** Schedule executable schema checks, component fixtures for each family, preference and policy tests, render-worker calibration, accessibility review and end-to-end verification. Treat the examples here as inputs for test development. Require evidence from both real web and PDF output before accepting layout fidelity.
+**For document 05 - Roadmap.** Schedule executable schema checks, component fixtures for each family, preference and policy tests, render-worker calibration, accessibility review and end-to-end verification. Treat the examples here as inputs for test development. Require evidence from both real web and PDF output before accepting layout fidelity.
 
 **Open product decisions.** D03 keeps A4 as a proposed default with both A4 and US Letter selectable. D07 keeps the one-page goal advisory. Validate them with real documents on the target renderer and owner feedback. A reliable export must preserve approved content regardless of page preference.
 
@@ -886,8 +886,8 @@ Use the JSON examples in this document as small design fixtures. They define the
 
 The links below support the rendering mechanics and web readability criteria. The TailorFolio component schemas, identity rules, design examples, pagination choices and test fixtures are proposed product contracts.
 
-1. [W3C · Web Content Accessibility Guidelines 2.2](https://www.w3.org/TR/WCAG22/) covers meaningful sequence, contrast, keyboard access, reflow and visible focus.
-2. [W3C · CSS Values and Units Level 4](https://www.w3.org/TR/css-values-4/#absolute-lengths) defines the conversion between CSS pixels, inches, millimeters and points.
-3. [W3C · CSS Paged Media Level 3](https://www.w3.org/TR/css-page-3/#page-size) describes page dimensions, paper sizes and page areas.
-4. [W3C · CSS Fragmentation Level 3](https://www.w3.org/TR/css-break-3/) describes break opportunities, forced and avoided breaks and fragmentation constraints.
-5. [Playwright · Page PDF options](https://playwright.dev/docs/api/class-page#page-pdf) documents print media, page-size preference, scaling and background settings.
+1. [W3C - Web Content Accessibility Guidelines 2.2](https://www.w3.org/TR/WCAG22/) covers meaningful sequence, contrast, keyboard access, reflow and visible focus.
+2. [W3C - CSS Values and Units Level 4](https://www.w3.org/TR/css-values-4/#absolute-lengths) defines the conversion between CSS pixels, inches, millimeters and points.
+3. [W3C - CSS Paged Media Level 3](https://www.w3.org/TR/css-page-3/#page-size) describes page dimensions, paper sizes and page areas.
+4. [W3C - CSS Fragmentation Level 3](https://www.w3.org/TR/css-break-3/) describes break opportunities, forced and avoided breaks and fragmentation constraints.
+5. [Playwright - Page PDF options](https://playwright.dev/docs/api/class-page#page-pdf) documents print media, page-size preference, scaling and background settings.

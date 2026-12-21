@@ -1,6 +1,6 @@
 # `backend/tests/TailorFolio.ResumeEngine.UnitTests/`
 
-Tests component support and résumé field behavior.
+Tests component support and resume field behavior.
 
 - `Resumes/`
   - [`BoundFieldTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) — Exercises the F1 and F2 examples, direct binding on copy, original local text, locks and rejection of mismatched or multiple sources.

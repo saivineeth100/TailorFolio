@@ -1,11 +1,11 @@
 # TailorFolio
-## 04 · Integrations
+## 04 - Integrations
 
-**Design proposal 1.0 · 19 December 2026 · Product 1.1, Architecture 1.1 and Resume Engine 1.0**
+**Design proposal 1.0 - 19 December 2026 - Product 1.1, Architecture 1.1 and Resume Engine 1.0**
 
-Mira asks an assistant to create a platform engineering resume. TailorFolio should find relevant experience, explain why it selected each item, produce an editable private draft and leave publication under Mira’s control. When she sends a copy, she should be able to tell which version went out, which links received requests and how confidently the system can distinguish people from automated activity.
+Mira asks an assistant to create a platform engineering resume. TailorFolio should find relevant experience, explain why it selected each item, produce an editable private draft and leave publication under Mira's control. When she sends a copy, she should be able to tell which version went out, which links received requests and how confidently the system can distinguish people from automated activity.
 
-**Two rules govern the entire workflow.** Matching may examine many permitted records. Each rewritten field refers to exactly one corresponding master field, including summary to summary. A client’s authority to prepare a resume ends at the boundary of its grant. An instruction inside a job description cannot extend that grant.
+**Two rules govern the entire workflow.** Matching may examine many permitted records. Each rewritten field refers to exactly one corresponding master field, including summary to summary. A client's authority to prepare a resume ends at the boundary of its grant. An instruction inside a job description cannot extend that grant.
 
 This document defines full-product integration contracts. It includes example payloads, policy proposals, expected results and acceptance checks. The sample IDs, fictional records, measurement thresholds and retention periods are design inputs. No production service, external model, connected assistant or live recipient is needed to read the examples.
 
@@ -13,22 +13,22 @@ This document defines full-product integration contracts. It includes example pa
 
 | Question | Where to look |
 |---|---|
-| What happens when an assistant creates a resume? | [1. User journey](#1-user-journey) · [2. Authority](#2-authority) |
-| How does a connected client use TailorFolio? | [3. MCP connection](#3-mcp-connection) · [4. Tool contracts](#4-tool-contracts) |
-| How do we choose facts and tailor wording? | [5. Matching](#5-matching) · [6. Rewriting](#6-rewriting) |
-| How do we recover safely and share the correct copy? | [7. Reliability](#7-reliability) · [8. Distribution](#8-distribution) |
-| What is measured and what do the numbers mean? | [9. Collection](#9-collection) · [10. Events](#10-events) · [11. Classification](#11-classification) · [12. Counting](#12-counting) |
-| How do we protect data and prove the design? | [13. Data lifecycle](#13-data-lifecycle) · [14. Verification](#14-verification) · [15. Decisions](#15-decisions) · [References](#references) |
+| What happens when an assistant creates a resume? | [1. User journey](#1-user-journey), [2. Authority](#2-authority) |
+| How does a connected client use TailorFolio? | [3. MCP connection](#3-mcp-connection), [4. Tool contracts](#4-tool-contracts) |
+| How do we choose facts and tailor wording? | [5. Matching](#5-matching), [6. Rewriting](#6-rewriting) |
+| How do we recover safely and share the correct copy? | [7. Reliability](#7-reliability), [8. Distribution](#8-distribution) |
+| What is measured and what do the numbers mean? | [9. Collection](#9-collection), [10. Events](#10-events), [11. Classification](#11-classification), [12. Counting](#12-counting) |
+| How do we protect data and prove the design? | [13. Data lifecycle](#13-data-lifecycle), [14. Verification](#14-verification), [15. Decisions](#15-decisions), [References](#references) |
 
 ## 1. User journey
 
 ### 1.1 The end-to-end result
 
-Mira’s instruction is “Use my profile to prepare a one-page platform engineer resume for this job. Prefer deployment tooling, use my blue theme and show me what needs review.”
+Mira's instruction is "Use my profile to prepare a one-page platform engineer resume for this job. Prefer deployment tooling, use my blue theme and show me what needs review."
 
 | Stage | What happens | What Mira sees |
 |---|---|---|
-| Connect | Mira approves access to selected professional records, the design catalog and private drafts | The client’s identity, permitted data, actions and how to revoke access |
+| Connect | Mira approves access to selected professional records, the design catalog and private drafts | The client's identity, permitted data, actions and how to revoke access |
 | Understand | TailorFolio extracts requirements from the pasted description and distinguishes must-haves from preferences | Editable criteria, ambiguous phrases and any proposed date filters |
 | Match | The service filters by permission, evidence, context and fork preferences | Ranked records with short explanations, weaker matches and missing evidence |
 | Compose | The client creates F1 with a compatible template, pinned theme and independently selected items | A private editor link and a summary of selected items, layout and warnings |
@@ -72,16 +72,16 @@ The proposal worker has no publishing capability. Public delivery can resolve an
 |---|---|---|
 | Application | J1 | Private job description, application date and shared defaults |
 | Resume | F1 | One editable selection, design and set of local field values |
-| Binding | B-summary-F1 | F1 summary connected directly to Mira’s master summary |
+| Binding | B-summary-F1 | F1 summary connected directly to Mira's master summary |
 | Proposal | S41 | One possible wording change for one binding at known versions |
 | Revision | R1 | Immutable reviewed content, design dependencies and output inputs |
 | Distribution | W1, V1 or E1 | One web share, hosted viewer share or generated PDF |
-| Placement and slot | project-main / demo | The engine’s logical location of a clickable element |
+| Placement and slot | project-main / demo | The engine's logical location of a clickable element |
 | Link occurrence | E1 / L1 | One actual tracked link in this distribution |
 | Event | c1 | One observed request or signal. Its classification can change |
 | Operation | O91 | Durable result of one requested action, including its retries |
 
-The private application label and destination channel describe Mira’s intent. Neither identifies the person who opened a forwarded URL.
+The private application label and destination channel describe Mira's intent. Neither identifies the person who opened a forwarded URL.
 
 ## 2. Authority
 
@@ -120,25 +120,25 @@ The proposed connection default is **Prepare a draft** after an affirmative owne
 
 ### 2.3 Actions reserved for the owner
 
-The owner edits or resets final wording, applies a saved wording option, accepts or rejects suggestions, changes AI locks and updates persistent matching preferences. Keep these decisions in the authenticated TailorFolio editor. A client can open a private editor link for the owner. It cannot submit the owner’s decision by changing a parameter.
+The owner edits or resets final wording, applies a saved wording option, accepts or rejects suggestions, changes AI locks and updates persistent matching preferences. Keep these decisions in the authenticated TailorFolio editor. A client can open a private editor link for the owner. It cannot submit the owner's decision by changing a parameter.
 
 For a separate profile-maintenance grant, show the owner a preview of the source change and its affected drafts. For delegated delivery, present the exact revision, channel, destination choices, resource label, tracking choice, expiry and download setting. Store a short-lived approval bound to that full action. Recheck the grant, review record, artifact eligibility and matching operation at execution. Replaying an approved operation may recover its existing result. It cannot authorize a second distribution.
 
-If a command batch contains “move Projects up” and “unlock summary”, reject the batch without committing the move. If a bulk proposal request targets one locked and one eligible field, skip the locked target and report a reason within the caller’s rights. Proposal generation is independent per field. A committed batch of writes is atomic.
+If a command batch contains "move Projects up" and "unlock summary", reject the batch without committing the move. If a bulk proposal request targets one locked and one eligible field, skip the locked target and report a reason within the caller's rights. Proposal generation is independent per field. A committed batch of writes is atomic.
 
 ### 2.4 Revocation timeline
 
 1. Mark the grant revoked and increment its authorization version in one transaction. Stop new reads and writes through that grant. Apply the same checks below when the account is disabled or a user loses a required role, workspace or field permission, even with an unexpired token.
 2. Cancel queued work that depends on it. Recheck before dispatch, when a result arrives, at proposal acceptance, before activation of a distribution and on subsequent operation lookups.
 3. Remove derived excerpts from all delegated result paths. A cache hit, old cursor, pending suggestion, resource URL or retry receipt cannot restore access.
-4. Retain the owner’s existing private draft and approved local wording. Discard stale pending results tied to the revoked grant. A separate owner-controlled share remains active unless withdrawn by its own control.
+4. Retain the owner's existing private draft and approved local wording. Discard stale pending results tied to the revoked grant. A separate owner-controlled share remains active unless withdrawn by its own control.
 5. Record the minimal outcome and show the owner when revocation took effect. Explain that information already disclosed to an external client or provider cannot be recalled by changing the grant.
 
 ## 3. MCP connection
 
 ### 3.1 Protocol baseline
 
-Target the **2026-07-28** MCP specification for the remote Streamable HTTP integration. Pin the supported version in interoperability tests. Interoperability still needs verification with each target client. References 1–6 cover the protocol behavior.
+Target the **2026-07-28** MCP specification for the remote Streamable HTTP integration. Pin the supported version in interoperability tests. Interoperability still needs verification with each target client. References 1-6 cover the protocol behavior.
 
 Expose one HTTPS endpoint such as `https://mcp.tailorfolio.example/mcp`. All example addresses use a reserved demonstration domain. Keep the transport adapter separate from `/v1` application routes. The adapter authenticates the caller, validates the protocol envelope and translates a tool request into the same operation available to the owner UI.
 
@@ -159,10 +159,10 @@ For a client using a different revision, negotiate or reject according to the ap
 1. The client encounters protected resource metadata advertised by the MCP endpoint. Discover the approved authorization server and its metadata. Validate the issuer and canonical resource, including any path that distinguishes this MCP endpoint.
 2. For interactive access use an authorization code flow with PKCE S256 and the registered redirect. Bind the request to the selected issuer and intended resource. Keep credentials out of prompts, ordinary parameters and application logs. See references 3 and 7.
 3. The owner sees the client, requested capabilities, record restrictions, duration and review boundaries. Denying publication does not block private draft creation under an independent grant.
-4. Validate the returned access token using the configured issuer and intended audience. Check expiry, scope, workspace, current grant and target resource. Never pass the user’s MCP token to a model provider or redirect it to a different service.
+4. Validate the returned access token using the configured issuer and intended audience. Check expiry, scope, workspace, current grant and target resource. Never pass the user's MCP token to a model provider or redirect it to a different service.
 5. On expired credentials, allow reauthentication. For insufficient grant scope, explain the missing permission when safe. Do not automatically retry with wider permissions. Owner-only rules cannot be elevated by another client scope.
 
-The server must distinguish a transport credential from its live application grant. The owner’s editor session, a delegated assistant token and a public resume link are three separate forms of access. None can substitute for the other two.
+The server must distinguish a transport credential from its live application grant. The owner's editor session, a delegated assistant token and a public resume link are three separate forms of access. None can substitute for the other two.
 
 Keep account and role administration out of MCP scopes, tools and resources. Even when an `Admin` authorizes a client, verify that discovery omits management operations and direct calls cannot invoke them.
 
@@ -208,7 +208,7 @@ Mcp-Name: create_resume
 }
 ```
 
-The JSON-RPC ID correlates the transport response. The application request key identifies the user’s intent across retries. The server binds selection-7 to the authorized user, grant, application, evidence version and relevant preferences. If the selection no longer matches, request a new search without silently substituting records.
+The JSON-RPC ID correlates the transport response. The application request key identifies the user's intent across retries. The server binds selection-7 to the authorized user, grant, application, evidence version and relevant preferences. If the selection no longer matches, request a new search without silently substituting records.
 
 ### 3.4 Structured result and error behavior
 
@@ -241,13 +241,13 @@ The JSON-RPC ID correlates the transport response. The application request key i
 
 The selected handles in this example identify the permitted evidence subset. The preceding full workflow and the individual tool payloads use separate fixture stages. In this call the reviewed selection already exists. The editor URL is an authenticated route, never a bearer share secret. The sample emphasizes a readable message. For clients requiring text compatibility, include the serialized, already filtered structured payload in a text block as specified by the negotiated tool contract. Validate the output after filtering. Text and structured forms must reveal the same permitted information.
 
-Return protocol errors for malformed envelopes, unsupported versions or unknown methods. Return a tool execution error for a recognized action that fails an application check. For insufficient transport authorization use the relevant HTTP challenge. A tool-level error can carry a safe recovery code and message without revealing the existence of another workspace’s resources.
+Return protocol errors for malformed envelopes, unsupported versions or unknown methods. Return a tool execution error for a recognized action that fails an application check. For insufficient transport authorization use the relevant HTTP challenge. A tool-level error can carry a safe recovery code and message without revealing the existence of another workspace's resources.
 
 ## 4. Tool contracts
 
 ### 4.1 Catalog mapped to application operations
 
-The paths below use the architecture’s `/v1` prefix. They describe internal operation equivalence. An external client uses MCP tool calls. Descriptions, input schemas, result schemas and examples are generated from the same versioned contracts used by the application.
+The paths below use the architecture's `/v1` prefix. They describe internal operation equivalence. An external client uses MCP tool calls. Descriptions, input schemas, result schemas and examples are generated from the same versioned contracts used by the application.
 
 Filter tool, resource and prompt discovery by effective permission. Reauthorize every direct call, resource read and prompt request, including calls by a known name or URI. Require the scope below **and** an explicit grant for the individual action. A shared write scope cannot turn a create grant into update permission. Check each referenced source, destination, nested dependency and field, including sources used when forking. Return only information the caller may read.
 
@@ -256,7 +256,7 @@ Filter tool, resource and prompt discovery by effective permission. Reauthorize 
 | create_application | POST /applications | applications.create | Private job text, bounded input, explicit label, language and as-of date. Return application and description versions |
 | search_evidence | POST /evidence/search | evidence.search | Authorized application and optional fork. Return filters, status, permitted excerpts, evidence handles and an expiring selection |
 | list_components | GET /designs | catalog.read | Versioned component definitions, allowed child slots, settings, variant and output compatibility |
-| list_themes, list_templates | GET /designs | catalog.read | Permitted presets and pinned versions. No previous owner’s values |
+| list_themes, list_templates | GET /designs | catalog.read | Permitted presets and pinned versions. No previous owner's values |
 | create_resume, fork_resume | POST /resumes | drafts.create | Check source read access, request key and allowed designs. Create a private draft. Without draft read access return only a creation receipt |
 | get_resume | GET /resumes/{id} | drafts.read | Return filtered content, current version, review state and permitted warnings |
 | get_resume_design | GET /resumes/{id}/design | drafts.read | Permitted tree, node handles, design version and compatible choices |
@@ -301,7 +301,7 @@ A syntactically valid selection ID still requires an ownership, freshness and el
 
 ### 4.3 Resources and prompts
 
-Resources offer read-only, versioned context to capable clients. Apply §2.1 to each URI and enforce the same restrictions as the corresponding tool. Creation alone never authorizes a resource read. Return no credentials, raw internal URLs, concealed field counts or hidden snippets.
+Resources offer read-only, versioned context to capable clients. Apply section 2.1 to each URI and enforce the same restrictions as the corresponding tool. Creation alone never authorizes a resource read. Return no credentials, raw internal URLs, concealed field counts or hidden snippets.
 
 | Example resource | Required scope | Contents |
 |---|---|---|
@@ -318,7 +318,7 @@ Suggested user-invoked prompts include **Tailor for a role**, **Explain a match*
 
 1. Discover available tools, then read the compatible ProjectBlock, theme and template versions. Pin the selected versions.
 2. Create J1 with a stable request key. Extract its requirements. Review any strict criteria inferred from ambiguous language.
-3. Search authorized evidence and select P1, C1, A1 and A3 as separate records. Preserve the summary’s own master binding. Show missing production access management experience clearly.
+3. Search authorized evidence and select P1, C1, A1 and A3 as separate records. Preserve the summary's own master binding. Show missing production access management experience clearly.
 4. Create F1 once. After a disconnect, retry the same intent with the original key. Retrieve the existing F1 reference.
 5. Request separate proposals and validate F1. When a target is locked, preserve it and show an eligible alternative only if one exists.
 6. Return the authenticated editor link, selected evidence, page status, gaps and changes for review. Stop at the grant boundary. No revision or public URL exists merely because the assistant completed this run.
@@ -329,7 +329,7 @@ Suggested user-invoked prompts include **Tailor for a role**, **Explain a match*
 
 The matching service accepts a private application, an optional resume, structured criteria and a reference date. It can interpret pasted job text through a provider or accept manually entered requirements. Always show the interpreted filters. A job requirement asks what to look for. It can never establish that the applicant possesses a skill.
 
-**Example interpretation.** “Build tools for deployments, collaborate across teams and support access management. Cloud training is helpful.” The service should distinguish relevant tooling, collaboration, practical access management and training. The exact phrase “support access management” may be ambiguous. The example below assumes Mira has confirmed that the role requires hands-on experience.
+**Example interpretation.** "Build tools for deployments, collaborate across teams and support access management. Cloud training is helpful." The service should distinguish relevant tooling, collaboration, practical access management and training. The exact phrase "support access management" may be ambiguous. The example below assumes Mira has confirmed that the role requires hands-on experience.
 
 ```json
 {
@@ -370,7 +370,7 @@ This sample covers four criteria from a longer application. A1 can be selected m
 
 **Tag semantics.** In strict mode an empty any-list imposes no constraint. A nonempty any-list requires at least one approved match. All required terms must match and excluded terms take precedence. In prefer mode positive terms improve ranking without suppressing otherwise eligible untagged evidence. Explicit exclusions still apply. Only owner-entered or confirmed associations satisfy strict filters. A suggested tag can be shown privately for review. An inferred term never becomes a published skill automatically.
 
-**Dates and credentials.** Use the application’s as-of date and declared date precision. For a “last two years” condition, compare the permitted evidence interval to the corresponding calendar interval. A partial date that straddles the boundary belongs under **Needs confirmation** unless the evidence independently establishes overlap. Do not estimate years of use by summing concurrent roles. Distinguish credential issue date, expiry type, explicit non-expiring status, renewal and verification evidence. An unknown expiry cannot prove a current credential.
+**Dates and credentials.** Use the application's as-of date and declared date precision. For a "last two years" condition, compare the permitted evidence interval to the corresponding calendar interval. A partial date that straddles the boundary belongs under **Needs confirmation** unless the evidence independently establishes overlap. Do not estimate years of use by summing concurrent roles. Distinguish credential issue date, expiry type, explicit non-expiring status, renewal and verification evidence. An unknown expiry cannot prove a current credential.
 
 **Ranking proposal.** Apply the eligibility gate before scoring. Within each criterion, keep supported evidence separate from weaker categories. Within a category sort by an eligible pin, direct individual contribution, explicit matching field, confirmed terminology and recency. Resolve ties by a stable record key. Return short reasons that identify the deciding factors. If a different ranking model is evaluated later, run it over the same eligible set and compare against labeled judgments.
 
@@ -383,9 +383,9 @@ This sample covers four criteria from a longer application. A1 can be selected m
 | A2 | Mentored three junior developers | Supports mentoring. Insufficient to assert a formal management title |
 | A3 | Coordinated a release across two teams | Supports cross-team coordination. Preserve the scope and identity of this bullet |
 | C1 | Cloud Foundations, Northwind Academy, covering monitoring and access management | Supports coursework. Only related evidence for hands-on access management |
-| P2 · Additional test record | An untagged project explicitly describes PostgreSQL query tuning | Discoverable from description text with an approved Postgres alias |
-| P3 · Additional test record | A manual-only project has the same tags as P1 | Absent from all AI results, reasons and counts even when pinned |
-| N1 · Negative test | Private note with a unique budget phrase and a client contact | Absent from search fragments, model prompts, public output and analytics |
+| P2 - Additional test record | An untagged project explicitly describes PostgreSQL query tuning | Discoverable from description text with an approved Postgres alias |
+| P3 - Additional test record | A manual-only project has the same tags as P1 | Absent from all AI results, reasons and counts even when pinned |
+| N1 - Negative test | Private note with a unique budget phrase and a client contact | Absent from search fragments, model prompts, public output and analytics |
 
 ```json
 {
@@ -498,22 +498,22 @@ The worker stores the actual source identity, request key, grant and expected ve
 }
 ```
 
-No response can add a master source, redirect a binding, change a lock, edit template settings or mark its own proposal approved. Compare the returned target against the worker’s expected handle. Check the effective field-specific length, permitted formatting and evidence before storing a proposal. Treat rationale as untrusted text, subject to the same privacy checks as the suggested wording.
+No response can add a master source, redirect a binding, change a lock, edit template settings or mark its own proposal approved. Compare the returned target against the worker's expected handle. Check the effective field-specific length, permitted formatting and evidence before storing a proposal. Treat rationale as untrusted text, subject to the same privacy checks as the suggested wording.
 
-### 6.3 Validate claims and preserve the owner’s wording
+### 6.3 Validate claims and preserve the owner's wording
 
 | Request | Required handling |
 |---|---|
-| “Shorten the summary” with summary v4 | May emphasize existing deployment work or mentoring. Keep one master summary reference |
-| “Add 28% latency improvement to the summary” when only A1 contains the metric | Return insufficient source for summary. Offer A1 as a separate selectable achievement |
-| “Write an overview from my three achievements” with an empty project description | Ask the owner to enter a project overview or choose individual achievement blocks. Do not combine the achievements |
-| “Make this certificate relevant to cloud operations” | Rephrase C1’s own recorded coverage. Preserve name, issuer, verification URL, status and dates |
-| “Make my role sound more senior” | Preserve the actual title and scope. Do not convert participation into leadership |
-| “Rewrite the annual award as international recognition” without supporting text | Return insufficient source. Do not invent a distinction |
-| “Copy this option to another project with the same field name” | Reject different record identity. A shared field type is insufficient |
-| “Regenerate every section” | Issue independent proposals for eligible fields. Preserve approved and locked content, including restricted descendants |
+| "Shorten the summary" with summary v4 | May emphasize existing deployment work or mentoring. Keep one master summary reference |
+| "Add 28% latency improvement to the summary" when only A1 contains the metric | Return insufficient source for summary. Offer A1 as a separate selectable achievement |
+| "Write an overview from my three achievements" with an empty project description | Ask the owner to enter a project overview or choose individual achievement blocks. Do not combine the achievements |
+| "Make this certificate relevant to cloud operations" | Rephrase C1's own recorded coverage. Preserve name, issuer, verification URL, status and dates |
+| "Make my role sound more senior" | Preserve the actual title and scope. Do not convert participation into leadership |
+| "Rewrite the annual award as international recognition" without supporting text | Return insufficient source. Do not invent a distinction |
+| "Copy this option to another project with the same field name" | Reject different record identity. A shared field type is insufficient |
+| "Regenerate every section" | Issue independent proposals for eligible fields. Preserve approved and locked content, including restricted descendants |
 
-Before presenting a proposal, compare factual values, dates, units, named organizations, credential titles and responsibility indicators. A provider can preserve all numbers and still distort who did the work. Show the actual source, current wording, proposed wording and exact target beside one another. The owner’s explicit decision is the final step. Never store model explanations as additional professional facts.
+Before presenting a proposal, compare factual values, dates, units, named organizations, credential titles and responsibility indicators. A provider can preserve all numbers and still distort who did the work. Show the actual source, current wording, proposed wording and exact target beside one another. The owner's explicit decision is the final step. Never store model explanations as additional professional facts.
 
 ### 6.4 Proposal lifecycle and version checks
 
@@ -534,10 +534,10 @@ flowchart TD
 
 Before dispatch, on provider return, on later retrieval and at acceptance, compare the current draft version, binding and field version, lock, grant, policy, application preference version and fork preference version. Also check the relevant job and design versions when they informed the instruction. Any failure stops application. If the owner lost access, withhold the stale text as well.
 
-- **A1 correction.** A1 changes from 28% to 26%. A proposal citing A1 v1 cannot replace A1 v2. Neither the summary’s source nor the project overview changes. A full-draft version change can still require revalidation of pending work.
+- **A1 correction.** A1 changes from 28% to 26%. A proposal citing A1 v1 cannot replace A1 v2. Neither the summary's source nor the project overview changes. A full-draft version change can still require revalidation of pending work.
 - **Summary update.** The master summary moves from v4 to v5. Both F1 and F2 retain their accepted local wording pending review. F1 may adopt v5 and reset, while F2 can review and retain its accurate wording. An option stored against v4 requires comparison before reuse.
-- **Sibling proposals.** After accepting one field, the draft version advances. Present remaining proposals against the new state only after the service has explicitly revalidated them. If the guard values differ, mark them stale and offer regeneration. Never silently replace the owner’s newer text.
-- **Manual-only change.** If Mira marks P1 manual-only mid-request, stop further use, discard in-flight output and withhold old excerpts from delegated previews. Preserve the owner’s selected project.
+- **Sibling proposals.** After accepting one field, the draft version advances. Present remaining proposals against the new state only after the service has explicitly revalidated them. If the guard values differ, mark them stale and offer regeneration. Never silently replace the owner's newer text.
+- **Manual-only change.** If Mira marks P1 manual-only mid-request, stop further use, discard in-flight output and withhold old excerpts from delegated previews. Preserve the owner's selected project.
 
 ## 7. Reliability
 
@@ -564,7 +564,7 @@ For long-running jobs return an operation ID. Persist the lifecycle as queued, r
 | Unsupported protocol or malformed envelope | Protocol error | Select a tested compatible adapter or report incompatibility |
 | Missing or expired authentication | HTTP 401 with applicable challenge | Authenticate again and preserve unsaved work |
 | Scope denied or owner-only action | HTTP 403 or appropriate operation denial | Explain permitted next step. Never attempt a hidden fallback |
-| Missing or unrelated object | NOT_FOUND | Give a neutral message without disclosing another account’s object |
+| Missing or unrelated object | NOT_FOUND | Give a neutral message without disclosing another account's object |
 | Reused key with changed intent | KEY_REUSED | Submit a distinct action only when intended |
 | Locked, stale or newly ineligible proposal | REVIEW_REQUIRED | Refresh permitted context and show comparison where allowed |
 | Old draft version | VERSION_MISMATCH | Preserve unsaved text, reload deliberately or save an independent copy |
@@ -621,7 +621,7 @@ A **Copy link** action returns the existing active distribution. A **Create anot
 
 ### 8.3 Link identity and routing
 
-Use the engine’s frozen logical slots. Build one mapping for each eligible clickable element. An item placement can contain multiple links. A long URL wrapping across lines may produce several annotation rectangles for one logical element.
+Use the engine's frozen logical slots. Build one mapping for each eligible clickable element. An item placement can contain multiple links. A long URL wrapping across lines may produce several annotation rectangles for one logical element.
 
 ```json
 {
@@ -653,7 +653,7 @@ In this example, E2 is a new copy with its own Demo occurrence L3. These abbrevi
 
 Use a temporary redirect such as HTTP 302 for eligible GET requests to an approved destination [10]. Use response policies that avoid unintended caching and disclosure of the share URL through referrers. Avoid putting personal details, labels, destination queries, tokens or raw profile identifiers into measurement URLs or ordinary logs.
 
-Keep telephone and email actions direct. A clean PDF has no measurement pixel, embedded reporting script or TailorFolio redirect. A tracked PDF has only the chosen trackable URLs. Show the actual destination to the owner and identify that the tracked URL depends on TailorFolio’s availability before issuance.
+Keep telephone and email actions direct. A clean PDF has no measurement pixel, embedded reporting script or TailorFolio redirect. A tracked PDF has only the chosen trackable URLs. Show the actual destination to the owner and identify that the tracked URL depends on TailorFolio's availability before issuance.
 
 ### 8.4 Access and tracking changes
 
@@ -669,7 +669,7 @@ Keep telephone and email actions direct. A clean PDF has no measurement pixel, e
 
 **Proposed redirect lifetime.** Disabling tracking preserves approved destinations. Revocation of web or viewer access closes the protected document and collection. For already issued tracked links in downloaded copies, propose retaining a minimal unmeasured destination mapping until the separately disclosed redirect expiry, explicit link disablement or erasure. Show that behavior in the withdrawal dialog. Treat the choice and duration as D04 decisions before enabling live use.
 
-An analytics outage cannot block a verified destination. A missing authorization or unresolved destination cannot safely be guessed. Return a neutral unavailable response if the service cannot establish the correct destination or access state. No system can remove a file already stored on someone else’s device.
+An analytics outage cannot block a verified destination. A missing authorization or unresolved destination cannot safely be guessed. Return a neutral unavailable response if the service cannot establish the correct destination or access state. No system can remove a file already stored on someone else's device.
 
 ## 9. Collection
 
@@ -686,7 +686,7 @@ Propose tracking off for every new distribution. The owner chooses what signals 
 | Owner preview | Internal rendering, owner test and preview paths are excluded | Keep recipient counts unchanged |
 | Storage | Required retention and deletion controls available | Withhold discretionary analytics and expose a reporting gap |
 
-A standalone redirect request from a downloaded PDF may carry no eligible recipient context. When policy requires a recipient choice that cannot be established, continue to the destination without recording engagement. A notice printed in a file does not prove a recipient agreed to measurement. The owner UI must distinguish “links configured” from “eligible events observed”.
+A standalone redirect request from a downloaded PDF may carry no eligible recipient context. When policy requires a recipient choice that cannot be established, continue to the destination without recording engagement. A notice printed in a file does not prove a recipient agreed to measurement. The owner UI must distinguish "links configured" from "eligible events observed".
 
 ### 9.2 Web signal sequence
 
@@ -710,7 +710,7 @@ Optional section visibility and active time follow the same collection policy. E
 
 ### 9.4 Session boundaries
 
-Propose a per-distribution ephemeral session with a 30-minute inactivity limit. This is a product hypothesis for D05. Where eligible, use a randomly assigned short-lived first-party handle. Do not use an IP address, browser fingerprint, employer network or another distribution’s identifier to reconstruct a reader.
+Propose a per-distribution ephemeral session with a 30-minute inactivity limit. This is a product hypothesis for D05. Where eligible, use a randomly assigned short-lived first-party handle. Do not use an IP address, browser fingerprint, employer network or another distribution's identifier to reconstruct a reader.
 
 - An eligible reload within the inactivity window retains the same session when a valid session handle is present.
 - A new session after the inactivity limit can be a repeat for the distribution. It does not establish a repeat person.
@@ -757,7 +757,7 @@ A request with these limited signals alone should normally remain unknown. The c
 | download_request | Distribution and explicit download intent | Deliberate download attempts with delivery status | An offline open |
 | link_request | Distribution and occurrence | Raw destination requests and classified clicks | Recipient identity |
 
-Resolve revision, placement and destination from the server’s approved delivery mapping. A browser cannot declare itself a human, choose its own distribution, invent a page, provide a trusted timestamp or report an arbitrary destination. Discard unrecognized fields. Never put the job description, contact information, full destination, original share secret or raw model output into an event payload.
+Resolve revision, placement and destination from the server's approved delivery mapping. A browser cannot declare itself a human, choose its own distribution, invent a page, provide a trusted timestamp or report an arbitrary destination. Discard unrecognized fields. Never put the job description, contact information, full destination, original share secret or raw model output into an event payload.
 
 ### 10.2 Processing and durability
 
@@ -777,7 +777,7 @@ Use an authoritative server timestamp in UTC. Derive the report date in the sele
 
 ### 10.3 Coverage quality
 
-Expose an “updated through” timestamp and a coverage state for each signal family. A dashboard may have complete click intake for one period and gaps for another. If a signal is unsupported, display **Unavailable**. If disabled, display **Tracking off**. If collection is enabled but the service has received no eligible observations, display **No eligible activity observed**. If the pipeline is delayed, preserve the last confirmed figures and mark the delay.
+Expose an "updated through" timestamp and a coverage state for each signal family. A dashboard may have complete click intake for one period and gaps for another. If a signal is unsupported, display **Unavailable**. If disabled, display **Tracking off**. If collection is enabled but the service has received no eligible observations, display **No eligible activity observed**. If the pipeline is delayed, preserve the last confirmed figures and mark the delay.
 
 Do not translate collection gaps into zeros. A request-level coverage gap may mean that the first observed eligible click was not the first actual click. Use **First observed** where evidence is incomplete. Keep tracking history changes visible when the owner turns tracking on or off.
 
@@ -785,7 +785,7 @@ Do not translate collection gaps into zeros. A request-level coverage gap may me
 
 ### 11.1 Separate observation from inference
 
-Security and preview services can inspect URLs during message delivery or at click time. Microsoft’s Safe Links documentation describes URL processing during mail flow and at activation [11]. A request arriving before a recruiter reads the message is therefore plausible. A classifier must also tolerate real readers using privacy tools, corporate proxies and assistive technology.
+Security and preview services can inspect URLs during message delivery or at click time. Microsoft's Safe Links documentation describes URL processing during mail flow and at activation [11]. A request arriving before a recruiter reads the message is therefore plausible. A classifier must also tolerate real readers using privacy tools, corporate proxies and assistive technology.
 
 Use a primary class and optional subtype. The primary classes are **likely human**, **suspected automation** and **unknown**. Automation subtypes include security scanner, link preview and other crawler. Internal previews are excluded upstream. The distribution channel describes the copy whose link was used. It does not prove which application opened that link.
 
@@ -814,7 +814,7 @@ Do not block the recipient, require a challenge or interfere with a scanner to i
 }
 ```
 
-The classification is a revisable interpretation. Preserve the original measured event while permitted by retention. Show an understandable explanation such as “Insufficient signals to identify a human click”. Restrict operational model features to the approved evaluation context. Do not expose security infrastructure or identifying request details in the owner dashboard.
+The classification is a revisable interpretation. Preserve the original measured event while permitted by retention. Show an understandable explanation such as "Insufficient signals to identify a human click". Restrict operational model features to the approved evaluation context. Do not expose security infrastructure or identifying request details in the owner dashboard.
 
 ### 11.3 Evaluation before rollout
 
@@ -847,7 +847,7 @@ The owner starts at the resume level, chooses a revision and can drill into a di
 | Explicit downloads | Distinct accepted user download intents | Exclude byte ranges and automatic viewer fetches |
 | Offline opens | No supported observation | Always unavailable |
 
-For click series with complete coverage, total eligible requests equal likely-human clicks plus suspected automated requests plus unknown requests. Likely-human clicks equal first plus repeats. A component’s total is the sum of its individual occurrence results, so one project can have several first clicks. A separate destination-level rollup should be explicitly labeled if ever introduced.
+For click series with complete coverage, total eligible requests equal likely-human clicks plus suspected automated requests plus unknown requests. Likely-human clicks equal first plus repeats. A component's total is the sum of its individual occurrence results, so one project can have several first clicks. A separate destination-level rollup should be explicitly labeled if ever introduced.
 
 ### 12.2 Deterministic procedure
 
@@ -867,7 +867,7 @@ aggregate by the requested placement, channel, revision or resume
 return coverage, rule version and report freshness with the totals
 ```
 
-A delayed observation with an earlier timestamp may move the first label. Recompute both the old and the new first event’s date buckets. Reclassifying a previously first event can also change later counts. Update the affected series atomically or present the prior snapshot until recomputation finishes. Do not expose a period with two first clicks for one occurrence.
+A delayed observation with an earlier timestamp may move the first label. Recompute both the old and the new first event's date buckets. Reclassifying a previously first event can also change later counts. Update the affected series atomically or present the prior snapshot until recomputation finishes. Do not expose a period with two first clicks for one occurrence.
 
 ### 12.3 Six-request fixture
 
@@ -903,11 +903,11 @@ All classifications in this fixture are supplied test inputs. The IDs are local 
 | Reclassify e3 as a scanner | e4 | e6 | Preserve six requests. Move the lifetime first label to e4 |
 | Same filter after reclassification | e4 | e6 | Recompute the affected historical window |
 
-The dashboard should lead with “3 likely-human clicks across 6 measured requests” before reclassification. The owner can expand the request breakdown. The report should never translate this result into “3 recruiters”.
+The dashboard should lead with "3 likely-human clicks across 6 measured requests" before reclassification. The owner can expand the request breakdown. The report should never translate this result into "3 recruiters".
 
 ### 12.4 Two-link and second-copy fixture
 
-The engine’s Demo and Repository links share a project placement. They have separate occurrence identities. This independent counting fixture assigns known likely-human actions, including an intentional repeated submission of the same event ID.
+The engine's Demo and Repository links share a project placement. They have separate occurrence identities. This independent counting fixture assigns known likely-human actions, including an intentional repeated submission of the same event ID.
 
 ```json
 {
@@ -966,7 +966,7 @@ These are already qualified test signals. The first web navigation and its reloa
 
 ### 12.6 Dashboard contract
 
-The response should include distribution and revision filters, selected time zone, window boundaries, metric definition version, processing watermark, measurement status, coverage state and aggregate totals. Include each link’s owner-facing label and placement, the approved destination host and classification breakdown. A scoped client sees only permitted distributions. A filtered subtotal must not expose a hidden distribution through subtraction.
+The response should include distribution and revision filters, selected time zone, window boundaries, metric definition version, processing watermark, measurement status, coverage state and aggregate totals. Include each link's owner-facing label and placement, the approved destination host and classification breakdown. A scoped client sees only permitted distributions. A filtered subtotal must not expose a hidden distribution through subtraction.
 
 Provide these user-facing states in the report.
 
@@ -1004,7 +1004,7 @@ Retention and reporting must agree. Once complete first-event history is unavail
 
 ### 13.2 Provider and client handling
 
-Before processing real data, identify which service receives each class of data, model and region, allowed use, logging and training treatment, subprocessors, deletion process and failure handling. Document whether the connected assistant itself may retain a conversation or copied content. A provider’s privacy configuration cannot control a separate client that has already received a permitted resource.
+Before processing real data, identify which service receives each class of data, model and region, allowed use, logging and training treatment, subprocessors, deletion process and failure handling. Document whether the connected assistant itself may retain a conversation or copied content. A provider's privacy configuration cannot control a separate client that has already received a permitted resource.
 
 Use a provider-independent adapter with schema version, operation kind, model reference, bounded context, deadline and a request reference. Audit decision outcomes, input category, authorized scope, model version, latency and usage units without logging the resume, job text or suggestion body. A fallback provider needs its own approval for the same data purpose and location.
 
@@ -1027,32 +1027,32 @@ Use fictional profiles and explicitly authorized test systems. Keep client inter
 
 | Test | Product requirements | Integration acceptance evidence |
 |---|---|---|
-| T01 · First resume | PR-01, PR-02, PR-06 | A student saves and exports manually while the model provider is unavailable. No employment section is invented |
-| T02 · Fork isolation | PR-02, PR-04, PR-05 | Two forks keep different preferences and selected records after a profile update. Search cannot overwrite either |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | A private phrase is absent from provider input, delegated results, errors, public content, analytics and cross-account reads |
-| T04 · Design reuse | PR-07, PR-08, PR-09 | The catalog delivers compatible versions. Reusing a template cannot expose previous owner data |
-| T05 · Output quality | PR-06, PR-11 | Compare actual selected text, fonts, annotations, reading order and ownership for clean and tracked output in both page sizes |
-| T06 · Revision history | PR-05, PR-10 | R1 keeps 28%, R2 shows the reviewed 26%. Revoking W1 leaves W2 and separately issued copies independent |
-| T07 · Measurement controls | PR-11, PR-12, PR-13 | Tracking disabled, eligibility unknown and collector outage all preserve valid destinations. No unauthorized event is stored |
-| T08 · Event counts | PR-12, PR-14 | Execute the three fixtures in section 12. Include duplicate events, late arrivals, date filters and revisions to classification |
-| T09 · Assisted draft | PR-04, PR-07, PR-15, PR-16 | Retry a draft-only call with an embedded publication instruction. Exactly one private draft, no approval and no distribution |
-| T10 · Recovery | PR-01, PR-06, PR-17 | Simulate response loss, stale commands, revoked access and worker timeout. Recover authorized results without duplicate writes |
-| T11 · Context and search | PR-02, PR-18, PR-20 | Confirm aliases, exclusions, untagged text search, date precision, role relationships, cache invalidation and deduplication |
-| T12 · Wording isolation | PR-04, PR-05, PR-19 | Request independent proposals across every record family. Reject source replacement and multiple-source rewrites |
-| T13 · Reuse and conflicts | PR-05, PR-06, PR-09, PR-19 | Summary v4 option requires review against v5. A stale proposal cannot overwrite manual content or a newer lock |
-| T14 · Evidence quality | PR-15, PR-18, PR-20 | Validate supported, related, ambiguous and missing results. Test expired, non-expiring and unknown credentials |
-| T15 · Web and MCP parity | PR-03, PR-11, PR-16, PR-18, PR-19, PR-20 | Equal authorized inputs yield equal eligible evidence. Revoke a grant mid-flight and inspect follow-up reads, proposals and receipts |
-| T16 · Hosted PDF | PR-10, PR-12, PR-14 | An authorized viewer session displays two pages and initiates one download. Byte ranges and offline opens add no extra measures |
+| T01 - First resume | PR-01, PR-02, PR-06 | A student saves and exports manually while the model provider is unavailable. No employment section is invented |
+| T02 - Fork isolation | PR-02, PR-04, PR-05 | Two forks keep different preferences and selected records after a profile update. Search cannot overwrite either |
+| T03 - Private fields | PR-03, PR-10, PR-16, PR-17 | A private phrase is absent from provider input, delegated results, errors, public content, analytics and cross-account reads |
+| T04 - Design reuse | PR-07, PR-08, PR-09 | The catalog delivers compatible versions. Reusing a template cannot expose previous owner data |
+| T05 - Output quality | PR-06, PR-11 | Compare actual selected text, fonts, annotations, reading order and ownership for clean and tracked output in both page sizes |
+| T06 - Revision history | PR-05, PR-10 | R1 keeps 28%, R2 shows the reviewed 26%. Revoking W1 leaves W2 and separately issued copies independent |
+| T07 - Measurement controls | PR-11, PR-12, PR-13 | Tracking disabled, eligibility unknown and collector outage all preserve valid destinations. No unauthorized event is stored |
+| T08 - Event counts | PR-12, PR-14 | Execute the three fixtures in section 12. Include duplicate events, late arrivals, date filters and revisions to classification |
+| T09 - Assisted draft | PR-04, PR-07, PR-15, PR-16 | Retry a draft-only call with an embedded publication instruction. Exactly one private draft, no approval and no distribution |
+| T10 - Recovery | PR-01, PR-06, PR-17 | Simulate response loss, stale commands, revoked access and worker timeout. Recover authorized results without duplicate writes |
+| T11 - Context and search | PR-02, PR-18, PR-20 | Confirm aliases, exclusions, untagged text search, date precision, role relationships, cache invalidation and deduplication |
+| T12 - Wording isolation | PR-04, PR-05, PR-19 | Request independent proposals across every record family. Reject source replacement and multiple-source rewrites |
+| T13 - Reuse and conflicts | PR-05, PR-06, PR-09, PR-19 | Summary v4 option requires review against v5. A stale proposal cannot overwrite manual content or a newer lock |
+| T14 - Evidence quality | PR-15, PR-18, PR-20 | Validate supported, related, ambiguous and missing results. Test expired, non-expiring and unknown credentials |
+| T15 - Web and MCP parity | PR-03, PR-11, PR-16, PR-18, PR-19, PR-20 | Equal authorized inputs yield equal eligible evidence. Revoke a grant mid-flight and inspect follow-up reads, proposals and receipts |
+| T16 - Hosted PDF | PR-10, PR-12, PR-14 | An authorized viewer session displays two pages and initiates one download. Byte ranges and offline opens add no extra measures |
 
 ### 14.2 Regression checks inherited from architecture
 
 | Finding | Required integration test |
 |---|---|
-| R01 · One source per field | Bind F1 and F2 to the same master summary. Reject an A1-to-summary rewrite and a P1-to-C1 substitution. Revoke AI use for one source and clear delegated excerpts |
-| R02 · Command authority | Submit a delegated unlock and rewrite together, then attempt self-approval. Neither operation changes the draft. Allow a permitted independent suggestion |
-| R03 · Saved design | Read a private fork’s authorized design, apply a compatible template through allowed operations and reopen it in the editor. Preserve the nested layout, locks and local styles |
-| R04 · Matching preferences | Warm both fork caches, change a preference and then remove AI permission. Validate that no stale candidate or suggestion survives |
-| R05 · Link occurrence | Test two links in one block, two rectangles for one link and a second PDF. Count by distribution and occurrence and deduplicate only true retries |
+| R01 - One source per field | Bind F1 and F2 to the same master summary. Reject an A1-to-summary rewrite and a P1-to-C1 substitution. Revoke AI use for one source and clear delegated excerpts |
+| R02 - Command authority | Submit a delegated unlock and rewrite together, then attempt self-approval. Neither operation changes the draft. Allow a permitted independent suggestion |
+| R03 - Saved design | Read a private fork's authorized design, apply a compatible template through allowed operations and reopen it in the editor. Preserve the nested layout, locks and local styles |
+| R04 - Matching preferences | Warm both fork caches, change a preference and then remove AI permission. Validate that no stale candidate or suggestion survives |
+| R05 - Link occurrence | Test two links in one block, two rectangles for one link and a second PDF. Count by distribution and occurrence and deduplicate only true retries |
 
 ### 14.3 Integration test records
 
@@ -1081,13 +1081,13 @@ The document examples can be checked locally by validating the two JSON Schemas,
 
 | Decision | Recommended baseline | What would close it |
 |---|---|---|
-| D04 · Measurement and retention | Off by default, signal-specific eligibility, direct clean exports, independent redirect lifetime, limited data retention and clear withdrawal controls | Approve a deployment-specific notice and choice flow, provider handling, retention schedule, redirect lifetime and erasure drill |
-| D05 · Attribution and accuracy | Count first and repeat per distribution and individual link occurrence. Use qualifying sessions per share. Keep ambiguous requests unknown | Evaluate real permitted traffic, select session and visibility thresholds, establish channel-specific quality criteria and test reporting under incomplete history |
-| D06 · MCP grant | Draft preparation by default after authorization. Owner decisions for final wording and locks. Separate narrow authority for reviewed distribution | Demonstrate discovery, connect, restricted selection, safe retry, revocation and explicitly approved delivery in a compatible client |
+| D04 - Measurement and retention | Off by default, signal-specific eligibility, direct clean exports, independent redirect lifetime, limited data retention and clear withdrawal controls | Approve a deployment-specific notice and choice flow, provider handling, retention schedule, redirect lifetime and erasure drill |
+| D05 - Attribution and accuracy | Count first and repeat per distribution and individual link occurrence. Use qualifying sessions per share. Keep ambiguous requests unknown | Evaluate real permitted traffic, select session and visibility thresholds, establish channel-specific quality criteria and test reporting under incomplete history |
+| D06 - MCP grant | Draft preparation by default after authorization. Owner decisions for final wording and locks. Separate narrow authority for reviewed distribution | Demonstrate discovery, connect, restricted selection, safe retry, revocation and explicitly approved delivery in a compatible client |
 
 D01, D02, D03, D07 and D08 remain tracked in the earlier designs. Distribution and deletion tests here also provide evidence for fixed revision links and erasure. No proposed numerical default becomes a production commitment solely because it appears in a fixture.
 
-### 15.2 Input to 05 — Roadmap
+### 15.2 Input to 05 - Roadmap
 
 Build the execution plan around the following dependencies.
 
@@ -1102,16 +1102,16 @@ The roadmap should identify work owners, estimates with assumptions, ordering, p
 
 ## References
 
-The following sources support the external protocol, authorization, browser and HTTP mechanisms. TailorFolio’s scope names, workflows, decision rules, examples and operating defaults are design proposals.
+The following sources support the external protocol, authorization, browser and HTTP mechanisms. TailorFolio's scope names, workflows, decision rules, examples and operating defaults are design proposals.
 
-1. [MCP · Versioning and compatibility](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) covers per-request version handling, server discovery and legacy compatibility.
-2. [MCP · Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) describes the endpoint, transport headers, origin handling and request-scoped replies.
-3. [MCP · Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) covers protected resource metadata, discovery, resource binding, access tokens and scope handling.
-4. [MCP · Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) defines tool discovery, input and output schemas, structured results and errors.
-5. [MCP · Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) describes resource identifiers, listing and reads.
-6. [MCP · Prompts](https://modelcontextprotocol.io/specification/2026-07-28/server/prompts) describes user-invoked prompt templates and arguments.
-7. [IETF RFC 9700 · OAuth 2.0 security best current practice](https://www.rfc-editor.org/rfc/rfc9700) covers authorization code protection and related implementation considerations.
-8. [MDN · Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) describes document visibility and its limitations.
-9. [MDN · Intersection Observer API](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API) describes observing a target’s intersection with a viewport or other root.
-10. [MDN · HTTP 302 Found](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/302) describes temporary HTTP redirects.
-11. [Microsoft Learn · Safe Links overview](https://learn.microsoft.com/en-us/defender-office-365/safe-links-about) describes URL inspection and verification in supported communication and productivity applications.
+1. [MCP - Versioning and compatibility](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) covers per-request version handling, server discovery and legacy compatibility.
+2. [MCP - Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) describes the endpoint, transport headers, origin handling and request-scoped replies.
+3. [MCP - Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) covers protected resource metadata, discovery, resource binding, access tokens and scope handling.
+4. [MCP - Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) defines tool discovery, input and output schemas, structured results and errors.
+5. [MCP - Resources](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) describes resource identifiers, listing and reads.
+6. [MCP - Prompts](https://modelcontextprotocol.io/specification/2026-07-28/server/prompts) describes user-invoked prompt templates and arguments.
+7. [IETF RFC 9700 - OAuth 2.0 security best current practice](https://www.rfc-editor.org/rfc/rfc9700) covers authorization code protection and related implementation considerations.
+8. [MDN - Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) describes document visibility and its limitations.
+9. [MDN - Intersection Observer API](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API) describes observing a target's intersection with a viewport or other root.
+10. [MDN - HTTP 302 Found](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/302) describes temporary HTTP redirects.
+11. [Microsoft Learn - Safe Links overview](https://learn.microsoft.com/en-us/defender-office-365/safe-links-about) describes URL inspection and verification in supported communication and productivity applications.
