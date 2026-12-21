@@ -1,6 +1,6 @@
 # `backend/tests/TailorFolio.Public.UnitTests/`
 
-Checks the public host’s liveness response.
+Checks the public controller’s liveness response.
 
 - `Controllers/`
   - [`HealthControllerTests.cs`](../../../../../../backend/tests/TailorFolio.Public.UnitTests/Controllers/HealthControllerTests.cs) — Calls `HealthController.Live` directly and requires the empty HTTP 204 response.

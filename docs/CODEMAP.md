@@ -10,7 +10,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Change heading semantics or wrapping | [Shared heading renderer](../.agents/skills/tailor-folio-angular/references/tree/projects/resume-components.md) | [Recipient markup and print styles](../.agents/skills/tailor-folio-angular/references/tree/projects/recipient.md) | [Text escaping](../frontend/projects/resume-components/src/lib/primitives/heading/heading.spec.ts) and [read-only rendering](../frontend/projects/recipient/src/app/app.spec.ts) |
 | Debug a missing catalog component | [HTTP controller](../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) or [MCP tool](../backend/src/TailorFolio.Mcp/Tools/CatalogTools.cs) | [Shared query](../backend/src/TailorFolio.Application/Catalog/ListComponents.cs), [PostgreSQL reader](../backend/src/TailorFolio.Persistence/Catalog/ComponentCatalog.cs) and [supported versions](../backend/src/TailorFolio.ResumeEngine/Catalog/BuiltIns.cs) | [Filtering and cancellation](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Application.UnitTests.md) |
 | Change the catalog response | [Response records](../backend/src/TailorFolio.Contracts/Catalog/ComponentList.cs) | [Angular client and runtime validation](../.agents/skills/tailor-folio-angular/references/tree/projects/core.md) | [JSON contract](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Contracts.UnitTests.md) and [client projection](../frontend/projects/core/src/lib/catalog.spec.ts) |
-| Investigate 401 or 403 responses | [API cookie policy](../backend/src/TailorFolio.Api/Program.cs) or [MCP bearer policy](../backend/src/TailorFolio.Mcp/Program.cs) | Both hosts require `catalog.read` before running the query. | [API integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Api.IntegrationTests.md) and [MCP integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
+| Investigate 401 or 403 responses | [API cookie policy](../backend/src/TailorFolio.Api/Program.cs) or [MCP bearer policy](../backend/src/TailorFolio.Mcp/Registration.cs) | Both routes require `catalog.read` before running the query. | [API integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Api.IntegrationTests.md) and [MCP integration tests](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
 | Change the catalog schema | [Component key](../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) | [EF mapping, migrations and registration](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) | [Model test](../backend/tests/TailorFolio.Persistence.UnitTests/Catalog/CatalogContextTests.cs) and [disposable database harness](../scripts/test-backend.sh) |
 | Diagnose a build or dependency failure | [Shared .NET settings](../.agents/skills/tailor-folio/references/tree/workspace.md) or [Angular workspace](../.agents/skills/tailor-folio-angular/references/tree/workspace.md) | [Project references](../scripts/check-backend.py) and [import boundaries](../frontend/check-boundaries.mjs) | [Full verification](../scripts/verify.sh) |
 | Investigate missing acceptance evidence | [Test ownership and redaction](../README.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [matrix checks](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
@@ -25,9 +25,19 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
-  - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Verifies PRs and pushes to main, checks reports before upload and combines backend, Angular and security results into `CI Passed`.
+  - [`workflows/verify.yml`](../.github/workflows/verify.yml) — Runs one check suite per PR revision targeting main and verifies pushes to main. Checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) — Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) — Prompts authors to record tests, privacy impact and rollback steps.
+- `deploy/`
+  - [`README.md`](../deploy/README.md) — Covers Linux setup, Actions settings, verification and rollback.
+  - [`publish.sh`](../deploy/publish.sh) — Publishes the shared host and generates baseline migration SQL.
+  - [`send.sh`](../deploy/send.sh) — Checks SSH configuration and streams the packages to the server on port 222.
+  - [`setup.sh`](../deploy/setup.sh) — Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
+  - [`release.sh`](../deploy/release.sh) — Switches versions, checks HTTPS responses and rolls back a failed release.
+  - [`test.sh`](../deploy/test.sh) — Exercises activation and rollback in a temporary directory with simulated service commands.
+  - [`tailorfolio.service`](../deploy/tailorfolio.service) — Runs the API, MCP and public routes on one loopback socket.
+  - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) — Serves ACME challenges and redirects other requests.
+  - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) — Serves both Angular builds and proxies the backend routes.
 - `fixtures/`
   - [`evidence-v1.json`](../fixtures/evidence-v1.json) — Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
 - `scripts/`

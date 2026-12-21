@@ -27,7 +27,9 @@ frontend_tests() (
   mkdir -p test-results
   results=$(mktemp -d test-results/run.XXXXXXXX)
   for project in core ui-kit resume-components design-studio editor recipient; do
-    npx --no-install ng build "$project"
+    build_options=()
+    if [[ $project == recipient ]]; then build_options+=(--base-href=/recipient/); fi
+    npx --no-install ng build "$project" "${build_options[@]}"
     npx --no-install ng test "$project" --watch=false --reporters=default --reporters=junit \
       --output-file="$results/$project.xml" --coverage --coverage-reporters=cobertura
   done

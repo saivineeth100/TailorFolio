@@ -165,6 +165,11 @@
           "Microsoft.Extensions.Logging": "11.0.1"
         }
       },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "LM+MEQoOk7r+QPXSWPePg6WY9qYKLa2kDyzsV6lkpoMCSifrrO5+XlqFmOPKRnqRQKjssVznBtRc2KkAC9U23A=="
+      },
       "Microsoft.Extensions.Caching.Memory": {
         "type": "Transitive",
         "resolved": "11.0.1",
@@ -377,6 +382,14 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
+      "ModelContextProtocol.Core": {
+        "type": "Transitive",
+        "resolved": "2.5.0",
+        "contentHash": "GoiMvkmhSmjaE8ZpxbVjCXvtbPV7iR8bqmNZ+GwtGA9t17MXzXv2lEsy6BW1JhivkXFAJYhJ5Ph8cd+rc11FTw==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.1.0"
+        }
+      },
       "Mono.TextTemplating": {
         "type": "Transitive",
         "resolved": "3.0.0",
@@ -515,7 +528,9 @@
           "TailorFolio.Application": "[1.0.0, )",
           "TailorFolio.Contracts": "[1.0.0, )",
           "TailorFolio.Infrastructure": "[1.0.0, )",
-          "TailorFolio.Persistence": "[1.0.0, )"
+          "TailorFolio.Mcp": "[1.0.0, )",
+          "TailorFolio.Persistence": "[1.0.0, )",
+          "TailorFolio.Public": "[1.0.0, )"
         }
       },
       "tailorfolio.application": {
@@ -538,6 +553,14 @@
           "TailorFolio.Domain": "[1.0.0, )"
         }
       },
+      "tailorfolio.mcp": {
+        "type": "Project",
+        "dependencies": {
+          "ModelContextProtocol.AspNetCore": "[2.5.0, )",
+          "TailorFolio.Application": "[1.0.0, )",
+          "TailorFolio.Contracts": "[1.0.0, )"
+        }
+      },
       "tailorfolio.persistence": {
         "type": "Project",
         "dependencies": {
@@ -545,6 +568,13 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "TailorFolio.Application": "[1.0.0, )",
           "TailorFolio.Domain": "[1.0.0, )"
+        }
+      },
+      "tailorfolio.public": {
+        "type": "Project",
+        "dependencies": {
+          "TailorFolio.Application": "[1.0.0, )",
+          "TailorFolio.Contracts": "[1.0.0, )"
         }
       },
       "tailorfolio.resumeengine": {
@@ -614,6 +644,24 @@
           "Microsoft.Extensions.Logging.Debug": "11.0.1",
           "Microsoft.Extensions.Logging.EventLog": "11.0.1",
           "Microsoft.Extensions.Logging.EventSource": "11.0.1"
+        }
+      },
+      "ModelContextProtocol": {
+        "type": "CentralTransitive",
+        "requested": "[2.5.0, )",
+        "resolved": "2.5.0",
+        "contentHash": "hydlspxh+1M1DcSS0Ayag6XP2/91zi9dHvhlahilul0U1tRIsDGVHQeTappiY8+c+ICPBWha8k85nwCbKwGH7Q==",
+        "dependencies": {
+          "ModelContextProtocol.Core": "[2.5.0]"
+        }
+      },
+      "ModelContextProtocol.AspNetCore": {
+        "type": "CentralTransitive",
+        "requested": "[2.5.0, )",
+        "resolved": "2.5.0",
+        "contentHash": "lRyNbh5CJ4Emyr8ddaAQQKIxnclpg+troV4+HRfwTpxhbBPwKJl8jLgT3RYX4tbFkJayQyz8+Pn/ComoBwtKuA==",
+        "dependencies": {
+          "ModelContextProtocol": "[2.5.0]"
         }
       },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {

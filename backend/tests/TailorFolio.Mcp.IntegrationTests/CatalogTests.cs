@@ -30,6 +30,14 @@ public sealed class CatalogTests(WebApplicationFactory<Program> host) : IClassFi
         return client;
     }
 
+    [Fact]
+    public async Task McpTokenCannotAuthorizeOwnerApi()
+    {
+        using var client = CreateClient("catalog.read");
+        using var response = await client.GetAsync("/v1/designs?kind=component", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("other.read", HttpStatusCode.Forbidden)]

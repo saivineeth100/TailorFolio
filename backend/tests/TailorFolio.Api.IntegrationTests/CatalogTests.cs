@@ -36,6 +36,22 @@ public sealed class CatalogTests : IClassFixture<WebApplicationFactory<Program>>
         return client;
     }
 
+    [Fact]
+    public async Task OwnerCookieCannotAuthorizeMcp()
+    {
+        using var client = CreateClient("catalog.read");
+        using var response = await client.PostAsync("/mcp", null, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PublicLivenessSharesTheApiHostWithoutCredentials()
+    {
+        using var client = CreateClient(null);
+        using var response = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("other.read", HttpStatusCode.Forbidden)]

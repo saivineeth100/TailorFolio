@@ -5,6 +5,8 @@
     <ProjectReference Include="..\TailorFolio.Application\TailorFolio.Application.csproj" />
     <ProjectReference Include="..\TailorFolio.Persistence\TailorFolio.Persistence.csproj" />
     <ProjectReference Include="..\TailorFolio.Infrastructure\TailorFolio.Infrastructure.csproj" />
+    <ProjectReference Include="..\TailorFolio.Mcp\TailorFolio.Mcp.csproj" />
+    <ProjectReference Include="..\TailorFolio.Public\TailorFolio.Public.csproj" />
   </ItemGroup>
 
   <ItemGroup>

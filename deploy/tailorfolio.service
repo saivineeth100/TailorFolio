@@ -1,0 +1,24 @@
+[Unit]
+Description=TailorFolio API, MCP and public endpoints
+After=network.target postgresql.service
+
+[Service]
+User=tailorfolio_api
+WorkingDirectory=/opt/tailorfolio/current/api
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:15101
+Environment="ConnectionStrings__TailorFolio=Host=/var/run/postgresql;Port=5432;Database=tailorfolio;Username=tailorfolio_api"
+Environment=HOME=/var/lib/tailorfolio
+StateDirectory=tailorfolio
+StateDirectoryMode=0700
+ExecStart=/usr/bin/dotnet TailorFolio.Api.dll
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
