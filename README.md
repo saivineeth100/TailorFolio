@@ -27,13 +27,33 @@ Use a Git checkout with the Node tools above, .NET SDK 11.0.101, Git, Bash, Pyth
 
 The [backend test script](scripts/test-backend.sh) creates a disposable PostgreSQL database on an ephemeral loopback port, applies the catalog migration, checks for model drift, runs all 13 test assemblies and stops the container. It overrides the connection string for the test process. Test results stay in the ignored `backend/TestResults/` folder.
 
+## Acceptance evidence
+
+Run `python3 -m unittest discover -s scripts -v` from the repository root for the Q01 checks. The backend quality stage runs the same suite. It checks that the [product](docs/01-PRODUCT.md#11-release-acceptance), [architecture](docs/02-ARCHITECTURE.md#14-verification) and [roadmap](docs/05-ROADMAP.md#5-acceptance-matrix) agree on all 16 scenarios and cover all 20 requirements. Each [regression journey](docs/05-ROADMAP.md#4-regression-journeys) has a seed and verification tasks. Passing these checks establishes coverage of the plan. Product acceptance requires running the scenarios and journeys against a named build.
+
+Start each case from a fresh parse of [fixture v1](fixtures/evidence-v1.json). Use its UTC clock, locale, time zone and vocabulary version. Keep the two similar profiles and their identically named projects separate by workspace and owner ID. The regression examples use local aliases such as P1 within one workspace. Create a new revision when inputs or expected outcomes change and retain the old file for replay.
+
+| Test owner | What to verify |
+|---|---|
+| Matching unit project | Domain, contract or adapter behavior in its owning layer |
+| API integration | Controller, Identity and PostgreSQL behavior, including alternating owners once B02 lands |
+| MCP integration | SDK discovery, authorization and tool behavior under an equivalent grant |
+| Angular project and consuming apps | Interaction, accessibility, owner preview and recipient output |
+| Roadmap contributors and verification tasks | Run each applicable T and R case. Q12 repeats all cases on the release candidate |
+
+Plant the fixture markers in their designated fields. The owner may see all their own markers. The sample assistant request grants only the selected field. Recipients may also see the manual-only item when the owner explicitly selects it. Every audience excludes the other workspace. Use `check_output` in [evidence.py](scripts/evidence.py) on extracted text and assert expected content separately so an empty response cannot establish success. B02 and Q03 exercise live account isolation.
+
+Keep profile text, job descriptions, prompts, cookies, tokens and capability URLs out of test names, assertions, logs, screenshots and reports. Use synthetic data and opaque case IDs. CI scans reports before upload, including failed runs. The scan blocks known fixture markers and malformed XML. Test authors remain responsible for other sensitive values and runner output. To repeat the scan locally after verification, run `python3 scripts/evidence.py backend/TestResults frontend/test-results frontend/coverage`.
+
+Record each executed case in the PR or handoff with its ID, build SHA, fixture revision, environment, command, expected and observed behavior, and pass, fail or blocked outcome. For a failure, include the smallest safe reproduction and link subsequent retests to the original result. For a blocker, name the missing input.
+
 ## Pull requests and CI
 
 Open a task branch against `main` and include the roadmap ID in the title. Opening a PR against `main`, reopening it or pushing another commit to it triggers one run with three parallel jobs. Feature branch pushes have no separate push run. A push to `main` verifies the merged commit. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.
 
 | Job | Stages | Checks |
 |---|---|---|
-| Backend | `backend-quality`, `backend-tests` | Locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
+| Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
 | Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 

@@ -6,6 +6,7 @@ export CI=true NG_CLI_ANALYTICS=false DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_U
 backend_quality() (
   scripts/check-ignore.sh
   python3 scripts/check-backend.py
+  python3 -m unittest discover -s scripts -v
   cd backend
   dotnet tool restore
   dotnet restore --locked-mode
