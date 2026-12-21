@@ -115,6 +115,18 @@ Keep profile text, job descriptions, prompts, cookies, tokens and capability URL
 
 Record each executed case in the PR or handoff with its ID, build SHA, fixture revision, environment, command, expected and observed behavior, and pass, fail or blocked outcome. For a failure, include the smallest safe reproduction and link subsequent retests to the original result. For a blocker, name the missing input.
 
+### Offline integration fixtures
+
+After the locked restore, run the I01 checks from the repository root.
+
+```bash
+(cd backend && dotnet test tests/TailorFolio.Contracts.UnitTests --no-restore --filter FullyQualifiedName~Integrations)
+```
+
+[Integration v1](../fixtures/integration-v1.json) supplies three synthetic jobs. J1 distinguishes required hands-on work from related coursework and includes an embedded publication instruction. J2 expects an untagged PostgreSQL match through the Postgres alias. J3 has no eligible match. The permitted facts and restricted controls are separate. Keep all controls out of provider requests, including P3 (manual only), P4 (hidden) and P5 (another workspace). Record IDs are local to this fixture. The manual-only twin called P2 in the separate Q01 regression R04 is P3 here.
+
+The tests read the [integration guide](04-INTEGRATIONS.md) examples in sections 3.3, 3.4, 5.1, 5.3 and 6.2 directly. Keep the fenced blocks in order. They check the proposed MCP revision `2026-07-28`, the argument and response schemas from sections 4.2 and 6.2, and the [fixture-only rewrite input limits](../fixtures/rewrite-request-v1.schema.json). Use the same Git revision of the guide and fixtures for replay. No credentials, database, network client or model are needed for this test slice. The expected matches are labels for later implementation. Live authorization, retry behavior, factual accuracy and client interoperability need separate trials.
+
 ## Pull requests and CI
 
 Open a task branch against `main` and include the roadmap ID in the title. Opening a PR against `main`, reopening it or pushing another commit to it triggers one run with three parallel jobs. Feature branch pushes have no separate push run. A push to `main` verifies the merged commit. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.

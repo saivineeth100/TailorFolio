@@ -45,7 +45,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises catalog and workspace access policies against an Aspire database.
     - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) - Checks controller delegation and the API response shape.
     - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) - Checks catalog filtering and cancellation before database access.
-    - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Guards the public JSON contract consumed by the frontend and MCP.
+    - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Checks catalog JSON and offline MCP and model examples against versioned fixtures.
     - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) - Checks component keys, scoped identities and workspace constraints on field bindings.
     - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) - Guards the external adapter library against database and transport dependencies.
     - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) - Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
