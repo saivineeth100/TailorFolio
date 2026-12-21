@@ -5,8 +5,7 @@ public sealed class DependencyTests
     [Fact]
     public void InfrastructureIsIsolatedFromStorageAndUnrelatedHosts()
     {
-        var libraries = RuntimeDependencies.Read();
-        Assert.Contains("TailorFolio.Infrastructure", libraries);
+        var libraries = RuntimeDependencies.Read("TailorFolio.Infrastructure");
         Assert.Contains("TailorFolio.Application", libraries);
         Assert.DoesNotContain("TailorFolio.Mcp", libraries);
         Assert.DoesNotContain("TailorFolio.Persistence", libraries);

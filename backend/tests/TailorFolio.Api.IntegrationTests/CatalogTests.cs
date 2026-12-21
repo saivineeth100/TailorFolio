@@ -69,6 +69,7 @@ public sealed class CatalogTests
         using var client = CreateClient(null);
         using var response = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -94,6 +95,29 @@ public sealed class CatalogTests
         Assert.NotNull(result);
         Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(result.Items));
         Assert.Equal(before, await db.BuiltIns.AsNoTracking().ToArrayAsync(token));
+    }
+
+    [Fact]
+    public async Task EmptyDatabaseDoesNotReturnTheDefaultHeading()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var client = CreateClient("catalog.read");
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogContext>();
+        var heading = await db.BuiltIns.SingleAsync(token);
+        db.BuiltIns.Remove(heading);
+        await db.SaveChangesAsync(token);
+        try
+        {
+            var result = await client.GetFromJsonAsync<ComponentList>("/v1/designs?kind=component", token);
+            Assert.NotNull(result);
+            Assert.Empty(result.Items);
+        }
+        finally
+        {
+            db.BuiltIns.Add(heading);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
     }
 
     [Theory]

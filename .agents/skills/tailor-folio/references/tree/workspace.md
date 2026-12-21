@@ -11,4 +11,4 @@ Start here for SDK selection, solution membership, shared build settings and tes
 - `tests/`
   - [`Directory.Build.props`](../../../../../backend/tests/Directory.Build.props) - Imports the backend defaults, marks test assemblies as non-packable test projects and shares `RuntimeDependencies.cs` across them. Links the database fixture into integration suites only.
   - [`IntegrationHost.cs`](../../../../../backend/tests/IntegrationHost.cs) - Starts the database-only AppHost through Aspire.Hosting.Testing once per assembly. Checks catalog model drift and migration rollback, configures the in-process API with that database and disposes its resources.
-  - [`RuntimeDependencies.cs`](../../../../../backend/tests/RuntimeDependencies.cs) - Reads each test assembly's `.deps.json` so isolation tests can detect forbidden runtime libraries, including transitive dependencies.
+  - [`RuntimeDependencies.cs`](../../../../../backend/tests/RuntimeDependencies.cs) - Follows dependencies from the product assembly in the resolved runtime graph. This excludes packages used only by the test runner.

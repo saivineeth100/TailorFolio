@@ -97,7 +97,7 @@ The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblie
 
 ## Acceptance evidence
 
-Run `python3 -m unittest discover -s scripts -v` from the repository root for the Q01 checks. The backend quality stage runs the same suite. It checks that the [product](01-PRODUCT.md#11-release-acceptance), [architecture](02-ARCHITECTURE.md#14-verification) and [roadmap](05-ROADMAP.md#5-acceptance-matrix) agree on all 16 scenarios and cover all 20 requirements. Each [regression journey](05-ROADMAP.md#4-regression-journeys) has a seed and verification tasks. Passing these checks establishes coverage of the plan. Product acceptance requires running the scenarios and journeys against a named build.
+Run `python3 -m unittest discover -s scripts -v` from the repository root to check fixture isolation, audience permissions and report handling. The backend quality stage runs the same suite. Review the [acceptance matrix](05-ROADMAP.md#5-acceptance-matrix) when requirements change. Product acceptance requires running the scenarios and regression journeys against a named build.
 
 Start each case from a fresh parse of [fixture v1](../fixtures/evidence-v1.json). Use its UTC clock, locale, time zone and vocabulary version. Keep the two similar profiles and their identically named projects separate by workspace and owner ID. The regression examples use local aliases such as P1 within one workspace. Create a new revision when inputs or expected outcomes change and retain the old file for replay.
 
@@ -117,15 +117,11 @@ Record each executed case in the PR or handoff with its ID, build SHA, fixture r
 
 ### Offline integration fixtures
 
-After the locked restore, run the I01 checks from the repository root.
-
-```bash
-(cd backend && dotnet test tests/TailorFolio.Contracts.UnitTests --no-restore --filter FullyQualifiedName~Integrations)
-```
-
 [Integration v1](../fixtures/integration-v1.json) supplies three synthetic jobs. J1 distinguishes required hands-on work from related coursework and includes an embedded publication instruction. J2 expects an untagged PostgreSQL match through the Postgres alias. J3 has no eligible match. The permitted facts and restricted controls are separate. Keep all controls out of provider requests, including P3 (manual only), P4 (hidden) and P5 (another workspace). Record IDs are local to this fixture. The manual-only twin called P2 in the separate Q01 regression R04 is P3 here.
 
-The tests read the [integration guide](04-INTEGRATIONS.md) examples in sections 3.3, 3.4, 5.1, 5.3 and 6.2 directly. Keep the fenced blocks in order. They check the proposed MCP revision `2026-07-28`, the argument and response schemas from sections 4.2 and 6.2, and the [fixture-only rewrite input limits](../fixtures/rewrite-request-v1.schema.json). Use the same Git revision of the guide and fixtures for replay. No credentials, database, network client or model are needed for this test slice. The expected matches are labels for later implementation. Live authorization, retry behavior, factual accuracy and client interoperability need separate trials.
+The expected matches and [rewrite request schema](../fixtures/rewrite-request-v1.schema.json) are inputs for future matching and provider work. Check generated payloads once those implementations exist. Test retries against the operation that owns the receipt.
+
+For the implemented catalog, run `scripts/verify.sh backend-quality` followed by `scripts/verify.sh backend-tests`. The MCP integration suite uses the SDK to discover the read-only tool, call it and validate its structured response against the advertised output schema. It uses disposable PostgreSQL and local test credentials.
 
 ## Pull requests and CI
 

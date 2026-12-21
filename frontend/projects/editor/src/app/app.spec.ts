@@ -21,15 +21,21 @@ function demo() {
     control.dispatchEvent(new Event('input'));
     view.detectChanges();
   }
-  return { root, click, type };
+  function compare() {
+    root.querySelector('summary')?.click();
+    expect(root.querySelector('details')?.open).toBe(true);
+  }
+  return { root, click, type, compare };
 }
 it('keeps the master and sibling unchanged and resets only the chosen wording', () => {
-  const { root, click, type } = demo();
+  const { root, click, type, compare } = demo();
   click('Platform engineer');
   expect(root.querySelector('[role=status]')?.textContent).toContain('Draft #1 only');
   type('textarea', 'Local wording');
   click('Projects');
   type('textarea', 'Local project');
+  expect(root.querySelector('.preview')?.textContent).toContain('Local project');
+  compare();
   click('Reset to original');
   expect(root.querySelector('textarea')?.value).toBe(mira.values.project);
   click('My resumes');
@@ -42,6 +48,8 @@ it('keeps the master and sibling unchanged and resets only the chosen wording', 
   click('My resumes');
   click('Platform engineer');
   expect(root.querySelector('textarea')?.value).toBe('Local wording');
+  compare();
+  expect(root.querySelector('details')?.textContent).toContain(mira.values.summary);
   expect(root.querySelector('details')?.textContent).toContain('New source');
 });
 it('creates from incomplete data without exposing notes or job instructions', () => {
@@ -55,16 +63,29 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   type('input', 'Intern');
   type('textarea', 'Private job');
   click('Create draft');
-  expect(root.querySelector('dialog h1')?.textContent).toBe('Student');
-  expect(root.querySelector('dialog h2')).toBeNull();
-  expect(root.querySelector('dialog')?.textContent).not.toMatch(/Owner only|Private job|Mira/);
+  for (const selector of ['.preview', 'dialog']) {
+    const page = root.querySelector(selector + ' tf-resume-page');
+    expect(page?.querySelector('h1')?.textContent).toBe('Student');
+    expect(page?.querySelector('h2')).toBeNull();
+    expect(page?.textContent).not.toMatch(/Owner only|Private job|Mira/);
+  }
 });
-it('copies a direct binding and projects only visible content', () => {
+it('keeps the accepted version and edits when projecting a copy after profile changes', () => {
   const copy = fork(examples[0], 3, 'Copy', 'Employer', 'Internal description');
-  expect(copy.source).toBe(mira.values);
+  const updated = {
+    ...mira,
+    version: mira.version + 1,
+    values: { ...mira.values, name: 'New name', education: 'New qualification' },
+  };
   expect(copy.version).toBe(mira.version);
-  expect(project(mira, copy)).toEqual(project(mira, examples[0]));
-  expect(JSON.stringify(project(mira, copy))).not.toMatch(
-    /Internal description|Client contact|Employer|version/,
-  );
+  expect(project(updated, copy)).toStrictEqual({
+    name: mira.values.name,
+    email: mira.values.email,
+    sections: [
+      { heading: 'Summary', text: examples[0].edits.summary },
+      { heading: 'Projects', text: examples[0].edits.project },
+      { heading: 'Achievements', text: examples[0].edits.achievement },
+      { heading: 'Education', text: mira.values.education },
+    ],
+  });
 });

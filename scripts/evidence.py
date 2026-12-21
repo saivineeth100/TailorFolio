@@ -10,9 +10,24 @@ FIXTURE = ROOT / "fixtures/evidence-v1.json"
 FIELDS = {"selected", "ownerNote", "manualOnly", "hidden", "unselected"}
 
 
-def load_fixture():
+def load_fixture(path=FIXTURE):
     # Each case gets its own mutable copy, including nested preferences and event sequences.
-    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+    fixture = json.loads(path.read_text(encoding="utf-8"))
+    # A missing field or workspace would silently reduce the report scanner's coverage.
+    spaces = fixture.get("workspaces", [])
+    ids = [space.get("id") for space in spaces]
+    if len(ids) != 2 or not all(ids) or ids[0] == ids[1]:
+        raise ValueError("Expected two distinct workspaces")
+    seen = set()
+    for space in spaces:
+        markers = space.get("markers", {})
+        if not isinstance(markers, dict) or markers.keys() != FIELDS:
+            raise ValueError("Incomplete fixture markers")
+        for marker in markers.values():
+            if not isinstance(marker, str) or not marker.strip() or marker.casefold() in seen:
+                raise ValueError("Expected distinct nonempty fixture markers")
+            seen.add(marker.casefold())
+    return fixture
 
 
 def check_output(text, workspaces, *, workspace_id=None, audience="report", include_manual=False):

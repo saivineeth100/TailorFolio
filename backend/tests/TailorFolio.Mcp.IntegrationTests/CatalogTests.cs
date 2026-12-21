@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using Json.Schema;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,7 +44,7 @@ public sealed class CatalogTests(IntegrationHost host)
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("other.read", HttpStatusCode.Forbidden)]
-    public async Task RejectsUnauthorizedDiscovery(string? scope, HttpStatusCode expected)
+    public async Task RejectsUnauthorizedMcpPosts(string? scope, HttpStatusCode expected)
     {
         using var client = CreateClient(scope);
         using var response = await client.PostAsync("/mcp", null, TestContext.Current.CancellationToken);
@@ -51,7 +52,7 @@ public sealed class CatalogTests(IntegrationHost host)
     }
 
     [Fact]
-    public async Task ExpiredReadPermissionCannotDiscoverTools()
+    public async Task RejectsExpiredBearerAtMcpEndpoint()
     {
         using var client = CreateClient("catalog.read", DateTimeOffset.UnixEpoch);
         using var response = await client.PostAsync("/mcp", null, TestContext.Current.CancellationToken);
@@ -74,9 +75,14 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.Equal(protocol, client.NegotiatedProtocolVersion);
         var tool = Assert.Single(await client.ListToolsAsync(cancellationToken: token));
         Assert.Equal("list_components", tool.Name);
+        Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+        Assert.NotNull(tool.ProtocolTool.OutputSchema);
+        var schema = JsonSchema.FromText(tool.ProtocolTool.OutputSchema.Value.GetRawText());
+
         var result = await client.CallToolAsync(tool.Name, cancellationToken: token);
         Assert.False(result.IsError is true);
         Assert.NotNull(result.StructuredContent);
+        Assert.True(schema.Evaluate(result.StructuredContent.Value).IsValid);
         var item = Assert.Single(result.StructuredContent.Value.GetProperty("items").EnumerateArray());
         Assert.Equal("built-in", item.GetProperty("origin").GetString());
         Assert.Equal("heading", item.GetProperty("id").GetString());
