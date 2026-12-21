@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       setup:
-        description: Install PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS
+        description: Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS
         type: boolean
         default: false
 
@@ -181,3 +181,8 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER || vars.SSH_USER }}
           SETUP: ${{ github.event_name == 'workflow_dispatch' && inputs.setup }}
         run: bash deploy/send.sh
+      - name: Check public HTTPS liveness
+        run: |
+          status=$(curl -fsS --retry 3 --max-time 15 -o /dev/null -w '%{http_code}' https://tailorfolio.saivineeth.com/health/live)
+          echo "Public health response $status"
+          test "$status" = 204

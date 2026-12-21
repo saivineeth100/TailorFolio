@@ -11,7 +11,7 @@ Environment="ConnectionStrings__TailorFolio=Host=/var/run/postgresql;Port=5432;D
 Environment=HOME=/var/lib/tailorfolio
 StateDirectory=tailorfolio
 StateDirectoryMode=0700
-ExecStart=/usr/bin/dotnet TailorFolio.Api.dll
+ExecStart=/opt/tailorfolio/dotnet TailorFolio.Api.dll
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

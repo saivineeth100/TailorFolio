@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Invoked as root in an unpacked, verified GitHub Actions release.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "TailorFolio release failed at line $LINENO." >&2' ERR
 umask 022
 base=/opt/tailorfolio
 domain=tailorfolio.saivineeth.com
@@ -49,7 +50,6 @@ activate() {
 main() {
   exec 9>/run/lock/tailorfolio-deploy.lock
   flock -n 9
-  /usr/bin/dotnet --list-runtimes | grep -E '^Microsoft.AspNetCore.App 11\.'
   grep -Fq '<base href="/"' site/index.html
   grep -Fq '<base href="/recipient/"' site/recipient/index.html
   for assembly in Api Mcp Public; do test -s "api/TailorFolio.$assembly.dll"; done
@@ -59,6 +59,12 @@ main() {
     echo 'Run Verify TailorFolio on main with first-time setup enabled.' >&2
     exit 1
   fi
+  source deploy/runtime.sh
+  if ! has_runtime "$base/dotnet"; then
+    echo 'ASP.NET Core 11 is missing. Run the setup workflow on main.' >&2
+    exit 1
+  fi
+  echo 'Checking the TailorFolio catalog.'
   runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
     "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
   local release

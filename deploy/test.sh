@@ -24,6 +24,22 @@ if activate "$base/broken"; then exit 1; fi
 [[ $(readlink "$base/current") == "$base/second" ]]
 echo 'Verified first install, upgrade and rollback without touching host services.'
 
+source ./runtime.sh
+fixture_runtime() {
+  printf '#!/bin/sh\necho "Microsoft.NETCore.App %s [test]"\necho "Microsoft.AspNetCore.App %s [test]"\n' "$2" "$2" > "$1"
+  chmod +x "$1"
+}
+fixture_runtime "$base/system" 11.0.2
+install_runtime "$base" "$base/system"
+[[ $(readlink "$base/dotnet") == "$base/system" ]]
+fixture_runtime "$base/system" 11.0.0-preview.1
+mkdir "$base/aspnetcore-11.0.1"
+fixture_runtime "$base/aspnetcore-11.0.1/dotnet" 11.0.1
+install_runtime "$base" "$base/system"
+[[ $(readlink "$base/dotnet") == "$base/aspnetcore-11.0.1/dotnet" ]]
+has_runtime "$base/dotnet"
+echo 'Verified stable system runtime selection and private runtime reuse.'
+
 # Test the SSH trust decision without contacting the production server.
 mkdir -p "$base"/{api,site,deploy}
 touch "$base/catalog.sql"

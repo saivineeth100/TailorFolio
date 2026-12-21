@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run only for an explicit first installation on Debian or Ubuntu.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "TailorFolio setup failed at line $LINENO." >&2' ERR
 domain=tailorfolio.saivineeth.com
 base=/opt/tailorfolio
 unit=/etc/systemd/system/tailorfolio.service
@@ -33,6 +34,8 @@ PYTHON
   touch "$base/.managed"
 fi
 
+bash deploy/runtime.sh "$base"
+echo 'Checking PostgreSQL and Certbot.'
 packages=()
 if ! command -v pg_isready >/dev/null || ! pg_isready -h /var/run/postgresql -p 5432 -q; then
   if id postgres &>/dev/null || [[ -d /etc/postgresql ]]; then
