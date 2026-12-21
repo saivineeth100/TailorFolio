@@ -26,6 +26,8 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
 ## Directory tree
 
 - `backend/`
+  - `dev/`
+    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) — Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) — Starts one host for owner controllers, public controllers and `/mcp`.
     - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) — Coordinates the catalog query shared by the HTTP controller and MCP tool.
@@ -39,7 +41,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) — Checks component support and validates proposed wording against accepted sources.
     - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) — Hosts background processing. No job leases or dispatch services are registered yet.
   - `tests/`
-    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) — Exercises the controller and cookie policy against migrated PostgreSQL.
+    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) — Exercises catalog and workspace access policies against an Aspire database.
     - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) — Checks controller delegation and the API response shape.
     - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) — Checks catalog filtering and cancellation before database access.
     - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) — Guards the public JSON contract consumed by the frontend and MCP.
