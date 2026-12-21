@@ -14,6 +14,7 @@ Start with the [code map](docs/CODEMAP.md) to find a task's entry point, impleme
 Apply these rules to backend and frontend code, including tests and code reviews.
 
 - **Readability.** Use descriptive domain names and small, focused functions. Replace unexplained numbers with named constants or configuration values that make the units clear. Remove dead code and commented-out implementations when changing the affected logic.
+- **Repository text.** Use ASCII only in tracked text files, including source code, comments, UI copy, tests, scripts, configuration and documentation. Save as UTF-8 without a byte order mark (BOM). Spell `resume` without accents. Write `section` or `sections` in place of section signs. Use straight quotes and plain hyphens. Preserve Unicode in user data. Use language-specific escapes when tests need non-ASCII input.
 - **Comments.** Explain non-obvious decisions, constraints and edge cases near the code they affect. For example, `// Access can be revoked during rendering, so recheck permission before publishing.` Skip comments that repeat the code. Update or remove stale comments when behavior changes.
 - **Public APIs.** Use XML documentation in C# and JSDoc in TypeScript when callers need information beyond the signature. Document relevant preconditions, units, side effects and failure modes. Avoid repeating types the compiler already exposes.
 - **Reuse (DRY).** Search existing code and tests before adding logic or components. Keep each business rule in one place. For example, have HTTP and MCP handlers call the same application operation. Share code when callers need the same behavior and the same changes. Keep independently evolving rules separate.
@@ -23,6 +24,7 @@ Apply these rules to backend and frontend code, including tests and code reviews
 ## Review guidelines
 
 - Prioritize reproducible correctness, security and privacy regressions. Cite the changed line, the affected caller and the smallest failing case.
+- Flag new non-ASCII characters, including accented spellings of `resume`, section signs, smart punctuation and invisible BOMs. After staging changes, run `LC_ALL=C git grep --cached -IlP '[^\x00-\x7F]'` from the repository root. A clean scan lists no files and exits with status 1.
 - Check API and MCP permission parity, including missing or expired credentials. Keep owner data out of recipient bundles, logs and test artifacts.
 - Check migration rollback and explicit application against disposable PostgreSQL. Flag changes that silently migrate production data or weaken transaction and cancellation behavior.
 - Check the affected Angular library and its consumers for keyboard access, safe text rendering, labels and shared rendering behavior.

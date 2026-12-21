@@ -29,7 +29,7 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - `.github/`
   - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) - Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
-  - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to record tests, privacy impact and rollback steps.
+  - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`
   - [`README.md`](../deploy/README.md) - Covers Linux setup, Actions settings, verification and rollback.
   - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and generates baseline migration SQL.

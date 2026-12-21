@@ -14,6 +14,7 @@ Use the [backend directory tree](#directory-tree) to choose a project. Each Mark
 ## Work from verified evidence
 
 - Apply the [shared coding standards](../../../AGENTS.md#shared-coding-standards) when writing or reviewing code.
+- Keep backend source, project files, scripts, tests and guides ASCII-only. Use `resume` and `section` or `sections`. Run the [review scan](../../../AGENTS.md#review-guidelines) after staging to catch smart punctuation and UTF-8 BOMs. Preserve Unicode in stored and returned user data.
 - Read [C# rules](references/csharp.md) for all backend work. Read [ASP.NET Core rules](references/aspnet-core.md) for controllers, Identity, dependency injection, EF Core, public access and MCP. Inspect the relevant solution and project references before choosing a location.
 - Keep domain policy independent of transport and infrastructure. Isolate persistence from external service adapters. Place a capability with its owning code and corresponding tests. Use existing naming and central configuration.
 - Keep a tailored value tied to one matching master field. Preserve protected facts, separate local wording, locks, sibling drafts and issued revisions. Never combine independent achievements into a rewrite. Filter permissions before retrieval, projection, counts and model calls.

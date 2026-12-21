@@ -14,6 +14,7 @@ Use the [frontend directory tree](#directory-tree) to choose a project. Each Mar
 ## Work from verified evidence
 
 - Apply the [shared coding standards](../../../AGENTS.md#shared-coding-standards) when writing or reviewing code.
+- Keep TypeScript, templates, UI copy, styles, tests and guides ASCII-only. Use `resume` and `section` or `sections`. Run the [review scan](../../../AGENTS.md#review-guidelines) after staging to catch smart punctuation and UTF-8 BOMs. Preserve Unicode when editing and rendering user data.
 - Read [Angular rules](references/angular.md) for workspace, component and UI changes. Read [TypeScript rules](references/typescript.md) for data handling, state, contracts and tests. Check the actual workspace configuration, project roots and public entry points before choosing a target.
 - Route work to the narrowest owning feature or reusable library. Keep general controls independent of account and resume data. Keep reusable renderers deterministic and independent of owner services. Never create an Angular component manually.
 - Apply app and resume themes separately. Preserve independent overrides, source bindings, reading order, accessible controls and output compatibility. Keep a tailored field linked to exactly one corresponding master field, including summary to summary.
