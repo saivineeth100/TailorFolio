@@ -31,10 +31,10 @@ The sample editor currently keeps its title in a local signal. The recipient sam
 - `deploy/`
   - [`README.md`](../deploy/README.md) — Covers Linux setup, Actions settings, verification and rollback.
   - [`publish.sh`](../deploy/publish.sh) — Publishes the shared host and generates baseline migration SQL.
-  - [`send.sh`](../deploy/send.sh) — Checks SSH configuration and streams the packages to the server on port 222.
+  - [`send.sh`](../deploy/send.sh) — Verifies the RSA host fingerprint pinned in the workflow and streams the packages over SSH on port 222.
   - [`setup.sh`](../deploy/setup.sh) — Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
   - [`release.sh`](../deploy/release.sh) — Switches versions, checks HTTPS responses and rolls back a failed release.
-  - [`test.sh`](../deploy/test.sh) — Exercises activation and rollback in a temporary directory with simulated service commands.
+  - [`test.sh`](../deploy/test.sh) — Checks SSH host key pinning, activation and rollback with simulated network and service commands.
   - [`tailorfolio.service`](../deploy/tailorfolio.service) — Runs the API, MCP and public routes on one loopback socket.
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) — Serves ACME challenges and redirects other requests.
   - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) — Serves both Angular builds and proxies the backend routes.
