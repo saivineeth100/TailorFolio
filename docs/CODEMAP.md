@@ -6,6 +6,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 
 | Task | Start here | Follow the behavior | Check the result |
 |---|---|---|---|
+| Start the development stack | [Aspire setup](../README.md#run-locally-with-aspire) | [AppHost resources](../.agents/skills/tailor-folio/references/tree/dev/TailorFolio.AppHost.md) and [editor proxy](../frontend/aspire.proxy.cjs) | Check the dashboard, migration exit code and local HTTP responses. [Boundary checks](../scripts/check-backend.py) keep Aspire out of production projects. |
 | Investigate a rejected résumé rewrite | [Field binding](../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) | [Bound field](../backend/src/TailorFolio.ResumeEngine/Resumes/BoundField.cs) checks the exact source and lock. [Original local text](../backend/src/TailorFolio.ResumeEngine/Resumes/ResumeOnlyField.cs) has its own type. | [Two drafts and invalid sources](../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) |
 | Trace a field or link across placements | [Field identities](../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) | [Node, placement and link keys](../backend/src/TailorFolio.Domain/Resumes/DesignIdentities.cs) | [Identity checks](../backend/tests/TailorFolio.Domain.UnitTests/Resumes/IdentityTests.cs) |
 | Edit a draft heading or reset it | [Draft workspace](../.agents/skills/tailor-folio-angular/references/tree/projects/editor.md) | [Preview input and output](../.agents/skills/tailor-folio-angular/references/tree/projects/design-studio.md) and [action button](../.agents/skills/tailor-folio-angular/references/tree/projects/ui-kit.md) | [Edit and reset test](../frontend/projects/editor/src/app/workspace/workspace.spec.ts) |
@@ -22,7 +23,7 @@ The public workflow demo keeps all edits in memory. [Draft snapshots and project
 ## Shared files
 
 - [`AGENTS.md`](../AGENTS.md) — Sets project-wide coding, testing and skill selection rules.
-- [`README.md`](../README.md) — Links to the live editor and recipient sample and explains local startup, verification and explicit database migration.
+- [`README.md`](../README.md) — Links to the live samples and explains local Aspire orchestration, standalone startup, verification and explicit database migration.
 - [`.editorconfig`](../.editorconfig) — Defines shared whitespace and C# formatting conventions.
 - [`.gitattributes`](../.gitattributes) — Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) — Keeps build artifacts, local settings and credentials out of Git.
@@ -46,7 +47,7 @@ The public workflow demo keeps all edits in memory. [Draft snapshots and project
 - `scripts/`
   - [`verify.sh`](../scripts/verify.sh) — Runs repository and acceptance plan checks, locked restores, builds, formatting and test suites.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) — Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
-  - [`check-backend.py`](../scripts/check-backend.py) — Validates solution membership, project dependencies and central package policy.
+  - [`check-backend.py`](../scripts/check-backend.py) — Validates solution membership, development host isolation, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) — Starts disposable PostgreSQL, applies migrations, checks for model drift and runs the .NET suite.
   - [`check-results.py`](../scripts/check-results.py) — Reconciles TRX and JUnit totals with individual results and reports discovery and coverage by project.
   - [`evidence.py`](../scripts/evidence.py) — Loads independent fixture data, checks markers by audience and scans XML artifacts before upload.

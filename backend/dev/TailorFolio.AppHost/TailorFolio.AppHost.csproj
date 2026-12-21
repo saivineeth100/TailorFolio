@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TailorFolio.Api\TailorFolio.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPublishable>false</IsPublishable>
+    <IsPackable>false</IsPackable>
+    <AspireCliInvocationMode>DnxPinned</AspireCliInvocationMode>
+    <!-- Some cloud SDK wrappers expose dotnet without its sibling dnx launcher. -->
+    <Path>$(Path)$([System.IO.Path]::PathSeparator)$(NetCoreRoot)</Path>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>32bdc1bc-833c-4781-89f0-49a18d9483f1</UserSecretsId>
+  </PropertyGroup>
+
+</Project>

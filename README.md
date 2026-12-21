@@ -8,6 +8,34 @@ Use the [code map](docs/CODEMAP.md) to find a feature, open the files that imple
 
 For continuous deployment, follow the [Linux setup and rollback guide](deploy/README.md).
 
+## Run locally with Aspire
+
+Use .NET SDK 11.0.101, Node.js 26.15.1, npm 11.21.3 and a running Docker engine. From the repository root, prepare a fresh checkout or refresh it after dependency changes.
+
+```bash
+(cd frontend && npm ci)
+(cd backend && dotnet tool restore && dotnet restore --locked-mode)
+```
+
+Start the development stack from the repository root. Running inside `backend/` selects the pinned SDK.
+
+```bash
+(cd backend && dotnet run --project dev/TailorFolio.AppHost --no-restore)
+```
+
+The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI bundle. Open the HTTPS dashboard login link printed in the terminal and keep its token private. If your browser warns about the localhost certificate, follow the [ASP.NET Core development certificate instructions](https://learn.microsoft.com/aspnet/core/security/enforcing-ssl#trust-the-aspnet-core-https-development-certificate-on-windows-and-macos).
+
+| Local service | What to expect |
+|---|---|
+| [Editor](http://localhost:4200/) | The Angular development server forwards `/v1/` requests to the API. An anonymous catalog request returns 401. |
+| [Recipient](http://localhost:4201/) | The independent Angular sample runs without the owner API proxy. |
+| [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
+| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog migration before starting the API. It supplies the connection string to the migration and API processes. |
+
+The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#backend-scope) for a persistent development database.
+
+Only PostgreSQL runs in Docker. Integration tests create their own disposable database and can run without Aspire. Production uses native PostgreSQL, systemd and Nginx. The AppHost is excluded from publishing.
+
 ## Run the samples
 
 Use Node.js 26.15.1 and npm 11.21.3. From the repository root, run the following commands.

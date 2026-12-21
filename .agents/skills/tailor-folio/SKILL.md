@@ -26,6 +26,8 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
 ## Directory tree
 
 - `backend/`
+  - `dev/`
+    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) — Orchestrates disposable PostgreSQL, the migration, API and Angular applications for local development.
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) — Starts one host for owner controllers, public controllers and `/mcp`.
     - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) — Coordinates the catalog query shared by the HTTP controller and MCP tool.
