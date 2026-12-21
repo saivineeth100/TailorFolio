@@ -1,9 +1,98 @@
-<main>
-  <header>TailorFolio <span>Design studio</span></header>
-  <h1>Preview a résumé heading</h1>
-  <p>Try a section title in the sample below. Changes stay in this tab until you reload.</p>
-  <tf-preview [(title)]="title" />
-  <tf-action [disabled]="title() === initialTitle" (activated)="title.set(initialTitle)"
-    >Reset heading</tf-action
-  >
-</main>
+@if (screen() === 'profile' || screen() === 'draft') {
+  <app-workspace
+    [(profile)]="profile"
+    [draft]="active()"
+    (changed)="update($event)"
+    (leave)="navigate('home')"
+  />
+} @else {
+  <nav aria-label="Main">
+    <button class="brand" (click)="navigate('home')">
+      <span aria-hidden="true">T</span>TailorFolio
+    </button>
+    <button (click)="navigate('home')" [attr.aria-current]="screen() === 'home' ? 'page' : null">
+      My résumés
+    </button>
+    <button (click)="navigate('profile')">Master profile</button>
+  </nav>
+  <main>
+    @switch (screen()) {
+      @case ('home') {
+        <div class="intro">
+          <div>
+            <small>Personal workspace</small>
+            <h1>My résumés</h1>
+          </div>
+          <button class="primary" (click)="navigate('create')">
+            <span aria-hidden="true">＋</span> Create a résumé
+          </button>
+        </div>
+        <p class="notice">Demo · Changes stay in this tab until reload. Use sample details only.</p>
+        <div class="cards">
+          @for (item of drafts(); track item.id) {
+            <button class="card" (click)="navigate('draft', item.id)">
+              <span class="cover" aria-hidden="true">
+                <span class="paper"
+                  >{{ item.source.name || 'Résumé' }}<i></i><b></b><i></i><i></i><b></b><i></i
+                ></span>
+              </span>
+              <span class="caption"
+                ><strong>{{ item.role }}</strong
+                ><span>{{ item.company || 'Private draft' }} · #{{ item.id }}</span></span
+              >
+            </button>
+          }
+          <button class="card profile" (click)="navigate('profile')">
+            <span class="cover" aria-hidden="true"><span class="folder"></span></span>
+            <span class="caption"
+              ><strong>Build my profile</strong
+              ><span>{{ profile().values.name || 'Add details' }} · Master profile</span></span
+            >
+          </button>
+        </div>
+        @if (drafts().length || profile().version > 1) {
+          <button class="link" (click)="navigate('empty')">Start empty</button>
+        }
+      }
+      @case ('create') {
+        <form
+          class="sheet"
+          (submit)="
+            $event.preventDefault(); create(base.value, role.value, company.value, job.value)
+          "
+        >
+          <small class="destination">New private draft · This tab only until reload</small>
+          <h1>Create a résumé</h1>
+          <label
+            >Start from<select #base>
+              <option value="0">Master profile</option>
+              @for (item of drafts(); track item.id) {
+                <option [value]="item.id">{{ item.role }} · #{{ item.id }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Target role<input
+              required
+              pattern=".*\S.*"
+              maxlength="60"
+              #role
+              placeholder="Platform engineer"
+          /></label>
+          <label>Company (optional)<input #company /></label>
+          <label>Job description (private, optional)<textarea #job rows="4"></textarea></label>
+          <button class="primary" type="submit">Create draft</button>
+          <button type="button" (click)="navigate('home')">Cancel</button>
+        </form>
+      }
+      @case ('empty') {
+        <section class="sheet">
+          <h1>Start empty?</h1>
+          <p>This clears all drafts and profile edits in this tab. Reload to restore the sample.</p>
+          <button class="primary" (click)="clear()">Clear and start</button
+          ><button (click)="navigate('home')">Cancel</button>
+        </section>
+      }
+    }
+  </main>
+}
