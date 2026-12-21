@@ -48,7 +48,7 @@ The sample editor currently keeps its title in a local signal. The recipient sam
   - [`check-ignore.sh`](../scripts/check-ignore.sh) - Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) - Validates solution membership, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) - Starts disposable PostgreSQL, applies migrations, checks for model drift and runs the .NET suite.
-  - [`check-results.py`](../scripts/check-results.py) - Reconciles TRX and JUnit totals with individual results and reports discovery and coverage by project.
+  - [`check-results.py`](../scripts/check-results.py) - Reconciles TRX and JUnit totals with individual results and reports test counts and line coverage by project using plain ASCII separators.
   - [`evidence.py`](../scripts/evidence.py) - Loads independent fixture data, checks markers by audience and scans XML artifacts before upload.
   - [`test_evidence.py`](../scripts/test_evidence.py) - Checks requirement mappings, scenario and regression ownership, fixture isolation and permitted output.
   - [`test_reports.py`](../scripts/test_reports.py) - Exercises missing, duplicated, skipped and failed results and verifies that diagnostics withhold private test inputs.

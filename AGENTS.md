@@ -2,7 +2,7 @@
 
 ## Project skills
 
-Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
+Start with the [code map](docs/CODEMAP.md) to find a task's entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
 
 - Use [$tailor-folio](.agents/skills/tailor-folio/SKILL.md) for C#, ASP.NET Core, Identity, EF Core, MCP and backend workers.
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
@@ -38,4 +38,4 @@ Start with the [roadmap](docs/05-ROADMAP.md). Sections 1.4 and 2 specify the eng
 - [Resume engine](docs/03-RESUME-ENGINE.md) covers field bindings, components, layout and rendering.
 - [Integrations](docs/04-INTEGRATIONS.md) covers matching, MCP, sharing and analytics.
 
-Verify the affected behavior and report the results in the pull request or handoff. Follow the roadmap’s local commit rules. Pause after each planned pull request until the user asks to resume.
+Verify the affected behavior and report the results in the pull request or handoff. Follow the roadmap's local commit rules. Pause after each planned pull request until the user asks to resume.

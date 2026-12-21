@@ -70,7 +70,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Missing", self.run_check("--angular"))
         report = self.folder / "editor.xml"
         report.write_text(JUNIT)
-        self.assertIn("editor — 1", self.run_check("--angular", ok=True))
+        summary = self.run_check("--angular", ok=True)
+        self.assertIn("- editor - 1", summary.splitlines())
+        self.assertIn("- editor - 100.0% (1/1)", summary.splitlines())
         (coverage / "cobertura-coverage.xml").write_text(COVERAGE.replace('valid="1"', 'valid="0"'))
         self.assertIn("Invalid coverage", self.run_check("--angular"))
         (coverage / "cobertura-coverage.xml").write_text(COVERAGE)

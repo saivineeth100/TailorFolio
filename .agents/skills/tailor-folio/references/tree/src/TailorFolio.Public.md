@@ -3,6 +3,6 @@
 Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
 
 - `Controllers/`
-  - [`HealthController.cs`](../../../../../../backend/src/TailorFolio.Public/Controllers/HealthController.cs) — Handles `GET /health/live` with HTTP 204 and an empty body.
-- [`TailorFolio.Public.csproj`](../../../../../../backend/src/TailorFolio.Public/TailorFolio.Public.csproj) — Builds the recipient controller library with Application and Contracts references and no owner API or database adapter.
-- [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Public/packages.lock.json) — Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Public`.
+  - [`HealthController.cs`](../../../../../../backend/src/TailorFolio.Public/Controllers/HealthController.cs) - Handles `GET /health/live` with HTTP 204 and an empty body.
+- [`TailorFolio.Public.csproj`](../../../../../../backend/src/TailorFolio.Public/TailorFolio.Public.csproj) - Builds the recipient controller library with Application and Contracts references and no owner API or database adapter.
+- [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Public/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Public`.

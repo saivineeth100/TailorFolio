@@ -82,7 +82,7 @@ def main():
     read_results = angular_results if args.angular else backend_results
     counts, coverage = read_results(args.results)
     lines = [f"### {sum(counts.values())} tests passed across {len(counts)} projects", ""]
-    lines.extend(f"- {name} — {count}" for name, count in sorted(counts.items()))
+    lines.extend(f"- {name} - {count}" for name, count in sorted(counts.items()))
     lines.extend(["", "### Line coverage", ""])
     for name, report in coverage.items():
         root = ET.parse(report).getroot()
@@ -90,7 +90,7 @@ def main():
         total = int(root.attrib["lines-valid"])
         if total <= 0 or not 0 <= covered <= total:
             sys.exit(f"Invalid coverage report for {name}")
-        lines.append(f"- {name} — {covered / total:.1%} ({covered}/{total})")
+        lines.append(f"- {name} - {covered / total:.1%} ({covered}/{total})")
     summary = "\n".join(lines)
     print(summary)
     if path := os.getenv("GITHUB_STEP_SUMMARY"):
