@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${SERVER_IP:?Missing SERVER_IP secret}" "${SSH_KEY:?Missing SSH_KEY secret}"
-: "${SSH_HOST_KEY:?Missing SSH_HOST_KEY variable}" "${SSH_USER:?Missing SSH_USER variable}"
+: "${SSH_HOST_KEY:?Missing SSH_HOST_KEY secret or variable}" "${SSH_USER:?Missing SSH_USER secret or variable}"
 umask 077
 keys=$(mktemp -d)
 trap 'rm -rf "$keys"' EXIT
