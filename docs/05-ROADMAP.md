@@ -569,6 +569,8 @@ For every row, retain a pass, fail or blocked result, test environment, observed
 
 **Browser checks (W02, T03).** Test private pages by navigation, direct URL, reload and browser history. Include nested routes, session expiry during an edit, sign-out, account switching, rejected external return URLs and admin revocation in an open tab. Check that denied pages never display private data. Verify a signed-in owner can edit and only an admin can manage roles. Keep public entry points accessible and test active, expired and revoked shares without signing in. Fail verification if a new page or endpoint bypasses the default protection without a documented exception.
 
+**Check each access boundary.** Open the same revision through the owner’s preview and a recipient link in separate browser sessions. Verify only the latter works for a visitor. Disable explicit downloads and check both the button and the direct download request while preserving permitted viewer range reads. Try a private draft link returned by MCP from a different account. Verify account recovery rejects expired and reused tokens and grants no access to workspace pages. Confirm ordinary browser sessions cannot enter the print worker.
+
 ## 6. Test environment
 
 ### 6.1 Reproducible checks

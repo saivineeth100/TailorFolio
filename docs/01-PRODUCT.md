@@ -370,15 +370,23 @@ The profile picker, AI assistant and MCP server share one set of matching rules.
 
 **Page access.** Every page requires sign-in by default, including new pages. Document and test each exception. Apply the same restrictions to direct links, bookmarks, reloads and the underlying API calls.
 
-| Area | Who can access it |
-|---|---|
-| Landing page, sign-in, registration and account recovery | Visitors. Password reset requires valid recovery proof |
-| Shared web resume, hosted PDF, downloads and related assets | Recipients with a valid, active share covering the requested content. No account required |
-| Tracked links | Anyone with a valid link to an enabled destination, subject to its independent lifetime |
-| Editor, My resumes, profile, design studio, previews, exports, analytics and settings | Signed-in users within their own workspace and permitted actions |
-| Admin dashboard and Users and roles | Only signed-in users with the current `Admin` role. Administrators can manage role assignments. This grants no access to other users’ private resumes |
+| Access | Pages and actions | Boundary |
+|---|---|---|
+| Public | Landing page, general help and privacy notices, generic error and unavailable pages | Show only public information and synthetic examples. Never identify the owner of an unavailable share |
+| Public | Sign-in, registration and requesting account recovery | Recovery requests must not reveal whether an account exists |
+| Valid account link | Verify an email address or reset a password | Require an unexpired, single-use token for that account and action. The link grants no workspace access |
+| Valid share | Shared web resume, hosted PDF viewer, associated assets, recipient tracking notice and opt-out | No account required. Check the active share and serve only the published revision. Allow explicit downloads only when enabled |
+| Valid tracked link | Follow a published destination | Check the link’s own status and lifetime. Following a link grants no access to the resume |
+| Signed-in owner | Dashboard, My resumes, onboarding, profile, achievements, tags, jobs, applications, evidence search and uploads | Limit lists, results, counts and files to the current workspace |
+| Signed-in owner | Create, fork and edit resumes, review AI matches and suggestions, compare or restore versions | A draft URL, including one returned by an assistant, requires the same ownership check as opening it from My resumes |
+| Signed-in owner | Design studio, component and template library, theme editor, live preview, print preview and diagnostics | Keep saved designs and previews private. Publishing a revision leaves the editor and previews private |
+| Signed-in owner | Revision history, publishing, export creation and status, private downloads and sharing controls | Only the owner can use these screens to issue copies, change download or tracking settings, set expiry or revoke links |
+| Signed-in owner | Analytics dashboard, activity reports, account settings, deletion, connected apps, permission approval and revocation | A recipient link never opens reports or settings. Approving an assistant requires the owner’s session |
+| Admin only | Admin dashboard, account list and role management | Check the current `Admin` role. Administrative access grants no right to read another owner’s private data |
 
 Send signed-out visitors to sign-in before displaying private content. Show an access-denied message to signed-in users who lack the required role. Hide unavailable navigation items. New accounts start as `User`. Additional roles receive only explicitly defined permissions.
+
+**Example.** An applicant sends a recruiter the address from the editor’s print preview. The recruiter must sign in and still cannot open someone else’s preview. The applicant can instead send a hosted PDF share. The recruiter can read that revision without an account and download it only if the applicant enabled downloads.
 
 - **Accessible editing.** All essential actions work without a mouse. Preserve focus after reordering. Give controls accessible names, announce save errors and explain warnings in text as well as color. Test narrow screens, 200% zoom and long labels.
 - **Data isolation.** Test two unrelated accounts. Neither can see the other’s drafts, unpublished revisions, uploaded assets, job descriptions or analytics. A recipient receives only the intended published fields.

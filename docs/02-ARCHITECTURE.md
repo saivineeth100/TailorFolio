@@ -139,6 +139,8 @@ Apply the [PR-17 access table](01-PRODUCT.md#pr-17--accessibility-privacy-and-fa
 4. **Administration.** Require a valid editor session and current `Admin` membership on every management read and write. Recheck stored membership so revocation takes effect on the next request even with an older cookie. Workspace ownership, other roles and delegated grants confer no admin rights. Evaluate additional roles against their own explicit permissions.
 5. **Role changes.** Assign `User` server-side at registration. Prevent self-promotion through registration or profile updates. Provision the first admin through an audited deployment operation on a verified account. Validate role assignments, protect the last active admin even under concurrent changes, and audit actor, target, role, time and outcome without private content.
 
+**Internal rendering.** Keep the print worker’s entry point separate from browser routes. Authorize only the assigned job and its prepared assets. A public viewer link, an editor URL or an ordinary signed-in session cannot authorize the worker route.
+
 ## 4. Data model
 
 ### 4.1 Keys and source history
