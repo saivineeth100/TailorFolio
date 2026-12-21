@@ -1,6 +1,9 @@
 # `backend/tests/TailorFolio.Domain.UnitTests/`
 
-Checks component identity and invalid inputs.
+Checks component keys and résumé identities.
+
+- `Resumes/`
+  - [`IdentityTests.cs`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/Resumes/IdentityTests.cs) — Checks draft and link identity, invalid keys, positive source versions and cross-workspace denial.
 
 - `Catalog/`
   - [`ComponentKeyTests.cs`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/Catalog/ComponentKeyTests.cs) — Checks value equality across versions and rejection of whitespace-only IDs and version zero.

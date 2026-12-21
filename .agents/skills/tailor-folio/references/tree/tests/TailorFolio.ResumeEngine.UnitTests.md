@@ -1,6 +1,9 @@
 # `backend/tests/TailorFolio.ResumeEngine.UnitTests/`
 
-Tests supported and rejected render registrations.
+Tests component support and résumé field behavior.
+
+- `Resumes/`
+  - [`BoundFieldTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) — Exercises the F1 and F2 examples, direct binding on copy, original local text, locks and rejection of mismatched or multiple sources.
 
 - `Catalog/`
   - [`BuiltInsTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Catalog/BuiltInsTests.cs) — Accepts `heading` version 1 and rejects both a mismatched heading version and an unknown `script` component.
