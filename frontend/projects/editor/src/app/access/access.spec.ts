@@ -12,7 +12,7 @@ beforeEach(() => {
 afterEach(() => TestBed.inject(HttpTestingController).verify());
 
 it.each([
-  ['editor', 204, 'My résumés'],
+  ['editor', 204, 'My resumes'],
   ['admin', 204, 'Administration'],
   ['editor', 401, 'Access restricted'],
   ['admin', 403, 'Access restricted'],
@@ -33,7 +33,7 @@ it.each([
     harness.detectChanges();
     expect(root.querySelector('h1')?.textContent).toBe(heading);
   });
-  if (heading !== 'My résumés') {
+  if (heading !== 'My resumes') {
     expect(root.querySelector('app-editor')).toBeNull();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/');
   }

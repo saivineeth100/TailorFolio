@@ -1,12 +1,12 @@
 # `backend/src/TailorFolio.Domain/`
 
-Defines versioned component keys and immutable résumé identities.
+Defines versioned component keys and immutable resume identities.
 
 - `Resumes/`
-  - [`FieldIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) — Scopes records and drafts to a workspace, fields to their items or master records, and accepted versions to a master field.
-  - [`DesignIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/DesignIdentities.cs) — Separates draft nodes and placements from logical links identified by placement and slot.
-  - [`FieldBinding.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) — Derives one matching master key from the selected record and draft field. Copies keep the accepted source version within the same workspace.
+  - [`FieldIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) - Scopes records and drafts to a workspace, fields to their items or master records, and accepted versions to a master field.
+  - [`DesignIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/DesignIdentities.cs) - Separates draft nodes and placements from logical links identified by placement and slot.
+  - [`FieldBinding.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) - Derives one matching master key from the selected record and draft field. Copies keep the accepted source version within the same workspace.
 - `Catalog/`
-  - [`ComponentKey.cs`](../../../../../../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) — Pairs an ID with a positive version for value equality. Rejects blank IDs and nonpositive versions at construction.
-- [`TailorFolio.Domain.csproj`](../../../../../../backend/src/TailorFolio.Domain/TailorFolio.Domain.csproj) — Builds the domain library without project or package dependencies.
-- [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Domain/packages.lock.json) — Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Domain`.
+  - [`ComponentKey.cs`](../../../../../../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) - Pairs an ID with a positive version for value equality. Rejects blank IDs and nonpositive versions at construction.
+- [`TailorFolio.Domain.csproj`](../../../../../../backend/src/TailorFolio.Domain/TailorFolio.Domain.csproj) - Builds the domain library without project or package dependencies.
+- [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Domain/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Domain`.

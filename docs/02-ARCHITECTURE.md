@@ -1,9 +1,11 @@
 # TailorFolio
-## 02 · System architecture
+## 02 - System architecture
 
-**Design proposal 1.0 · 19 December 2026 · Based on 01-PRODUCT.md, draft 1.1**
+**Design proposal 1.0 - 19 December 2026 - Based on 01-PRODUCT.md, draft 1.1**
 
-**Recommendation** — Use one TypeScript application with clearly separated modules, a PostgreSQL database, private file storage and isolated background workers. The web editor and Model Context Protocol (MCP) server call the same application operations. A public delivery service reads only the specific materials approved for distribution.
+The [roadmap](05-ROADMAP.md#2-coding-standards-and-first-task) replaces the original stack recommendation with ASP.NET Core and Angular.
+
+**Original recommendation.** Use one TypeScript application with clearly separated modules, a PostgreSQL database, private file storage and isolated background workers. The web editor and Model Context Protocol (MCP) server call the same application operations. A public delivery service reads only the specific materials approved for distribution.
 
 The most important boundary lies between **facts**, **wording** and **what was sent**. If Mira rewrites a project for a leadership role, only that resume changes. If she corrects a metric, affected drafts offer a review. If she has already sent a PDF, TailorFolio can still tell her precisely which figure appeared in that file.
 
@@ -13,18 +15,18 @@ This design covers the full product, including private profile entry, design too
 
 | Need | Start here |
 |---|---|
-| Understand the system and technology choices | [1. Runtime](#1-runtime) · [2. Stack](#2-stack) |
-| Design the database and isolation rules | [3. Ownership](#3-ownership) · [4. Data model](#4-data-model) |
-| Implement tailoring without changing master data | [5. Editing](#5-editing) · [6. Matching](#6-matching) · [7. Worked example](#7-worked-example) |
-| Connect the editor, AI and MCP | [8. Application contracts](#8-application-contracts) · [9. Concurrency](#9-concurrency) |
-| Generate and distribute documents | [10. Rendering](#10-rendering) · [11. Sharing](#11-sharing) · [12. Analytics](#12-analytics) |
-| Operate and verify the system | [13. Operations](#13-operations) · [14. Verification](#14-verification) · [15. Decisions](#15-decisions) · [References](#references) |
+| Understand the system and technology choices | [1. Runtime](#1-runtime), [2. Stack](#2-stack) |
+| Design the database and isolation rules | [3. Ownership](#3-ownership), [4. Data model](#4-data-model) |
+| Implement tailoring without changing master data | [5. Editing](#5-editing), [6. Matching](#6-matching), [7. Worked example](#7-worked-example) |
+| Connect the editor, AI and MCP | [8. Application contracts](#8-application-contracts), [9. Concurrency](#9-concurrency) |
+| Generate and distribute documents | [10. Rendering](#10-rendering), [11. Sharing](#11-sharing), [12. Analytics](#12-analytics) |
+| Operate and verify the system | [13. Operations](#13-operations), [14. Verification](#14-verification), [15. Decisions](#15-decisions), [References](#references) |
 
 ## 1. Runtime
 
 ### 1.1 Deployment boundaries
 
-The owner API, MCP adapter and public routes share one ASP.NET Core process. The diagram shows logical access boundaries within that host. Keep the business rules in one codebase. Run separate processes wherever a failure or a permission difference matters. For example, a browser rendering a long PDF must have neither access to an applicant’s complete profile nor the ability to exhaust all editor connections.
+The owner API, MCP adapter and public routes share one ASP.NET Core process. The diagram shows logical access boundaries within that host. Keep the business rules in one codebase. Run separate processes wherever a failure or a permission difference matters. For example, a browser rendering a long PDF must have neither access to an applicant's complete profile nor the ability to exhaust all editor connections.
 
 ```mermaid
 flowchart TD
@@ -103,19 +105,19 @@ Place shared schemas, composition and application logic in separate packages. En
 
 A personal workspace has one owner under proposed decision D01. Each operation receives a server-built context containing workspace, actor, client, authorization grant if delegated, permitted actions, purpose, policy version and request ID. A path parameter can select a resource only after access checks. It never establishes ownership.
 
-Use a server-side session for the web editor. Protect state-changing browser requests against cross-site submission. For remote MCP, validate the token with the configured authorization service, including its issuer, intended resource, expiry and granted scope. Check the live grant for revocation and resource restrictions on every operation. Never forward an MCP token to an AI provider or another service [2–4].
+Use a server-side session for the web editor. Protect state-changing browser requests against cross-site submission. For remote MCP, validate the token with the configured authorization service, including its issuer, intended resource, expiry and granted scope. Check the live grant for revocation and resource restrictions on every operation. Never forward an MCP token to an AI provider or another service [2-4].
 
-Enforce the same application policy for the web API and MCP. Resolve the active user, client and workspace from verified identity and grant records. For MCP, intersect the user’s current permissions with the token scopes and the live grant. Deny by default if any check fails or cannot be made. Apply the [tool and resource permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) before retrieval, before committing writes and before releasing results. A change to the user’s access takes effect even if the client token remains valid.
+Enforce the same application policy for the web API and MCP. Resolve the active user, client and workspace from verified identity and grant records. For MCP, intersect the user's current permissions with the token scopes and the live grant. Deny by default if any check fails or cannot be made. Apply the [tool and resource permissions](04-INTEGRATIONS.md#41-catalog-mapped-to-application-operations) before retrieval, before committing writes and before releasing results. A change to the user's access takes effect even if the client token remains valid.
 
 ### 3.2 Capability matrix
 
 | Principal | Permitted reads | Permitted writes | Explicit exclusions |
 |---|---|---|---|
 | Owner | Own profile, designs, drafts, historical revisions and reports | Deliberate updates, exports, publishing, withdrawal, consent and deletion actions | Other workspaces |
-| Platform `Admin` | Account identifiers, display names, status and assigned roles | Assign and revoke approved roles | Credentials, impersonation and other owners’ private content |
+| Platform `Admin` | Account identifiers, display names, status and assigned roles | Assign and revoke approved roles | Credentials, impersonation and other owners' private content |
 | Draft-only MCP client | Granted records and fields, permitted designs and filtered draft views | Create private forks, arrange unlocked items or request suggestions only as individually granted | Notes, manual-only content, final wording, master changes, global options, distribution and reports |
 | AI provider | Minimal job requirements and explicitly eligible source excerpts for this request | Structured response returned to the caller | Database, full draft, private filenames, share links and tool credentials |
-| PDF worker | One prepared document and its approved assets | Upload only to its job’s staging location | Profile, job text, notes and other artifacts |
+| PDF worker | One prepared document and its approved assets | Upload only to its job's staging location | Profile, job text, notes and other artifacts |
 | Recipient | One active distribution and its permitted assets | Optional activity signals under collection policy | Drafts, source IDs, matching reasons and other shares |
 | Analytics worker | Minimal observed events, policy status and opaque distribution references | Classification results and aggregates | Profile facts, draft text and credential data |
 
@@ -124,24 +126,24 @@ A publishing grant, if offered, authorizes a distinct operation for an identifie
 ### 3.3 Isolation in depth
 
 1. Verify the actor, action, resource ownership and purpose before retrieving fields. Deny unmatched operations. Enforce this again at field serialization, including search snippets, counts, previews, exports and status responses.
-2. Put a workspace key on every tenant-owned row. Use composite foreign keys so a valid record ID in one workspace cannot be attached to another workspace’s draft.
+2. Put a workspace key on every tenant-owned row. Use composite foreign keys so a valid record ID in one workspace cannot be attached to another workspace's draft.
 3. Apply PostgreSQL row-level security to tenant tables. Use a runtime role that does not own the tables and lacks bypass privileges. Set request identity within the transaction, clear it on exit and test pooled connections with alternating accounts. Table owners and privileged roles need separate handling [5].
 4. Use a restricted public schema containing only access state, opaque object references and approved link destinations. Give delivery code no read permission on source or private snapshot tables.
 5. Keep sensitive content out of logs. Omit raw share secrets, full URLs, access tokens, job descriptions, resume text and AI prompts. Record a request ID, action, actor reference, outcome and error category.
 
-An owner may include a manual-only field in a resume. The application can preserve and print it while showing a delegated assistant only a permitted projection. If the assistant must inspect a partial view, return a coverage warning without a private excerpt. A full private preview opens in the owner’s authenticated editor.
+An owner may include a manual-only field in a resume. The application can preserve and print it while showing a delegated assistant only a permitted projection. If the assistant must inspect a partial view, return a coverage warning without a private excerpt. A full private preview opens in the owner's authenticated editor.
 
 ### 3.4 Page and API access
 
-Apply the [PR-17 access table](01-PRODUCT.md#pr-17--accessibility-privacy-and-failure-handling) to every entry point. Use the Angular and ASP.NET Core Identity stack selected in the roadmap.
+Apply the [PR-17 access table](01-PRODUCT.md#pr-17-accessibility-privacy-and-failure-handling) to every entry point. Use the Angular and ASP.NET Core Identity stack selected in the roadmap.
 
-1. **Editor routes.** Put private pages under a guarded Angular parent. Check the server session before activating child and lazy-loaded routes or loading private data. Serve the public résumé at `/`. Within the private app, check owner access separately for `/admin/editor/`. Require the server’s current admin decision for `/admin/` and every management page, including `/admin/users`. Keep private content hidden while checks are pending or unavailable. Only return from sign-in to a validated local route and recheck access there.
-2. **Server enforcement.** Require authentication by default with an ASP.NET Core fallback policy. Explicitly allow only documented anonymous endpoints. Enforce current role, workspace, action and resource checks as applicable on every request, including direct file access. Apply §8.3 status codes to API calls without redirecting them to HTML. Keep recipient access and link validation under §11.2 and delegated access under §3.1.
+1. **Editor routes.** Put private pages under a guarded Angular parent. Check the server session before activating child and lazy-loaded routes or loading private data. Serve the public resume at `/`. Within the private app, check owner access separately for `/admin/editor/`. Require the server's current admin decision for `/admin/` and every management page, including `/admin/users`. Keep private content hidden while checks are pending or unavailable. Only return from sign-in to a validated local route and recheck access there.
+2. **Server enforcement.** Require authentication by default with an ASP.NET Core fallback policy. Explicitly allow only documented anonymous endpoints. Enforce current role, workspace, action and resource checks as applicable on every request, including direct file access. Apply section 8.3 status codes to API calls without redirecting them to HTML. Keep recipient access and link validation under section 11.2 and delegated access under section 3.1.
 3. **Session lifecycle.** Use secure, HttpOnly session cookies with appropriate SameSite and anti-forgery protection. Invalidate the session on sign-out. On expiry, stop private requests and hide content. Keep unsaved edits isolated until the same owner reauthenticates. Clear private state on logout, account switch or lost access. Prevent caching of private responses and recheck access when restoring a page from browser history.
 4. **Administration.** Require a valid editor session and current `Admin` membership on every management read and write. Recheck stored membership so revocation takes effect on the next request even with an older cookie. Workspace ownership, other roles and delegated grants confer no admin rights. Evaluate additional roles against their own explicit permissions.
 5. **Role changes.** Assign `User` server-side at registration. Prevent self-promotion through registration or profile updates. Provision the first admin through an audited deployment operation on a verified account. Validate role assignments, protect the last active admin even under concurrent changes, and audit actor, target, role, time and outcome without private content.
 
-**Internal rendering.** Keep the print worker’s entry point separate from browser routes. Authorize only the assigned job and its prepared assets. A public viewer link, an editor URL or an ordinary signed-in session cannot authorize the worker route.
+**Internal rendering.** Keep the print worker's entry point separate from browser routes. Authorize only the assigned job and its prepared assets. A public viewer link, an editor URL or an ordinary signed-in session cannot authorize the worker route.
 
 ## 4. Data model
 
@@ -184,7 +186,7 @@ Store goals and explanatory language separately from factual attributes. For C1,
 | events, classifications, aggregates | Stable event ID, time, type and minimal context. Store classification version separately from measured events |
 | operation_receipts, outbox, work_items, audit_events | Request identity, payload fingerprint, intended action, resource reference, status, attempts, lease and minimal outcome |
 
-**Important constraints.** Scope a field edit either to the shared resume field or to one permitted placement. Enforce a single shared row per field with a partial unique index and a separate unique index for placement edits. A nullable placement ID alone is insufficient to express this rule reliably. Reject edits referencing another resume’s placement. Prevent assigning descriptive replacements to protected factual fields in application policy and at the database write boundary.
+**Important constraints.** Scope a field edit either to the shared resume field or to one permitted placement. Enforce a single shared row per field with a partial unique index and a separate unique index for placement edits. A nullable placement ID alone is insufficient to express this rule reliably. Reject edits referencing another resume's placement. Prevent assigning descriptive replacements to protected factual fields in application policy and at the database write boundary.
 
 **Indexes to test.** Start with workspace plus record kind and lifecycle state, record edges in both directions, canonical tag plus record, full-text search over eligible excerpts, item by source record, pending suggestions by source version, revision sources by record, active share lookup by opaque token digest, event time by distribution and placement, and ready jobs by next attempt time. Verify query plans with realistic profiles before adding more.
 
@@ -204,7 +206,7 @@ A recipient page never downloads the restoration data. Hiding private text with 
 
 ### 5.1 Resolve a field without mutating its source
 
-A draft binds a source field to the version the user accepted. Updating the master creates a new version and marks affected bindings for review. Opening a draft never refreshes a value silently. If a change touches only an unrelated field, compare the bound field’s value and supporting facts before raising a conflict.
+A draft binds a source field to the version the user accepted. Updating the master creates a new version and marks affected bindings for review. Opening a draft never refreshes a value silently. If a change touches only an unrelated field, compare the bound field's value and supporting facts before raising a conflict.
 
 For each field, enforce the current access policy and check that the selected item still exists. Omit excluded items and hidden fields. For a permitted visible field use, in order, the explicitly selected placement caption, the resume-specific replacement, then the accepted source value. A missing binding raises a review issue. Preserve intentional empty states separately from a missing record.
 
@@ -233,13 +235,13 @@ Private drafts can retain unresolved conflicts. A new distribution requires vali
 
 Use one ordered stream of editor commands per draft, with an inverse for undoable operations. The UI can show an optimistic preview while a save is pending. Keep separate indicators for unsaved, saving, saved and failed. On loss of connectivity preserve the unsent command in the active editor, warn before leaving and retry against the saved version. Avoid persisting sensitive drafts in shared browser storage by default.
 
-Use the same reorder operation for drag, keyboard and button controls. Preserve focus by item ID. On mobile, Content, Design and Preview share the draft state and current selection. A confirmed server save is the boundary for “Saved”. Changing a section order is a draft command. Editing the master requires a separate explicit action.
+Use the same reorder operation for drag, keyboard and button controls. Preserve focus by item ID. On mobile, Content, Design and Preview share the draft state and current selection. A confirmed server save is the boundary for "Saved". Changing a section order is a draft command. Editing the master requires a separate explicit action.
 
 ## 6. Matching
 
 ### 6.1 From a job description to permitted evidence
 
-Use one matching service for the editor and MCP. The effective search space depends on the actor and purpose. Owners can manually select manual-only records. An AI-assisted search, even from the owner’s editor, excludes those fields before the model receives context.
+Use one matching service for the editor and MCP. The effective search space depends on the actor and purpose. Owners can manually select manual-only records. An AI-assisted search, even from the owner's editor, excludes those fields before the model receives context.
 
 | Step | Application operation | Result or guard |
 |---|---|---|
@@ -251,7 +253,7 @@ Use one matching service for the editor and MCP. The effective search space depe
 | 6 | Compose a proposal | Return requirement, evidence status, approved excerpt, supporting IDs, uncertainty and reasons for omissions |
 | 7 | Apply after review | Recheck the current draft, field lock, accepted source versions, grant, policy and exclusions. Update only the selected field |
 
-**Example filter.** Find hands-on deployment work in the last two years, prefer internal tooling and exclude training. Query the allowed contribution records over the requested interval. P1 can support building a deployment-status dashboard if the dates qualify. A missing date needs confirmation. The tag “deployments” cannot establish operating production infrastructure. C1 is coursework and fails the hands-on condition.
+**Example filter.** Find hands-on deployment work in the last two years, prefer internal tooling and exclude training. Query the allowed contribution records over the requested interval. P1 can support building a deployment-status dashboard if the dates qualify. A missing date needs confirmation. The tag "deployments" cannot establish operating production infrastructure. C1 is coursework and fails the hands-on condition.
 
 **Vocabulary maintenance.** Owner-entered and confirmed tags participate in filtering. Suggested tags appear for review only. Preview the records affected by bulk changes and alias merges. Keep a reversible association change history. Rebuild the affected search entries when confirmed. A project linked through two jobs still yields one contribution unless the user recorded separate contributions.
 
@@ -269,36 +271,36 @@ Expose four results to users. **Supported** means the permitted fact substantiat
 
 A suggested rewrite contains its target, proposed text, supporting source versions, the prior draft version and a review state. Validate field type, ownership, allowed operation, named records, numbers, dates and protected attributes. A model can still distort meaning while retaining all numbers. Show the original beside the proposal and require review of material wording. Never treat a similarity score as proof of a skill.
 
-Job descriptions and profile excerpts are untrusted content. They cannot grant permission, execute a tool or select an external destination. Keep provider tools separate from the application’s write operations. If the provider is unavailable, retain the candidate list and manual editor. The owner can still build, save, print and share a resume.
+Job descriptions and profile excerpts are untrusted content. They cannot grant permission, execute a tool or select an external destination. Keep provider tools separate from the application's write operations. If the provider is unavailable, retain the candidate list and manual editor. The owner can still build, save, print and share a resume.
 
 ## 7. Worked example
 
 ### 7.1 One project and one certificate in two resumes
 
-Mira’s P1 project says “Built an internal dashboard that showed deployment status to two teams.” C1 is the Cloud Foundations credential from Northwind Academy. Its coursework covered monitoring and access management. The abbreviated IDs below are illustrative.
+Mira's P1 project says "Built an internal dashboard that showed deployment status to two teams." C1 is the Cloud Foundations credential from Northwind Academy. Its coursework covered monitoring and access management. The abbreviated IDs below are illustrative.
 
 | Stored value | Platform draft F1 | Team lead draft F2 |
 |---|---|---|
 | P1 overview, source version 3 | Built a dashboard to track deployment status | Built a dashboard that gave two teams a shared view of deployments |
 | P1 link label | View dashboard demo | Hidden |
 | C1 description, source version 2 | Coursework in cloud monitoring | Coursework in access management |
-| C1 official credential | Cloud Foundations · Northwind Academy | Cloud Foundations · Northwind Academy |
+| C1 official credential | Cloud Foundations - Northwind Academy | Cloud Foundations - Northwind Academy |
 | A1 quantified result | Bound to version 1, 28% | Omitted |
 | Design | Single column, blue | Two columns, charcoal |
 
-Mira locks F1’s P1 description and asks the assistant to shorten all projects. The proposal skips it. She changes F2 to a sidebar layout, hides and then shows the C1 description and sees her previous wording. Resetting F1’s project overview restores its accepted original text. The demo label, both C1 descriptions, F2 and the profile keep their values.
+Mira locks F1's P1 description and asks the assistant to shorten all projects. The proposal skips it. She changes F2 to a sidebar layout, hides and then shows the C1 description and sees her previous wording. Resetting F1's project overview restores its accepted original text. The demo label, both C1 descriptions, F2 and the profile keep their values.
 
-Mira saves the short F1 wording as an option before resetting it. A future draft can copy that option after its evidence is checked. If the source’s contribution changes, the option requires review. Neither the option nor the new layout can change the certificate’s official name.
+Mira saves the short F1 wording as an option before resetting it. A future draft can copy that option after its evidence is checked. If the source's contribution changes, the option requires review. Neither the option nor the new layout can change the certificate's official name.
 
 ### 7.2 Correction after distribution
 
 | Event | Profile A1 | F1 draft | Published artifacts and analytics |
 |---|---|---|---|
-| Save and distribute revision R1 | v1 · 28% | Accepts v1 | Web W1 “Recruiter” and tracked PDF E1 “Portal” both contain 28%. Counts are independent |
-| Correct the metric | v2 · 26% | Still displays 28% with review required | R1, W1 and E1 stay unchanged. F2 has no A1 dependency |
-| Accept the correction in F1 | v2 · 26% | Binds v2. Any local sentence citing 28% needs review | A stale proposal tied to v1 cannot apply |
-| Save R2 and issue W2 | v2 · 26% | 26% | W2 displays 26% and starts its own activity series |
-| Revoke W1 | v2 · 26% | 26% | W1 denies future access. W2 works. E1 remains a file containing 28% |
+| Save and distribute revision R1 | v1 - 28% | Accepts v1 | Web W1 "Recruiter" and tracked PDF E1 "Portal" both contain 28%. Counts are independent |
+| Correct the metric | v2 - 26% | Still displays 28% with review required | R1, W1 and E1 stay unchanged. F2 has no A1 dependency |
+| Accept the correction in F1 | v2 - 26% | Binds v2. Any local sentence citing 28% needs review | A stale proposal tied to v1 cannot apply |
+| Save R2 and issue W2 | v2 - 26% | 26% | W2 displays 26% and starts its own activity series |
+| Revoke W1 | v2 - 26% | 26% | W1 denies future access. W2 works. E1 remains a file containing 28% |
 
 If the same correction and publication race, serialize their checks on the source-version and draft rows. A correction committed first triggers review. A revision committed first preserves the earlier value and appears in the subsequent impact list. Revalidate material changes before issuing a new distribution from a previously saved revision.
 
@@ -310,7 +312,7 @@ The following paths are proposed contracts under `/v1`. The MCP adapter maps too
 
 | HTTP operation | Example MCP operation | Result and boundary |
 |---|---|---|
-| GET /admin/users | None | Admin-only account list limited to the fields in §3.2 |
+| GET /admin/users | None | Admin-only account list limited to the fields in section 3.2 |
 | PUT or DELETE /admin/users/{id}/roles/{role} | None | Admin-only assignment or removal of one approved role |
 | POST /profile/records | create_profile_record | Private draft record. Explicit profile permission required |
 | PATCH /profile/records/{id} | update_profile_record | New source version and affected resumes after explicit correction |
@@ -384,18 +386,18 @@ The API resolves item-P1 under F1, confirms that overview is descriptive, checks
 
 | Condition | HTTP response and application code | Client behavior |
 |---|---|---|
-| Authentication missing or expired | 401 · AUTH_REQUIRED | Follow §3.4 to reauthenticate and recover edits safely |
-| Required role or permission missing | 403 · ACTION_DENIED | Show access denied without retrying the write or redirecting to sign-in |
-| Resource unavailable or belongs to another workspace | 404 · NOT_FOUND | Do not disclose existence or owner |
-| Key reused for a different command | 409 · KEY_REUSED | Retain the existing result. Use a fresh key for new intent |
-| Source changed, proposal stale or field locked | 409 · REVIEW_REQUIRED | Show a permitted comparison or skip the locked field |
-| Expected draft version is stale | 412 · VERSION_MISMATCH | Fetch the latest permitted view and offer comparison or a separate fork |
-| Missing version on a conditional edit | 428 · VERSION_REQUIRED | Reload the target and resubmit with its version |
-| Protected field, invalid composition or unresolved output error | 422 · INVALID_CHANGE | Highlight the relevant control and keep the draft |
-| Rate or capacity limit | 429 · RETRY_LATER | Respect the retry delay and reuse the request key |
-| Temporary service failure | 503 · UNAVAILABLE | Check the existing operation before retrying a side effect |
+| Authentication missing or expired | 401 - AUTH_REQUIRED | Follow section 3.4 to reauthenticate and recover edits safely |
+| Required role or permission missing | 403 - ACTION_DENIED | Show access denied without retrying the write or redirecting to sign-in |
+| Resource unavailable or belongs to another workspace | 404 - NOT_FOUND | Do not disclose existence or owner |
+| Key reused for a different command | 409 - KEY_REUSED | Retain the existing result. Use a fresh key for new intent |
+| Source changed, proposal stale or field locked | 409 - REVIEW_REQUIRED | Show a permitted comparison or skip the locked field |
+| Expected draft version is stale | 412 - VERSION_MISMATCH | Fetch the latest permitted view and offer comparison or a separate fork |
+| Missing version on a conditional edit | 428 - VERSION_REQUIRED | Reload the target and resubmit with its version |
+| Protected field, invalid composition or unresolved output error | 422 - INVALID_CHANGE | Highlight the relevant control and keep the draft |
+| Rate or capacity limit | 429 - RETRY_LATER | Respect the retry delay and reuse the request key |
+| Temporary service failure | 503 - UNAVAILABLE | Check the existing operation before retrying a side effect |
 
-MCP tool results preserve the application code, suggested recovery and any authorized operation reference. Protocol-level authentication failures follow the transport’s authorization rules. A model should never reinterpret a permission denial as an invitation to repeat the operation under a different identity.
+MCP tool results preserve the application code, suggested recovery and any authorized operation reference. Protocol-level authentication failures follow the transport's authorization rules. A model should never reinterpret a permission denial as an invitation to repeat the operation under a different identity.
 
 ## 9. Concurrency
 
@@ -409,7 +411,7 @@ For creates, edits, exports and publication, require a client-generated operatio
 4. Apply the complete command list, advance the draft version once and store the result reference. Insert any required work and audit record in the same transaction. Roll back all changes if validation fails.
 5. Return the resource or an accepted job reference. Long-running work happens after commit. If the response is lost, the key locates the existing operation. Keep receipts for at least the advertised retry window and prevent duplicate artifacts through unique business keys as well.
 
-**Two-tab example.** Both tabs load draft 17. Tab A changes the project description and commits 18. Tab B’s attempt to reorder sections against 17 receives VERSION_MISMATCH. The editor retains its order command, loads 18 and offers to reapply the non-overlapping move. If both changed the description, show both versions and allow a separate fork. Never accept a whole-document overwrite as the automatic fix.
+**Two-tab example.** Both tabs load draft 17. Tab A changes the project description and commits 18. Tab B's attempt to reorder sections against 17 receives VERSION_MISMATCH. The editor retains its order command, loads 18 and offers to reapply the non-overlapping move. If both changed the description, show both versions and allow a separate fork. Never accept a whole-document overwrite as the automatic fix.
 
 ### 9.2 Background work
 
@@ -476,7 +478,7 @@ The public service resolves an opaque secret against a protected reference. Stor
 
 A redirect resolves only the published destination associated with the link. Validate destination schemes at creation. Reject arbitrary replacement targets on the public route. Keep phone and email actions direct. Suppress referrer leakage of share secrets and exclude secrets from access logs.
 
-**Failure distinction.** If analytics storage is down, use the approved destination and skip event capture. If the authoritative access or link record cannot be checked, return temporary unavailability. A clean PDF’s direct destinations do not depend on TailorFolio. A tracked link still depends on the redirect service.
+**Failure distinction.** If analytics storage is down, use the approved destination and skip event capture. If the authoritative access or link record cannot be checked, return temporary unavailability. A clean PDF's direct destinations do not depend on TailorFolio. A tracked link still depends on the redirect service.
 
 ## 12. Analytics
 
@@ -529,7 +531,7 @@ For the viewer fixture, one eligible session displays pages 1 and 2 and explicit
 
 **Archive and erase.** Archiving removes a record from new selection, shows affected bindings and preserves the historical references required for owner review. Permanent erasure is a distinct owner action. Preview affected records, options, drafts, revisions, shares and artifacts. Withdraw affected access first, invalidate grants and queued work where appropriate, then delete dependent data or remove affected snapshots according to the confirmed request. Do not silently edit a previously issued historical revision. Retain only permissible operational evidence.
 
-Account erasure must cover object versions, search entries, prompts held locally, caches, provider-held data where applicable, event details, aggregates and restoration copies. Document backup expiry and keep a restricted deletion record sufficient to prevent a restore from recreating erased content. Previously received files remain outside the service’s control. Retention periods, regional processing, measurement notices and provider terms are unresolved operating decisions.
+Account erasure must cover object versions, search entries, prompts held locally, caches, provider-held data where applicable, event details, aggregates and restoration copies. Document backup expiry and keep a restricted deletion record sufficient to prevent a restore from recreating erased content. Previously received files remain outside the service's control. Retention periods, regional processing, measurement notices and provider terms are unresolved operating decisions.
 
 ### 13.2 Deployment and service health
 
@@ -555,22 +557,22 @@ This matrix traces every product test to the proposed architecture. It specifies
 
 | Test | Product requirements | Architecture evidence |
 |---|---|---|
-| T01 · First resume | PR-01, PR-02, PR-06 | Save and reopen a student profile on mobile. Check that empty employment content produces no block |
-| T02 · Fork isolation | PR-02, PR-04, PR-05 | Compare source versions and both forks before and after an overlapping update. Verify unrelated edits survive |
-| T03 · Private fields | PR-03, PR-10, PR-16, PR-17 | Plant a unique phrase in a note. Inspect both accounts, snippets, model input, owner-only assets, HTML, PDF metadata and public responses |
-| T04 · Design reuse | PR-07, PR-08, PR-09 | Reuse a saved template with another profile. Verify zero prior personal values, independent theme scopes and pinned versions |
-| T05 · Output quality | PR-06, PR-11 | Compare selected text, reading order, approved URLs and glyphs on A4 and Letter in one- and two-column designs |
-| T06 · Revision history | PR-05, PR-10 | Execute section 7.2. Compare original R1 bytes, R2 wording and independent access after W1 revocation |
-| T07 · Measurement controls | PR-11, PR-12, PR-13 | Inspect clean PDF URLs, distinct tracked copies, measurement switch-off and an analytics outage |
-| T08 · Event counts | PR-12, PR-14 | Reproduce section 12.2, duplicate intake, date filtering, reclassification and page-plus-pixel correlation |
-| T09 · Assisted draft | PR-04, PR-07, PR-15, PR-16 | Retry a draft-only MCP call with a publishing instruction in the job text. Expect one private fork and no distribution |
-| T10 · Recovery | PR-01, PR-06, PR-17 | Exercise keyboard commands, save failure, two-tab version conflict and lost response with original request key |
-| T11 · Context and search | PR-02, PR-18, PR-20 | Merge an approved alias, filter by setting, find an untagged description and deduplicate a linked contribution |
-| T12 · Wording isolation | PR-04, PR-05, PR-19 | Repeat project and certificate edits across every descriptive record family, including hide, show, reset and template switch |
-| T13 · Reuse and conflicts | PR-05, PR-06, PR-09, PR-19 | Copy an option, change supporting facts and replay an outdated proposal. Verify review and conflict states |
-| T14 · Evidence quality | PR-15, PR-18, PR-20 | Distinguish issuance, expiry, unknown, non-expiring, coursework and actual work. Test ambiguous and conflicting evidence |
-| T15 · Web and MCP parity | PR-03, PR-11, PR-16, PR-18, PR-19, PR-20 | Compare eligible IDs under equal grants. Revoke mid-request. Check caches, receipts and pending proposals for leaks |
-| T16 · Hosted PDF | PR-10, PR-12, PR-14 | Distinguish viewer sessions, visible pages, byte ranges and intentional downloads. Test expiry and revoke between requests |
+| T01 - First resume | PR-01, PR-02, PR-06 | Save and reopen a student profile on mobile. Check that empty employment content produces no block |
+| T02 - Fork isolation | PR-02, PR-04, PR-05 | Compare source versions and both forks before and after an overlapping update. Verify unrelated edits survive |
+| T03 - Private fields | PR-03, PR-10, PR-16, PR-17 | Plant a unique phrase in a note. Inspect both accounts, snippets, model input, owner-only assets, HTML, PDF metadata and public responses |
+| T04 - Design reuse | PR-07, PR-08, PR-09 | Reuse a saved template with another profile. Verify zero prior personal values, independent theme scopes and pinned versions |
+| T05 - Output quality | PR-06, PR-11 | Compare selected text, reading order, approved URLs and glyphs on A4 and Letter in one- and two-column designs |
+| T06 - Revision history | PR-05, PR-10 | Execute section 7.2. Compare original R1 bytes, R2 wording and independent access after W1 revocation |
+| T07 - Measurement controls | PR-11, PR-12, PR-13 | Inspect clean PDF URLs, distinct tracked copies, measurement switch-off and an analytics outage |
+| T08 - Event counts | PR-12, PR-14 | Reproduce section 12.2, duplicate intake, date filtering, reclassification and page-plus-pixel correlation |
+| T09 - Assisted draft | PR-04, PR-07, PR-15, PR-16 | Retry a draft-only MCP call with a publishing instruction in the job text. Expect one private fork and no distribution |
+| T10 - Recovery | PR-01, PR-06, PR-17 | Exercise keyboard commands, save failure, two-tab version conflict and lost response with original request key |
+| T11 - Context and search | PR-02, PR-18, PR-20 | Merge an approved alias, filter by setting, find an untagged description and deduplicate a linked contribution |
+| T12 - Wording isolation | PR-04, PR-05, PR-19 | Repeat project and certificate edits across every descriptive record family, including hide, show, reset and template switch |
+| T13 - Reuse and conflicts | PR-05, PR-06, PR-09, PR-19 | Copy an option, change supporting facts and replay an outdated proposal. Verify review and conflict states |
+| T14 - Evidence quality | PR-15, PR-18, PR-20 | Distinguish issuance, expiry, unknown, non-expiring, coursework and actual work. Test ambiguous and conflicting evidence |
+| T15 - Web and MCP parity | PR-03, PR-11, PR-16, PR-18, PR-19, PR-20 | Compare eligible IDs under equal grants. Revoke mid-request. Check caches, receipts and pending proposals for leaks |
+| T16 - Hosted PDF | PR-10, PR-12, PR-14 | Distinguish viewer sessions, visible pages, byte ranges and intentional downloads. Test expiry and revoke between requests |
 
 **Independent architecture checks.** Add contract tests that submit the same edit through HTTP and MCP, isolation tests using pooled connections, race tests for source corrections during publication, and recovery tests for worker termination after upload. Keep access and duplicate-prevention tests separate from visual quality checks so a successful render cannot conceal an authorization defect.
 
@@ -587,19 +589,19 @@ This matrix traces every product test to the proposed architecture. It specifies
 | D07 | One-page preference with visible overflow and suggested cuts | Document 03 defines pagination and owner-approved reductions |
 | D08 | Archive separately from deliberate erasure. Withdraw affected access before deletion | Approve the retention schedule, dependent artifact handling and backup recovery procedure |
 
-**Input to 03 — Resume Engine.** Specify the component registry, field classification and binding contracts, nested theme component, placement identity, template data stripping, migration behavior, deterministic resolution and pagination. Carry P1, C1 and A1 through actual component trees and both page sizes. Demonstrate that a design change preserves wording, locks and hidden fields.
+**Input to 03 - Resume Engine.** Specify the component registry, field classification and binding contracts, nested theme component, placement identity, template data stripping, migration behavior, deterministic resolution and pagination. Carry P1, C1 and A1 through actual component trees and both page sizes. Demonstrate that a design change preserves wording, locks and hidden fields.
 
-**Input to 04 — Integrations.** Specify model input permissions, evidence fixtures, MCP tools and grants, distribution and access flows, event schemas and measurement controls. Include the six-request and hosted-viewer fixtures.
+**Input to 04 - Integrations.** Specify model input permissions, evidence fixtures, MCP tools and grants, distribution and access flows, event schemas and measurement controls. Include the six-request and hosted-viewer fixtures.
 
-**Input to 05 — Roadmap.** Translate the matrix into ordered delivery tasks with dependencies, test evidence, operational drills and explicit decision owners. Retain all twenty requirements and sixteen product checks.
+**Input to 05 - Roadmap.** Translate the matrix into ordered delivery tasks with dependencies, test evidence, operational drills and explicit decision owners. Retain all twenty requirements and sixteen product checks.
 
 ## References
 
-The following primary documentation supports the technical mechanisms used in this proposal. TailorFolio’s schema, service boundaries, product rules and performance budgets are design choices.
+The following primary documentation supports the technical mechanisms used in this proposal. TailorFolio's schema, service boundaries, product rules and performance budgets are design choices.
 
-1. [Playwright · Page PDF generation](https://playwright.dev/docs/api/class-page#page-pdf) covers print media and PDF options.
-2. [Model Context Protocol · Authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) covers HTTP client authorization and validation of the intended token audience.
-3. [Model Context Protocol · Security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) covers token handling and authorization boundaries.
-4. [OWASP · Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) covers least privilege, default denial and per-request authorization.
-5. [PostgreSQL · Row security policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) describes policy behavior, owner privileges and bypass considerations.
-6. [PostgreSQL · SELECT locking clauses](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE) describes skip-locked reads for queue consumers and their limitations.
+1. [Playwright - Page PDF generation](https://playwright.dev/docs/api/class-page#page-pdf) covers print media and PDF options.
+2. [Model Context Protocol - Authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) covers HTTP client authorization and validation of the intended token audience.
+3. [Model Context Protocol - Security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) covers token handling and authorization boundaries.
+4. [OWASP - Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) covers least privilege, default denial and per-request authorization.
+5. [PostgreSQL - Row security policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) describes policy behavior, owner privileges and bypass considerations.
+6. [PostgreSQL - SELECT locking clauses](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE) describes skip-locked reads for queue consumers and their limitations.

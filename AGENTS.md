@@ -2,7 +2,7 @@
 
 ## Project skills
 
-Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
+Start with the [code map](docs/CODEMAP.md) to find a task's entry point, implementation and tests. Both skills link to Markdown directory trees that explain each file.
 
 - Use [$tailor-folio](.agents/skills/tailor-folio/SKILL.md) for C#, ASP.NET Core, Identity, EF Core, MCP and backend workers.
 - Use [$tailor-folio-angular](.agents/skills/tailor-folio-angular/SKILL.md) for Angular, TypeScript, the editor and resume rendering.
@@ -14,6 +14,7 @@ Start with the [code map](docs/CODEMAP.md) to find a task’s entry point, imple
 Apply these rules to backend and frontend code, including tests and code reviews.
 
 - **Readability.** Use descriptive domain names and small, focused functions. Replace unexplained numbers with named constants or configuration values that make the units clear. Remove dead code and commented-out implementations when changing the affected logic.
+- **Repository text.** Use ASCII only in tracked text files, including source code, comments, UI copy, tests, scripts, configuration and documentation. Save as UTF-8 without a byte order mark (BOM). Spell `resume` without accents. Write `section` or `sections` in place of section signs. Use straight quotes and plain hyphens. Preserve Unicode in user data. Use language-specific escapes when tests need non-ASCII input.
 - **Comments.** Explain non-obvious decisions, constraints and edge cases near the code they affect. For example, `// Access can be revoked during rendering, so recheck permission before publishing.` Skip comments that repeat the code. Update or remove stale comments when behavior changes.
 - **Public APIs.** Use XML documentation in C# and JSDoc in TypeScript when callers need information beyond the signature. Document relevant preconditions, units, side effects and failure modes. Avoid repeating types the compiler already exposes.
 - **Reuse (DRY).** Search existing code and tests before adding logic or components. Keep each business rule in one place. For example, have HTTP and MCP handlers call the same application operation. Share code when callers need the same behavior and the same changes. Keep independently evolving rules separate.
@@ -23,6 +24,7 @@ Apply these rules to backend and frontend code, including tests and code reviews
 ## Review guidelines
 
 - Prioritize reproducible correctness, security and privacy regressions. Cite the changed line, the affected caller and the smallest failing case.
+- Flag new non-ASCII characters, including accented spellings of `resume`, section signs, smart punctuation and invisible BOMs. After staging changes, run `LC_ALL=C git grep --cached -IlP '[^\x00-\x7F]'` from the repository root. A clean scan lists no files and exits with status 1.
 - Check API and MCP permission parity, including missing or expired credentials. Keep owner data out of recipient bundles, logs and test artifacts.
 - Check migration rollback and explicit application against disposable PostgreSQL. Flag changes that silently migrate production data or weaken transaction and cancellation behavior.
 - Check the affected Angular library and its consumers for keyboard access, safe text rendering, labels and shared rendering behavior.
@@ -38,4 +40,4 @@ Start with the [roadmap](docs/05-ROADMAP.md). Sections 1.4 and 2 specify the eng
 - [Resume engine](docs/03-RESUME-ENGINE.md) covers field bindings, components, layout and rendering.
 - [Integrations](docs/04-INTEGRATIONS.md) covers matching, MCP, sharing and analytics.
 
-Verify the affected behavior and report the results in the pull request or handoff. Follow the roadmap’s local commit rules. Pause after each planned pull request until the user asks to resume.
+Verify the affected behavior and report the results in the pull request or handoff. Follow the roadmap's local commit rules. Pause after each planned pull request until the user asks to resume.

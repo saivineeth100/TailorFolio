@@ -11,7 +11,7 @@
       <span aria-hidden="true">T</span>TailorFolio
     </button>
     <button (click)="navigate('home')" [attr.aria-current]="screen() === 'home' ? 'page' : null">
-      My résumés
+      My resumes
     </button>
     <button (click)="navigate('profile')">Master profile</button>
   </nav>
@@ -21,24 +21,24 @@
         <div class="intro">
           <div>
             <small>Personal workspace</small>
-            <h1>My résumés</h1>
+            <h1>My resumes</h1>
           </div>
           <button class="primary" (click)="navigate('create')">
-            <span aria-hidden="true">＋</span> Create a résumé
+            <span aria-hidden="true">+</span> Create a resume
           </button>
         </div>
-        <p class="notice">Demo · Changes stay in this tab until reload. Use sample details only.</p>
+        <p class="notice">Demo - Changes stay in this tab until reload. Use sample details only.</p>
         <div class="cards">
           @for (item of drafts(); track item.id) {
             <button class="card" (click)="navigate('draft', item.id)">
               <span class="cover" aria-hidden="true">
                 <span class="paper"
-                  >{{ item.source.name || 'Résumé' }}<i></i><b></b><i></i><i></i><b></b><i></i
+                  >{{ item.source.name || 'Resume' }}<i></i><b></b><i></i><i></i><b></b><i></i
                 ></span>
               </span>
               <span class="caption"
                 ><strong>{{ item.role }}</strong
-                ><span>{{ item.company || 'Private draft' }} · #{{ item.id }}</span></span
+                ><span>{{ item.company || 'Private draft' }} - #{{ item.id }}</span></span
               >
             </button>
           }
@@ -46,7 +46,7 @@
             <span class="cover" aria-hidden="true"><span class="folder"></span></span>
             <span class="caption"
               ><strong>Build my profile</strong
-              ><span>{{ profile().values.name || 'Add details' }} · Master profile</span></span
+              ><span>{{ profile().values.name || 'Add details' }} - Master profile</span></span
             >
           </button>
         </div>
@@ -61,13 +61,13 @@
             $event.preventDefault(); create(base.value, role.value, company.value, job.value)
           "
         >
-          <small class="destination">New private draft · This tab only until reload</small>
-          <h1>Create a résumé</h1>
+          <small class="destination">New private draft - This tab only until reload</small>
+          <h1>Create a resume</h1>
           <label
             >Start from<select #base>
               <option value="0">Master profile</option>
               @for (item of drafts(); track item.id) {
-                <option [value]="item.id">{{ item.role }} · #{{ item.id }}</option>
+                <option [value]="item.id">{{ item.role }} - #{{ item.id }}</option>
               }
             </select></label
           >

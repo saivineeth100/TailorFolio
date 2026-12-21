@@ -1,11 +1,11 @@
 @let item = draft();
 @let key = selected();
 <div class="scope">
-  <button (click)="leave.emit()">← My résumés</button>
+  <button (click)="leave.emit()">My resumes</button>
   <div role="status">
     <strong>
       @if (item) {
-        Draft #{{ item.id }} only · {{ item.role }}
+        Draft #{{ item.id }} only - {{ item.role }}
       } @else {
         Master profile only
       }
@@ -59,9 +59,9 @@
       @if (item) {
         <details>
           <summary>Compare with profile</summary>
-          <p>Original · {{ item.source[key] || 'Empty' }}</p>
+          <p>Original - {{ item.source[key] || 'Empty' }}</p>
           @if (item.source[key] !== profile().values[key]) {
-            <p>Current · {{ profile().values[key] || 'Empty' }}</p>
+            <p>Current - {{ profile().values[key] || 'Empty' }}</p>
           }
           <tf-action [disabled]="!tailored()" (activated)="reset(item)"
             >Reset to original</tf-action
@@ -79,7 +79,7 @@
     </section>
     @if (item) {
       <section class="design">
-        <small>Design · {{ headings[key] }}</small>
+        <small>Design - {{ headings[key] }}</small>
         <tf-preview [title]="item.titles[key]" (titleChange)="title(item, $event)" />
         <tf-action
           [disabled]="item.titles[key] === headings[key]"
@@ -95,6 +95,6 @@
   </div>
 </main>
 <dialog #reader aria-label="Recipient preview">
-  <button (click)="reader.close()">← Back to editor</button>
+  <button (click)="reader.close()">Back to editor</button>
   <tf-resume-page [page]="page()" />
 </dialog>

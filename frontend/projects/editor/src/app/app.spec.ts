@@ -32,14 +32,14 @@ it('keeps the master and sibling unchanged and resets only the chosen wording', 
   type('textarea', 'Local project');
   click('Reset to original');
   expect(root.querySelector('textarea')?.value).toBe(mira.values.project);
-  click('My résumés');
+  click('My resumes');
   click('Team lead');
   expect(root.querySelector('textarea')?.value).toBe(examples[1].edits.summary);
-  click('My résumés');
+  click('My resumes');
   click('Master profile');
   expect(root.querySelector('textarea')?.value).toBe(mira.values.summary);
   type('textarea', 'New source');
-  click('My résumés');
+  click('My resumes');
   click('Platform engineer');
   expect(root.querySelector('textarea')?.value).toBe('Local wording');
   expect(root.querySelector('details')?.textContent).toContain('New source');
@@ -50,8 +50,8 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   click('Clear and start');
   type('input', 'Student');
   type('label:last-child textarea', 'Owner only');
-  click('My résumés');
-  click('Create a résumé');
+  click('My resumes');
+  click('Create a resume');
   type('input', 'Intern');
   type('textarea', 'Private job');
   click('Create draft');

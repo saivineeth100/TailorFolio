@@ -2,17 +2,17 @@
 
 Start here for build targets, import rules, shared styles, dependency versions and tooling.
 
-- [`.editorconfig`](../../../../../frontend/.editorconfig) — Sets the frontend’s UTF-8, LF, two-space indentation and TypeScript single-quote conventions.
-- [`.gitignore`](../../../../../frontend/.gitignore) — Excludes local npm dependencies, Angular caches, compiled output, coverage and editor artifacts.
-- [`.nvmrc`](../../../../../frontend/.nvmrc) — Selects Node.js 26.15.1 for local version managers and the verification workflow.
-- [`.prettierrc`](../../../../../frontend/.prettierrc) — Sets the 100-column format, single quotes and Angular template parser used in the Prettier check.
-- [`angular.json`](../../../../../frontend/angular.json) — Maps the two apps and four libraries to build and test targets. Sets the workspace base URL to `/admin/`, the SCSS generator default, size budgets and shared public assets.
-- [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) — Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
-- [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) — Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
-- [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) — Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.
-- [`package-lock.json`](../../../../../frontend/package-lock.json) — Pins the resolved npm dependency tree and integrity values used by `npm ci`.
-- [`package.json`](../../../../../frontend/package.json) — Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools and compatible TypeScript range.
+- [`.editorconfig`](../../../../../frontend/.editorconfig) - Sets the frontend's UTF-8, LF, two-space indentation and TypeScript single-quote conventions.
+- [`.gitignore`](../../../../../frontend/.gitignore) - Excludes local npm dependencies, Angular caches, compiled output, coverage and editor artifacts.
+- [`.nvmrc`](../../../../../frontend/.nvmrc) - Selects Node.js 26.15.1 for local version managers and the verification workflow.
+- [`.prettierrc`](../../../../../frontend/.prettierrc) - Sets the 100-column format, single quotes and Angular template parser used in the Prettier check.
+- [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the workspace base URL to `/admin/`, the SCSS generator default, size budgets and shared public assets.
+- [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) - Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
+- [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
+- [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) - Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.
+- [`package-lock.json`](../../../../../frontend/package-lock.json) - Pins the resolved npm dependency tree and integrity values used by `npm ci`.
+- [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools and compatible TypeScript range.
 - `public/`
-  - [`favicon.svg`](../../../../../frontend/public/favicon.svg) — Supplies the shared green tab icon for the editor and recipient pages.
-- [`styles.scss`](../../../../../frontend/styles.scss) — Defines the common page layout, typography, colors and print defaults imported by both applications.
-- [`tsconfig.json`](../../../../../frontend/tsconfig.json) — Enables strict TypeScript and template checks, maps library imports to built public entry points and lists the project configurations.
+  - [`favicon.svg`](../../../../../frontend/public/favicon.svg) - Supplies the shared green tab icon for the editor and recipient pages.
+- [`styles.scss`](../../../../../frontend/styles.scss) - Defines the common page layout, typography, colors and print defaults imported by both applications.
+- [`tsconfig.json`](../../../../../frontend/tsconfig.json) - Enables strict TypeScript and template checks, maps library imports to built public entry points and lists the project configurations.

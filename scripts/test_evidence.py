@@ -23,10 +23,10 @@ class AcceptancePlanTests(unittest.TestCase):
         self.product = (DOCS / "01-PRODUCT.md").read_text(encoding="utf-8")
         self.architecture = (DOCS / "02-ARCHITECTURE.md").read_text(encoding="utf-8")
         self.roadmap = (DOCS / "05-ROADMAP.md").read_text(encoding="utf-8")
-        self.tasks = set(re.findall(r"^\| ([BEIWQ]\d+) ·", self.roadmap, re.MULTILINE))
+        self.tasks = set(re.findall(r"^\| ([BEIWQ]\d+) -", self.roadmap, re.MULTILINE))
 
     def test_requirement_definitions_and_coverage(self):
-        headings = re.findall(r"^### (PR-\d+) · .+", self.product, re.MULTILINE)
+        headings = re.findall(r"^### (PR-\d+)\. .+", self.product, re.MULTILINE)
         self.assertCountEqual(headings, REQUIREMENTS)
         covered = {req.strip() for _, refs, _ in scenario_rows(self.product) for req in refs.split(",")}
         self.assertEqual(covered, REQUIREMENTS)
@@ -36,7 +36,7 @@ class AcceptancePlanTests(unittest.TestCase):
         for row in scenario_rows(document):
             self.assertEqual(len(row), 4 if roadmap else 3)
             name, refs = row[:2]
-            case, title = name.split(" · ")
+            case, title = name.split(" - ", 1)
             self.assertTrue(title and row[-1], case)
             self.assertNotIn(case, mapping)
             requirements = [ref.strip() for ref in refs.split(",")]
@@ -66,13 +66,13 @@ class AcceptancePlanTests(unittest.TestCase):
                 self.matrix(document, roadmap=True)
 
     def test_regression_seeds_and_verification_tasks(self):
-        sections = re.findall(r"^### 4\.\d+ (R\d+) · .+", self.roadmap, re.MULTILINE)
+        sections = re.findall(r"^### 4\.\d+ (R\d+) - .+", self.roadmap, re.MULTILINE)
         self.assertCountEqual(sections, REGRESSIONS)
         cases = load_fixture()["regressions"]
         self.assertCountEqual([case["id"] for case in cases], REGRESSIONS)
         for case in cases:
             with self.subTest(regression=case["id"]):
-                section = self.roadmap.split(f' {case["id"]} · ', 1)[1].split("\n### ", 1)[0]
+                section = self.roadmap.split(f' {case["id"]} - ', 1)[1].split("\n### ", 1)[0]
                 verification = re.search(r"Verify in ([^.]+)\.", section)
                 self.assertIsNotNone(verification)
                 self.assertLessEqual(set(re.split(", | and ", verification[1])), self.tasks)

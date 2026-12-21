@@ -14,6 +14,7 @@ Use the [backend directory tree](#directory-tree) to choose a project. Each Mark
 ## Work from verified evidence
 
 - Apply the [shared coding standards](../../../AGENTS.md#shared-coding-standards) when writing or reviewing code.
+- Keep backend source, project files, scripts, tests and guides ASCII-only. Use `resume` and `section` or `sections`. Run the [review scan](../../../AGENTS.md#review-guidelines) after staging to catch smart punctuation and UTF-8 BOMs. Preserve Unicode in stored and returned user data.
 - Read [C# rules](references/csharp.md) for all backend work. Read [ASP.NET Core rules](references/aspnet-core.md) for controllers, Identity, dependency injection, EF Core, public access and MCP. Inspect the relevant solution and project references before choosing a location.
 - Keep domain policy independent of transport and infrastructure. Isolate persistence from external service adapters. Place a capability with its owning code and corresponding tests. Use existing naming and central configuration.
 - Keep a tailored value tied to one matching master field. Preserve protected facts, separate local wording, locks, sibling drafts and issued revisions. Never combine independent achievements into a rewrite. Filter permissions before retrieval, projection, counts and model calls.
@@ -21,37 +22,37 @@ Use the [backend directory tree](#directory-tree) to choose a project. Each Mark
 
 ## Maintain the directory tree
 
-Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as you change backend code. Explain each file’s role, including the behavior covered by tests and the schema changes made by migrations. Keep the project links and summaries below current.
+Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as you change backend code. Explain each file's role, including the behavior covered by tests and the schema changes made by migrations. Keep the project links and summaries below current.
 
 ## Directory tree
 
 - `backend/`
   - `dev/`
-    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) — Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
+    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) - Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
   - `src/`
-    - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) — Starts one host for owner controllers, public controllers and `/mcp`.
-    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) — Coordinates the catalog query shared by the HTTP controller and MCP tool.
-    - [`TailorFolio.Contracts/`](references/tree/src/TailorFolio.Contracts.md) — Defines the response shared by the API and MCP clients.
-    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) — Defines component keys, scoped résumé identities and direct master field bindings.
-    - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) — Reserves the boundary for external service adapters. No adapter has been implemented yet.
-    - [`TailorFolio.Mcp/`](references/tree/src/TailorFolio.Mcp.md) — Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
-    - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) — Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
-    - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) — Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
-    - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) — Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.
-    - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) — Checks component support and validates proposed wording against accepted sources.
-    - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) — Hosts background processing. No job leases or dispatch services are registered yet.
+    - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) - Starts one host for owner controllers, public controllers and `/mcp`.
+    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Coordinates the catalog query shared by the HTTP controller and MCP tool.
+    - [`TailorFolio.Contracts/`](references/tree/src/TailorFolio.Contracts.md) - Defines the response shared by the API and MCP clients.
+    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) - Defines component keys, scoped resume identities and direct master field bindings.
+    - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) - Reserves the boundary for external service adapters. No adapter has been implemented yet.
+    - [`TailorFolio.Mcp/`](references/tree/src/TailorFolio.Mcp.md) - Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
+    - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) - Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
+    - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) - Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
+    - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) - Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.
+    - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Checks component support and validates proposed wording against accepted sources.
+    - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) - Hosts background processing. No job leases or dispatch services are registered yet.
   - `tests/`
-    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) — Exercises catalog and workspace access policies against an Aspire database.
-    - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) — Checks controller delegation and the API response shape.
-    - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) — Checks catalog filtering and cancellation before database access.
-    - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) — Guards the public JSON contract consumed by the frontend and MCP.
-    - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) — Checks component keys, scoped identities and workspace constraints on field bindings.
-    - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) — Guards the external adapter library against database and transport dependencies.
-    - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) — Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
-    - [`TailorFolio.Mcp.UnitTests/`](references/tree/tests/TailorFolio.Mcp.UnitTests.md) — Guards the metadata advertised for the catalog tool.
-    - [`TailorFolio.Persistence.UnitTests/`](references/tree/tests/TailorFolio.Persistence.UnitTests.md) — Checks catalog model boundaries without opening a PostgreSQL connection.
-    - [`TailorFolio.Public.UnitTests/`](references/tree/tests/TailorFolio.Public.UnitTests.md) — Checks the public controller’s liveness response.
-    - [`TailorFolio.RenderWorker.UnitTests/`](references/tree/tests/TailorFolio.RenderWorker.UnitTests.md) — Guards the renderer’s isolation from profile data and application services.
-    - [`TailorFolio.ResumeEngine.UnitTests/`](references/tree/tests/TailorFolio.ResumeEngine.UnitTests.md) — Tests render registrations, independent draft wording and rejected source changes.
-    - [`TailorFolio.Worker.UnitTests/`](references/tree/tests/TailorFolio.Worker.UnitTests.md) — Checks the general worker’s dependency boundary.
-  - [`Shared files`](references/tree/workspace.md) — Start here for SDK selection, solution membership, shared build settings and test defaults.
+    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises catalog and workspace access policies against an Aspire database.
+    - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) - Checks controller delegation and the API response shape.
+    - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) - Checks catalog filtering and cancellation before database access.
+    - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Guards the public JSON contract consumed by the frontend and MCP.
+    - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) - Checks component keys, scoped identities and workspace constraints on field bindings.
+    - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) - Guards the external adapter library against database and transport dependencies.
+    - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) - Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
+    - [`TailorFolio.Mcp.UnitTests/`](references/tree/tests/TailorFolio.Mcp.UnitTests.md) - Guards the metadata advertised for the catalog tool.
+    - [`TailorFolio.Persistence.UnitTests/`](references/tree/tests/TailorFolio.Persistence.UnitTests.md) - Checks catalog model boundaries without opening a PostgreSQL connection.
+    - [`TailorFolio.Public.UnitTests/`](references/tree/tests/TailorFolio.Public.UnitTests.md) - Checks the public controller's liveness response.
+    - [`TailorFolio.RenderWorker.UnitTests/`](references/tree/tests/TailorFolio.RenderWorker.UnitTests.md) - Guards the renderer's isolation from profile data and application services.
+    - [`TailorFolio.ResumeEngine.UnitTests/`](references/tree/tests/TailorFolio.ResumeEngine.UnitTests.md) - Tests render registrations, independent draft wording and rejected source changes.
+    - [`TailorFolio.Worker.UnitTests/`](references/tree/tests/TailorFolio.Worker.UnitTests.md) - Checks the general worker's dependency boundary.
+  - [`Shared files`](references/tree/workspace.md) - Start here for SDK selection, solution membership, shared build settings and test defaults.

@@ -7,7 +7,7 @@ The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and te
 1. Point `tailorfolio.saivineeth.com` to the server. Check any AAAA record too. Ports 80 and 443 must reach Nginx, including the HTTP challenge path. The GitHub runner must be able to reach SSH on port 222.
 2. Use a Debian or Ubuntu server with systemd, Bash, Python 3, curl, GNU tar and a running Nginx that includes `/etc/nginx/sites-enabled/*`. Setup uses the existing Certbot account for the shared server or a certificate already under `/etc/letsencrypt/live/tailorfolio.saivineeth.com`.
 3. In [Actions settings](https://github.com/saivineeth100/TailorFolio/settings/secrets/actions), configure the values below. Prefer a protected `production` environment restricted to `main`. The deployment key has administrative access. Review changes to the workflow and deployment scripts before merging.
-4. Once this workflow is on `main`, open [Actions → Verify TailorFolio](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
+4. Once this workflow is on `main`, open [Verify TailorFolio workflow](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
 5. Confirm **Deploy TailorFolio** passes. Check both site names externally. The workflow checks HTTPS at the origin, then checks public liveness from the GitHub runner.
 
 | Actions setting | Value |
@@ -28,7 +28,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 
 | HTTPS path | Expected result |
 |---|---|
-| [Public résumé](https://tailorfolio.saivineeth.com/) | Read-only recipient app |
+| [Public resume](https://tailorfolio.saivineeth.com/) | Read-only recipient app |
 | [Editor](https://tailorfolio.saivineeth.com/admin/editor/) | Workspace checks for the `User` role |
 | [Administration](https://tailorfolio.saivineeth.com/admin/) | Workspace checks for the `Admin` role |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | 401 without an owner session, 403 without the role, 204 with the role |
