@@ -5,10 +5,10 @@ The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and te
 ## First installation
 
 1. Point `tailorfolio.saivineeth.com` to the server. Check any AAAA record too. Ports 80 and 443 must reach Nginx, including the HTTP challenge path. The GitHub runner must be able to reach SSH on port 222.
-2. Use a Debian or Ubuntu server with systemd, Bash, Python 3, curl, GNU tar, a running Nginx that includes `/etc/nginx/sites-enabled/*` and ASP.NET Core **11** available through `/usr/bin/dotnet --list-runtimes`. Setup uses the existing Certbot account for the shared server or a certificate already under `/etc/letsencrypt/live/tailorfolio.saivineeth.com`. It does not install a .NET runtime.
+2. Use a Debian or Ubuntu server with systemd, Bash, Python 3, curl, GNU tar and a running Nginx that includes `/etc/nginx/sites-enabled/*`. Setup uses the existing Certbot account for the shared server or a certificate already under `/etc/letsencrypt/live/tailorfolio.saivineeth.com`.
 3. In [Actions settings](https://github.com/saivineeth100/TailorFolio/settings/secrets/actions), configure the values below. Prefer a protected `production` environment restricted to `main`. The deployment key has administrative access. Review changes to the workflow and deployment scripts before merging.
-4. Once this workflow is on `main`, open [Actions → Verify TailorFolio](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
-5. Confirm **Deploy TailorFolio** passes. Check both site names externally. The workflow checks HTTPS on the origin, bypassing public DNS and any CDN.
+4. Once this workflow is on `main`, open [Actions → Verify TailorFolio](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
+5. Confirm **Deploy TailorFolio** passes. Check both site names externally. The workflow checks HTTPS at the origin, then checks public liveness from the GitHub runner.
 
 | Actions setting | Value |
 |---|---|
@@ -17,6 +17,8 @@ The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and te
 | Secret or variable `SSH_USER` | Linux account that can run `sudo -n bash`, or root |
 
 The workflow pins the public RSA fingerprint as `SSH_HOST_FINGERPRINT`. Before login the runner checks the server key against this pin and uses that exact key for strict SSH verification. The old `SSH_HOST_KEY` setting is unused. For a planned key rotation, run `ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_rsa_key.pub` in a trusted server console and update the fingerprint through a reviewed change to the workflow. Never use an unverified connection as the source of a new pin.
+
+Setup uses `/usr/bin/dotnet` when it provides stable .NET and ASP.NET Core 11. Otherwise it installs the ASP.NET Core 11.0.1 runtime under `/opt/tailorfolio` on x64 or Arm64 and verifies the Microsoft archive against its pinned SHA-512 before extraction. Only TailorFolio uses the resulting `/opt/tailorfolio/dotnet` link. To patch the private runtime, update the version and both hashes in `runtime.sh` from [Microsoft release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) and rerun setup.
 
 Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies only the idempotent `20261220004007_InitialCatalog` migration and grants the system account `tailorfolio_api` read access to the catalog. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
 

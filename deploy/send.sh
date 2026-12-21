@@ -28,6 +28,7 @@ set -eu
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+echo 'Connected to the verified host. Unpacking TailorFolio.'
 tar -xzf -
 if [ "$(id -u)" = 0 ]; then
   bash deploy/release.sh "$mode"
