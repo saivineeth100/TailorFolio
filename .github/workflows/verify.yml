@@ -177,7 +177,7 @@ jobs:
         env:
           SERVER_IP: ${{ secrets.SERVER_IP }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY || vars.SSH_HOST_KEY }}
+          SSH_HOST_FINGERPRINT: SHA256:ZdhFfs6svNqWfj6PPoZK57b+EXVRT9w3CxrY4TFVckw
           SSH_USER: ${{ secrets.SSH_USER || vars.SSH_USER }}
           SETUP: ${{ github.event_name == 'workflow_dispatch' && inputs.setup }}
         run: bash deploy/send.sh
