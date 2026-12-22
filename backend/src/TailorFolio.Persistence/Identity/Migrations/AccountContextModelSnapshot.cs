@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222063306_ProfileRecords";
+    public override string LastMigrationId => "20261222105831_MatchingContext";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -313,6 +313,166 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Workspaces");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.EvidenceVersion", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Record")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("Excluded")
+                    .HasColumnType("boolean");
+
+                b.PrimitiveCollection<Guid[]>("Projects")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<Guid[]>("Roles")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<string>("Setting")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Record", "Version");
+
+                b.HasIndex("WorkspaceId", "RequestId")
+                    .IsUnique();
+
+                b.ToTable("EvidenceVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.JobVersion", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Company")
+                    .HasColumnType("text");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<Guid[]>("ExcludedRecords")
+                    .IsRequired()
+                    .HasColumnType("uuid[]");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Id", "Version");
+
+                b.HasIndex("WorkspaceId", "RequestId")
+                    .IsUnique();
+
+                b.ToTable("JobVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.TagLink", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Term")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Record")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Approval")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Version", "Term", "Record");
+
+                b.HasIndex("WorkspaceId", "Record");
+
+                b.ToTable("TagLinks");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.TagTerm", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<string[]>("Aliases")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Version", "Id");
+
+                b.ToTable("TagTerms");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.VocabularyVersion", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("Undo")
+                    .HasColumnType("boolean");
+
+                b.HasKey("WorkspaceId", "Version");
+
+                b.HasIndex("WorkspaceId", "RequestId")
+                    .IsUnique();
+
+                b.ToTable("VocabularyVersions");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Operations.AuditEvent", b =>
@@ -631,6 +791,57 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                     .WithOne()
                     .HasForeignKey("TailorFolio.Persistence.Identity.Workspace", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.EvidenceVersion", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Profiles.ProfileRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Record")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.JobVersion", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.TagLink", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Profiles.ProfileRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Record")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Matching.TagTerm", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Version", "Term")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.TagTerm", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Matching.VocabularyVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Version")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Matching.VocabularyVersion", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

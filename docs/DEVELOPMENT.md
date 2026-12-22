@@ -276,3 +276,13 @@ Omit unknown values. Dates retain YYYY, YYYY-MM or YYYY-MM-DD precision. Use ong
 Read up to 50 current entries at a time using the last ID as the next cursor. Editor includes incomplete and private entries. Selection returns eligible fields. AssistedMatching also excludes manual-only fields, records and children of manual-only records. These are owner views. Never accept the view or owner from an untrusted client. Never save a filtered projection as a replacement. RevisionAsync is for owner history only. Resolve a field's exact source with ProfileEntry.Source before creating a draft binding.
 
 Run `scripts/verify.sh backend-tests` for date precision, role revocation, competing saves, two-account isolation, migration rollback, private field filtering and the twelve-achievement scenario.
+
+### Applications and matching context (B05)
+
+Use the scoped [IMatchingContext](../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) with the authenticated web owner. W05 connects editor controls. Job summaries page by ID in groups of 50 and omit the description. Read the job by ID for its private text. Keep the same job ID across forks. The effective exclusion list combines the latest workspace exclusions with that job's exclusions. A missing or unauthorized job returns null and must stop matching.
+
+Save evidence separately for each profile record. A project can reference several employment records. An achievement or contribution can reference roles and projects without duplicating the underlying record. These references do not confer matching permission. Check field visibility and manual-only rules separately.
+
+For a bulk vocabulary edit, load the current vocabulary, preserve stable IDs and submit the complete proposed vocabulary to PreviewAsync. Use only entered or confirmed associations. A merge keeps one term and redirects the removed term's associations, resolving duplicates once. Names and aliases must be unique across the vocabulary after whitespace, Unicode and case normalization. Present the distinct affected record IDs for review. If the preview version differs from the loaded version, reload and rebuild the proposal. Use ApplyAsync with the reviewed version and a new request ID. Reuse that ID only for an identical retry.
+
+PreviewUndoAsync compares the current vocabulary with its immediate predecessor. UndoAsync restores that predecessor as a new version. A stale version cannot undo a later edit. Job descriptions, evidence settings and profile facts have independent histories. Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests` to exercise the PostgreSQL races, isolation and reversal.

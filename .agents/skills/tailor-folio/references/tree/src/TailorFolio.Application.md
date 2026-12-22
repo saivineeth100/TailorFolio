@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.Application/`
 
-Defines batch validation, work leases and the shared catalog query.
+Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Catalog/`
   - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in component keys. Persistence implements it in `ComponentCatalog.cs`.
@@ -14,3 +14,5 @@ Defines batch validation, work leases and the shared catalog query.
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.
+- `Matching/`
+  - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, evidence settings, exclusions, versioned edits, vocabulary previews and undo.

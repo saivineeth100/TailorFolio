@@ -33,12 +33,12 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) - Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) - Starts one host for owner controllers, public controllers and `/mcp`.
-    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Coordinates the shared catalog query and defines batch, receipt and work queue contracts.
+    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Coordinates the shared catalog query and defines matching, batch, receipt and work queue contracts.
     - [`TailorFolio.Contracts/`](references/tree/src/TailorFolio.Contracts.md) - Defines the response shared by the API and MCP clients.
-    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) - Defines component keys, scoped resume identities and direct master field bindings.
+    - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) - Defines approved vocabulary, component keys, scoped resume identities and direct master field bindings.
     - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) - Delivers account codes through SMTP or a private development inbox.
     - [`TailorFolio.Mcp/`](references/tree/src/TailorFolio.Mcp.md) - Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
-    - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) - Owns PostgreSQL access, Identity storage, operation transactions, queue leases and EF migrations.
+    - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) - Owns PostgreSQL access, Identity storage, matching history, operation transactions, queue leases and EF migrations.
     - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) - Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
     - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) - Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.
     - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Checks component support and validates proposed wording against accepted sources.
