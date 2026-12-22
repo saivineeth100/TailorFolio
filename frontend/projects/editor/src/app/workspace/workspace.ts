@@ -1,4 +1,15 @@
-import { Component, computed, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { ResumePage } from 'resume-components';
 import { Preview } from 'design-studio';
 import { Action } from 'ui-kit';
@@ -36,6 +47,16 @@ export class Workspace {
   );
   protected readonly tailored = computed(() => this.draft()?.edits[this.selected()] !== undefined);
 
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  protected openView(view: (typeof this.views)[number]) {
+    this.tab.set(view);
+    afterNextRender(
+      () =>
+        this.element.nativeElement.querySelector<HTMLElement>('.' + view.toLowerCase())?.focus(),
+      { injector: this.injector },
+    );
+  }
   protected editProfile(field: Field, value: string) {
     this.profile.update((p) => ({
       ...p,

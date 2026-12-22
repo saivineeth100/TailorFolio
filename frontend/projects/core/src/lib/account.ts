@@ -1,0 +1,251 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Service, signal } from '@angular/core';
+import {
+  type Observable,
+  catchError,
+  defer,
+  map,
+  of,
+  Subject,
+  switchMap,
+  takeUntil,
+  tap,
+  throwError,
+  timeout,
+} from 'rxjs';
+
+export type Destination = 'admin' | 'users' | 'editor';
+export type AuthAction =
+  'login' | 'logout' | 'register' | 'verify-email' | 'forgot-password' | 'reset-password';
+export type Role = 'User' | 'Admin';
+export interface Member {
+  id: string;
+  roles: Role[];
+  emailConfirmed: boolean;
+  locked: boolean;
+}
+export interface Defaults {
+  paper: 'a4' | 'letter';
+  orientation: 'portrait' | 'landscape';
+  version: number;
+}
+export interface SaveDefaults extends Defaults {
+  key: string;
+  workspace: string;
+}
+
+type State =
+  | { page: 'checking' | 'login' | 'forbidden' | 'denied' }
+  | { page: Destination; id: string; roles: Role[] };
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+function id(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
+}
+function roles(value: unknown): value is Role[] {
+  return Array.isArray(value) && value.every((role) => role === 'User' || role === 'Admin');
+}
+function member(value: unknown): value is Member {
+  return (
+    object(value) &&
+    id(value['id']) &&
+    roles(value['roles']) &&
+    typeof value['emailConfirmed'] === 'boolean' &&
+    typeof value['locked'] === 'boolean'
+  );
+}
+function defaults(value: unknown): value is Defaults {
+  return (
+    object(value) &&
+    (value['paper'] === 'a4' || value['paper'] === 'letter') &&
+    (value['orientation'] === 'portrait' || value['orientation'] === 'landscape') &&
+    typeof value['version'] === 'number' &&
+    Number.isSafeInteger(value['version']) &&
+    value['version'] >= 0
+  );
+}
+
+/** Cookie and antiforgery boundary for the owner application only. */
+@Service()
+export class Account {
+  private readonly http = inject(HttpClient);
+  private readonly state = signal<State>({ page: 'checking' });
+  readonly session = this.state.asReadonly();
+  private readonly stop = new Subject<void>();
+  private readonly superseded = new Subject<void>();
+  private destination: Destination = 'editor';
+
+  private lock(page: 'checking' | 'login' | 'forbidden' | 'denied') {
+    this.state.set({ page });
+    this.stop.next();
+  }
+
+  /** Invalidate outstanding checks before a logout or history suspension. */
+  suspend() {
+    this.superseded.next();
+    this.lock('checking');
+  }
+
+  check(target = this.destination) {
+    this.destination = target;
+    this.suspend();
+    const scope = target === 'editor' ? 'editor' : 'admin';
+    return this.http.get('/v1/access/' + scope, { observe: 'response', responseType: 'text' }).pipe(
+      switchMap((response) => {
+        if (response.status !== 204) throw new Error('Invalid access response');
+        return this.http.get<unknown>('/v1/auth/session');
+      }),
+      timeout(15000),
+      map((data) => {
+        if (
+          !object(data) ||
+          !id(data['userId']) ||
+          !roles(data['roles']) ||
+          !data['roles'].includes(scope === 'editor' ? 'User' : 'Admin')
+        )
+          throw new Error('Invalid session');
+        this.state.set({ page: target, id: data['userId'], roles: data['roles'] });
+        return true;
+      }),
+      catchError((error) => {
+        this.lock(error.status === 401 ? 'login' : error.status === 403 ? 'forbidden' : 'denied');
+        return of(false);
+      }),
+      takeUntil(this.superseded),
+    );
+  }
+
+  heartbeat() {
+    const current = this.state();
+    if (!('id' in current)) return of(null);
+    return this.http.get<unknown>('/v1/auth/session').pipe(
+      timeout(15000),
+      takeUntil(this.stop),
+      tap((data) => {
+        if (
+          !object(data) ||
+          data['userId'] !== current.id ||
+          !roles(data['roles']) ||
+          !data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin')
+        )
+          this.lock('forbidden');
+      }),
+      catchError((error) => {
+        this.lock(error.status === 401 ? 'login' : 'denied');
+        return of(null);
+      }),
+    );
+  }
+
+  private write(method: 'POST' | 'PUT' | 'DELETE', url: string, body: unknown) {
+    return this.http.get<unknown>('/v1/auth/csrf').pipe(
+      switchMap((data) => {
+        if (!object(data) || typeof data['token'] !== 'string' || !data['token'])
+          throw new Error('Missing security token');
+        return this.http.request<unknown>(method, url, {
+          body,
+          headers: { 'X-CSRF-TOKEN': data['token'] },
+          observe: 'response',
+        });
+      }),
+      timeout(20000),
+    );
+  }
+
+  authenticate(action: AuthAction, body: Record<string, string>) {
+    return this.write('POST', '/v1/auth/' + action, body).pipe(
+      map((response) => {
+        const expected = action === 'register' || action === 'forgot-password' ? 202 : 204;
+        if (response.status !== expected) throw new Error('Unexpected account response');
+      }),
+    );
+  }
+
+  private protect<T>(scope: 'editor' | 'users', request: () => Observable<T>) {
+    return defer(() =>
+      this.state().page === scope ? request() : throwError(() => new Error('Access required')),
+    ).pipe(
+      timeout(20000),
+      takeUntil(this.stop),
+      tap({
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403))
+            this.lock(error.status === 401 ? 'login' : 'forbidden');
+        },
+      }),
+    );
+  }
+
+  users() {
+    return this.protect('users', () =>
+      this.http.get<unknown>('/v1/admin/users').pipe(
+        map((data) => {
+          if (!Array.isArray(data) || !data.every(member)) throw new Error('Invalid account list');
+          return data;
+        }),
+      ),
+    );
+  }
+
+  changeRole(user: Member, role: Role) {
+    return this.protect('users', () =>
+      this.write(
+        user.roles.includes(role) ? 'DELETE' : 'PUT',
+        '/v1/admin/users/' + user.id + '/roles/' + role,
+        {},
+      ).pipe(
+        map((response) => {
+          if (response.status !== 204) throw new Error('Role change unconfirmed');
+        }),
+      ),
+    );
+  }
+
+  settings() {
+    return this.protect('editor', () =>
+      this.http.get<unknown>('/v1/workspaces/current').pipe(
+        switchMap((data) => {
+          if (!object(data) || !id(data['id'])) throw new Error('Invalid workspace');
+          const workspace = data['id'];
+          return this.http.get<unknown>('/v1/workspaces/' + workspace + '/print-defaults').pipe(
+            map((result) => {
+              if (!defaults(result)) throw new Error('Invalid print settings');
+              return {
+                workspace,
+                paper: result.paper,
+                orientation: result.orientation,
+                version: result.version,
+              };
+            }),
+          );
+        }),
+      ),
+    );
+  }
+
+  save(edit: SaveDefaults) {
+    return this.protect('editor', () =>
+      this.write('POST', '/v1/workspaces/' + edit.workspace + '/print-defaults', {
+        key: edit.key,
+        expectedVersion: edit.version,
+        changes: [
+          { field: 'paper', value: edit.paper },
+          { field: 'orientation', value: edit.orientation },
+        ],
+      }).pipe(
+        map(({ body }) => {
+          if (
+            !object(body) ||
+            !id(body['id']) ||
+            body['workspace'] !== edit.workspace ||
+            body['version'] !== edit.version + 1
+          )
+            throw new Error('Unconfirmed save');
+          return edit.version + 1;
+        }),
+      ),
+    );
+  }
+}

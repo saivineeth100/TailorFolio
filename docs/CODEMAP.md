@@ -25,7 +25,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Verify the MCP catalog response | [MCP tools](../backend/src/TailorFolio.Mcp/Tools/CatalogTools.cs) | [Catalog query](../backend/src/TailorFolio.Application/Catalog/ListComponents.cs) | [SDK discovery and schema validation](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
 | Investigate missing acceptance evidence | [Test ownership and redaction](DEVELOPMENT.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [output privacy tests](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
 
-The recipient app serves the public resume at `/` without account services. The private app checks access independently for management at `/admin/` and the editor at `/admin/editor/`. The editor keeps all edits in memory. [Draft snapshots and projection](../frontend/projects/editor/src/app/workflow.ts) supply the same read-only renderer as the independent recipient sample. [Workflow tests](../frontend/projects/editor/src/app/app.spec.ts) check isolation and incomplete profiles. Neither app loads private data.
+The recipient app serves the public resume at `/` without account services. The private app checks access independently for management at `/admin/` and the editor at `/admin/editor/`. [Session checks](../frontend/projects/core/src/lib/account.ts) protect [account management](../frontend/projects/editor/src/app/users/users.ts) and [workspace settings](../frontend/projects/editor/src/app/print-settings/print-settings.ts). The editor keeps demo profile and draft edits in memory. [Draft snapshots and projection](../frontend/projects/editor/src/app/workflow.ts) supply the same read-only renderer as the independent recipient sample. [Workflow tests](../frontend/projects/editor/src/app/app.spec.ts) check isolation and incomplete profiles.
 
 ## Shared files
 
@@ -35,7 +35,7 @@ The recipient app serves the public resume at `/` without account services. The 
 - [`.gitattributes`](../.gitattributes) - Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) - Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
-  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Requires the isolated print check, checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
+  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Packages the users, editor and administration entry pages, requires the isolated print check, checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) - Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`

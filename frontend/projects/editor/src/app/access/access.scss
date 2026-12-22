@@ -16,3 +16,41 @@ form {
   color: #8b2323;
   padding-block: 0.6rem;
 }
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+main {
+  background: white;
+  border: 1px solid #dfe3da;
+  border-radius: 1.4rem;
+  margin: clamp(1rem, 8vh, 6rem) auto;
+  width: min(92%, 36rem);
+  box-shadow: 0 12px 42px #173a3010;
+}
+.manage {
+  display: flex;
+  justify-content: space-between;
+  background: #164e40;
+  color: white;
+  text-decoration: none;
+  padding: 1rem;
+  border-radius: 0.8rem;
+  margin-top: 1.5rem;
+  font-weight: 600;
+}
+.waiting {
+  text-align: center;
+  padding: 4rem;
+}
+h1 {
+  overflow-wrap: anywhere;
+}
+main > button {
+  margin-right: 1rem;
+}
+button:disabled {
+  cursor: wait;
+}

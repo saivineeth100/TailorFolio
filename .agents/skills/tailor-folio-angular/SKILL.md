@@ -29,10 +29,10 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
 
 - `frontend/`
   - `projects/`
-    - [`core/`](references/tree/projects/core.md) - Reads the owner catalog and validates incoming JSON before exposing component metadata.
+    - [`core/`](references/tree/projects/core.md) - Validates account, session, role, print setting and owner catalog responses.
     - [`design-studio/`](references/tree/projects/design-studio.md) - Owns the editable section heading field and previews it using the shared renderer.
-    - [`editor/`](references/tree/projects/editor.md) - Checks workspace access before showing administration or the profile and draft editor.
+    - [`editor/`](references/tree/projects/editor.md) - Guards private routes and handles account recovery, roles, print settings and the tab-only resume editor.
     - [`recipient/`](references/tree/projects/recipient.md) - Displays the public resume at the site root and adapts the page for printing.
     - [`resume-components/`](references/tree/projects/resume-components.md) - Renders typed resume pages and section headings in both applications.
-    - [`ui-kit/`](references/tree/projects/ui-kit.md) - Provides the accessible action button used to reset the editor sample.
+    - [`ui-kit/`](references/tree/projects/ui-kit.md) - Provides accessible text fields and action buttons for Angular consumers.
   - [`Shared files`](references/tree/workspace.md) - Start here for build targets, import rules, shared styles, dependency versions and tooling.

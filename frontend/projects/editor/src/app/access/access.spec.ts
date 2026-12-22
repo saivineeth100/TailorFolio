@@ -27,6 +27,10 @@ it.each([
   );
   expect(harness.routeNativeElement).toBeNull();
   request.flush(status === 200 ? '<html></html>' : null, { status, statusText: 'Test' });
+  if (status === 204)
+    http
+      .expectOne('/v1/auth/session')
+      .flush({ userId: 'owner', roles: [page === 'editor' ? 'User' : 'Admin'] });
   await navigation;
   const root = harness.routeNativeElement!;
   await vi.waitFor(() => {
@@ -62,4 +66,91 @@ it('posts the entered credentials with an antiforgery token and keeps denied con
   expect(root.querySelector('[role=alert]')?.textContent).toContain('Check');
   expect(password.value).toBe('');
   expect(root.querySelector('app-editor')).toBeNull();
+});
+
+it('keeps an expired edit detached until the same account returns and drops it on a switch', async () => {
+  const harness = await RouterTestingHarness.create();
+  const http = TestBed.inject(HttpTestingController);
+  const navigation = harness.navigateByUrl('/editor');
+  const access = await vi.waitFor(() => http.expectOne('/v1/access/editor'));
+  function approve(userId: string) {
+    http.expectOne('/v1/auth/session').flush({ userId, roles: ['User'] });
+  }
+  access.flush(null, { status: 204, statusText: 'OK' });
+  approve('owner');
+  await navigation;
+  const root = harness.routeNativeElement!;
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(root.querySelector('app-editor')).toBeTruthy();
+  });
+  root.querySelector<HTMLButtonElement>('.profile')!.click();
+  harness.detectChanges();
+  const name = root.querySelector<HTMLInputElement>('input')!;
+  name.value = 'In progress';
+  name.dispatchEvent(new Event('input'));
+  name.focus();
+  harness.detectChanges();
+  function expire() {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    harness.detectChanges();
+    expect(root.querySelector('app-editor')).toBeNull();
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    http.expectOne('/v1/access/editor').flush(null, { status: 401, statusText: 'expired' });
+    harness.detectChanges();
+    expect(root.querySelector('app-editor')).toBeNull();
+  }
+  function login(id: string) {
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    http.expectOne('/v1/auth/csrf').flush({ token: 'ok' });
+    http.expectOne('/v1/auth/login').flush(null, { status: 204, statusText: 'OK' });
+    http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+    approve(id);
+    harness.detectChanges();
+  }
+  expire();
+  login('owner');
+  expect(root.querySelector<HTMLInputElement>('input')?.value).toBe('In progress');
+  expect(document.activeElement).toBe(name);
+  expire();
+  login('other');
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(root.textContent).toContain('My resumes');
+  });
+  expect(root.querySelector('app-workspace')).toBeNull();
+});
+
+it.each([
+  ['Create account', 'register', 'verify-email'],
+  ['Forgot password?', 'forgot-password', 'reset-password'],
+])('completes %s with a single-use code', async (button, first, second) => {
+  const harness = await RouterTestingHarness.create();
+  const http = TestBed.inject(HttpTestingController);
+  const navigation = harness.navigateByUrl('/editor');
+  (await vi.waitFor(() => http.expectOne('/v1/access/editor'))).flush(null, {
+    status: 401,
+    statusText: 'login',
+  });
+  await navigation;
+  const root = harness.routeNativeElement!;
+  Array.from(root.querySelectorAll('button'))
+    .find((b) => b.textContent.includes(button))!
+    .click();
+  harness.detectChanges();
+  function submit(action: string, status: number) {
+    root.querySelector<HTMLInputElement>('input[name=email]')!.value = 'test@example.org';
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });
+    const request = http.expectOne('/v1/auth/' + action);
+    expect(request.request.body.email).toBe('test@example.org');
+    if (status === 204) expect(request.request.body.code).toBe('test-code');
+    request.flush(null, { status, statusText: 'ok' });
+    harness.detectChanges();
+  }
+  submit(first, 202);
+  root.querySelector<HTMLInputElement>('input[name=code]')!.value = 'test-code';
+  submit(second, 204);
+  expect(root.querySelector('h1')?.textContent).toBe('Sign in');
+  expect(root.querySelector('input[name=code]')).toBeNull();
 });

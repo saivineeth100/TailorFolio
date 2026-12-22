@@ -1,0 +1,21 @@
+:host {
+  display: block;
+  margin: 1rem 0;
+}
+label {
+  display: block;
+  margin: 0;
+  font-weight: 600;
+}
+input {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 400;
+}
+p {
+  margin: 0.4rem 0;
+  font-size: 0.9rem;
+}

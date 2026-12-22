@@ -47,7 +47,13 @@ The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace
 
 ## Test the editor prototype
 
-The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The login form uses the account API and reloads the current route after sign-in or sign-out. A signed-in user without the requested role sees an access notice.
+The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The guarded shell checks the page decision and session identity before opening the requested route. After sign-out it clears local drafts and rechecks access. A signed-in user without the requested role sees an access notice.
+
+Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only.
+
+- Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
+- Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
+- From the admin dashboard, open **Manage users & roles** at `/admin/users/`. Review the account ID and confirm a grant or removal. The server enforces role restrictions. The UI reloads membership after a successful write.
 
 The following walkthrough assumes an authorized editor session. The editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
 

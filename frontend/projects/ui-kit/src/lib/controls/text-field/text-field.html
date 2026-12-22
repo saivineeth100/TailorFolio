@@ -1,0 +1,14 @@
+<label
+  >{{ label() }}
+  <input
+    [name]="name()"
+    [type]="type()"
+    [value]="value()"
+    [autocomplete]="autocomplete()"
+    required
+    [attr.aria-describedby]="hint() ? name() + '-hint' : null"
+  />
+</label>
+@if (hint()) {
+  <p [id]="name() + '-hint'">{{ hint() }}</p>
+}

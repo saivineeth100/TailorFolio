@@ -81,11 +81,12 @@ jobs:
         run: scripts/verify.sh frontend-tests
       - name: Package the editor and recipient for Nginx
         run: |
-          mkdir -p site/admin/editor
+          mkdir -p site/admin/editor site/admin/users
           cp -R frontend/dist/recipient/browser/. site/
           cp -R frontend/dist/editor/browser/. site/admin/
-          # Both workspace pages load the same assets from /admin/.
+          # All private pages load the same assets from /admin/.
           cp site/admin/index.html site/admin/editor/
+          cp site/admin/index.html site/admin/users/
           grep -Fq '<base href="/"' site/index.html
           grep -Fq '<base href="/admin/"' site/admin/index.html
           tar -czf tailorfolio.tar.gz site

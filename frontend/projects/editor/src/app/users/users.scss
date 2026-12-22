@@ -1,0 +1,36 @@
+main {
+  max-width: 64rem;
+  padding: clamp(1rem, 4vw, 3rem);
+  margin: 2rem auto;
+}
+a {
+  color: inherit;
+}
+section,
+.bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+section {
+  margin-bottom: 0.65rem;
+  padding: 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid #dfe3da;
+  background: white;
+  overflow-wrap: anywhere;
+}
+p {
+  margin: 0.25rem 0;
+  color: #435d52;
+}
+.confirm {
+  width: 100%;
+  border-top: 1px solid #dfe3da;
+  padding-top: 1rem;
+}
+button:disabled {
+  opacity: 0.65;
+}
