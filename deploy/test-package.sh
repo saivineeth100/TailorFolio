@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Exercise the published host with setup grants against an isolated PostgreSQL 18.
+set -euo pipefail
+umask 077
+stage=$(mktemp -d)
+cleanup() {
+  if [[ -n ${host_pid:-} ]]; then kill "$host_pid" || true; wait "$host_pid" || true; fi
+  if [[ -n ${database:-} ]]; then docker stop "$database" >/dev/null; fi
+  rm -rf "$stage"
+}
+trap cleanup EXIT
+tar -xzf server.tar.gz -C "$stage"
+cd "$stage"
+password=$(openssl rand -hex 24)
+database=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+  postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5)
+for attempt in {1..60}; do
+  if docker exec "$database" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
+  sleep 1
+done
+sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d postgres; }
+check_schema() { sql tailorfolio_api < deploy/readiness.sql; }
+expect_failure() {
+  if check_schema 2>failure; then echo "Unexpected schema success: $1" >&2; exit 1; fi
+  grep -Fq "$1" failure
+}
+sql postgres <<< "CREATE ROLE tailorfolio_api LOGIN PASSWORD '$password';"
+sql postgres < catalog.sql
+expect_failure ProfileRecords
+sql postgres < deploy/accounts.sql
+sql postgres < deploy/api-grants.sql
+check_schema
+sql postgres <<< 'REVOKE INSERT ON "TagLinks" FROM tailorfolio_api;'
+expect_failure TagLinks
+sql postgres < deploy/api-grants.sql
+sql postgres <<< 'ALTER TABLE "ProfileFields" NO FORCE ROW LEVEL SECURITY;'
+expect_failure ProfileFields
+sql postgres <<< 'ALTER TABLE "ProfileFields" FORCE ROW LEVEL SECURITY;'
+check_schema
+
+port=$(docker port "$database" 5432/tcp | cut -d: -f2)
+connection="Host=127.0.0.1;Port=$port;Database=postgres;Password=$password"
+sql postgres < deploy/worker.sql
+sql postgres <<< "ALTER ROLE tailorfolio_worker PASSWORD '$password';"
+mkdir objects
+STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$connection;Username=tailorfolio_worker" \
+  dotnet api/TailorFolio.Api.dll --queue-once
+
+# Use the public synthetic editor only on this disposable loopback instance.
+HOME="$stage" ConnectionStrings__TailorFolio="$connection;Username=tailorfolio_api" \
+  dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
+host_pid=$!
+for attempt in {1..60}; do
+  kill -0 "$host_pid"
+  url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\)$/\1/p' host.log)
+  if [[ -n $url ]]; then break; fi
+  sleep 1
+done
+test -n "$url"
+# Curl also accepts Secure cookies on localhost in older runner images.
+url=${url/127.0.0.1/localhost}
+request() { curl -q -4 -fsS --noproxy '*' --max-time 10 -b cookies -c cookies "$url/v1/$1" "${@:2}"; }
+token=$(request auth/csrf | jq -er .token)
+request auth/login -H "X-CSRF-TOKEN: $token" \
+  --json '{"email":"editor@tailorfolio.invalid","password":"TailorFolio!User26"}' >/dev/null
+workspace=$(request workspaces/current | jq -er .id)
+request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
+echo 'Verified schema rejection, worker batch and authenticated profile load.'

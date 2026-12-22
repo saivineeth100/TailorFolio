@@ -36,17 +36,21 @@ The recipient app serves the public resume at `/` without account services. The 
 - [`.gitattributes`](../.gitattributes) - Normalizes text line endings and identifies binary assets.
 - [`.gitignore`](../.gitignore) - Keeps build artifacts, local settings and credentials out of Git.
 - `.github/`
-  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Packages the users, editor and administration entry pages, requires the isolated print check, checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
+  - [`workflows/verify.yml`](../.github/workflows/verify.yml) - Runs one check suite per PR revision targeting main and verifies pushes to main. Tests the published API and worker against disposable PostgreSQL. Packages the users, editor and administration entry pages, requires the isolated print check, checks reports before upload, combines the results into `CI Passed` and deploys verified main builds over SSH.
   - [`dependabot.yml`](../.github/dependabot.yml) - Schedules weekly dependency updates for GitHub Actions, npm and NuGet. Limits routine TypeScript upgrades to patches while Angular and typescript-eslint require 6.0.x.
   - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`
   - [`README.md`](../deploy/README.md) - Covers Linux setup, Actions settings, verification and rollback.
   - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and generates migration SQL through matching context.
-  - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages over SSH on port 222.
+  - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages and separate setup and worker flags over SSH on port 222.
   - [`setup.sh`](../deploy/setup.sh) - Grants the API append-only matching access. Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
+  - [`api-grants.sql`](../deploy/api-grants.sql) - Applies the API permissions during explicit setup and package tests.
+  - [`readiness.sql`](../deploy/readiness.sql) - Checks profile and matching tables, permissions and forced isolation before release activation.
+  - [`test-package.sh`](../deploy/test-package.sh) - Tests rejection of incomplete setup, a worker batch and authenticated profile loading in a disposable database.
+  - [`worker.sh`](../deploy/worker.sh) - Reports worker readiness. Explicit installation applies [worker.sql](../deploy/worker.sql) and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
-  - [`release.sh`](../deploy/release.sh) - Switches versions, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
-  - [`test.sh`](../deploy/test.sh) - Checks runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
+  - [`release.sh`](../deploy/release.sh) - Checks schema readiness, switches versions, verifies worker status, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
+  - [`test.sh`](../deploy/test.sh) - Checks worker installation controls, runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
   - [`tailorfolio.service`](../deploy/tailorfolio.service) - Runs the API, MCP and public routes on one loopback socket.
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) - Serves ACME challenges and redirects other requests.
   - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) - Serves static files and page directories directly and proxies the backend routes.

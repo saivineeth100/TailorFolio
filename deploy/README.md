@@ -37,11 +37,15 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
 | `POST /mcp` | 401 without a valid bearer token |
 
-Run setup once to install the new Nginx routes when upgrading. The site serves three page directories directly and returns 404 for missing files and unknown routes. The current application has no live sign-in or token issuance. Authentication checks use test credentials in CI. The existing site's sessions grant no access here.
+Run setup once to install the new Nginx routes when upgrading. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
 
 ## Updates and recovery
 
-Leave setup unchecked for normal releases. CD serializes deployments, rejects stale commits, checks database access, switches `/opt/tailorfolio/current` to a fresh directory and restarts only `tailorfolio.service`. Backend requests may briefly fail during restart. On a failed origin check, CD switches back and restarts the previous release. A failed initial release stops the service. No database changes are reversed.
+Leave both manual inputs unchecked for normal releases. Before activation, [readiness.sql](readiness.sql) uses the API peer identity to check all eight profile and matching tables, SELECT and INSERT grants and forced row security without fetching owner data. Failure keeps the current release active. Review the packaged migrations, back up the database and run explicit setup for a pending upgrade. Investigate policy or privilege drift separately. Ordinary releases never migrate.
+
+After a successful web activation the worker check reports timer, last batch and view access. A warning on a normal release means queue operation remains unverified.
+
+CD serializes deployments, rejects stale commits, checks database access, switches `/opt/tailorfolio/current` to a fresh directory and restarts only `tailorfolio.service`. Backend requests may briefly fail during restart. On a failed origin check, CD switches back and restarts the previous release. A failed initial release stops the service. No database changes are reversed.
 
 Inspect `sudo journalctl -u tailorfolio.service -n 100` and `sudo nginx -t` on failure. For a manual rollback, pause deployments, inspect `readlink -f /opt/tailorfolio/current` and `ls -lt /opt/tailorfolio/releases`, and select a compatible, previously successful directory. Replace `release-XXXXXXXX` below with its actual name.
 
@@ -65,24 +69,15 @@ Roll back application binaries to the previous release while preserving account 
 
 ### B03 account migration
 
-Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in setup.sh with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is described below.
+Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in [api-grants.sql](api-grants.sql) with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is described below.
 
 Prefer rolling back binaries while retaining the schema. Before schema rollback stop writers and workers and back up the database. Reverting AccountContext to `20261222015153_Accounts` drops all five new tables, including retry history and in-flight work. Restoring only the old schema cannot deduplicate previous requests. The integration fixture exercises migration from zero and from a populated Accounts database, downgrade and reapplication.
 
 ## Install the private queue worker (Q04)
 
-After the Operations migration and a compatible API release, run the following once as root from the unpacked package. The normal web release does not grant additional database rights. Use a fresh service identity and the existing local PostgreSQL peer authentication rule. The administrator creating the two scheduling views must bypass RLS. Only the worker can read these projections.
+After the Operations migration, obtain production approval and dispatch Verify TailorFolio on main with only **Install the private queue worker** selected. Alternatively run `bash deploy/worker.sh true` as root from the matching unpacked release after web activation. The script checks readiness first, refuses to reuse an incomplete installation and creates a fresh system identity, restricted peer login and administrator-owned scheduling views. It runs a batch before enabling the timer. A healthy installation is left in place.
 
-```sh
-set -e
-useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_worker
-runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d tailorfolio < deploy/worker.sql
-install -m 644 deploy/tailorfolio-worker.{service,timer} /etc/systemd/system/
-systemctl daemon-reload
-systemctl start tailorfolio-worker.service
-journalctl -u tailorfolio-worker.service -n 10
-systemctl enable --now tailorfolio-worker.timer
-```
+If worker setup fails the web release remains active. Review `systemctl status tailorfolio-worker.timer`, `journalctl -u tailorfolio-worker.service -n 10`, the service account, [database grants](worker.sql) and installed units before completing a partial installation. Use `bash deploy/worker.sh` to check without provisioning. Preserve existing queue data.
 
 The service uses the current API binary in a separate process with no HTTP listener, mail settings or web credentials. Each invocation handles up to 100 due owner/client scopes. The timer waits five seconds after each run. Inspect journal counts for depth, oldest unfinished age, expired leases, cumulative terminal failures and activations. Investigate increasing age, repeated expiries or increases in failures. Check PostgreSQL access and available disk space before restarting. A terminal failure needs operator review. Never reset a lease or expose a staged file to recover work.
 
@@ -90,8 +85,8 @@ Keep /var/lib/tailorfolio-worker on persistent local storage outside all documen
 
 Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.
 
-## B04 profile storage
+## B04 profile storage and B05 matching context
 
-Review the generated accounts.sql through `20261222105831_MatchingContext` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. Apply the SELECT and INSERT grants in setup.sh to the API role. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
+Review the generated accounts.sql through `20261222105831_MatchingContext` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. Apply the SELECT and INSERT grants in [api-grants.sql](api-grants.sql) to the API role. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
 
 Prefer rolling back the application while keeping the new tables. Back up the database and stop writers before any schema downgrade. Returning AccountContext to `20261222050902_PublicEditor` drops all profile data, including saved revisions and retry keys.

@@ -73,11 +73,18 @@ main() {
     "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
   runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
     "SELECT 1 FROM \"AspNetRoles\" WHERE \"Id\" = 'User'" | grep -qx 1
+  if ! runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
+    -v ON_ERROR_STOP=1 -q < deploy/readiness.sql; then
+    echo "Profile or matching schema unavailable. Review migrations and run explicit setup on main." >&2
+    return 1
+  fi
+  echo "Profile and matching tables, API grants and forced row security verified."
   local release
   release=$(mktemp -d "$base/releases/release-XXXXXXXX")
   cp -R api site "$release/"
   chmod -R u=rwX,go=rX "$release"
   activate "$release"
+  bash deploy/worker.sh "${2:-false}"
   # Keep two prior releases for operator rollback. Never prune the current target.
   find "$base/releases" -mindepth 1 -maxdepth 1 -type d -name 'release-*' \
     ! -samefile "$release" -printf '%T@ %p\n' | sort -rn | tail -n +3 |
