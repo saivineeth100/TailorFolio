@@ -31,7 +31,7 @@ Checks workspace access before showing administration or the saved profile and t
     - `profile-forms/`
       - [`profile-forms.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.ts) - Binds optional form controls to individual records, visibility and manual-only controls, related entries and section counts.
       - [`profile-forms.html`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.html) - Presents section navigation, entry selection, save status, privacy choices, field errors, duplicate warnings and a filtered preview.
-      - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Arranges navigation, privacy controls, fields and preview for desktop and phone screens.
+      - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Keeps profile scope, status and actions visible above the scrolling form on desktop and mobile.
       - [`profile-forms.spec.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.spec.ts) - Checks incomplete records, labels, duplicate roles, achievement links, private details and date corrections.
       - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility, duplicate matching and partial date validation.
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Validates paged editor records and maps complete entries to versioned save requests.

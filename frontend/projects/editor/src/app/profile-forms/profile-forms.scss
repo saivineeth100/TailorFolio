@@ -191,13 +191,18 @@ aside {
     margin-top: 1rem;
   }
   header {
-    position: static;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  main :is(h2, button, input, textarea, select) {
+    scroll-margin-top: 10rem;
   }
   header button {
     padding-inline: 0.2rem;
   }
   [role='status'] {
+    grid-column: 1 / -1;
+    grid-row: 2;
     text-align: left;
   }
 }

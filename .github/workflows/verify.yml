@@ -11,6 +11,10 @@ on:
         description: Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS
         type: boolean
         default: false
+      install_worker:
+        description: Install the private queue worker on a fresh identity after web deployment
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +43,8 @@ jobs:
         run: scripts/verify.sh backend-tests
       - name: Publish the shared ASP.NET Core host and baseline SQL
         run: bash deploy/publish.sh
+      - name: Verify the packaged schema, authenticated profile and worker against PostgreSQL
+        run: bash deploy/test-package.sh
       - name: Save the server package
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -206,6 +212,7 @@ jobs:
           SSH_HOST_FINGERPRINT: SHA256:ZdhFfs6svNqWfj6PPoZK57b+EXVRT9w3CxrY4TFVckw
           SSH_USER: ${{ secrets.SSH_USER || vars.SSH_USER }}
           SETUP: ${{ github.event_name == 'workflow_dispatch' && inputs.setup }}
+          INSTALL_WORKER: ${{ github.event_name == 'workflow_dispatch' && inputs.install_worker }}
         run: bash deploy/send.sh
       - name: Check public HTTPS liveness
         run: |

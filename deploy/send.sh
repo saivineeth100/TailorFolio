@@ -22,6 +22,8 @@ fi
 
 # Only the explicit dispatch input enables host setup and the initial schema.
 mode=release
+worker=false
+if [[ ${INSTALL_WORKER:-false} == true ]]; then worker=true; fi
 if [[ ${SETUP:-false} == true ]]; then mode=setup; fi
 remote=$(cat <<'REMOTE'
 set -eu
@@ -31,9 +33,9 @@ cd "$work"
 echo 'Connected to the verified host. Unpacking TailorFolio.'
 tar -xzf -
 if [ "$(id -u)" = 0 ]; then
-  bash deploy/release.sh "$mode"
+  bash deploy/release.sh "$mode" "$worker"
 else
-  sudo -n bash deploy/release.sh "$mode"
+  sudo -n bash deploy/release.sh "$mode" "$worker"
 fi
 REMOTE
 )
@@ -42,4 +44,4 @@ tar -czf - api site deploy catalog.sql |
     -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
     -o StrictHostKeyChecking=yes -o HostKeyAlias=tailorfolio -o HostKeyAlgorithms=rsa-sha2-512,rsa-sha2-256 \
     -o UserKnownHostsFile="$keys/known_hosts" \
-    -- "$SERVER_IP" "mode=$mode; $remote"
+    -- "$SERVER_IP" "mode=$mode; worker=$worker; $remote"

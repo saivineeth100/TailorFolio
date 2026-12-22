@@ -72,7 +72,7 @@ The public app renders a fixed synthetic sample with the same presentation model
 
 ## Run the backend
 
-One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). It also hosts account and workspace operations. The general worker has a single-cycle processor awaiting production wiring.
+One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). It also hosts account and workspace operations. The private queue worker runs the same binary with `--queue-once` under a separate systemd identity.
 
 | Endpoint | Purpose | Access |
 |---|---|---|
@@ -195,8 +195,8 @@ Open a task branch against `main` and include the roadmap ID in the title. Openi
 
 | Job | Stages | Checks |
 |---|---|---|
-| Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
-| Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
+| Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP. CI also runs `bash deploy/publish.sh` and `bash deploy/test-package.sh` with Docker, curl, jq and OpenSSL on Linux. |
+| Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds, Vitest and a mobile profile save and retry check in Linux Chromium (libnss3 and libexpat1) |
 | Isolated print staging | `print` | Locked browser and fonts, two-page text extraction and embedded Unicode font subsets |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 

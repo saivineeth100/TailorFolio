@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only for an explicit first installation on Debian or Ubuntu.
+# Run only on explicit installation or upgrade on Debian or Ubuntu.
 set -Eeuo pipefail
 trap 'echo "TailorFolio setup failed at line $LINENO." >&2' ERR
 domain=tailorfolio.saivineeth.com
@@ -66,20 +66,7 @@ SQL
 fi
 "${psql_admin[@]}" -d tailorfolio < catalog.sql
 "${psql_admin[@]}" -d tailorfolio < deploy/accounts.sql
-"${psql_admin[@]}" -d tailorfolio <<'SQL'
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO tailorfolio_api;
-GRANT SELECT ON built_in_components TO tailorfolio_api;
-GRANT SELECT ON "AspNetRoles" TO tailorfolio_api;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO tailorfolio_api;
-GRANT SELECT, INSERT ON "Workspaces" TO tailorfolio_api;
-GRANT INSERT ON "RoleChanges" TO tailorfolio_api;
-GRANT SELECT, INSERT, UPDATE ON "Defaults" TO tailorfolio_api;
-GRANT SELECT, INSERT ON "Receipts" TO tailorfolio_api;
-GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO tailorfolio_api;
-GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO tailorfolio_api;
-GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
-SQL
+"${psql_admin[@]}" -d tailorfolio < deploy/api-grants.sql
 id tailorfolio_api &>/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_api
 install -m 644 deploy/tailorfolio.service "$unit"
 systemctl daemon-reload

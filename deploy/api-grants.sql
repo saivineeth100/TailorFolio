@@ -1,0 +1,12 @@
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO tailorfolio_api;
+GRANT SELECT ON built_in_components TO tailorfolio_api;
+GRANT SELECT ON "AspNetRoles" TO tailorfolio_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "Workspaces" TO tailorfolio_api;
+GRANT INSERT ON "RoleChanges" TO tailorfolio_api;
+GRANT SELECT, INSERT, UPDATE ON "Defaults" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "Receipts" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO tailorfolio_api;
+GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
