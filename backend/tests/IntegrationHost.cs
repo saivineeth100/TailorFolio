@@ -51,6 +51,23 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         await identity.Database.MigrateAsync(token);
         await identity.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase, token);
         Assert.Empty(await identity.Database.GetAppliedMigrationsAsync(token));
+        const string baseline = "20261222015153_Accounts";
+        var migrator = identity.GetService<IMigrator>();
+        await migrator.MigrateAsync(baseline, token);
+        await identity.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "AspNetUsers" ("Id","EmailConfirmed","PhoneNumberConfirmed","TwoFactorEnabled","LockoutEnabled","AccessFailedCount")
+            VALUES ('migration-test',false,false,false,false,0);
+            INSERT INTO "Workspaces" VALUES (gen_random_uuid(),'migration-test',1);
+            """, token);
+        await identity.Database.MigrateAsync(token);
+        Assert.Empty(await identity.Receipts.ToListAsync(token));
+        await identity.Database.ExecuteSqlRawAsync("""
+            INSERT INTO "Defaults" ("WorkspaceId", "Version", "Paper", "Orientation")
+            SELECT "Id", 1, 'letter', 'portrait' FROM "Workspaces";
+            """, token);
+        Assert.Single(await identity.Defaults.AsNoTracking().ToArrayAsync(token));
+        await migrator.MigrateAsync(baseline, token);
+        Assert.True(await identity.Workspaces.AnyAsync(w => w.OwnerId == "migration-test", token));
         await identity.Database.MigrateAsync(token);
         await identity.Database.ExecuteSqlRawAsync("""
             CREATE ROLE account_runtime;
@@ -58,6 +75,15 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO account_runtime;
             GRANT SELECT, INSERT ON "Workspaces" TO account_runtime;
             GRANT INSERT ON "RoleChanges" TO account_runtime;
+            GRANT SELECT, INSERT, UPDATE ON "Defaults" TO account_runtime;
+            GRANT SELECT, INSERT ON "Receipts" TO account_runtime;
+            GRANT INSERT ON "Events", "Audits" TO account_runtime;
+            CREATE ROLE test_worker;
+            GRANT SELECT ON "Defaults", "Workspaces", "Receipts" TO test_worker;
+            GRANT SELECT ("Id", "EmailConfirmed", "LockoutEnd"), UPDATE ("Id") ON "AspNetUsers" TO test_worker;
+            GRANT SELECT, UPDATE ("UserId") ON "AspNetUserRoles" TO test_worker;
+            GRANT SELECT ON "Events", "Audits" TO test_worker;
+            GRANT SELECT, INSERT, UPDATE ON "Work" TO test_worker;
             """, token);
         accounts = new NpgsqlConnectionStringBuilder(connection)
         {

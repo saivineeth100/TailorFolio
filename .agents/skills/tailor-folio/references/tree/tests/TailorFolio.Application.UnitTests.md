@@ -7,3 +7,4 @@ Checks catalog filtering and cancellation before database access.
 - [`TailorFolio.Application.UnitTests.csproj`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/TailorFolio.Application.UnitTests.csproj) - Builds the Application unit tests with xUnit and the Visual Studio test adapter.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the Application unit tests.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the Application unit tests. No runner defaults are overridden.
+- [Operations/CommandTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Operations/CommandTests.cs) - Checks normalized ordered changes, invalid batches and fingerprint scope.

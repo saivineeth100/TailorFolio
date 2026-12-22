@@ -59,3 +59,9 @@ Before activating the account API, configure a root-only `/etc/tailorfolio-mail.
 To bootstrap the first administrator, verify the account by email, obtain its user ID from its authenticated session and run `psql -d tailorfolio -v account_id=<verified-uuid> -f deploy/bootstrap-admin.sql` as the deployment database operator. Check the returned Allowed flag. The operation logs both success and refusal. Subsequent changes use the authenticated management API.
 
 Roll back application binaries to the previous release while preserving account data. Reverting AccountContext to migration 0 deletes accounts, workspaces, sessions and role history. Use that destructive check only on disposable databases.
+
+### B03 account migration
+
+Review the idempotent accounts.sql through `20261222025941_Operations` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in setup.sh with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is deferred to Q04.
+
+Prefer rolling back binaries while retaining the schema. Before schema rollback stop writers and workers and back up the database. Reverting AccountContext to `20261222015153_Accounts` drops all five new tables, including retry history and in-flight work. Restoring only the old schema cannot deduplicate previous requests. The integration fixture exercises migration from zero and from a populated Accounts database, downgrade and reapplication.

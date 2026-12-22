@@ -1,0 +1,169 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using TailorFolio.Application.Operations;
+using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Operations;
+
+namespace TailorFolio.Api.IntegrationTests;
+
+[Collection("Account lifecycle")]
+public sealed class Operations(IntegrationHost host)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static readonly Change Paper = new("paper", "A4");
+
+    private AccountContext Independent(bool worker = false)
+    {
+        using var scope = host.Services.CreateScope();
+        var connection = scope.ServiceProvider.GetRequiredService<AccountContext>().Database.GetConnectionString();
+        var options = new NpgsqlConnectionStringBuilder(connection) { Pooling = false };
+        if (worker) options.Options = "-c role=test_worker";
+        return new AccountContext(new DbContextOptionsBuilder<AccountContext>().UseNpgsql(options.ConnectionString).Options);
+    }
+
+    private async Task<Owner> Register(HttpClient client)
+    {
+        await new Accounts(host).Register(client);
+        var session = await client.GetFromJsonAsync<JsonElement>("/v1/auth/session", Token);
+        var workspace = await client.GetFromJsonAsync<JsonElement>("/v1/workspaces/current", Token);
+        return new Owner(session.GetProperty("userId").GetString()!, workspace.GetProperty("id").GetGuid(), "web");
+    }
+
+    private async Task<Outcome> Save(Owner owner, Guid key, long version)
+    {
+        await using var db = Independent();
+        return await new OperationsStore(db, TimeProvider.System).ExecuteAsync(owner, new Batch(key, version, [Paper]), Token);
+    }
+
+    [Fact]
+    public async Task ConcurrentRetriesAndCompetingVersions()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        var key = Guid.NewGuid();
+        var pair = await Task.WhenAll(Save(owner, key, 0), Save(owner, key, 0));
+        Assert.NotNull(pair[0].Result);
+        Assert.Equal(pair[0], pair[1]);
+        var edits = await Task.WhenAll(Save(owner, Guid.NewGuid(), 1), Save(owner, Guid.NewGuid(), 1));
+        Assert.Single(edits, e => e.Error == "VERSION_MISMATCH");
+        Assert.Single(edits, e => e.Result?.Version == 2);
+        Assert.Equal(pair[0], await Save(owner, key, 0));
+        await using var db = Independent(true);
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(owner.Actor, Token);
+        Assert.Equal(2, await db.Receipts.CountAsync(Token));
+        Assert.Equal(2, await db.Events.CountAsync(Token));
+        Assert.Equal(2, await db.Audits.CountAsync(Token));
+        Assert.Equal(2, (await db.Defaults.SingleAsync(Token)).Version);
+    }
+
+    [Fact]
+    public async Task HttpRecoveryIsPrivateAndBatchesAreAtomic()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        var key = Guid.NewGuid();
+        var path = $"/v1/workspaces/{owner.Workspace}/print-defaults";
+        Assert.Equal(Settings.Initial, await client.GetFromJsonAsync<Settings>(path, Token));
+        async Task Verify(Batch batch, int status, string error)
+        {
+            using var response = await client.PostAsJsonAsync(path, batch, Token);
+            Assert.Equal(status, (int)response.StatusCode);
+            Assert.Equal(error, (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("code").GetString());
+        }
+        await Verify(new(key, null, [Paper]), 428, "VERSION_REQUIRED");
+        await Verify(new(Guid.Empty, 0, [Paper]), 422, "INVALID_CHANGE");
+        await Verify(new(key, 0, [Paper, new("unknown", "x")]), 422, "INVALID_CHANGE");
+        Assert.Equal(Settings.Initial, await client.GetFromJsonAsync<Settings>(path, Token));
+        using var saved = await client.PostAsJsonAsync(path, new Batch(key, 0, [Paper]), Token);
+        var result = await saved.Content.ReadFromJsonAsync<Receipt>(Token);
+        Assert.Equal(1, result!.Version);
+        await Verify(new(key, 0, [new("paper", "letter")]), 409, "KEY_REUSED");
+        await Verify(new(key, 1, [Paper]), 409, "KEY_REUSED");
+        await Verify(new(Guid.NewGuid(), 0, [Paper]), 412, "VERSION_MISMATCH");
+        using var replay = await client.PostAsJsonAsync(path, new Batch(key, 0, [new("paper", " a4 ")]), Token);
+        Assert.Equal(result, await replay.Content.ReadFromJsonAsync<Receipt>(Token));
+        var recovery = "/v1/operations/" + result.Id;
+        Assert.Equal(result, await client.GetFromJsonAsync<Receipt>(recovery, Token));
+        using var other = Accounts.Client(host);
+        var otherOwner = await Register(other);
+        using var denied = await other.PostAsJsonAsync(path, new Batch(key, 0, [Paper]), Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.NotNull((await Save(otherOwner, key, 0)).Result);
+        await using var api = Independent();
+        var deniedRead = await Assert.ThrowsAsync<PostgresException>(() => api.Work.ToListAsync(Token));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, deniedRead.SqlState);
+        await using var db = Independent(true);
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        Assert.Empty(await db.Receipts.ToListAsync(Token));
+        await db.SetOwnerAsync(otherOwner.Actor, Token);
+        Assert.Equal(otherOwner.Workspace, (await db.Receipts.SingleAsync(Token)).WorkspaceId);
+        Assert.Equal(otherOwner.Workspace, (await db.Events.SingleAsync(Token)).WorkspaceId);
+        Assert.Equal(otherOwner.Workspace, (await db.Audits.SingleAsync(Token)).WorkspaceId);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(recovery, Token)).StatusCode);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Theory]
+    [InlineData("revoked")]
+    [InlineData("stale")]
+    [InlineData("retry")]
+    [InlineData("abandoned")]
+    [InlineData("success")]
+    public async Task LeaseFencesLateAndUnauthorizedResults(string scenario)
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        var key = Guid.NewGuid();
+        Assert.NotNull((await Save(owner, key, 0)).Result);
+        await using var db = Independent(true);
+        await using var second = Independent(true);
+        var clock = new Clock();
+        var queue = new WorkQueue(db, clock);
+        var rival = new WorkQueue(second, clock);
+        await Task.WhenAll(queue.DispatchAsync(owner, Token), rival.DispatchAsync(owner, Token));
+        var claims = await Task.WhenAll(queue.ClaimAsync(owner, "a", Token), rival.ClaimAsync(owner, "b", Token));
+        var first = Assert.Single(claims.OfType<Lease>());
+        clock.Now += TimeSpan.FromHours(1);
+        Assert.False(await queue.CompleteAsync(first, Guid.NewGuid(), Token));
+        var lease = await queue.ClaimAsync(owner, "c", Token);
+        Assert.Equal(2, lease!.Attempt);
+        Assert.False(await rival.CompleteAsync(lease with { Worker = "wrong" }, Guid.NewGuid(), Token));
+        Assert.False(await rival.CompleteAsync(lease with { Token = Guid.NewGuid() }, Guid.NewGuid(), Token));
+        Assert.False(await rival.CompleteAsync(first, Guid.NewGuid(), Token));
+        if (scenario == "revoked")
+        {
+            await using var admin = Independent();
+            await admin.UserRoles.Where(r => r.UserId == owner.Actor).ExecuteDeleteAsync(Token);
+            Assert.Null((await Save(owner, key, 0)).Result);
+        }
+        if (scenario == "stale") Assert.NotNull((await Save(owner, Guid.NewGuid(), 1)).Result);
+        if (scenario is "retry" or "abandoned")
+        {
+            await queue.FailAsync(lease, Token);
+            Assert.Null(await queue.ClaimAsync(owner, "c", Token));
+            clock.Now += TimeSpan.FromHours(1);
+            var final = await queue.ClaimAsync(owner, "d", Token);
+            Assert.Equal(3, final!.Attempt);
+            if (scenario == "retry") await queue.FailAsync(final, Token);
+            clock.Now += TimeSpan.FromHours(1);
+            Assert.Null(await queue.ClaimAsync(owner, "e", Token));
+        }
+        var output = Guid.NewGuid();
+        Assert.Equal(scenario == "success", await queue.CompleteAsync(lease, output, Token));
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(owner.Actor, Token);
+        var work = await db.Work.SingleAsync(Token);
+        Assert.Equal(scenario == "success" ? output : (Guid?)null, work.Result);
+        Assert.Equal(scenario == "success" ? "ready" : "failed", work.State);
+    }
+}
