@@ -11,10 +11,16 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
     - [`CatalogContextModelSnapshot.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/CatalogContextModelSnapshot.cs) - Captures the latest catalog model that EF compares against when generating the next migration.
 - [`GlobalUsings.cs`](../../../../../../backend/src/TailorFolio.Persistence/GlobalUsings.cs) - Makes the EF Core namespace available throughout this project.
 - `Identity/`
-  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Maps accounts, workspaces, sessions and audit records. Sets transaction-local owner identity and locks role changes.
-- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Persistence/Registration.cs) - Wires the scoped catalog query, repository and Npgsql contexts. `AddAccountStore` registers the EF Identity store for the API.
+  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Maps accounts, workspaces, sessions, print defaults, receipts, audits, events and work items. Sets transaction-local owner identity and locks role changes.
+- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Persistence/Registration.cs) - Wires the scoped catalog query, repository and Npgsql contexts. `AddAccountStore` registers the operations store and EF Identity store for the API.
 - [`TailorFolio.Persistence.csproj`](../../../../../../backend/src/TailorFolio.Persistence/TailorFolio.Persistence.csproj) - Selects the Npgsql EF provider and ASP.NET Core Identity stores and references the application ports and domain types.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Persistence/packages.lock.json) - Locks the PostgreSQL provider, EF Core and Identity storage dependencies for reproducible migrations.
 - [20261222015153_Accounts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.cs) - Creates Identity, session, workspace and audit tables and enforces owner isolation. Rollback drops account data.
 - [20261222015153_Accounts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.Designer.cs) - Captures the initial account migration model.
-- [AccountContextModelSnapshot.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/AccountContextModelSnapshot.cs) - Tracks schema drift for Identity.
+- [AccountContextModelSnapshot.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/AccountContextModelSnapshot.cs) - Tracks schema drift for Identity and operations.
+- [20261222025941_Operations.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.cs) - Adds five workspace tables with forced owner policies. Downgrade removes all five.
+- [20261222025941_Operations.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.Designer.cs) - Captures the operations target model.
+- `Operations/`
+  - [Records.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/Records.cs) - Maps a workspace change to a version, receipt, audit, event and leased work.
+  - [OperationsStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) - Locks membership before the user row to match revocation, checks replay before version conflicts and commits all effects together.
+  - [WorkQueue.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/WorkQueue.cs) - Deduplicates dispatch, claims with skip locked, bounds retries and fences activation.

@@ -8,7 +8,7 @@ Checks workspace access before showing administration or the in-memory profile a
     - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Presents the draft list, creation form and empty-start confirmation.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Checks management at the app root and editing at `editor`. Only a 204 from the corresponding API check opens that page.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Styles responsive draft cards, profile entry point and creation form.
-    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
+    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Checks scope and tab retention during profile edits, draft creation and section changes. Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Keeps profile and draft snapshots in signals and handles demo navigation.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, direct profile snapshots, independent forks and the recipient projection.
     - `access/`
