@@ -1,3 +1,4 @@
+import type { Entry, Kind } from './profile-forms/records';
 import type { ResumeContent } from 'resume-components';
 
 export const headings = {
@@ -13,7 +14,7 @@ type Values = Readonly<Record<Field, string>>;
 export interface Profile {
   readonly values: Values;
   readonly version: number;
-  readonly note: string;
+  readonly entries: readonly Entry[];
 }
 export interface Draft {
   readonly id: number;
@@ -26,23 +27,52 @@ export interface Draft {
   readonly edits: Readonly<Partial<Record<Section, string>>>;
   readonly titles: typeof headings;
 }
-export const empty: Profile = {
-  version: 1,
-  note: '',
-  values: { name: '', email: '', summary: '', project: '', achievement: '', education: '' },
-};
-export const mira: Profile = {
-  version: 1,
-  note: 'Client contact and budget',
-  values: {
-    name: 'Mira Rao',
-    email: 'mira@example.org',
-    summary: 'Engineer building tools for product teams.',
-    project: 'Built an internal dashboard that showed deployment status to two teams.',
-    achievement: 'Reduced checkout API latency by 28%.',
-    education: 'BSc Computer Science',
-  },
-};
+// The draft prototype still consumes one source per section. Never combine separate records.
+export function master(entries: readonly Entry[], version: number): Profile {
+  const first = (kind: Kind, key: string) =>
+    entries.find((e) => e.kind === kind)?.fields[key] ?? '';
+  return {
+    entries,
+    version,
+    values: {
+      name: first('About', 'displayName'),
+      email: first('Contact', 'email'),
+      summary: first('About', 'summary'),
+      project: first('Project', 'overview') || first('Project', 'name'),
+      achievement: first('Achievement', 'text'),
+      education: first('Education', 'credential'),
+    },
+  };
+}
+export const empty = master([], 1);
+export const mira = master(
+  [
+    {
+      id: 'about',
+      kind: 'About',
+      fields: {
+        displayName: 'Mira Rao',
+        summary: 'Engineer building tools for product teams.',
+        notes: 'Client contact and budget',
+      },
+    },
+    { id: 'contact', kind: 'Contact', fields: { email: 'mira@example.org' } },
+    {
+      id: 'project',
+      kind: 'Project',
+      fields: {
+        overview: 'Built an internal dashboard that showed deployment status to two teams.',
+      },
+    },
+    {
+      id: 'achievement',
+      kind: 'Achievement',
+      fields: { text: 'Reduced checkout API latency by 28%.' },
+    },
+    { id: 'education', kind: 'Education', fields: { credential: 'BSc Computer Science' } },
+  ],
+  1,
+);
 
 export function fork(
   from: Profile | Draft,

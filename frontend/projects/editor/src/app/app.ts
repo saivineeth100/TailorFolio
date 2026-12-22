@@ -1,10 +1,11 @@
+import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed } from '@angular/core';
 import { Workspace } from './workspace/workspace';
 import { empty, examples, fork, mira, type Draft } from './workflow';
 type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty';
 @Component({
   selector: 'app-editor',
-  imports: [Workspace],
+  imports: [Workspace, ProfileForms],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

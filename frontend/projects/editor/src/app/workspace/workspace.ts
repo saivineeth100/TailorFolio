@@ -6,22 +6,13 @@ import {
   inject,
   computed,
   input,
-  model,
   output,
   signal,
 } from '@angular/core';
 import { ResumePage } from 'resume-components';
 import { Preview } from 'design-studio';
 import { Action } from 'ui-kit';
-import {
-  headings,
-  project,
-  sections,
-  type Draft,
-  type Profile,
-  type Section,
-  type Field,
-} from '../workflow';
+import { headings, project, sections, type Draft, type Profile, type Section } from '../workflow';
 
 @Component({
   selector: 'app-workspace',
@@ -30,8 +21,8 @@ import {
   templateUrl: './workspace.html',
 })
 export class Workspace {
-  readonly profile = model.required<Profile>();
-  readonly draft = input<Draft>();
+  readonly profile = input.required<Profile>();
+  readonly draft = input.required<Draft>();
   readonly changed = output<Draft>();
   readonly leave = output<void>();
   protected readonly selected = signal<Section>('summary');
@@ -41,11 +32,9 @@ export class Workspace {
   protected readonly sections = sections;
   protected readonly page = computed(() => project(this.profile(), this.draft()));
   protected readonly text = computed(
-    () =>
-      this.draft()?.edits[this.selected()] ??
-      (this.draft()?.source ?? this.profile().values)[this.selected()],
+    () => this.draft().edits[this.selected()] ?? this.draft().source[this.selected()],
   );
-  protected readonly tailored = computed(() => this.draft()?.edits[this.selected()] !== undefined);
+  protected readonly tailored = computed(() => this.draft().edits[this.selected()] !== undefined);
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -57,20 +46,9 @@ export class Workspace {
       { injector: this.injector },
     );
   }
-  protected editProfile(field: Field, value: string) {
-    this.profile.update((p) => ({
-      ...p,
-      values: { ...p.values, [field]: value },
-      version: p.version + 1,
-    }));
-  }
-  protected note(note: string) {
-    this.profile.update((p) => ({ ...p, note }));
-  }
   protected edit(value: string) {
     const draft = this.draft();
-    if (draft) this.changed.emit({ ...draft, edits: { ...draft.edits, [this.selected()]: value } });
-    else this.editProfile(this.selected(), value);
+    this.changed.emit({ ...draft, edits: { ...draft.edits, [this.selected()]: value } });
   }
   protected reset(draft: Draft) {
     const edits = { ...draft.edits };

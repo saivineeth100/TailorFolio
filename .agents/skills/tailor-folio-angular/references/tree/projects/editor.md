@@ -5,18 +5,18 @@ Checks workspace access before showing administration or the in-memory profile a
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Presents the draft list, creation form and empty-start confirmation.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays the profile forms, draft workspace, draft list, creation form and empty-start confirmation.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Styles responsive draft cards, profile entry point and creation form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Checks scope and tab retention during profile edits, draft creation and section changes. Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Keeps profile and draft snapshots in signals and handles demo navigation.
-    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, direct profile snapshots, independent forks and the recipient projection.
+    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, structured profile entries, single-entry draft snapshots, independent forks and the recipient projection.
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.
       - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, email verification, recovery and conditional private views.
       - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the account form, status messages and dashboard navigation.
-      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry and account switching.
+      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry and removal of private forms on account switching.
       - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks and same-account focus and edit recovery.
     - `users/`
       - [`users.ts`](../../../../../../frontend/projects/editor/src/app/users/users.ts) - Confirms role changes and refreshes the list after server approval.
@@ -28,11 +28,17 @@ Checks workspace access before showing administration or the in-memory profile a
       - [`print-settings.html`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.html) - Presents workspace paper, orientation and save status.
       - [`print-settings.scss`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.scss) - Wraps setting controls at narrow widths.
       - [`print-settings.spec.ts`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.spec.ts) - Simulates offline changes, retry, success and a version conflict.
+    - `profile-forms/`
+      - [`profile-forms.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.ts) - Binds optional form controls to individual records, related entries and section counts.
+      - [`profile-forms.html`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.html) - Presents section navigation, entry selection, field errors, duplicate warnings and a filtered preview.
+      - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Arranges navigation, fields and preview for desktop and phone screens.
+      - [`profile-forms.spec.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.spec.ts) - Checks incomplete records, labels, duplicate roles, achievement links, private details and date corrections.
+      - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, preview exclusions, duplicate matching and partial date validation.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
     - `workspace/`
-      - [`workspace.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.ts) - Applies edits to the selected profile field or draft override and focuses the requested view.
-      - [`workspace.html`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.html) - Shows edit scope, focusable content, preview and design regions and the recipient dialog.
+      - [`workspace.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.ts) - Applies edits to draft overrides and focuses the requested view.
+      - [`workspace.html`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.html) - Shows draft scope, focusable content, preview and design regions and the recipient dialog.
       - [`workspace.scss`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.scss) - Shows view navigation above desktop columns and narrow-screen panels.
       - [`workspace.spec.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.spec.ts) - Checks the heading before and after reset in the rendered preview, the save destination and wording preservation.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.

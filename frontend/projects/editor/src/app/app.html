@@ -1,7 +1,9 @@
-@if (screen() === 'profile' || screen() === 'draft') {
+@if (screen() === 'profile') {
+  <app-profile-forms [(profile)]="profile" (leave)="navigate('home')" />
+} @else if (active(); as draft) {
   <app-workspace
-    [(profile)]="profile"
-    [draft]="active()"
+    [profile]="profile()"
+    [draft]="draft"
     (changed)="update($event)"
     (leave)="navigate('home')"
   />
