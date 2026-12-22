@@ -6,6 +6,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 
 | Task | Start here | Follow the behavior | Check the result |
 |---|---|---|---|
+| Save a job or preview a tag merge | [Matching operations](../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) | [Vocabulary](../backend/src/TailorFolio.Domain/Matching/Vocabulary.cs) and [version store](../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) | [Owner isolation, competing changes and undo](../backend/tests/TailorFolio.Api.IntegrationTests/Matching.cs) |
 | Reopen a master profile | [Profile operations](../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) | [Field rules](../backend/src/TailorFolio.Domain/Profiles/ProfileRules.cs) and [scoped versions](../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) | [Profile isolation, history and retries](../backend/tests/TailorFolio.Api.IntegrationTests/Profiles.cs) |
 | Recover a workspace edit | [HTTP operations](../backend/src/TailorFolio.Api/Controllers/OperationsController.cs) | [Batch rules](../backend/src/TailorFolio.Application/Operations/Commands.cs) and [EF Core writes](../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) and [PostgreSQL locks](../backend/src/TailorFolio.Persistence/Operations/PostgresOperations.cs) | [Concurrent revocation, replay and isolation](../backend/tests/TailorFolio.Api.IntegrationTests/Operations.cs) |
 | Trace follow-up work | [Queue batch](../backend/src/TailorFolio.Api/QueueBatch.cs) and [processor](../backend/src/TailorFolio.Application/Operations/Processor.cs) | [Application queue](../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) and [PostgreSQL leases](../backend/src/TailorFolio.Persistence/Operations/WorkQueue.cs) | [Processing failures](../backend/tests/TailorFolio.Worker.UnitTests/ProcessingTests.cs) and [recovery instructions](DEVELOPMENT.md#recover-a-workspace-change) |
@@ -40,9 +41,9 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`
   - [`README.md`](../deploy/README.md) - Covers Linux setup, Actions settings, verification and rollback.
-  - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and generates baseline migration SQL.
+  - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and generates migration SQL through matching context.
   - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages over SSH on port 222.
-  - [`setup.sh`](../deploy/setup.sh) - Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
+  - [`setup.sh`](../deploy/setup.sh) - Grants the API append-only matching access. Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
   - [`release.sh`](../deploy/release.sh) - Switches versions, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
   - [`test.sh`](../deploy/test.sh) - Checks runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.

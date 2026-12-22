@@ -92,6 +92,6 @@ Before rollback to a release without queue support, stop and disable the timer a
 
 ## B04 profile storage
 
-Review the generated accounts.sql through `20261222063306_ProfileRecords` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. Apply the SELECT and INSERT grants in setup.sh to the API role. Workers and public delivery receive no profile access. No startup migration runs.
+Review the generated accounts.sql through `20261222105831_MatchingContext` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. Apply the SELECT and INSERT grants in setup.sh to the API role. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
 
 Prefer rolling back the application while keeping the new tables. Back up the database and stop writers before any schema downgrade. Returning AccountContext to `20261222050902_PublicEditor` drops all profile data, including saved revisions and retry keys.

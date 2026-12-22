@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
 
@@ -24,6 +25,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     {
         base.OnModelCreating(builder);
         builder.ConfigureProfiles();
+        builder.ConfigureMatching();
         // The published login must never acquire management permissions, even through bootstrap SQL.
         builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
             "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));

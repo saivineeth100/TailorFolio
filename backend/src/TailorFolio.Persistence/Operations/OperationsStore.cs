@@ -5,6 +5,13 @@ namespace TailorFolio.Persistence.Operations;
 
 public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOperations
 {
+    internal static async Task<bool> AuthorizeWebAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
+    {
+        if (owner.Client != "web") return false;
+        await db.SetOwnerAsync(owner.Actor, token);
+        return await OperationsStore.AuthorizeAsync(db, owner, clock, token) is not null;
+    }
+
     internal static async Task<Workspace?> AuthorizeAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
     {
         await db.LockOwnerAsync(owner.Actor, token);

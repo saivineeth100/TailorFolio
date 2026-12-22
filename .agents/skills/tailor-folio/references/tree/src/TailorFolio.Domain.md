@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.Domain/`
 
-Defines versioned component keys and immutable resume identities.
+Defines approved vocabulary, versioned component keys and immutable resume identities.
 
 - `Resumes/`
   - [`FieldIdentities.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldIdentities.cs) - Scopes records and drafts to a workspace, fields to their items or master records, and accepted versions to a master field.
@@ -12,3 +12,5 @@ Defines versioned component keys and immutable resume identities.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Domain/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Domain`.
 - `Profiles/`
   - [ProfileRules.cs](../../../../../../backend/src/TailorFolio.Domain/Profiles/ProfileRules.cs) - Defines professional record families, field policy, parent eligibility and partial date rules.
+- `Matching/`
+  - [Vocabulary.cs](../../../../../../backend/src/TailorFolio.Domain/Matching/Vocabulary.cs) - Validates approved record tags and unambiguous aliases. Compares associations and counts affected records once.

@@ -11,13 +11,6 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
 {
     private const int SchemaVersion = 1;
 
-    private async Task<bool> AuthorizedAsync(Owner owner, CancellationToken token)
-    {
-        if (owner.Client != "web") return false;
-        await db.SetOwnerAsync(owner.Actor, token);
-        return await OperationsStore.AuthorizeAsync(db, owner, clock, token) is not null;
-    }
-
     private IQueryable<ProfileVersion> Versions(Owner owner) =>
         db.Set<ProfileVersion>().AsNoTracking().Where(v => v.WorkspaceId == owner.Workspace);
 
@@ -32,7 +25,7 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
         if (!ProfileRules.Valid(edit.Kind, fields)) return new(null, "INVALID_FIELD");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await AuthorizedAsync(owner, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
         var records = Records(owner);
         var versions = Versions(owner);
         var record = await records.SingleOrDefaultAsync(r => r.Id == edit.Id, token);
@@ -83,7 +76,7 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
     {
         if (!Enum.IsDefined(view)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await AuthorizedAsync(owner, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
         var versions = Versions(owner);
         // Pick the latest first so hiding a value cannot expose an earlier eligible version.
         var latest = versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
@@ -106,7 +99,7 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
     public async Task<ProfileEntry?> RevisionAsync(Owner owner, Guid id, int version, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await AuthorizedAsync(owner, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
         var entry = await Project(Records(owner).Where(r => r.Id == id),
             Versions(owner).Where(v => v.Version == version), Fields(owner, ProfileView.Editor)).SingleOrDefaultAsync(token);
         await tx.CommitAsync(token);

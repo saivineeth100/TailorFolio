@@ -77,6 +77,7 @@ GRANT INSERT ON "RoleChanges" TO tailorfolio_api;
 GRANT SELECT, INSERT, UPDATE ON "Defaults" TO tailorfolio_api;
 GRANT SELECT, INSERT ON "Receipts" TO tailorfolio_api;
 GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO tailorfolio_api;
 GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
 SQL
 id tailorfolio_api &>/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_api

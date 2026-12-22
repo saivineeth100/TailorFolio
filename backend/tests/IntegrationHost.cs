@@ -82,6 +82,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT, UPDATE ON "Defaults" TO account_runtime;
             GRANT SELECT, INSERT ON "Receipts" TO account_runtime;
             GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO account_runtime;
+            GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;
             """, token);
         var workerSql = Path.GetFullPath("../../../../../../deploy/worker.sql", AppContext.BaseDirectory);
