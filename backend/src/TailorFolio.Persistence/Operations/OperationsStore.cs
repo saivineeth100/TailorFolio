@@ -7,12 +7,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
 {
     internal static async Task<Workspace?> AuthorizeAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
     {
-        // Identity removes membership before updating the user. Match that order to avoid deadlock.
-        // The user lock still serializes first writes when no defaults row exists.
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT 1 FROM "AspNetUserRoles" WHERE "UserId" = {owner.Actor} AND "RoleId" = 'User' FOR SHARE;
-            SELECT 1 FROM "AspNetUsers" WHERE "Id" = {owner.Actor} FOR UPDATE
-            """, token);
+        await db.LockOwnerAsync(owner.Actor, token);
         var now = clock.GetUtcNow();
         return await db.Workspaces.AsNoTracking().SingleOrDefaultAsync(w =>
             w.Id == owner.Workspace && w.OwnerId == owner.Actor &&
@@ -34,16 +29,26 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
         return Reference(row);
     }
 
-    private async Task<Settings> CurrentAsync(Guid workspace, CancellationToken token) =>
-        await db.Defaults.AsNoTracking().Where(d => d.WorkspaceId == workspace)
-            .Select(d => new Settings(d.Version, d.Paper, d.Orientation)).SingleOrDefaultAsync(token) ?? Settings.Initial;
+    private static Settings Snapshot(PrintDefaults? row) => row is null
+        ? Settings.Initial
+        : new Settings(row.Version, row.Paper, row.Orientation);
+
+    private async Task<PrintDefaults?> LoadForWriteAsync(Guid workspace, CancellationToken token)
+    {
+        // A previous command in this scope may predate a change by another connection.
+        // Refresh only after taking the owner lock, before checking the expected version.
+        var tracked = db.Defaults.Local.FindEntry(workspace);
+        if (tracked is null) return await db.Defaults.FindAsync([workspace], token);
+        await tracked.ReloadAsync(token);
+        return tracked.State == EntityState.Detached ? null : tracked.Entity;
+    }
 
     public async Task<Settings?> ReadAsync(Owner owner, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(owner.Actor, token);
         if (await AuthorizeAsync(db, owner, clock, token) is null) return null;
-        return await CurrentAsync(owner.Workspace, token);
+        return Snapshot(await db.Defaults.AsNoTracking().SingleOrDefaultAsync(d => d.WorkspaceId == owner.Workspace, token));
     }
 
     public async Task<Outcome> ExecuteAsync(Owner owner, Batch batch, CancellationToken token)
@@ -62,7 +67,8 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
             return prior.Fingerprint == fingerprint ? new(Reference(prior), null) : new(null, "KEY_REUSED");
         }
         if (batch.ExpectedVersion is null) return new(null, "VERSION_REQUIRED");
-        var current = await CurrentAsync(workspace.Id, token);
+        var defaults = await LoadForWriteAsync(workspace.Id, token);
+        var current = Snapshot(defaults);
         if (batch.ExpectedVersion != current.Version) return new(null, "VERSION_MISMATCH");
         var next = commands.Apply(current);
         if (next is null) return new(null, "INVALID_CHANGE");
@@ -71,12 +77,9 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
         var now = clock.GetUtcNow();
         var receipt = new OperationReceipt(workspace.Id, id, owner.Actor, owner.Client, Commands.Operation,
             batch.Key, fingerprint, next.Version, now);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO "Defaults" ("WorkspaceId", "Version", "Paper", "Orientation")
-            VALUES ({workspace.Id}, {next.Version}, {next.Paper}, {next.Orientation})
-            ON CONFLICT ("WorkspaceId") DO UPDATE SET "Version" = excluded."Version",
-                "Paper" = excluded."Paper", "Orientation" = excluded."Orientation"
-            """, token);
+        var updated = new PrintDefaults(workspace.Id, next.Version, next.Paper, next.Orientation);
+        if (defaults is null) db.Defaults.Add(updated);
+        else db.Entry(defaults).CurrentValues.SetValues(updated);
         db.Receipts.Add(receipt);
         db.Audits.Add(new(workspace.Id, id, owner.Actor, Commands.Operation, next.Version, now));
         db.Events.Add(new(workspace.Id, id, Commands.Operation, next.Version, workspace.PolicyVersion, now));

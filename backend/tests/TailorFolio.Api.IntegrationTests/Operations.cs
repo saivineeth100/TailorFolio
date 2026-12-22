@@ -41,6 +41,31 @@ public sealed class Operations(IntegrationHost host)
     }
 
     [Fact]
+    public async Task ReusedContextTracksDefaultsAcrossIndependentEdits()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        await using var db = Independent();
+        var store = new OperationsStore(db, TimeProvider.System);
+        var initial = new Batch(Guid.NewGuid(), 0, [new("paper", "letter")]);
+        Assert.Equal(1, (await store.ExecuteAsync(owner, initial, Token)).Result?.Version);
+        await using (var tx = await db.Database.BeginTransactionAsync(Token))
+        {
+            await db.SetOwnerAsync(owner.Actor, Token);
+            Assert.Equal("letter", (await db.Defaults.SingleAsync(Token)).Paper);
+            await tx.CommitAsync(Token);
+        }
+
+        Assert.Equal(2, (await Save(owner, Guid.NewGuid(), 1)).Result?.Version);
+        var edit = new Batch(Guid.NewGuid(), 2, [new("orientation", "landscape")]);
+        Assert.Equal(3, (await store.ExecuteAsync(owner, edit, Token)).Result?.Version);
+        Assert.Equal(new Settings(3, "a4", "landscape"), await store.ReadAsync(owner, Token));
+        await using var check = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(owner.Actor, Token);
+        Assert.Equal(new PrintDefaults(owner.Workspace, 3, "a4", "landscape"), await db.Defaults.SingleAsync(Token));
+    }
+
+    [Fact]
     public async Task ConcurrentRevocationBlocksAndDeniesWorkspaceWriteWithoutDeadlock()
     {
         using var client = Accounts.Client(host);
