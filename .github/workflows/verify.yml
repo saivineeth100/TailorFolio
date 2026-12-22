@@ -112,6 +112,29 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  print:
+    name: Isolated print staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # This disposable runner has no deployment environment, services or release artifacts.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+      - name: Install PDF inspection tools and browser libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils libnss3 libexpat1
+      - name: Restore locked browser and fonts
+        working-directory: frontend
+        run: npm ci --no-audit --ignore-scripts
+      - name: Print and extract the two-page multilingual fixture
+        run: scripts/verify.sh print
+
   security:
     name: Dependency and workflow checks
     runs-on: ubuntu-24.04
@@ -137,7 +160,7 @@ jobs:
   required:
     name: CI Passed
     runs-on: ubuntu-24.04
-    needs: [backend, frontend, security]
+    needs: [backend, frontend, print, security]
     if: always()
     timeout-minutes: 2
     steps:
