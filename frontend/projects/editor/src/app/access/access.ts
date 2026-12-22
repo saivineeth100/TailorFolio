@@ -1,59 +1,219 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  type ViewRef,
+  TemplateRef,
+  ViewContainerRef,
+  afterNextRender,
+  effect,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, switchMap } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { exhaustMap, filter, finalize, interval } from 'rxjs';
+import { Account, type AuthAction } from 'core';
+import { TextField } from 'ui-kit';
 import { App } from '../app';
+import { Users } from '../users/users';
+import { PrintSettings } from '../print-settings/print-settings';
+
+const titles = {
+  login: 'Sign in',
+  register: 'Create account',
+  'verify-email': 'Verify email',
+  'forgot-password': 'Recover account',
+  'reset-password': 'Reset password',
+};
+type Mode = keyof typeof titles;
 
 @Component({
   selector: 'app-access',
-  imports: [App],
-  styleUrl: './access.scss',
+  imports: [App, Users, RouterLink, TextField, PrintSettings],
   templateUrl: './access.html',
+  styleUrl: './access.scss',
+  host: {
+    '(window:pagehide)': 'suspend()',
+    '(window:pageshow)': 'restore($event)',
+    '(document:visibilitychange)': 'visibility()',
+  },
 })
 export class Access {
-  readonly page = input.required<'editor' | 'admin' | 'login' | 'forbidden' | 'denied'>();
-  private readonly http = inject(HttpClient);
+  private readonly account = inject(Account);
+  protected readonly session = this.account.session;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly slot = viewChild.required('slot', { read: ViewContainerRef });
+  private readonly editor = viewChild.required<TemplateRef<unknown>>('editor');
+  private parked: ViewRef | null = null;
+  private owner = '';
+  private focusTarget?: HTMLElement;
+  protected readonly mode = signal<Mode>('login');
+  protected readonly titles = titles;
+  protected readonly email = signal('');
   protected readonly pending = signal(false);
   protected readonly message = signal('');
+  protected readonly settingsOpen = signal(false);
+  protected readonly settingsVisited = signal(false);
 
-  protected login(event: Event, email: string, password: HTMLInputElement) {
-    event.preventDefault();
-    this.changeSession('login', { email: email.trim(), password: password.value });
-    password.value = '';
+  constructor() {
+    // Remove editor nodes on expiry, retaining only this tab's view for the original account.
+    effect(() => {
+      const session = this.session();
+      const container = this.slot();
+      if (session.page === 'editor') {
+        if (this.owner !== session.id) this.discard();
+        this.owner = session.id;
+        if (this.parked) {
+          container.insert(this.parked);
+          this.parked = null;
+        } else if (!container.length) container.createEmbeddedView(this.editor());
+      } else if (session.page === 'forbidden' || 'id' in session) {
+        this.discard();
+      } else if (container.length) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) this.focusTarget = active;
+        this.element.nativeElement.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+        this.parked = container.detach();
+      }
+      if (session.page !== 'checking') this.focus();
+    });
+    this.destroyRef.onDestroy(() => this.parked?.destroy());
+    interval(60_000)
+      .pipe(
+        filter(() => 'id' in this.session() && !document.hidden && !this.pending()),
+        exhaustMap(() => this.account.heartbeat()),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
-  protected changeSession(action: 'login' | 'logout', body?: { email: string; password: string }) {
+  private discard() {
+    this.parked?.destroy();
+    this.parked = null;
+    this.slot().clear();
+    this.owner = '';
+    this.focusTarget = undefined;
+    this.settingsOpen.set(false);
+    this.settingsVisited.set(false);
+  }
+  protected suspend() {
+    this.account.suspend();
+  }
+  protected restore(event: PageTransitionEvent) {
+    if (event.persisted) this.recheck();
+  }
+  protected visibility() {
+    if (document.hidden && 'id' in this.session()) this.suspend();
+    else if (!document.hidden && this.session().page === 'checking' && !this.pending())
+      this.recheck();
+  }
+  protected recheck() {
+    this.account.check().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private focus() {
+    afterNextRender(
+      () => {
+        const target = this.focusTarget;
+        if (this.session().page === 'editor' && target?.isConnected) {
+          target.focus();
+          this.focusTarget = undefined;
+        } else
+          (
+            this.element.nativeElement.querySelector<HTMLElement>('[role=alert]:not(:empty)') ??
+            this.element.nativeElement.querySelector<HTMLElement>('h1')
+          )?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected show(mode: Mode, message = '') {
+    this.mode.set(mode);
+    this.message.set(message);
+    this.focus();
+  }
+  protected submit(event: Event, form: HTMLFormElement) {
+    event.preventDefault();
+    if (this.pending()) return;
+    const data = new FormData(form);
+    const email = String(data.get('email') ?? '').trim();
+    this.email.set(email);
+    const body: Record<string, string> = { email };
+    for (const key of ['password', 'code']) {
+      const input = form.elements.namedItem(key);
+      if (input instanceof HTMLInputElement) {
+        body[key] = key === 'code' ? input.value.trim() : input.value;
+        if (key === 'password') input.value = '';
+      }
+    }
+    this.send(this.mode(), body);
+  }
+
+  protected send(action: AuthAction, body: Record<string, string> = {}) {
     if (this.pending()) return;
     this.pending.set(true);
     this.message.set('');
-    this.http
-      .get<{ token: string }>('/v1/auth/csrf')
+    if (action === 'logout') {
+      this.suspend();
+      this.discard();
+      this.email.set('');
+      this.mode.set('login');
+    }
+    this.account
+      .authenticate(action, body)
       .pipe(
-        switchMap(({ token }) =>
-          this.http.post('/v1/auth/' + action, body ?? {}, {
-            headers: { 'X-CSRF-TOKEN': token },
-            observe: 'response',
-            responseType: 'text',
-          }),
-        ),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
-        next: (response) => {
-          // Reload to clear local drafts and recheck this route against the new cookie.
-          if (response.status === 204) window.location.reload();
-          else this.message.set('Could not confirm the session. Try again.');
+        next: () => {
+          switch (action) {
+            case 'login':
+            case 'logout':
+              this.show('login');
+              this.email.set('');
+              this.recheck();
+              break;
+            case 'register':
+              this.show(
+                'verify-email',
+                'If registration succeeded, check your email for a verification code.',
+              );
+              break;
+            case 'forgot-password':
+              this.show(
+                'reset-password',
+                'If the account is eligible, a reset code is on its way.',
+              );
+              break;
+            case 'verify-email':
+              this.show('login', 'Email verified. Sign in to continue.');
+              break;
+            case 'reset-password':
+              this.show('login', 'Password updated. Sign in again.');
+              break;
+          }
         },
         error: (error) => {
-          if (action === 'logout' && error.status === 401) window.location.reload();
-          else
-            this.message.set(
-              error.status === 401
-                ? 'Check your email and password.'
+          if (action === 'logout') {
+            this.recheck();
+            this.message.set('Sign-out could not be confirmed.');
+            return;
+          }
+          this.message.set(
+            error.status === 401
+              ? 'Check your email and password.'
+              : error.status === 400
+                ? 'Check your details, password requirements and any email code.'
                 : 'Could not reach your account. Try again.',
-            );
+          );
+          this.focus();
         },
       });
   }

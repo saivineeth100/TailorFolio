@@ -1,26 +1,29 @@
-import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Route, Routes } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { Account } from 'core';
+import type { Routes } from '@angular/router';
 import { Access } from './access/access';
+import { privateGuard } from './access/private-guard';
 
-function privatePage(page: 'editor' | 'admin'): Route {
-  return {
-    path: page === 'admin' ? '' : page,
-    pathMatch: 'full',
+export const routes: Routes = [
+  // Only a failed guard may show this internal route. Keep the requested URL in the browser.
+  {
+    path: 'access',
     component: Access,
-    resolve: {
-      page: () =>
-        inject(HttpClient)
-          .get('/v1/access/' + page, { observe: 'response', responseType: 'text' })
-          .pipe(
-            map((response) => (response.status === 204 ? page : 'denied')),
-            catchError((error) =>
-              of(error.status === 401 ? 'login' : error.status === 403 ? 'forbidden' : 'denied'),
-            ),
-          ),
-    },
-  };
-}
-
-export const routes: Routes = [privatePage('editor'), privatePage('admin')];
+    canMatch: [
+      () => {
+        const state = inject(Account).session();
+        return state.page === 'login' || state.page === 'forbidden' || state.page === 'denied';
+      },
+    ],
+  },
+  {
+    path: '',
+    canActivateChild: [privateGuard],
+    children: [
+      { path: 'editor', component: Access },
+      { path: 'users', component: Access },
+      { path: '', pathMatch: 'full', component: Access },
+    ],
+  },
+  { path: '**', redirectTo: 'editor' },
+];

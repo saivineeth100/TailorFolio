@@ -1,0 +1,52 @@
+<main>
+  <a routerLink="/">Back to administration</a>
+  <h1 tabindex="-1">Users &amp; roles</h1>
+  <p>Users can edit their workspace. Administrators manage account access.</p>
+  <div class="bar">
+    <span role="status">{{ status() }}</span><button
+      (click)="confirm.set(null); load()"
+      [disabled]="pending()"
+    >
+      Refresh
+    </button>
+  </div>
+  @for (user of members(); track user.id) {
+    <section [attr.aria-label]="'Account ' + user.id">
+      <div>
+        <strong>{{ user.id }}</strong>
+        @if (self(user)) {
+          (You)
+        }
+        <p>
+          {{ user.locked ? 'Locked' : user.emailConfirmed ? 'Verified' : 'Awaiting verification' }}
+          &middot; {{ user.roles.join(', ') || 'No roles' }}
+        </p>
+      </div>
+      @if (!self(user) && user.emailConfirmed) {
+        <div>
+          @for (role of roles; track role) {
+            <button
+              [disabled]="pending() || failed()"
+              [attr.aria-pressed]="user.roles.includes(role)"
+              (click)="confirm.set({ user, role })"
+            >
+              {{ user.roles.includes(role) ? 'Remove' : 'Grant' }} {{ role }}
+            </button>
+          }
+        </div>
+      }
+      @if (confirm(); as change) {
+        @if (change.user.id === user.id) {
+          <div class="confirm" role="group" aria-label="Confirm role change">
+            <p role="status">
+              {{ user.roles.includes(change.role) ? 'Remove' : 'Grant' }} {{ change.role }} for this
+              account?
+            </p>
+            <button class="primary" (click)="load()">Confirm</button
+            ><button (click)="confirm.set(null)">Cancel</button>
+          </div>
+        }
+      }
+    </section>
+  }
+</main>

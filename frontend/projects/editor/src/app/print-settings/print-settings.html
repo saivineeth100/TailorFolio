@@ -1,0 +1,29 @@
+<form [formGroup]="form" (ngSubmit)="save()" aria-label="Workspace print settings">
+  <strong>Workspace print settings</strong>
+  @if (ready()) {
+    <fieldset [disabled]="pending()">
+      <label
+        >Paper size<select formControlName="paper">
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+        </select></label
+      >
+      <label
+        >Orientation<select formControlName="orientation">
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select></label
+      >
+      @if (conflict()) {
+        <button type="button" (click)="load()">Discard and reload</button>
+      } @else {
+        <button class="primary" type="submit" [disabled]="pending() || (!form.dirty && !retry())">
+          {{ retry() ? 'Retry' : 'Save settings' }}
+        </button>
+      }
+    </fieldset>
+  } @else if (!pending()) {
+    <button type="button" (click)="load()">Retry</button>
+  }
+  <p role="status">{{ status() }}</p>
+</form>

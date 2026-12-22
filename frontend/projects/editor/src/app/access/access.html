@@ -1,35 +1,104 @@
-@if (page() === 'editor' || page() === 'admin' || page() === 'forbidden') {
+@let state = session();
+@if (
+  state.page === 'admin' ||
+  state.page === 'users' ||
+  state.page === 'forbidden' ||
+  state.page === 'editor'
+) {
   <div class="session">
+    @if (state.page === 'editor') {
+      <button
+        (click)="settingsVisited.set(true); settingsOpen.set(!settingsOpen())"
+        [attr.aria-expanded]="settingsOpen()"
+      >
+        Print settings
+      </button>
+    }
     <span role="alert">{{ message() }}</span>
-    <button [disabled]="pending()" (click)="changeSession('logout')">Sign out</button>
+    <button [disabled]="pending()" (click)="send('logout')">Sign out</button>
   </div>
 }
-@if (page() === 'editor') {
+<ng-template #slot />
+<ng-template #editor>
+  @if (settingsVisited()) {
+    @defer (on immediate) {
+      <app-print-settings [hidden]="!settingsOpen()" />
+    }
+  }
   @defer (on immediate) {
     <app-editor />
   }
-} @else {
+</ng-template>
+@if (state.page === 'users') {
+  @defer (on immediate) {
+    <app-users />
+  }
+} @else if (state.page === 'checking') {
+  <p class="waiting" role="status">Checking access...</p>
+} @else if (state.page !== 'editor') {
   <main>
     <header>TailorFolio</header>
-    @if (page() === 'login') {
-      <h1>Sign in</h1>
-      <form (submit)="login($event, email.value, password)">
-        <label>Email<input #email type="email" autocomplete="username" required /></label>
-        <label
-          >Password<input #password type="password" autocomplete="current-password" required
-        /></label>
-        <div role="alert">{{ message() }}</div>
-        <button class="primary" type="submit" [disabled]="pending()">
-          {{ pending() ? 'Signing in...' : 'Sign in' }}
-        </button>
+    @if (state.page === 'login') {
+      @let action = mode();
+      <h1 tabindex="-1">{{ titles[action] }}</h1>
+      <form #form (submit)="submit($event, form)">
+        <fieldset [disabled]="pending()">
+          <tf-text-field
+            name="email"
+            label="Email"
+            type="email"
+            autocomplete="username"
+            [value]="email()"
+          />
+          @if (action === 'verify-email' || action === 'reset-password') {
+            <tf-text-field name="code" label="Email code" autocomplete="one-time-code" />
+          }
+          @if (action === 'login') {
+            <tf-text-field
+              name="password"
+              label="Password"
+              type="password"
+              autocomplete="current-password"
+            />
+          } @else if (action === 'register' || action === 'reset-password') {
+            <tf-text-field
+              name="password"
+              label="New password"
+              type="password"
+              autocomplete="new-password"
+              hint="Use at least 6 characters with uppercase, lowercase, a number and a symbol."
+            />
+          }
+          <div role="alert" tabindex="-1">{{ message() }}</div>
+          <button class="primary" type="submit">
+            {{ pending() ? 'Please wait...' : titles[action] }}
+          </button>
+          @if (action === 'login') {
+            <button type="button" (click)="show('register')">Create account</button>
+            <button type="button" (click)="show('forgot-password')">Forgot password?</button>
+            <button type="button" (click)="show('verify-email')">Enter verification code</button>
+          } @else {
+            <button type="button" (click)="show('login')">Back to sign in</button>
+            @if (action === 'forgot-password') {
+              <button type="button" (click)="show('reset-password')">I have a code</button>
+            }
+          }
+        </fieldset>
       </form>
-    } @else if (page() === 'admin') {
-      <h1>Administration</h1>
-      <p>Account and role management aren't available yet.</p>
+    } @else if (state.page === 'admin') {
+      <h1 tabindex="-1">Administration</h1>
+      <p>Manage user access and review account status.</p>
+      <a href="/">View public resume</a>
+      <a class="manage" routerLink="/users"
+        >Manage users &amp; roles <span aria-hidden="true">&rarr;</span></a
+      >
     } @else {
-      <h1>Access restricted</h1>
+      <h1 tabindex="-1">Access restricted</h1>
       <p>We couldn't confirm your permission to view this page.</p>
+      <button class="primary" (click)="recheck()">Check again</button>
     }
-    <a href="/">View public resume</a>
+    @if (state.page !== 'admin') {
+      <a href="/">View public resume</a>
+    }
   </main>
 }

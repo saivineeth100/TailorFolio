@@ -19,7 +19,7 @@
 <nav aria-label="Editor views">
   @for (view of views; track view) {
     @if (item || view !== 'Design') {
-      <button [attr.aria-pressed]="tab() === view" (click)="tab.set(view)">{{ view }}</button>
+      <button [attr.aria-pressed]="tab() === view" (click)="openView(view)">{{ view }}</button>
     }
   }
 </nav>
@@ -33,7 +33,7 @@
     }
   </aside>
   <div class="settings">
-    <section class="content">
+    <section class="content" tabindex="-1" aria-label="Content">
       @if (!item) {
         <label
           >Display name<input
@@ -78,7 +78,7 @@
       }
     </section>
     @if (item) {
-      <section class="design">
+      <section class="design" tabindex="-1" aria-label="Design">
         <small>Design - {{ headings[key] }}</small>
         <tf-preview [title]="item.titles[key]" (titleChange)="title(item, $event)" />
         <tf-action
@@ -89,7 +89,7 @@
       </section>
     }
   </div>
-  <div class="preview">
+  <div class="preview" tabindex="-1" role="region" aria-label="Preview">
     <small>Live preview</small>
     <tf-resume-page [page]="page()" />
   </div>
