@@ -11,3 +11,4 @@ Defines batch validation, work leases and the shared catalog query.
 - `Operations/`
   - [Commands.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Commands.cs) - Defines versioned requests, safe receipts, normalization, fingerprints and atomic print default changes.
   - [IWorkQueue.cs](../../../../../../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) - Describes scoped dispatch, claim, failure and completion using a lease token.
+  - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.

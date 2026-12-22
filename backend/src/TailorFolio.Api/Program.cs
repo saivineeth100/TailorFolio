@@ -7,6 +7,12 @@ using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
 
+if (args is ["--queue-once"])
+{
+    Environment.ExitCode = await QueueBatch.RunAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var connection = builder.Configuration.GetConnectionString("TailorFolio")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:TailorFolio.");

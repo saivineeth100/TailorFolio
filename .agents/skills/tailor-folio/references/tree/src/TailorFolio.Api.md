@@ -5,7 +5,7 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - `Controllers/`
   - [`DesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) - Requires `catalog.read` and `kind=component`, forwards cancellation to `ListComponents` and returns public IDs and versions.
   - [`PageAccessController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/PageAccessController.cs) - Returns 204 for an application cookie with the requested workspace role. Checks current `User` for editing and `Admin` for management.
-- [`Program.cs`](../../../../../../backend/src/TailorFolio.Api/Program.cs) - Registers the catalog and account store, cookie and bearer policies, MCP tools, owner and public routes, problem details and development OpenAPI endpoint. Logs denied API reads by route template and status.
+- [`Program.cs`](../../../../../../backend/src/TailorFolio.Api/Program.cs) - Handles the isolated --queue-once entry point before web startup. Registers the catalog and account store, cookie and bearer policies, MCP tools, owner and public routes, problem details and development OpenAPI endpoint. Logs denied API reads by route template and status.
 - [`TailorFolio.Api.csproj`](../../../../../../backend/src/TailorFolio.Api/TailorFolio.Api.csproj) - Builds the ASP.NET Core controller host with OpenAPI and EF design tooling. References the MCP and Public libraries, contracts, application and startup adapters.
 - [`appsettings.Development.json`](../../../../../../backend/src/TailorFolio.Api/appsettings.Development.json) - Sets development logging for the owner API to Information, with ASP.NET Core at Warning.
 - [`appsettings.json`](../../../../../../backend/src/TailorFolio.Api/appsettings.json) - Sets the owner API's default logging levels and allowed host filter.
@@ -14,3 +14,4 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - [AdminController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AdminController.cs) - Lists account metadata and serializes audited role changes.
 - [OwnerSessions.cs](../../../../../../backend/src/TailorFolio.Api/OwnerSessions.cs) - Validates the session, stamp and live roles on each cookie request.
 - [OperationsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/OperationsController.cs) - Derives the owner and web client, maps print default changes to HTTP results and recovers authorized receipts.
+- [QueueBatch.cs](../../../../../../backend/src/TailorFolio.Api/QueueBatch.cs) - Runs one scheduled worker process with its own database credential, aggregate logging and cleanup.

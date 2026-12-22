@@ -24,4 +24,5 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [Records.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/Records.cs) - Maps a workspace change to a version, receipt, audit, event and leased work.
   - [OperationsStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) - Refreshes tracked defaults under the owner lock and saves changes, receipts, audits and events in one SaveChangesAsync call.
   - [WorkQueue.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/WorkQueue.cs) - Coordinates dispatch and claims, bounds retries and checks authority before activation.
+  - [WorkerSchedule.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/WorkerSchedule.cs) - Reads due scopes, queue health and terminal decisions from restricted views.
   - [PostgresOperations.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/PostgresOperations.cs) - Isolates membership-first locking, conflict-safe outbox inserts, skip-locked claims and completion locks within the caller's transaction.
