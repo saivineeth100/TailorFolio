@@ -10,29 +10,19 @@ public sealed class BoundFieldTests
     private static readonly DraftId F2 = new(Workspace, "F2");
 
     [Fact]
-    public void ForksShareAcceptedSourcesButKeepIndependentEdits()
+    public void EditingCopiedHiddenFieldPreservesTheOriginalAndAcceptedSource()
     {
-        var platform = Example(F1, "Builds tools", "Deployment status", "Cloud monitoring");
-        var lead = Example(F2, "Designs dashboards", "Shared view", "Access management");
+        var original = Replace(Create(F1, "C1", "description", 2), "Coursework") with { Hidden = true };
+        var target = new DraftItemId(F2, "certificate-copy");
+        var copy = original.CopyTo(target);
+        var revised = Replace(copy, "Cloud coursework");
 
-        Assert.Equal(Source("profile", "summary", 4), platform.Summary.Binding.Source);
-        Assert.Equal(platform.Summary.Binding.Source, lead.Summary.Binding.Source);
-        Assert.NotEqual(platform.Summary.Binding.Target, lead.Summary.Binding.Target);
-        Assert.NotEqual(platform.Summary.Replacement, lead.Summary.Replacement);
-        Assert.True(platform.Summary.Locked);
-        Assert.False(lead.Summary.Locked);
-        Assert.Equal(Source("P1", "overview", 3), platform.Project.Binding.Source);
-        Assert.Equal(platform.Project.Binding.Source, lead.Project.Binding.Source);
-        Assert.NotEqual(platform.Project.Replacement, lead.Project.Replacement);
-        Assert.Equal(Source("C1", "description", 2), platform.Certificate.Binding.Source);
-        Assert.Equal(platform.Certificate.Binding.Source, lead.Certificate.Binding.Source);
-        var visible = platform.Certificate with { Hidden = false };
-        Assert.True(platform.Certificate.Hidden);
-        Assert.Equal(platform.Certificate.Replacement, visible.Replacement);
-        Assert.NotEqual(visible.Replacement, lead.Certificate.Replacement);
-        Assert.Null(platform.Achievement?.Replacement);
-        Assert.Equal(Source("A1", "text", 1), platform.Achievement?.Binding.Source);
-        Assert.Null(lead.Achievement);
+        Assert.Equal(target, revised.Binding.Target.Item);
+        Assert.Equal(Source("C1", "description", 2), revised.Binding.Source);
+        Assert.True(revised.Hidden);
+        Assert.Equal("Coursework", original.Replacement);
+        Assert.Equal("Coursework", copy.Replacement);
+        Assert.Equal(F1, original.Binding.Target.Item.Draft);
     }
 
     [Fact]
@@ -99,14 +89,6 @@ public sealed class BoundFieldTests
         var bound = Replace(Create(F1, "profile", "summary", 4), "Private wording");
         Assert.DoesNotContain("Private wording", bound.ToString());
     }
-
-    private sealed record DraftExample(BoundField Summary, BoundField Project, BoundField Certificate, BoundField? Achievement);
-
-    private static DraftExample Example(DraftId draft, string summary, string project, string certificate) =>
-        new(Replace(Create(draft, "profile", "summary", 4), summary) with { Locked = draft == F1 },
-            Replace(Create(draft, "P1", "overview", 3), project),
-            Replace(Create(draft, "C1", "description", 2), certificate) with { Hidden = draft == F1 },
-            draft == F1 ? Create(draft, "A1", "text", 1) : null);
 
     private static BoundField Create(DraftId draft, string record, string key, int version)
     {

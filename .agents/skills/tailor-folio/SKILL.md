@@ -49,7 +49,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) - Checks component keys, scoped identities and workspace constraints on field bindings.
     - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) - Guards the external adapter library against database and transport dependencies.
     - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) - Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
-    - [`TailorFolio.Mcp.UnitTests/`](references/tree/tests/TailorFolio.Mcp.UnitTests.md) - Guards the metadata advertised for the catalog tool.
+    - [`TailorFolio.Mcp.UnitTests/`](references/tree/tests/TailorFolio.Mcp.UnitTests.md) - Exercises catalog tool delegation, filtering and cancellation token forwarding.
     - [`TailorFolio.Persistence.UnitTests/`](references/tree/tests/TailorFolio.Persistence.UnitTests.md) - Checks catalog model boundaries without opening a PostgreSQL connection.
     - [`TailorFolio.Public.UnitTests/`](references/tree/tests/TailorFolio.Public.UnitTests.md) - Checks the public controller's liveness response.
     - [`TailorFolio.RenderWorker.UnitTests/`](references/tree/tests/TailorFolio.RenderWorker.UnitTests.md) - Guards the renderer's isolation from profile data and application services.

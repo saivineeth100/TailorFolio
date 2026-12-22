@@ -45,8 +45,9 @@ class ReportTests(unittest.TestCase):
                 stub.touch()
                 if area == "tests":
                     (self.folder / f"{project.stem}.trx").write_text(TRX.format(project=project.stem))
-        self.assertIn("13 projects", self.run_check(ok=True))
-        for report in sorted(self.folder.glob("*.trx")):
+        reports = sorted(self.folder.glob("*.trx"))
+        self.assertIn(f"{len(reports)} projects", self.run_check(ok=True))
+        for report in reports:
             with self.subTest(project=report.stem):
                 original = report.read_text()
                 report.unlink()

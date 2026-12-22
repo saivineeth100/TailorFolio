@@ -22,18 +22,20 @@ it.each([
   const harness = await RouterTestingHarness.create();
   const navigation = harness.navigateByUrl(page === 'editor' ? '/editor' : '/');
   const http = TestBed.inject(HttpTestingController);
-  await vi.waitFor(() => {
-    const request = http.expectOne({ url: '/v1/access/' + page, method: 'GET' });
-    expect(harness.routeNativeElement).toBeNull();
-    request.flush(status === 200 ? '<html></html>' : null, { status, statusText: 'Test' });
-  });
+  const request = await vi.waitFor(() =>
+    http.expectOne({ url: '/v1/access/' + page, method: 'GET' }),
+  );
+  expect(harness.routeNativeElement).toBeNull();
+  request.flush(status === 200 ? '<html></html>' : null, { status, statusText: 'Test' });
   await navigation;
   const root = harness.routeNativeElement!;
   await vi.waitFor(() => {
     harness.detectChanges();
     expect(root.querySelector('h1')?.textContent).toBe(heading);
   });
-  if (heading !== 'My resumes') {
+  if (page === 'editor' && status === 204) {
+    expect(root.querySelector('app-editor')).not.toBeNull();
+  } else {
     expect(root.querySelector('app-editor')).toBeNull();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/');
   }

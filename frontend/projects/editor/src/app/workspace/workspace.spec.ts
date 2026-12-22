@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Workspace } from './workspace';
 import { mira, examples } from '../workflow';
-it('keeps scope visible and resets the draft heading independently', () => {
+it('resets the draft heading in the preview without changing the wording', () => {
   const view = TestBed.createComponent(Workspace);
   view.componentRef.setInput('profile', mira);
   view.componentRef.setInput('draft', examples[0]);
@@ -17,6 +17,7 @@ it('keeps scope visible and resets the draft heading independently', () => {
   root.querySelector<HTMLButtonElement>('.design button')?.click();
   view.detectChanges();
   expect(input.value).toBe('Summary');
+  expect(root.querySelector('tf-resume-page h2')?.textContent).toBe('Summary');
   expect(root.querySelector('textarea')?.value).toBe(examples[0].edits.summary);
   expect(root.querySelector('[role=status]')?.textContent).toContain('until reload');
 });

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "I01 single-field rewrite input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task", "target", "field", "source", "intent"],
+  "properties": {
+    "task": {"const": "rewrite_field"},
+    "target": {"type": "string", "minLength": 1},
+    "field": {"type": "string", "minLength": 1},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "version", "text"],
+      "properties": {
+        "field": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1},
+        "text": {"type": "string", "minLength": 1, "maxLength": 5000}
+      }
+    },
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["focus", "style", "maxWords", "language"],
+      "properties": {
+        "focus": {"type": "string", "minLength": 1, "maxLength": 500},
+        "style": {"type": "string", "minLength": 1, "maxLength": 100},
+        "maxWords": {"type": "integer", "minimum": 1, "maximum": 5000},
+        "language": {"type": "string", "minLength": 1, "maxLength": 35}
+      }
+    }
+  }
+}
