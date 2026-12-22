@@ -30,11 +30,17 @@ var migrate = builder.AddExecutable("migrate", "dotnet", backend,
     .WithReference(database, "TailorFolio")
     .WaitFor(database);
 
+var accounts = builder.AddExecutable("accounts", "dotnet", backend,
+        "ef", "database", "update", "--context", "AccountContext", "--no-build",
+        "--project", "src/TailorFolio.Persistence", "--startup-project", "src/TailorFolio.Api")
+    .WithReference(database, "TailorFolio")
+    .WaitForCompletion(migrate);
+
 var api = builder.AddDotnetProject("api", $"{backend}/src/TailorFolio.Api")
     .WithReference(database, "TailorFolio")
     .WithHttpEndpoint(port: 5101)
     .WithHttpHealthCheck("/health/live", statusCode: 204)
-    .WaitForCompletion(migrate);
+    .WaitForCompletion(accounts);
 
 // Both applications resolve shared libraries from dist. Build them once per session.
 var core = BuildLibrary("core");

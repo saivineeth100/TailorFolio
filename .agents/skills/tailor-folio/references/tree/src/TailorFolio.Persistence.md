@@ -11,7 +11,10 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
     - [`CatalogContextModelSnapshot.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/CatalogContextModelSnapshot.cs) - Captures the latest catalog model that EF compares against when generating the next migration.
 - [`GlobalUsings.cs`](../../../../../../backend/src/TailorFolio.Persistence/GlobalUsings.cs) - Makes the EF Core namespace available throughout this project.
 - `Identity/`
-  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Keeps the `IdentityUser` model in a dedicated Identity context separate from catalog tables.
+  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Maps accounts, workspaces, sessions and audit records. Sets transaction-local owner identity and locks role changes.
 - [`Registration.cs`](../../../../../../backend/src/TailorFolio.Persistence/Registration.cs) - Wires the scoped catalog query, repository and Npgsql contexts. `AddAccountStore` registers the EF Identity store for the API.
 - [`TailorFolio.Persistence.csproj`](../../../../../../backend/src/TailorFolio.Persistence/TailorFolio.Persistence.csproj) - Selects the Npgsql EF provider and ASP.NET Core Identity stores and references the application ports and domain types.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Persistence/packages.lock.json) - Locks the PostgreSQL provider, EF Core and Identity storage dependencies for reproducible migrations.
+- [20261222015153_Accounts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.cs) - Creates Identity, session, workspace and audit tables and enforces owner isolation. Rollback drops account data.
+- [20261222015153_Accounts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.Designer.cs) - Captures the initial account migration model.
+- [AccountContextModelSnapshot.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/AccountContextModelSnapshot.cs) - Tracks schema drift for Identity.

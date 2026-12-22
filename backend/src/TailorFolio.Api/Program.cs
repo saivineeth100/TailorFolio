@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using TailorFolio.Api;
+using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
 
@@ -7,22 +11,46 @@ var builder = WebApplication.CreateBuilder(args);
 var connection = builder.Configuration.GetConnectionString("TailorFolio")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:TailorFolio.");
 builder.Services.AddCatalog(connection);
-builder.Services.AddAccountStore(connection);
-builder.Services.AddAuthentication()
-    .AddCookie(IdentityConstants.ApplicationScheme, options => options.Cookie.HttpOnly = true);
+builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
+builder.Services.AddScoped<OwnerSessions>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
+var mail = builder.Configuration.GetSection("Mail");
+builder.Services.AddSingleton<IAccountMail>(new AccountMail(mail["Host"] ?? "localhost",
+    mail.GetValue("Port", 587), mail["From"] ?? "accounts@example.invalid", mail["User"], mail["Password"],
+    builder.Environment.IsDevelopment() && mail["Host"] is null
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tailorfolio-inbox") : null));
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddCookie(IdentityConstants.ApplicationScheme, options =>
+    {
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.SlidingExpiration = false;
+        options.Events.OnValidatePrincipal = context =>
+            context.HttpContext.RequestServices.GetRequiredService<OwnerSessions>().ValidateAsync(context);
+    });
 builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy("OwnerSession", policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
         .RequireAuthenticatedUser())
     .AddPolicy(ListComponents.ReadScope,
         policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
             .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
 builder.Services.AddCatalogMcp();
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/v1")) context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 app.UseAuthentication();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())

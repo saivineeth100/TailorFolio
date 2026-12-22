@@ -2,7 +2,7 @@
 
 Run the [local stack](../../../../../../docs/DEVELOPMENT.md#run-locally-with-aspire) with Docker and the pinned SDK. The API remains the production entry point.
 
-- [`AppHost.cs`](../../../../../../backend/dev/TailorFolio.AppHost/AppHost.cs) - Requires Development run mode. Starts only PostgreSQL for integration tests. Development adds a migration before API startup and builds the shared libraries. The public server on port 4200 proxies workspace and API requests.
+- [`AppHost.cs`](../../../../../../backend/dev/TailorFolio.AppHost/AppHost.cs) - Requires Development run mode. Starts only PostgreSQL for integration tests. Development adds catalog and account migrations before API startup and builds the shared libraries. The public server on port 4200 proxies workspace and API requests.
 - `Properties/`
   - [`launchSettings.json`](../../../../../../backend/dev/TailorFolio.AppHost/Properties/launchSettings.json) - Selects Development and binds the dashboard, telemetry and resource service to HTTPS on localhost.
 - [`TailorFolio.AppHost.csproj`](../../../../../../backend/dev/TailorFolio.AppHost/TailorFolio.AppHost.csproj) - Pins CLI selection to the Aspire package, builds the API for EF tooling and disables packing and publishing.

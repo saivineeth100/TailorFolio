@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TailorFolio.Persistence.Identity;
+
+namespace TailorFolio.Api.IntegrationTests;
+
+[CollectionDefinition("Account lifecycle", DisableParallelization = true)]
+public sealed class AccountLifecycle;
+
+[Collection("Account lifecycle")]
+public sealed class Accounts(IntegrationHost host)
+{
+    internal const string Password = "Sample!Test67";
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    internal static HttpClient Client(IntegrationHost app) =>
+        app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+    private static async Task<string> Read(HttpClient client, string path, string key) =>
+        (await client.GetFromJsonAsync<JsonElement>(path, Token)).GetProperty(key).GetString()!;
+
+    private static async Task Csrf(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await Read(client, "/v1/auth/csrf", "token"));
+    }
+
+    private static async Task Post(HttpClient client, string action, object body, HttpStatusCode expected)
+    {
+        using var response = await client.PostAsJsonAsync("/v1/auth/" + action, body, Token);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    internal static async Task Login(HttpClient client, string email)
+    {
+        await Csrf(client);
+        await Post(client, "login", new { email, Password }, HttpStatusCode.NoContent);
+    }
+
+    private async Task<string> Register(HttpClient client)
+    {
+        var email = $"{Guid.NewGuid()}@example.org";
+        await Csrf(client);
+        await Post(client, "register", new { email, Password, role = "Admin" }, HttpStatusCode.Accepted);
+        await Post(client, "login", new { email, Password }, HttpStatusCode.Unauthorized);
+        var verification = new { email, code = host.Inbox.Code(email) };
+        await Post(client, "verify-email", verification, HttpStatusCode.NoContent);
+        await Post(client, "verify-email", verification, HttpStatusCode.BadRequest);
+        await Login(client, email);
+        await Csrf(client);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/admin/users", Token)).StatusCode);
+        return email;
+    }
+
+    [Fact]
+    public async Task ResetRevokesSessionAndCannotBeReplayed()
+    {
+        using var client = Client(host);
+        var email = await Register(client);
+        using var guest = Client(host);
+        await Csrf(guest);
+        await Post(guest, "forgot-password", new { email = "missing@example.org" }, HttpStatusCode.Accepted);
+        await Post(guest, "forgot-password", new { email }, HttpStatusCode.Accepted);
+        var reset = new { email, code = host.Inbox.Code(email), password = Password + "2" };
+        await Post(guest, "reset-password", reset, HttpStatusCode.NoContent);
+        await Post(guest, "reset-password", reset, HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/v1/auth/session", Token)).StatusCode);
+        await Post(guest, "login", new { email, Password }, HttpStatusCode.Unauthorized);
+        await Post(guest, "login", new { email, reset.password }, HttpStatusCode.NoContent);
+        await Csrf(guest);
+        await Post(guest, "logout", new { }, HttpStatusCode.NoContent);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync("/v1/auth/session", Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReusedConnectionIsolatesOwnersEvenForAdmin()
+    {
+        using var first = Client(host);
+        using var second = Client(host);
+        var email = await Register(first);
+        await Register(second);
+        var firstId = await Read(first, "/v1/auth/session", "userId");
+        var secondId = await Read(second, "/v1/auth/session", "userId");
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, "Admin")).Succeeded);
+        var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        // Other catalog cases seed independent admins. Leave only this verified account for the race.
+        await db.UserRoles.Where(r => r.RoleId == "Admin" && r.UserId != firstId).ExecuteDeleteAsync(Token);
+        var a = await Read(first, "/v1/workspaces/current", "id");
+        var b = await Read(second, "/v1/workspaces/current", "id");
+        Assert.NotEqual(a, b);
+        foreach (var (owner, expected) in new[] { (firstId, a), (secondId, b), (firstId, a) })
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(Token);
+            await db.SetOwnerAsync(owner, Token);
+            Assert.Equal(expected, (await db.Workspaces.AsNoTracking().SingleAsync(Token)).Id.ToString());
+            await tx.CommitAsync(Token);
+        }
+        Assert.Empty(await db.Workspaces.ToListAsync(Token));
+        Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync("/v1/workspaces/" + b, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync("/v1/workspaces/" + a, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/v1/admin/users", Token)).StatusCode);
+        var path = $"/v1/admin/users/{secondId}/roles/Admin";
+        first.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync(path, null, Token)).StatusCode);
+        await Csrf(first);
+        Assert.Equal(HttpStatusCode.NoContent, (await first.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await second.GetAsync("/v1/admin/users", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await first.DeleteAsync(path, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/v1/admin/users", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await first.PutAsync(path, null, Token)).StatusCode);
+        var results = await Task.WhenAll(first.DeleteAsync($"/v1/admin/users/{firstId}/roles/Admin", Token),
+            second.DeleteAsync(path, Token));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
+        Assert.Single(await db.UserRoles.Where(r => r.RoleId == "Admin").ToArrayAsync(Token));
+        await db.Sessions.Where(s => s.UserId == firstId)
+            .ExecuteUpdateAsync(update => update.SetProperty(s => s.Expires, DateTimeOffset.UnixEpoch), Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/v1/auth/session", Token)).StatusCode);
+    }
+}

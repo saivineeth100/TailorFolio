@@ -24,7 +24,7 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 | [Public resume](http://localhost:4200/) | The recipient app displays the sample without calling the API. |
 | [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
-| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog migration before starting the API. It supplies the connection string to the migration and API processes. |
+| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog and account migrations before starting the API. It supplies the connection string to the migration and API processes. |
 
 The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#run-the-backend) for a persistent development database.
 
@@ -47,7 +47,7 @@ The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace
 
 ## Test the editor prototype
 
-The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Sign-in and account management are planned for B02 and W02. Until then, expect an access notice on both private paths. The editor tests simulate authorized access.
+The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the account API below until the W02 forms are available. Until then, expect an access notice on both private paths. The editor tests simulate authorized access.
 
 The following walkthrough assumes an authorized editor session. The editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
 
@@ -68,18 +68,19 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Bearer token with `catalog.read` |
 
-Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply the migration explicitly and start the shared host.
+Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migrations explicitly and start the shared host.
 
 ```bash
 dotnet tool restore
 dotnet restore --locked-mode
 dotnet ef database update --context CatalogContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
+dotnet ef database update --context AccountContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 ```
 
 Normal host startup never applies migrations. In another terminal, run `curl -i http://127.0.0.1:5101/health/live` and check for HTTP 204.
 
-Owner sign-in, remote OAuth and live grants are still planned. Use the integration tests to exercise authenticated requests with isolated test credentials.
+Remote OAuth and live grants remain planned. Use the integration tests to exercise authenticated requests with isolated test credentials.
 
 ## Verify multilingual printing
 
@@ -118,7 +119,7 @@ scripts/verify.sh
 
 The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
 
-The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblies with coverage. The API and MCP suites each start the database-only AppHost through `Aspire.Hosting.Testing`. Their [fixture](../backend/tests/IntegrationHost.cs) waits for PostgreSQL, checks for model drift, applies, rolls back and reapplies catalog migrations, then supplies the isolated connection to the in-process API. Aspire removes each container on teardown. Test results stay in the ignored `backend/TestResults/` folder.
+The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblies with coverage. The API and MCP suites each start the database-only AppHost through `Aspire.Hosting.Testing`. Their [fixture](../backend/tests/IntegrationHost.cs) waits for PostgreSQL, checks for model drift, applies, rolls back and reapplies catalog and account migrations, then supplies the isolated connection to the in-process API. Aspire removes each container on teardown. Test results stay in the ignored `backend/TestResults/` folder.
 
 ## Acceptance evidence
 
@@ -129,12 +130,12 @@ Start each case from a fresh parse of [fixture v1](../fixtures/evidence-v1.json)
 | Test owner | What to verify |
 |---|---|
 | Matching unit project | Domain, contract or adapter behavior in its owning layer |
-| API integration | Controller, Identity and PostgreSQL behavior, including alternating owners once B02 lands |
+| API integration | Controller, Identity and PostgreSQL behavior, including alternating owners on a pooled connection |
 | MCP integration | SDK discovery, authorization and tool behavior under an equivalent grant |
 | Angular project and consuming apps | Interaction, accessibility, owner preview and recipient output |
 | Roadmap contributors and verification tasks | Run each applicable T and R case. Q12 repeats all cases on the release candidate |
 
-Plant the fixture markers in their designated fields. The owner may see all their own markers. The sample assistant request grants only the selected field. Recipients may also see the manual-only item when the owner explicitly selects it. Every audience excludes the other workspace. Use `check_output` in [evidence.py](../scripts/evidence.py) on extracted text and assert expected content separately so an empty response cannot establish success. B02 and Q03 exercise live account isolation.
+Plant the fixture markers in their designated fields. The owner may see all their own markers. The sample assistant request grants only the selected field. Recipients may also see the manual-only item when the owner explicitly selects it. Every audience excludes the other workspace. Use `check_output` in [evidence.py](../scripts/evidence.py) on extracted text and assert expected content separately so an empty response cannot establish success. The account integration tests exercise live account isolation.
 
 Keep profile text, job descriptions, prompts, cookies, tokens and capability URLs out of test names, assertions, logs, screenshots and reports. Use synthetic data and opaque case IDs. CI scans reports before upload, including failed runs. The scan blocks known fixture markers and malformed XML. Test authors remain responsible for other sensitive values and runner output. To repeat the scan locally after verification, run `python3 scripts/evidence.py backend/TestResults frontend/test-results frontend/coverage`.
 
@@ -194,3 +195,13 @@ For server setup, GitHub Actions configuration, health checks and rollback, foll
 - [Resume engine](03-RESUME-ENGINE.md) defines how content, layout and rendering work together.
 - [Integrations](04-INTEGRATIONS.md) covers matching, MCP, sharing and analytics.
 - [Roadmap](05-ROADMAP.md) defines task order and engineering rules. Its ASP.NET Core and Angular stack supersedes the original architecture proposal.
+
+## Account API
+
+Aspire applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Angular account forms remain W02 work.
+
+1. Use a cookie jar. GET `/v1/auth/csrf` and send the returned `token` as `X-CSRF-TOKEN` on unsafe browser requests. Refresh it after login and logout.
+2. POST JSON with `email` and `password` to `/v1/auth/register`. In Development without an SMTP host, read the latest message in the private `.tailorfolio-inbox` directory in your home folder. Never attach these files to reports.
+3. POST `email` and `code` to `/v1/auth/verify-email`. POST credentials to `/v1/auth/login`. GET `/v1/auth/session` for the current user and roles and `/v1/workspaces/current` for the workspace ID and policy version. POST `/v1/auth/logout` to revoke the session. Sessions expire after eight hours.
+4. POST `email` to `/v1/auth/forgot-password` for a generic acknowledgment. Unverified accounts receive another verification code. For verified accounts POST `email`, `code` and the new `password` to `/v1/auth/reset-password`. Codes expire after an hour. Reset invalidates prior sessions.
+5. Admins can GET `/v1/admin/users` and PUT or DELETE `/v1/admin/users/{id}/roles/{role}` for User or Admin. Changes are checked on every request. MCP authentication remains separate.

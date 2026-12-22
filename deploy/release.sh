@@ -71,6 +71,8 @@ main() {
   echo 'Checking the TailorFolio catalog.'
   runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
     "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
+  runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
+    "SELECT 1 FROM \"AspNetRoles\" WHERE \"Id\" = 'User'" | grep -qx 1
   local release
   release=$(mktemp -d "$base/releases/release-XXXXXXXX")
   cp -R api site "$release/"
