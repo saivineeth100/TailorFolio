@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222050902_PublicEditor";
+    public override string LastMigrationId => "20261222063306_ProfileRecords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -469,6 +469,103 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("Work");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.FieldRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Descriptive")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Label")
+                    .HasColumnType("text");
+
+                b.Property<bool>("ManualOnly")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Visibility")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Id", "Version", "Key");
+
+                b.ToTable("ProfileFields");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.ProfileRecord", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "ParentId");
+
+                b.ToTable("ProfileRecords");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.ProfileVersion", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Actor")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Client")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("ManualOnly")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SchemaVersion")
+                    .HasColumnType("integer");
+
+                b.HasKey("WorkspaceId", "Id", "Version");
+
+                b.HasIndex("WorkspaceId", "Client", "RequestId")
+                    .IsUnique();
+
+                b.ToTable("ProfileVersions");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -579,6 +676,38 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasOne("TailorFolio.Persistence.Operations.OutboxEvent", null)
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Id", "Kind")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.FieldRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Profiles.ProfileVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Id", "Version")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.ProfileRecord", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Profiles.ProfileRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ParentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Profiles.ProfileVersion", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Profiles.ProfileRecord", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Id")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -64,7 +64,7 @@ Roll back application binaries to the previous release while preserving account 
 
 ### B03 account migration
 
-Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in setup.sh with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is deferred to Q04.
+Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in setup.sh with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is described below.
 
 Prefer rolling back binaries while retaining the schema. Before schema rollback stop writers and workers and back up the database. Reverting AccountContext to `20261222015153_Accounts` drops all five new tables, including retry history and in-flight work. Restoring only the old schema cannot deduplicate previous requests. The integration fixture exercises migration from zero and from a populated Accounts database, downgrade and reapplication.
 
@@ -88,3 +88,9 @@ The service uses the current API binary in a separate process with no HTTP liste
 Keep /var/lib/tailorfolio-worker on persistent local storage outside all document roots. The directory is private to the worker (0700). Back it up with the database. This single-host adapter stores immutable print-defaults manifests, not PDFs. Only a ready Work.Result selects an output. Hourly cleanup deletes losing attempts for terminal jobs. Missing decisions retain files for investigation.
 
 Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.
+
+## B04 profile storage
+
+Review the generated accounts.sql through `20261222063306_ProfileRecords` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. Apply the SELECT and INSERT grants in setup.sh to the API role. Workers and public delivery receive no profile access. No startup migration runs.
+
+Prefer rolling back the application while keeping the new tables. Back up the database and stop writers before any schema downgrade. Returning AccountContext to `20261222050902_PublicEditor` drops all profile data, including saved revisions and retry keys.

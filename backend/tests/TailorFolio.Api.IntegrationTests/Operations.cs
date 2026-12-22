@@ -17,7 +17,7 @@ public sealed class Operations(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly Change Paper = new("paper", "A4");
 
-    private AccountContext Independent(string role = "account_runtime")
+    internal AccountContext Independent(string role = "account_runtime")
     {
         using var scope = host.Services.CreateScope();
         var connection = scope.ServiceProvider.GetRequiredService<AccountContext>().Database.GetConnectionString();
@@ -26,7 +26,7 @@ public sealed class Operations(IntegrationHost host)
         return new AccountContext(new DbContextOptionsBuilder<AccountContext>().UseNpgsql(options.ConnectionString).Options);
     }
 
-    private async Task<Owner> Register(HttpClient client)
+    internal async Task<Owner> Register(HttpClient client)
     {
         await new Accounts(host).Register(client);
         var session = await client.GetFromJsonAsync<JsonElement>("/v1/auth/session", Token);
