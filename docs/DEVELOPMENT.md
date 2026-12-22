@@ -59,16 +59,18 @@ The public app renders a fixed synthetic sample with the same presentation model
 
 ## Run the backend
 
-One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). The workers are empty hosts.
+One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). It also hosts account and workspace operations. The general worker has a single-cycle processor awaiting production wiring.
 
 | Endpoint | Purpose | Access |
 |---|---|---|
 | `GET /health/live` | Check that the host is running | Public |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | Check page access | Application cookie with the corresponding role |
+| `GET` and `POST /v1/workspaces/{workspace}/print-defaults` | Read or change versioned workspace defaults | Owner with User role and CSRF protection on POST |
+| `GET /v1/operations/{id}` | Recover a committed receipt | Owner with User role |
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Bearer token with `catalog.read` |
 
-Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migrations explicitly and start the shared host.
+Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migration sets explicitly and start the shared host.
 
 ```bash
 dotnet tool restore
@@ -141,6 +143,28 @@ Keep profile text, job descriptions, prompts, cookies, tokens and capability URL
 
 Record each executed case in the PR or handoff with its ID, build SHA, fixture revision, environment, command, expected and observed behavior, and pass, fail or blocked outcome. For a failure, include the smallest safe reproduction and link subsequent retests to the original result. For a blocker, name the missing input.
 
+### Q03 isolation checks
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests` from the repository root. For a focused rerun from `backend/` after building, use the following command.
+
+```bash
+dotnet test tests/TailorFolio.Api.IntegrationTests --no-build --filter 'FullyQualifiedName~Isolation|FullyQualifiedName~Accounts'
+```
+
+The suite uses migrated PostgreSQL and signed-in clients. The pooled test checks the server process ID and an empty workspace view before each owner switch. The role race disables pooling for its own test host. Missing and swapped antiforgery tokens must fail without changing assignments. Both admins may request removal at once, but exactly one must remain.
+
+For T03, two Q01 owner-note values occupy the disposable accounts' private phone fields. Only the isolated test host registers the sample controller. It joins those values through the workspace row policy and serves the same synthetic bytes for full and partial reads. This probes the current access boundary ahead of profile, object storage and public share delivery. Repeat these checks against those product routes when available.
+
+| Caller | Expected observation |
+|---|---|
+| Owner with User role | Own field and asset return 200. A valid byte range returns 206. |
+| Other owner, including an admin | Private workspace, field, asset, range and print defaults return 404. |
+| Missing or expired session | Private reads return 401. |
+| Admin without User role | Management remains available. Private assets, workspace reads and self-granted access return 403. |
+| Demoted admin with the same cookie | Management reads and writes return 403. |
+
+The API emits `PrivateReadDenied` for GET responses with status 401, 403 or 404 under `/v1`. The event uses the route template and status only. The test scans headers, bodies, structured logs, formatted messages and exceptions, retaining denial counts and a leak flag. Keep fixture values out of assertions and shared reports.
+
 ### Offline integration fixtures
 
 [Integration v1](../fixtures/integration-v1.json) supplies three synthetic jobs. J1 distinguishes required hands-on work from related coursework and includes an embedded publication instruction. J2 expects an untagged PostgreSQL match through the Postgres alias. J3 has no eligible match. The permitted facts and restricted controls are separate. Keep all controls out of provider requests, including P3 (manual only), P4 (hidden) and P5 (another workspace). Record IDs are local to this fixture. The manual-only twin called P2 in the separate Q01 regression R04 is P3 here.
@@ -205,3 +229,24 @@ Aspire applies both catalog and account migrations. Use HTTPS or localhost for t
 3. POST `email` and `code` to `/v1/auth/verify-email`. POST credentials to `/v1/auth/login`. GET `/v1/auth/session` for the current user and roles and `/v1/workspaces/current` for the workspace ID and policy version. POST `/v1/auth/logout` to revoke the session. Sessions expire after eight hours.
 4. POST `email` to `/v1/auth/forgot-password` for a generic acknowledgment. Unverified accounts receive another verification code. For verified accounts POST `email`, `code` and the new `password` to `/v1/auth/reset-password`. Codes expire after an hour. Reset invalidates prior sessions.
 5. Admins can GET `/v1/admin/users` and PUT or DELETE `/v1/admin/users/{id}/roles/{role}` for User or Admin. Changes are checked on every request. MCP authentication remains separate.
+
+## Recover a workspace change
+
+After login with the User role, GET `/v1/workspaces/{workspace}/print-defaults` using the ID from the current workspace. The initial version is 0. POST to the same URL with the refreshed CSRF header and a fresh, nonempty UUID for each intent.
+
+```json
+{
+  "key": "35071dc5-bbf5-4339-9892-b27ac33a11a5",
+  "expectedVersion": 0,
+  "changes": [
+    {"field": "paper", "value": "letter"},
+    {"field": "orientation", "value": "landscape"}
+  ]
+}
+```
+
+A batch contains 1 to 32 ordered changes. Paper accepts a4 or letter and orientation accepts portrait or landscape. Whitespace around names and values and casing are ignored. One transaction advances the version once. The receipt returns an operation ID, workspace ID and committed version. GET `/v1/operations/{id}` to recover that reference. If the response was lost before the ID arrived, repeat the original POST including its original version and key. The server retains receipts until the workspace is deleted.
+
+Keep local edits on rejection. For 412 VERSION_MISMATCH or 428 VERSION_REQUIRED reload and reconcile before submitting a new intent. For 409 KEY_REUSED check the earlier intent and use a fresh key for a different change. For 422 INVALID_CHANGE correct the key or batch. A missing or inaccessible operation returns 404. The editor does not consume these defaults yet.
+
+The worker's Processor.RunOnceAsync takes a trusted owner scope and a processor callback. It dispatches committed events, claims one lease and accepts only an opaque output ID. Leases last two minutes. Failure retries after two then four seconds. After three attempts, failure or expiry is terminal. Q04 supplies production worker credentials, scheduling, private storage and monitoring. The API cannot update work items. Test with `scripts/verify.sh backend-tests`. Aspire needs direct loopback access including IPv6. The B02 pool remains limited to one connection and concurrency cases open independent connections.

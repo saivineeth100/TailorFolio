@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TailorFolio.Persistence.Identity;
 
 namespace TailorFolio.Api.IntegrationTests;
@@ -17,14 +20,14 @@ public sealed class Accounts(IntegrationHost host)
     internal const string Password = "Sample!Test67";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static HttpClient Client(IntegrationHost app) =>
-        app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+    internal static HttpClient Client(WebApplicationFactory<Controllers.DesignsController> app) =>
+        app.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false
         });
 
-    private static async Task<string> Read(HttpClient client, string path, string key) =>
+    internal static async Task<string> Read(HttpClient client, string path, string key) =>
         (await client.GetFromJsonAsync<JsonElement>(path, Token)).GetProperty(key).GetString()!;
 
     private static async Task Csrf(HttpClient client)
@@ -45,7 +48,7 @@ public sealed class Accounts(IntegrationHost host)
         await Post(client, "login", new { email, Password }, HttpStatusCode.NoContent);
     }
 
-    private async Task<string> Register(HttpClient client)
+    internal async Task<string> Register(HttpClient client)
     {
         var email = $"{Guid.NewGuid()}@example.org";
         await Csrf(client);
@@ -93,14 +96,17 @@ public sealed class Accounts(IntegrationHost host)
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         Assert.True((await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, "Admin")).Succeeded);
         var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
-        // Other catalog cases seed independent admins. Leave only this verified account for the race.
-        await db.UserRoles.Where(r => r.RoleId == "Admin" && r.UserId != firstId).ExecuteDeleteAsync(Token);
         var a = await Read(first, "/v1/workspaces/current", "id");
         var b = await Read(second, "/v1/workspaces/current", "id");
         Assert.NotEqual(a, b);
+        int? process = null;
         foreach (var (owner, expected) in new[] { (firstId, a), (secondId, b), (firstId, a) })
         {
             await using var tx = await db.Database.BeginTransactionAsync(Token);
+            var current = ((NpgsqlConnection)db.Database.GetDbConnection()).ProcessID;
+            process ??= current;
+            Assert.Equal(process, current);
+            Assert.Empty(await db.Workspaces.AsNoTracking().ToListAsync(Token));
             await db.SetOwnerAsync(owner, Token);
             Assert.Equal(expected, (await db.Workspaces.AsNoTracking().SingleAsync(Token)).Id.ToString());
             await tx.CommitAsync(Token);
@@ -108,21 +114,59 @@ public sealed class Accounts(IntegrationHost host)
         Assert.Empty(await db.Workspaces.ToListAsync(Token));
         Assert.Equal(HttpStatusCode.NotFound, (await first.GetAsync("/v1/workspaces/" + b, Token)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.GetAsync("/v1/workspaces/" + a, Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RoleChangesRequireLiveAuthorityAndPreserveAnAdmin()
+    {
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        // Let the competing requests reach PostgreSQL independently of the B02 pool.
+        var connection = new NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()) { Pooling = false };
+        await using var concurrent = host.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Accounts", connection.ConnectionString));
+        using var raceScope = concurrent.Services.CreateScope();
+        var raceDb = raceScope.ServiceProvider.GetRequiredService<AccountContext>();
+        Assert.False(new NpgsqlConnectionStringBuilder(raceDb.Database.GetConnectionString()).Pooling);
+        using var first = Client(concurrent);
+        using var second = Client(concurrent);
+        var email = await Register(first);
+        await Register(second);
+        var firstId = await Read(first, "/v1/auth/session", "userId");
+        var secondId = await Read(second, "/v1/auth/session", "userId");
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, "Admin")).Succeeded);
+        // Other cases seed admins. Restrict the race to these two accounts.
+        await db.UserRoles.Where(r => r.RoleId == "Admin" && r.UserId != firstId).ExecuteDeleteAsync(Token);
+        var grants = db.UserRoles.Where(r => r.RoleId == "Admin").Select(r => r.UserId);
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/v1/admin/users", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await first.PutAsync($"/v1/admin/users/{firstId}/roles/Admin", null, Token)).StatusCode);
+        Assert.Equal(firstId, await grants.SingleAsync(Token));
         var path = $"/v1/admin/users/{secondId}/roles/Admin";
         first.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
         Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(firstId, await grants.SingleAsync(Token));
+        first.DefaultRequestHeaders.Add("X-CSRF-TOKEN", second.DefaultRequestHeaders.GetValues("X-CSRF-TOKEN"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(firstId, await grants.SingleAsync(Token));
         await Csrf(first);
         Assert.Equal(HttpStatusCode.NoContent, (await first.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(2, await grants.CountAsync(Token));
         Assert.Equal(HttpStatusCode.OK, (await second.GetAsync("/v1/admin/users", Token)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await first.DeleteAsync(path, Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/v1/admin/users", Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await second.PutAsync(path, null, Token)).StatusCode);
+        Assert.Equal(firstId, await grants.SingleAsync(Token));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await second.DeleteAsync($"/v1/admin/users/{firstId}/roles/Admin", Token)).StatusCode);
+        Assert.Equal(firstId, await grants.SingleAsync(Token));
         Assert.Equal(HttpStatusCode.NoContent, (await first.PutAsync(path, null, Token)).StatusCode);
         var results = await Task.WhenAll(first.DeleteAsync($"/v1/admin/users/{firstId}/roles/Admin", Token),
             second.DeleteAsync(path, Token));
         Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
-        Assert.Single(await db.UserRoles.Where(r => r.RoleId == "Admin").ToArrayAsync(Token));
+        Assert.Equal(results[0].StatusCode == HttpStatusCode.Conflict ? firstId : secondId,
+            await grants.SingleAsync(Token));
         await db.Sessions.Where(s => s.UserId == firstId)
             .ExecuteUpdateAsync(update => update.SetProperty(s => s.Expires, DateTimeOffset.UnixEpoch), Token);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/v1/auth/session", Token)).StatusCode);
