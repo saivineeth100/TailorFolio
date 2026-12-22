@@ -19,6 +19,8 @@ Use the [backend directory tree](#directory-tree) to choose a project. Each Mark
 - Keep domain policy independent of transport and infrastructure. Isolate persistence from external service adapters. Place a capability with its owning code and corresponding tests. Use existing naming and central configuration.
 - Keep a tailored value tied to one matching master field. Preserve protected facts, separate local wording, locks, sibling drafts and issued revisions. Never combine independent achievements into a rewrite. Filter permissions before retrieval, projection, counts and model calls.
 - For each new behavior, test success and a meaningful denial or failure. Run the affected unit and integration suites and verify nonzero discovery. Follow the shared guide's commit and evidence rules.
+- Prefer EF Core for reads and writes. Apply the [persistence and concurrency rules](references/aspnet-core.md#persistence-and-jobs) to tracking, locking and PostgreSQL exceptions.
+- Follow [pull request verification](../../../AGENTS.md#pull-request-verification) for the target branch, CI, Codex review and integration on main.
 
 ## Maintain the directory tree
 

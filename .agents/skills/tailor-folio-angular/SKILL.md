@@ -19,6 +19,7 @@ Use the [frontend directory tree](#directory-tree) to choose a project. Each Mar
 - Route work to the narrowest owning feature or reusable library. Keep general controls independent of account and resume data. Keep reusable renderers deterministic and independent of owner services. Never create an Angular component manually.
 - Apply app and resume themes separately. Preserve independent overrides, source bindings, reading order, accessible controls and output compatibility. Keep a tailored field linked to exactly one corresponding master field, including summary to summary.
 - Verify the affected library and consuming applications. Test both edit and read paths when changing a reusable component. Follow the shared guide's evidence and commit rules.
+- Follow [pull request verification](../../../AGENTS.md#pull-request-verification) for the target branch, CI, Codex review and integration on main.
 
 ## Maintain the directory tree
 
