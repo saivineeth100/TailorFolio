@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.Application/`
 
-Coordinates the catalog query shared by the HTTP controller and MCP tool.
+Defines batch validation, work leases and the shared catalog query.
 
 - `Catalog/`
   - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in component keys. Persistence implements it in `ComponentCatalog.cs`.
@@ -8,3 +8,6 @@ Coordinates the catalog query shared by the HTTP controller and MCP tool.
 - [`TailorFolio.Application.csproj`](../../../../../../backend/src/TailorFolio.Application/TailorFolio.Application.csproj) - References Domain and ResumeEngine so use cases can enforce version compatibility without depending on a database or host.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Application/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Application`.
 - [IAccountMail.cs](../../../../../../backend/src/TailorFolio.Application/IAccountMail.cs) - Defines account code delivery.
+- `Operations/`
+  - [Commands.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Commands.cs) - Defines versioned requests, safe receipts, normalization, fingerprints and atomic print default changes.
+  - [IWorkQueue.cs](../../../../../../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) - Describes scoped dispatch, claim, failure and completion using a lease token.

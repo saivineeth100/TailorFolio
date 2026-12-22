@@ -13,3 +13,4 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - [AccountController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AccountController.cs) - Handles account creation, verification, recovery, sessions and workspace reads.
 - [AdminController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AdminController.cs) - Lists account metadata and serializes audited role changes.
 - [OwnerSessions.cs](../../../../../../backend/src/TailorFolio.Api/OwnerSessions.cs) - Validates the session, stamp and live roles on each cookie request.
+- [OperationsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/OperationsController.cs) - Derives the owner and web client, maps print default changes to HTTP results and recovers authorized receipts.

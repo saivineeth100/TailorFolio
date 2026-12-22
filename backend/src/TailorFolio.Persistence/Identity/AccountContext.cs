@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using TailorFolio.Persistence.Operations;
 
 namespace TailorFolio.Persistence.Identity;
 
@@ -10,11 +11,29 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     public DbSet<WebSession> Sessions => Set<WebSession>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();
 
+    public DbSet<PrintDefaults> Defaults => Set<PrintDefaults>();
+    public DbSet<OperationReceipt> Receipts => Set<OperationReceipt>();
+    public DbSet<AuditEvent> Audits => Set<AuditEvent>();
+    public DbSet<OutboxEvent> Events => Set<OutboxEvent>();
+    public DbSet<WorkItem> Work => Set<WorkItem>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<Workspace>().HasOne<IdentityUser>().WithOne().HasForeignKey<Workspace>(x => x.OwnerId);
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
+        builder.Entity<PrintDefaults>().HasKey(x => x.WorkspaceId);
+        builder.Entity<PrintDefaults>().HasOne<Workspace>().WithOne().HasForeignKey<PrintDefaults>(x => x.WorkspaceId);
+        builder.Entity<OperationReceipt>().HasKey(x => new { x.WorkspaceId, x.Id });
+        builder.Entity<OperationReceipt>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
+        builder.Entity<OperationReceipt>().HasIndex(x => new { x.WorkspaceId, x.Actor, x.Client, x.Operation, x.Key }).IsUnique();
+        builder.Entity<AuditEvent>().HasKey(x => new { x.WorkspaceId, x.Id });
+        builder.Entity<AuditEvent>().HasOne<OperationReceipt>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.Id });
+        builder.Entity<OutboxEvent>().HasKey(x => new { x.WorkspaceId, x.Id, x.Kind });
+        builder.Entity<OutboxEvent>().HasOne<OperationReceipt>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.Id });
+        builder.Entity<WorkItem>().HasKey(x => new { x.WorkspaceId, x.Id, x.Kind });
+        builder.Entity<WorkItem>().HasOne<OutboxEvent>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.Id, x.Kind });
+        builder.Entity<WorkItem>().HasIndex(x => new { x.WorkspaceId, x.State, x.Available });
         foreach (var role in new[] { "User", "Admin" })
         {
             builder.Entity<IdentityRole>().HasData(new IdentityRole

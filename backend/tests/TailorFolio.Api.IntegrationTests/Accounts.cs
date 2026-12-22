@@ -45,7 +45,7 @@ public sealed class Accounts(IntegrationHost host)
         await Post(client, "login", new { email, Password }, HttpStatusCode.NoContent);
     }
 
-    private async Task<string> Register(HttpClient client)
+    internal async Task<string> Register(HttpClient client)
     {
         var email = $"{Guid.NewGuid()}@example.org";
         await Csrf(client);

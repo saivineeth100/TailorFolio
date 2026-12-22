@@ -59,16 +59,18 @@ The public app renders a fixed synthetic sample with the same presentation model
 
 ## Run the backend
 
-One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). The workers are empty hosts.
+One ASP.NET Core process serves the read-only component catalog over HTTP and the Model Context Protocol (MCP). It also hosts account and workspace operations. The general worker has a single-cycle processor awaiting production wiring.
 
 | Endpoint | Purpose | Access |
 |---|---|---|
 | `GET /health/live` | Check that the host is running | Public |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | Check page access | Application cookie with the corresponding role |
+| `GET` and `POST /v1/workspaces/{workspace}/print-defaults` | Read or change versioned workspace defaults | Owner with User role and CSRF protection on POST |
+| `GET /v1/operations/{id}` | Recover a committed receipt | Owner with User role |
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Bearer token with `catalog.read` |
 
-Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migrations explicitly and start the shared host.
+Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migration sets explicitly and start the shared host.
 
 ```bash
 dotnet tool restore
@@ -205,3 +207,24 @@ Aspire applies both catalog and account migrations. Use HTTPS or localhost for t
 3. POST `email` and `code` to `/v1/auth/verify-email`. POST credentials to `/v1/auth/login`. GET `/v1/auth/session` for the current user and roles and `/v1/workspaces/current` for the workspace ID and policy version. POST `/v1/auth/logout` to revoke the session. Sessions expire after eight hours.
 4. POST `email` to `/v1/auth/forgot-password` for a generic acknowledgment. Unverified accounts receive another verification code. For verified accounts POST `email`, `code` and the new `password` to `/v1/auth/reset-password`. Codes expire after an hour. Reset invalidates prior sessions.
 5. Admins can GET `/v1/admin/users` and PUT or DELETE `/v1/admin/users/{id}/roles/{role}` for User or Admin. Changes are checked on every request. MCP authentication remains separate.
+
+## Recover a workspace change
+
+After login with the User role, GET `/v1/workspaces/{workspace}/print-defaults` using the ID from the current workspace. The initial version is 0. POST to the same URL with the refreshed CSRF header and a fresh, nonempty UUID for each intent.
+
+```json
+{
+  "key": "35071dc5-bbf5-4339-9892-b27ac33a11a5",
+  "expectedVersion": 0,
+  "changes": [
+    {"field": "paper", "value": "letter"},
+    {"field": "orientation", "value": "landscape"}
+  ]
+}
+```
+
+A batch contains 1 to 32 ordered changes. Paper accepts a4 or letter and orientation accepts portrait or landscape. Whitespace around names and values and casing are ignored. One transaction advances the version once. The receipt returns an operation ID, workspace ID and committed version. GET `/v1/operations/{id}` to recover that reference. If the response was lost before the ID arrived, repeat the original POST including its original version and key. The server retains receipts until the workspace is deleted.
+
+Keep local edits on rejection. For 412 VERSION_MISMATCH or 428 VERSION_REQUIRED reload and reconcile before submitting a new intent. For 409 KEY_REUSED check the earlier intent and use a fresh key for a different change. For 422 INVALID_CHANGE correct the key or batch. A missing or inaccessible operation returns 404. The editor does not consume these defaults yet.
+
+The worker's Processor.RunOnceAsync takes a trusted owner scope and a processor callback. It dispatches committed events, claims one lease and accepts only an opaque output ID. Leases last two minutes. Failure retries after two then four seconds. After three attempts, failure or expiry is terminal. Q04 supplies production worker credentials, scheduling, private storage and monitoring. The API cannot update work items. Test with `scripts/verify.sh backend-tests`. Aspire needs direct loopback access including IPv6. The B02 pool remains limited to one connection and concurrency cases open independent connections.
