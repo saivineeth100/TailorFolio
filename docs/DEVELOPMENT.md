@@ -143,6 +143,28 @@ Keep profile text, job descriptions, prompts, cookies, tokens and capability URL
 
 Record each executed case in the PR or handoff with its ID, build SHA, fixture revision, environment, command, expected and observed behavior, and pass, fail or blocked outcome. For a failure, include the smallest safe reproduction and link subsequent retests to the original result. For a blocker, name the missing input.
 
+### Q03 isolation checks
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests` from the repository root. For a focused rerun from `backend/` after building, use the following command.
+
+```bash
+dotnet test tests/TailorFolio.Api.IntegrationTests --no-build --filter 'FullyQualifiedName~Isolation|FullyQualifiedName~Accounts'
+```
+
+The suite uses migrated PostgreSQL and signed-in clients. The pooled test checks the server process ID and an empty workspace view before each owner switch. The role race disables pooling for its own test host. Missing and swapped antiforgery tokens must fail without changing assignments. Both admins may request removal at once, but exactly one must remain.
+
+For T03, two Q01 owner-note values occupy the disposable accounts' private phone fields. Only the isolated test host registers the sample controller. It joins those values through the workspace row policy and serves the same synthetic bytes for full and partial reads. This probes the current access boundary ahead of profile, object storage and public share delivery. Repeat these checks against those product routes when available.
+
+| Caller | Expected observation |
+|---|---|
+| Owner with User role | Own field and asset return 200. A valid byte range returns 206. |
+| Other owner, including an admin | Private workspace, field, asset, range and print defaults return 404. |
+| Missing or expired session | Private reads return 401. |
+| Admin without User role | Management remains available. Private assets, workspace reads and self-granted access return 403. |
+| Demoted admin with the same cookie | Management reads and writes return 403. |
+
+The API emits `PrivateReadDenied` for GET responses with status 401, 403 or 404 under `/v1`. The event uses the route template and status only. The test scans headers, bodies, structured logs, formatted messages and exceptions, retaining denial counts and a leak flag. Keep fixture values out of assertions and shared reports.
+
 ### Offline integration fixtures
 
 [Integration v1](../fixtures/integration-v1.json) supplies three synthetic jobs. J1 distinguishes required hands-on work from related coursework and includes an embedded publication instruction. J2 expects an untagged PostgreSQL match through the Postgres alias. J3 has no eligible match. The permitted facts and restricted controls are separate. Keep all controls out of provider requests, including P3 (manual only), P4 (hidden) and P5 (another workspace). Record IDs are local to this fixture. The manual-only twin called P2 in the separate Q01 regression R04 is P3 here.

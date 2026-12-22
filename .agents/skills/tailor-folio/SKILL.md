@@ -42,7 +42,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Checks component support and validates proposed wording against accepted sources.
     - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) - Processes one dispatch and lease through the Application queue contract.
   - `tests/`
-    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises access policies, operation recovery and competing workers against PostgreSQL.
+    - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises two-account isolation, denial logging, operation recovery and competing workers against PostgreSQL.
     - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) - Checks controller delegation and the API response shape.
     - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) - Checks ordered changes, fingerprints, catalog filtering and cancellation.
     - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Guards the public JSON contract consumed by the frontend and MCP.
