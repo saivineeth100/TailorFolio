@@ -1,6 +1,9 @@
 # `backend/tests/TailorFolio.Application.UnitTests/`
 
-Checks catalog filtering and cancellation before database access.
+Checks catalog filtering, cancellation and job interpretation.
+
+- `Matching/`
+  - [RequirementTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Matching/RequirementTests.cs) - Covers manual input isolation, malformed proposals, ambiguity and evidence status.
 
 - `Catalog/`
   - [`ListComponentsTests.cs`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Catalog/ListComponentsTests.cs) - Offers two heading versions through a fake catalog. Checks that only supported components are returned, an unsupported catalog yields no substitutes and pre-cancelled calls make zero reads.
