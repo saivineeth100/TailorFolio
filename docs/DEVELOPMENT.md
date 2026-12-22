@@ -59,7 +59,11 @@ The following walkthrough assumes an authorized editor session. The editor uses 
 
 1. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
 2. Choose **Create a resume** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
-3. Choose **Start empty** and confirm to try an incomplete profile. This prototype models one entry per section. Reload to restore Mira's examples.
+3. Choose **Start empty** and confirm to try an incomplete profile. In **Master profile**, add education without employment. Switch sections and return to confirm the values remain.
+4. Enter two roles with the same employer, title and dates. Choose **Keep both**. Add two achievements to one role and edit each separately. Check that private notes and evidence stay out of the entry preview.
+5. Enter an end date before the start date, then correct it. Try a year or year and month when the exact day is unknown.
+
+The draft demo uses the display name and summary from About and the first contact email, project overview or name, achievement text and education credential. Other entries remain in the profile. Reload to restore Mira's examples.
 
 The public app renders a fixed synthetic sample with the same presentation model. It has no access to edits in the demo.
 

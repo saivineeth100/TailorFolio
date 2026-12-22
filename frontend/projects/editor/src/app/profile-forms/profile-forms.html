@@ -1,0 +1,147 @@
+<header>
+  <button (click)="leave.emit()"><span aria-hidden="true">&larr;</span> My resumes</button>
+  <div role="status">
+    <strong>Master profile only</strong><span>Changes kept in this tab until reload</span>
+  </div>
+</header>
+<main>
+  <nav aria-label="Profile sections">
+    <small>Profile sections</small>
+    @for (group of kinds; track group) {
+      <button [attr.aria-current]="group === kind() ? 'page' : null" (click)="open(group)">
+        {{ catalog[group].title }} <span>{{ counts().get(group) ?? 0 }}</span>
+      </button>
+    }
+  </nav>
+  <div class="body">
+    <small>Personal workspace</small>
+    <h1>Master profile</h1>
+    <p class="hint">All fields are optional. Use sample details only.</p>
+    <section class="panel">
+      <div class="line">
+        <h2 tabindex="-1">{{ section().title }}</h2>
+        @if (kind() !== 'About' && entries().length) {
+          <button class="add" (click)="add(kind(), current()?.parentId)">
+            + Add {{ section().singular }}
+          </button>
+        }
+      </div>
+      @if (entries().length > 1) {
+        <label
+          >Choose {{ section().singular }}
+          <select #picker [value]="selected()" (change)="open(kind(), picker.value)">
+            @for (entry of entries(); track entry.id) {
+              <option [value]="entry.id" [selected]="entry.id === selected()">
+                {{ $index + 1 }}. {{ caption(entry) }}
+              </option>
+            }
+          </select></label
+        >
+      }
+      @if (duplicate()) {
+        <div class="warning" role="alert">
+          Another role has the same employer, title and dates. Both entries are still here.
+          <button (click)="keepBoth()">Keep both</button>
+        </div>
+      }
+      <form [formGroup]="form" (submit)="$event.preventDefault()" autocomplete="off">
+        @if (parents[kind()]) {
+          <label class="wide"
+            >Related entry
+            <select name="parentId" formControlName="parentId">
+              <option value="">Independent entry</option>
+              @for (option of parentOptions(); track option.id) {
+                <option [value]="option.id">
+                  {{ catalog[option.kind].title }} - {{ caption(option) }}
+                </option>
+              }
+            </select></label
+          >
+        }
+        @for (field of section().fields; track field.key) {
+          @let error = errors()[field.key];
+          <label [for]="'profile-' + field.key" [class.wide]="field.editor === 'long'"
+            >{{ field.label }}
+            @switch (field.editor) {
+              @case ('long') {
+                <textarea
+                  [id]="'profile-' + field.key"
+                  [attr.name]="field.key"
+                  [formControlName]="field.key"
+                  rows="3"
+                  maxlength="16000"
+                ></textarea>
+              }
+              @case ('flag') {
+                <select
+                  [id]="'profile-' + field.key"
+                  [attr.name]="field.key"
+                  [formControlName]="field.key"
+                >
+                  <option value="">Unspecified</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              }
+              @default {
+                <input
+                  [type]="field.editor === 'date' ? 'text' : field.editor"
+                  [id]="'profile-' + field.key"
+                  [attr.name]="field.key"
+                  [formControlName]="field.key"
+                  maxlength="16000"
+                  [attr.placeholder]="
+                    field.editor === 'date' ? 'YYYY, YYYY-MM or YYYY-MM-DD' : null
+                  "
+                  [attr.aria-invalid]="error ? 'true' : null"
+                  [attr.aria-describedby]="error ? 'error-' + field.key : null"
+                />
+              }
+            }
+            @if (error) {
+              <span class="error" [id]="'error-' + field.key" role="alert">{{ error }}</span>
+            }
+          </label>
+        }
+      </form>
+      @if (current(); as entry) {
+        @if (
+          kind() === 'Employment' ||
+          kind() === 'Project' ||
+          kind() === 'Volunteering' ||
+          kind() === 'Education'
+        ) {
+          <div class="related">
+            <h3>Related entries</h3>
+            @for (child of children(); track child.id) {
+              <button class="child" (click)="open(child.kind, child.id)">
+                {{ caption(child) }}
+              </button>
+            }
+            @if (kind() === 'Education') {
+              <button class="add" (click)="add('Course', entry.id)">+ Add course</button>
+            } @else {
+              <button class="add" (click)="add('Achievement', entry.id)">+ Add achievement</button>
+              @if (kind() === 'Project') {
+                <button class="add" (click)="add('Contribution', entry.id)">
+                  + Add contribution
+                </button>
+              }
+            }
+          </div>
+        }
+      }
+    </section>
+  </div>
+  <aside aria-label="Entry preview">
+    <small>Entry preview</small>
+    <h3>{{ section().title }}</h3>
+    @for (field of preview(); track field.key) {
+      <p>
+        <b>{{ field.label }}</b>{{ current()?.fields?.[field.key] }}
+      </p>
+    } @empty {
+      <p>Enter details to preview this {{ section().singular }}.</p>
+    }
+  </aside>
+</main>
