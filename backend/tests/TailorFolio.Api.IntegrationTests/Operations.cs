@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -37,6 +38,49 @@ public sealed class Operations(IntegrationHost host)
     {
         await using var db = Independent();
         return await new OperationsStore(db, TimeProvider.System).ExecuteAsync(owner, new Batch(key, version, [Paper]), Token);
+    }
+
+    [Fact]
+    public async Task ConcurrentRevocationBlocksAndDeniesWorkspaceWriteWithoutDeadlock()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        using var scope = host.Services.CreateScope();
+        var admin = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var target = await users.FindByIdAsync(owner.Actor);
+        Assert.NotNull(target);
+
+        await using var writer = Independent();
+        await writer.Database.OpenConnectionAsync(Token);
+        var writerPid = ((NpgsqlConnection)writer.Database.GetDbConnection()).ProcessID;
+        await using var tx = await admin.Database.BeginTransactionAsync(Token);
+        await admin.LockActiveAdminsAsync(TimeProvider.System.GetUtcNow(), Token);
+        // Pause revocation at the membership lock before Identity updates the user.
+        await admin.Database.ExecuteSqlAsync($"""
+            SELECT 1 FROM "AspNetUserRoles" WHERE "UserId" = {owner.Actor} AND "RoleId" = 'User' FOR UPDATE
+            """, Token);
+        var store = new OperationsStore(writer, TimeProvider.System);
+        var write = store.ExecuteAsync(owner, new Batch(Guid.NewGuid(), 0, [Paper]), Token);
+
+        // Wait for a real lock conflict instead of relying on request timing.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!await admin.Database.SqlQuery<bool>($"""
+            SELECT pg_backend_pid() = ANY(pg_blocking_pids({writerPid})) AS "Value"
+            """).SingleAsync(timeout.Token))
+        {
+            Assert.False(write.IsCompleted);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
+        Assert.True((await users.RemoveFromRoleAsync(target, "User")).Succeeded);
+        await tx.CommitAsync(Token);
+        Assert.Equal(new Outcome(null, "NOT_FOUND"), await write);
+        Assert.False(await users.IsInRoleAsync(target, "User"));
+        await using var check = await writer.Database.BeginTransactionAsync(Token);
+        await writer.SetOwnerAsync(owner.Actor, Token);
+        Assert.False(await writer.Defaults.AnyAsync(Token));
+        Assert.False(await writer.Receipts.AnyAsync(Token));
     }
 
     [Fact]

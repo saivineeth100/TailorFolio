@@ -7,10 +7,11 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
 {
     internal static async Task<Workspace?> AuthorizeAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
     {
-        // The personal owner row serializes first writes (no defaults row yet) and revocation.
+        // Identity removes membership before updating the user. Match that order to avoid deadlock.
+        // The user lock still serializes first writes when no defaults row exists.
         await db.Database.ExecuteSqlAsync($"""
-            SELECT 1 FROM "AspNetUsers" WHERE "Id" = {owner.Actor} FOR UPDATE;
-            SELECT 1 FROM "AspNetUserRoles" WHERE "UserId" = {owner.Actor} AND "RoleId" = 'User' FOR SHARE
+            SELECT 1 FROM "AspNetUserRoles" WHERE "UserId" = {owner.Actor} AND "RoleId" = 'User' FOR SHARE;
+            SELECT 1 FROM "AspNetUsers" WHERE "Id" = {owner.Actor} FOR UPDATE
             """, token);
         var now = clock.GetUtcNow();
         return await db.Workspaces.AsNoTracking().SingleOrDefaultAsync(w =>
