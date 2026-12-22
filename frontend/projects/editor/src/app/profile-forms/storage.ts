@@ -2,10 +2,10 @@ import type { Account } from 'core';
 import { EMPTY, expand, map, filter, last, switchMap } from 'rxjs';
 import { defaults, kinds, locked, type Entry, type Policy, type Kind } from './records';
 
-function object(value: unknown): value is Record<string, unknown> {
+export function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
-function guid(value: unknown): value is string {
+export function guid(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value);
 }
 function kind(value: unknown): value is Kind {

@@ -6,13 +6,14 @@ import { loadProfile, editFor } from './profile-forms/storage';
 import { type Entry } from './profile-forms/records';
 import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed, inject, DestroyRef, output, effect } from '@angular/core';
+import { SourcePicker, type Selection } from './source-picker/source-picker';
 import { Workspace } from './workspace/workspace';
 import { empty, examples, fork, mira, master, type Draft } from './workflow';
 type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty';
 @Component({
   selector: 'app-editor',
   host: { '(window:beforeunload)': 'warn($event)' },
-  imports: [Workspace, ProfileForms],
+  imports: [Workspace, ProfileForms, SourcePicker],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -20,7 +21,7 @@ export class App {
   protected readonly screen = signal<Screen>('home');
   private readonly account = inject(Account);
   private readonly destroyRef = inject(DestroyRef);
-  private workspace = '';
+  protected workspace = '';
   protected readonly ready = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -29,14 +30,18 @@ export class App {
   protected readonly profile = signal(empty);
   protected readonly changes = computed(() => this.profile().entries.filter((e) => e.requestId));
 
+  protected readonly picking = signal(false);
+  protected readonly pickerDirty = signal(false);
   readonly unsaved = output<boolean>();
   constructor() {
-    effect(() => this.unsaved.emit(!this.sample() && this.changes().length > 0));
+    effect(() =>
+      this.unsaved.emit(!this.sample() && (this.changes().length > 0 || this.pickerDirty())),
+    );
     this.load();
   }
 
   protected warn(event: BeforeUnloadEvent) {
-    if (!this.sample() && this.changes().length) event.preventDefault();
+    if (!this.sample() && (this.changes().length || this.pickerDirty())) event.preventDefault();
   }
 
   protected load() {
@@ -108,6 +113,28 @@ export class App {
   protected navigate(screen: Screen, id?: number) {
     this.current.set(id);
     this.screen.set(screen);
+  }
+  protected closePicker() {
+    this.pickerDirty.set(false);
+    this.picking.set(false);
+  }
+  protected picked({ job, content }: Selection) {
+    const draft = {
+      ...fork(
+        { ...this.profile(), values: content.values },
+        this.drafts().length + 1,
+        job.role,
+        job.company ?? '',
+        job.description ?? '',
+      ),
+      extra: content.extra,
+      recordIds: content.recordIds,
+      label: job.label,
+      jobId: job.id,
+    };
+    this.closePicker();
+    this.drafts.update((list) => [...list, draft]);
+    this.navigate('draft', draft.id);
   }
   protected create(base: string, role: string, company: string, job: string) {
     const source = this.drafts().find((d) => d.id === Number(base)) ?? this.profile();

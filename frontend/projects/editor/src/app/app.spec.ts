@@ -85,8 +85,16 @@ it('keeps the master and sibling unchanged and resets only the chosen wording', 
   expect(root.querySelector('details')?.textContent).toContain(mira.values.summary);
   expect(root.querySelector('details')?.textContent).toContain('New source');
 });
+function loadContext(http: HttpTestingController, view: { detectChanges(): void }) {
+  http.expectOne('/v1/workspaces/w/context/jobs').flush([]);
+  http.expectOne('/v1/workspaces/w/context/evidence').flush([]);
+  http
+    .expectOne('/v1/workspaces/w/context/vocabulary')
+    .flush({ version: 0, value: { terms: [], tags: [] } });
+  view.detectChanges();
+}
 it('creates from incomplete data without exposing notes or job instructions', () => {
-  const { root, click, type } = demo();
+  const { root, click, type, http, view } = demo();
   click('Start empty');
   click('Clear and start');
   type('input', 'Student');
@@ -96,6 +104,7 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   type('label:last-child textarea', 'Owner only');
   click('My resumes');
   click('Create a resume');
+  loadContext(http, view);
   type('input', 'Intern');
   type('textarea', 'Private job');
   click('Create draft');
@@ -166,6 +175,7 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   expect(root.textContent).toContain('Saved');
   click('My resumes');
   click('Create a resume');
+  loadContext(http, view);
   type('input', 'Intern');
   click('Create draft');
   expect(root.querySelector('dialog')?.textContent).toContain('Selected');

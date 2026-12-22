@@ -1,0 +1,319 @@
+<header>
+  <button [disabled]="busy()" (click)="back()">Back to resumes</button>
+  <div role="status">
+    <strong>Private job &amp; sources</strong><br />{{
+      busy()
+        ? 'Working...'
+        : message() || (pending() ? 'Unsaved changes' : 'Draft stays in this tab')
+    }}
+  </div>
+  <button
+    class="primary"
+    [disabled]="busy() || !ready() || form.invalid || !!editing() || !!preview() || tagDirty()"
+    (click)="start()"
+  >
+    Create draft
+  </button>
+</header>
+@if (!ready()) {
+  @if (!busy()) {
+    <button (click)="load()">Retry loading sources</button>
+  }
+} @else {
+  <main [inert]="busy()">
+    <aside>
+      <h1>Create a resume</h1>
+      <p>
+        Save a job to reuse it later. Creating a draft keeps a copy in this tab only. Use sample
+        details on shared accounts.
+      </p>
+      @if (jobs().length) {
+        <label
+          >Saved job<select #saved [disabled]="form.dirty" (change)="openJob(saved)">
+            <option value="" [selected]="!job().version">New job</option>
+            @for (j of jobs(); track j.id) {
+              <option [value]="j.id" [selected]="job().value.id === j.id">
+                {{ j.label }} - {{ j.date }}
+              </option>
+            }
+          </select></label
+        >
+      }
+      <div [formGroup]="form">
+        <label
+          >Target role<input
+            formControlName="role"
+            maxlength="160"
+            placeholder="Platform engineer"
+            required
+        /></label>
+        <label
+          >Private label<input
+            formControlName="label"
+            maxlength="160"
+            placeholder="Defaults to role"
+        /></label>
+        <label>Company (optional)<input formControlName="company" maxlength="160" /></label>
+        <label>Application date<input formControlName="date" type="date" required /></label>
+        <label
+          >Private job description<textarea
+            formControlName="description"
+            rows="5"
+            maxlength="100000"
+          ></textarea>
+        </label>
+        <button class="primary" [disabled]="form.invalid" (click)="saveJob()">
+          Save private job
+        </button>
+        @if (form.dirty) {
+          <button (click)="resetJob(job())">Discard job edits</button>
+        }
+      </div>
+    </aside>
+    <section>
+      <small>Master profile / {{ included().length }} of {{ rows().length }} selected</small>
+      <h2>Choose sources</h2>
+      <p>
+        Only eligible fields appear. Manual-only items can be selected here. Tags and job text stay
+        private. Exclusions override selections.
+      </p>
+      <div class="counts">
+        @for (c of counts(); track c.kind) {
+          <span>{{ c.count }} of {{ c.total }} {{ catalog[c.kind].title }}</span>
+        }
+      </div>
+      <label
+        >Search skills, text, tags or aliases<input
+          list="tag-names"
+          type="search"
+          #search
+          (input)="query.set(search.value)"
+      /></label>
+      <datalist id="tag-names">
+        @for (t of vocabulary().value.terms; track t.id) {
+          <option [value]="t.name"></option>
+          @for (alias of t.aliases; track alias) {
+            <option [value]="alias">{{ t.name }}</option>
+          }
+        }
+      </datalist>
+      <div class="filters">
+        <label
+          >Section<select #family (change)="kind.set(family.value)">
+            <option value="">All sections</option>
+            @for (k of kinds; track k) {
+              <option [value]="k">{{ catalog[k].title }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Evidence<select #type (change)="scope.set(type.value)">
+            <option value="">All settings</option>
+            @for (s of settings; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Employer, role or project<select #link (change)="related.set(link.value)">
+            <option value="">Any relationship</option>
+            @for (r of roles().concat(projects()); track r.id) {
+              <option [value]="r.id">{{ r.text.slice(0, 65) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Date begins with<input
+            placeholder="YYYY or YYYY-MM"
+            #when
+            (input)="date.set(when.value)"
+        /></label>
+      </div>
+      <details>
+        <summary>Review tags and aliases</summary>
+        <p>
+          Changes apply to the master profile. Check records below to attach an owner-entered tag.
+          Uncheck to detach.
+        </p>
+        <fieldset [disabled]="!!preview()">
+          <label
+            >Existing tag<select
+              #existing
+              [disabled]="tagDirty()"
+              (change)="choose(existing.value)"
+            >
+              <option value="" [selected]="!term()">New tag</option>
+              @for (t of vocabulary().value.terms; track t.id) {
+                <option [value]="t.id" [selected]="term() === t.id">{{ t.name }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Tag name<input
+              #tagName
+              [value]="name()"
+              maxlength="120"
+              (input)="tagDirty.set(true); name.set(tagName.value)"
+          /></label>
+          <label
+            >Aliases (comma separated)<input
+              #aka
+              [value]="aliases()"
+              (input)="tagDirty.set(true); aliases.set(aka.value)"
+          /></label>
+          @for (item of visible(); track item.row.id) {
+            <label class="check"
+              ><input
+                type="checkbox"
+                [disabled]="!item.row.saved"
+                [checked]="targets().includes(item.row.id)"
+                (change)="tagDirty.set(true); targets.set(toggle(targets(), item.row.id))"
+              />{{ item.row.text.slice(0, 90) }}</label
+            >
+          }
+          <button [disabled]="!name().trim()" (click)="review('save')">Preview tag changes</button>
+          @if (tagDirty()) {
+            <button (click)="choose(term())">Discard tag edits</button>
+          }
+          @if (term() && !tagDirty()) {
+            <button (click)="review('remove')">Preview removal</button>
+            <label
+              >Merge into<select #destination (change)="mergeTarget.set(destination.value)">
+                <option value="">Choose another tag</option>
+                @for (t of vocabulary().value.terms; track t.id) {
+                  @if (t.id !== term()) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                }
+              </select></label
+            >
+            <button [disabled]="!mergeTarget()" (click)="review('merge', mergeTarget())">
+              Preview merge
+            </button>
+          }
+          @if (vocabulary().version && !tagDirty()) {
+            <button (click)="review('undo')">Preview undo</button>
+          }
+        </fieldset>
+        @if (preview(); as p) {
+          <div class="review">
+            <strong>Review {{ p.action }} - {{ p.affected.length }} affected records</strong>
+            @for (r of rows(); track r.id) {
+              @if (p.affected.includes(r.id)) {
+                <p>{{ r.text.slice(0, 90) }}</p>
+              }
+            }
+            <button class="primary" (click)="apply()">Apply to master</button
+            ><button (click)="preview.set(null)">Cancel preview</button>
+          </div>
+        }
+      </details>
+      @if (editing(); as e) {
+        <div #evidencePanel tabindex="-1" class="review">
+          <h3>Master evidence</h3>
+          <p>{{ active()?.text }}</p>
+          <label
+            >Setting<select #settingInput (change)="setting(settingInput.value)">
+              @for (s of settings; track s) {
+                <option [selected]="s === e.setting">{{ s }}</option>
+              }
+            </select></label
+          >
+          @if (
+            active()?.kind === 'Project' ||
+            active()?.kind === 'Contribution' ||
+            active()?.kind === 'Achievement'
+          ) {
+            @for (role of roles(); track role.id) {
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  [checked]="e.roles.includes(role.id)"
+                  (change)="patch({ roles: toggle(e.roles, role.id) })"
+                />Role - {{ role.text }}</label
+              >
+            }
+          }
+          @if (active()?.kind === 'Contribution' || active()?.kind === 'Achievement') {
+            @for (project of projects(); track project.id) {
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  [checked]="e.projects.includes(project.id)"
+                  (change)="patch({ projects: toggle(e.projects, project.id) })"
+                />Project - {{ project.text }}</label
+              >
+            }
+          }
+          <label class="check"
+            ><input
+              type="checkbox"
+              [checked]="e.excluded"
+              (change)="patch({ excluded: !e.excluded })"
+            />Exclude across all jobs</label
+          >
+          <button class="primary" (click)="saveEvidence()">Save evidence</button
+          ><button (click)="editing.set(null)">Cancel</button>
+        </div>
+      }
+      <p role="status">{{ visible().length }} results</p>
+      @for (item of visible(); track item.row.id) {
+        @let r = item.row;
+        @let blocked = r.context.value.excluded || excluded().includes(r.id);
+        <article>
+          <small
+            >{{ catalog[r.kind].singular }} / {{ r.context.value.setting }}
+            @if (!r.saved) {
+              / Save profile to add context
+            }
+            @if (r.manual) {
+              / Manual only
+            }
+            @if (r.context.value.excluded) {
+              / Globally excluded
+            }
+          </small>
+          <label class="check"
+            ><input
+              type="checkbox"
+              [disabled]="blocked"
+              [checked]="!blocked && selected().includes(r.id)"
+              (change)="selected.set(toggle(selected(), r.id))"
+            />{{ r.text }}</label
+          >
+          @if (linked().get(r.id); as children) {
+            <details>
+              <summary>Linked evidence ({{ children.length }})</summary>
+              <p>Each item has its own selection.</p>
+              @for (child of children; track child.id) {
+                <p>
+                  {{ catalog[child.kind].singular }} / {{ child.context.value.setting }} -
+                  {{ child.text }}
+                </p>
+              }
+            </details>
+          }
+          @if (query()) {
+            <p>{{ item.reason }}</p>
+          }
+          @for (t of r.labels; track t.id) {
+            <span>{{ t.name }} - {{ t.approval }}</span>
+          }
+          <label class="check"
+            ><input
+              type="checkbox"
+              [disabled]="!r.saved"
+              [checked]="excluded().includes(r.id)"
+              (change)="exclude(r.id)"
+            />Exclude for this job</label
+          >
+          <button [disabled]="!!editing() || !r.saved" (click)="edit(r)">
+            Edit evidence and links
+          </button>
+        </article>
+      } @empty {
+        <p>No eligible sources match. Check filters or set field visibility in Master profile.</p>
+      }
+    </section>
+  </main>
+}

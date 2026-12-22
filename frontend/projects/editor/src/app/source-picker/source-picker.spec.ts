@@ -1,0 +1,142 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Account } from 'core';
+import { SourcePicker, type Selection } from './source-picker';
+import { match, snapshot, sources } from './sources';
+import { mergeTerms, readEvidence, type Vocabulary } from './context';
+import type { Entry } from '../profile-forms/records';
+
+const first = crypto.randomUUID(),
+  second = crypto.randomUUID(),
+  term = crypto.randomUUID();
+const entries: Entry[] = [first, second].map((id, i) => ({
+  id,
+  version: 1,
+  kind: 'Achievement',
+  fields: { text: 'Bullet ' + i, notes: 'secret', result: 'hidden' },
+  policies: {
+    text: { visibility: 'Eligible', manualOnly: true },
+    result: { visibility: 'Hidden', manualOnly: false },
+  },
+}));
+const vocabulary: Vocabulary = {
+  terms: [{ id: term, name: 'PostgreSQL', aliases: ['Postgres database'] }],
+  tags: [{ record: first, term, approval: 'Confirmed' }],
+};
+it('matches approved aliases and untagged descriptions while keeping bullets independent', () => {
+  const rows = sources(entries, [], vocabulary);
+  expect(match(rows[0], 'database')).toContain('Alias');
+  expect(match(rows[1], 'database')).toBe('');
+  expect(match(rows[1], 'bullet')).toBe('Profile text');
+  expect(match(rows[0], 'secret')).toBe('');
+  expect(rows[0].manual).toBe(true);
+  expect(snapshot(rows).extra[0].text).toBe('Bullet 1');
+  const selected = snapshot(rows.slice(1));
+  expect(selected.values.achievement).toBe('Bullet 1');
+  expect(JSON.stringify(selected)).not.toMatch(/secret|hidden|PostgreSQL|Bullet 0/);
+  expect(() => readEvidence([{ version: 1, value: { record: first } }])).toThrow();
+});
+it('merges duplicate links once and keeps the retired term searchable', () => {
+  const to = crypto.randomUUID();
+  const result = mergeTerms(
+    {
+      terms: [...vocabulary.terms, { id: to, name: 'SQL', aliases: [] }],
+      tags: [...vocabulary.tags, { record: first, term: to, approval: 'Entered' }],
+    },
+    term,
+    to,
+  );
+  expect(result.tags).toHaveLength(1);
+  expect(result.terms[0].aliases).toContain('PostgreSQL');
+});
+it('previews before applying, preserves job retry identity and honors both exclusion scopes', () => {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const http = TestBed.inject(HttpTestingController);
+  TestBed.inject(Account).check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'owner', roles: ['User'] });
+  const fixture = TestBed.createComponent(SourcePicker);
+  fixture.componentRef.setInput('workspace', 'w');
+  fixture.componentRef.setInput('entries', entries);
+  const root: HTMLElement = fixture.nativeElement;
+  const change = () => fixture.detectChanges();
+  function click(name: string) {
+    const button = Array.from(root.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === name,
+    );
+    if (!button || button.disabled) throw Error(name);
+    button.click();
+    change();
+  }
+  const path = '/v1/workspaces/w/context/';
+  function post(route: string) {
+    http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+    const req = http.expectOne({ method: 'POST', url: path + route });
+    expect(req.request.headers.get('X-CSRF-TOKEN')).toBe('sample');
+    return req;
+  }
+  change();
+  http.expectOne(path + 'jobs').flush([]);
+  http.expectOne(path + 'vocabulary').flush({ version: 1, value: vocabulary });
+  http.expectOne(path + 'evidence').flush([
+    {
+      version: 1,
+      value: { record: first, roles: [], projects: [], setting: 'PaidWork', excluded: true },
+    },
+  ]);
+  change();
+  expect(root.textContent).toContain('1 of 2');
+  const role = root.querySelector<HTMLInputElement>('input')!;
+  role.value = 'Engineer';
+  role.dispatchEvent(new Event('input'));
+  change();
+  root.querySelectorAll<HTMLInputElement>('article input')[3].click();
+  change();
+  click('Save private job');
+  const failed = post('jobs');
+  expect(failed.request.body.value.excludedRecords).toEqual([second]);
+  failed.flush(null, { status: 503, statusText: 'Offline' });
+  change();
+  click('Save private job');
+  const retry = post('jobs');
+  expect(retry.request.body).toEqual(failed.request.body);
+  retry.flush({ version: 1 });
+  change();
+  click('Preview undo');
+  http.expectOne(path + 'preview-undo').flush({ version: 1, affected: [first] });
+  change();
+  expect(root.textContent).toContain('1 affected records');
+  click('Apply to master');
+  post('undo').flush({ version: 2 });
+  http.expectOne(path + 'vocabulary').flush({ version: 2, value: { tags: [], terms: [] } });
+  change();
+  const name = root.querySelector<HTMLInputElement>('details input')!;
+  name.value = 'Database';
+  name.dispatchEvent(new Event('input'));
+  change();
+  for (const checkbox of root.querySelectorAll<HTMLInputElement>('details input[type=checkbox]'))
+    checkbox.click();
+  change();
+  click('Preview tag changes');
+  const proposed = post('preview');
+  expect(proposed.request.body.tags.map((tag: { record: string }) => tag.record)).toEqual([
+    first,
+    second,
+  ]);
+  proposed.flush({ version: 2, affected: [first, second] });
+  change();
+  expect(root.textContent).toContain('2 affected records');
+  click('Apply to master');
+  const apply = post('apply');
+  expect(apply.request.body.value).toEqual(proposed.request.body);
+  expect(apply.request.body.expectedVersion).toBe(2);
+  apply.flush({ version: 3 });
+  http.expectOne(path + 'vocabulary').flush({ version: 3, value: proposed.request.body });
+  change();
+  const output: Selection[] = [];
+  fixture.componentInstance.create.subscribe((value) => output.push(value));
+  click('Create draft');
+  expect(output[0].content.recordIds).toEqual([]);
+  http.verify();
+});

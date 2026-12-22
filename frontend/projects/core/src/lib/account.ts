@@ -214,6 +214,41 @@ export class Account {
     );
   }
 
+  context(
+    workspace: string,
+    resource: 'jobs' | 'evidence' | 'vocabulary' | 'preview-undo',
+    key?: string,
+  ) {
+    return this.protect('editor', () => {
+      if (!id(workspace) || (key !== undefined && !id(key))) throw new Error('Invalid context');
+      return this.http.get<unknown>(
+        '/v1/workspaces/' + workspace + '/context/' + resource + (key ? '/' + key : ''),
+      );
+    });
+  }
+
+  contextJobs(workspace: string, after: string) {
+    return this.protect('editor', () => {
+      if (!id(workspace) || !id(after)) throw new Error('Invalid cursor');
+      return this.http.get<unknown>('/v1/workspaces/' + workspace + '/context/jobs', {
+        params: { after },
+      });
+    });
+  }
+
+  changeContext(
+    workspace: string,
+    resource: 'jobs' | 'evidence' | 'preview' | 'apply' | 'undo',
+    body: unknown,
+  ) {
+    return this.protect('editor', () => {
+      if (!id(workspace)) throw new Error('Invalid workspace');
+      return this.write('POST', '/v1/workspaces/' + workspace + '/context/' + resource, body).pipe(
+        map((response) => response.body),
+      );
+    });
+  }
+
   profilePage(workspace: string, after?: string) {
     return this.protect('editor', () => {
       const session = this.session();

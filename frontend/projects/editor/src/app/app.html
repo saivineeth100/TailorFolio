@@ -6,6 +6,14 @@
       Could not load your profile. <button (click)="load()">Retry</button>
     }
   </main>
+} @else if (picking()) {
+  <app-source-picker
+    [workspace]="workspace"
+    [entries]="profile().entries"
+    (dirty)="pickerDirty.set($event)"
+    (leave)="closePicker()"
+    (create)="picked($event)"
+  />
 } @else if (screen() === 'profile') {
   <app-profile-forms
     [profile]="profile()"
@@ -41,7 +49,7 @@
             <small>Personal workspace</small>
             <h1>My resumes</h1>
           </div>
-          <button class="primary" (click)="navigate('create')">
+          <button class="primary" (click)="sample() ? navigate('create') : picking.set(true)">
             <span aria-hidden="true">+</span> Create a resume
           </button>
         </div>
@@ -51,10 +59,16 @@
           } @else {
             Drafts stay in this tab. Save profile changes in Master profile.
             @if (changes().length) {
-              <strong>{{ changes().length }} unsaved entries</strong>
+              <strong
+                >{{ changes().length }} unsaved entries. Save to enable tags and evidence
+                links.</strong
+              >
             }
           }
         </p>
+        @if (!sample() && drafts().length) {
+          <button (click)="navigate('create')">Copy a draft</button>
+        }
         <div class="cards">
           @for (item of drafts(); track item.id) {
             <button class="card" (click)="navigate('draft', item.id)">
@@ -64,7 +78,7 @@
                 ></span>
               </span>
               <span class="caption"
-                ><strong>{{ item.role }}</strong
+                ><strong>{{ item.label || item.role }}</strong
                 ><span>{{ item.company || 'Private draft' }} - #{{ item.id }}</span></span
               >
             </button>
@@ -95,7 +109,9 @@
           <h1>Create a resume</h1>
           <label
             >Start from<select #base>
-              <option value="0">Master profile</option>
+              @if (sample()) {
+                <option value="0">Master profile</option>
+              }
               @for (item of drafts(); track item.id) {
                 <option [value]="item.id">{{ item.role }} - #{{ item.id }}</option>
               }

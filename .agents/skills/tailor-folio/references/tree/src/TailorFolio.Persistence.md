@@ -37,4 +37,4 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Uses shared web owner authorization, appends a version or recovers a retry and filters fields in PostgreSQL before pagination at the application page size.
 - `Matching/`
   - [MatchingRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingRows.cs) - Maps job, evidence and vocabulary versions, terms and tag associations with workspace keys.
-  - [MatchingStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) - Validates owner references under lock, combines exclusions and appends revisions for saves and undo.
+  - [MatchingStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) - Validates owner references under lock, loads the latest evidence per record for the picker, combines exclusions and appends revisions for saves and undo.
