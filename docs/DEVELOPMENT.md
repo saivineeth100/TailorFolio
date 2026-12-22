@@ -196,7 +196,7 @@ Open a task branch against `main` and include the roadmap ID in the title. Openi
 | Job | Stages | Checks |
 |---|---|---|
 | Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
-| Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
+| Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds, Vitest and a mobile profile save and retry check in Linux Chromium (libnss3 and libexpat1) |
 | Isolated print staging | `print` | Locked browser and fonts, two-page text extraction and embedded Unicode font subsets |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 

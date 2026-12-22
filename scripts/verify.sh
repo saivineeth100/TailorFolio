@@ -19,7 +19,7 @@ frontend_quality() (
   npm ci --no-audit
   node check-boundaries.mjs
   npm run lint
-  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-print.mjs eslint.config.mjs
+  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-print.mjs check-profile.mjs eslint.config.mjs
 )
 
 frontend_tests() (
@@ -32,16 +32,16 @@ frontend_tests() (
       --output-file="$results/$project.xml" --coverage --coverage-reporters=cobertura
   done
   python3 ../scripts/check-results.py "$results" --angular
+  browser_check check-profile.mjs
 )
 
-print_fixture() (
-  cd frontend
+browser_check() (
   # Never reuse a browser binary, cache or profile from a previous run.
   mkdir -p artifacts
-  stage=$(mktemp -d "$PWD/artifacts/print.XXXXXXXX")
+  stage=$(mktemp -d "$PWD/artifacts/browser.XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   env -i PATH="$PATH" HOME="$stage" TMPDIR="$stage" LC_ALL=C.UTF-8 \
-    node --test check-print.mjs
+    node --test "$1"
 )
 
 case "${1:-all}" in
@@ -49,14 +49,14 @@ case "${1:-all}" in
   backend-tests) scripts/test-backend.sh ;;
   frontend-quality) frontend_quality ;;
   frontend-tests) frontend_tests ;;
-  print) print_fixture ;;
+  print) (cd frontend && browser_check check-print.mjs) ;;
   security) scripts/check-security.sh ;;
   all)
     backend_quality
     scripts/test-backend.sh
     frontend_quality
     frontend_tests
-    print_fixture
+    (cd frontend && browser_check check-print.mjs)
     scripts/check-security.sh
     ;;
   *) echo "Unknown verification stage: $1" >&2; exit 2 ;;

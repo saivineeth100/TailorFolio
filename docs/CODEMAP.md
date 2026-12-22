@@ -56,7 +56,7 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`integration-v1.json`](../fixtures/integration-v1.json) - Validated by [offline contract tests](../backend/tests/TailorFolio.Mcp.IntegrationTests/OfflineFixtures.cs). Defines I01 jobs, expected matches and gaps, permitted facts, restricted lookalikes and an insufficient-source result.
   - [`rewrite-request-v1.schema.json`](../fixtures/rewrite-request-v1.schema.json) - Constrains the offline rewrite request to a single source and bounded instructions.
 - `scripts/`
-  - [`verify.sh`](../scripts/verify.sh) - Runs repository and report checks, locked restores, builds, formatting, test suites and the isolated print stage.
+  - [`verify.sh`](../scripts/verify.sh) - Runs repository and report checks, locked restores, builds, formatting, test suites, the [mobile save regression](../frontend/check-profile.mjs) and the isolated print stage.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) - Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) - Validates solution membership, development host isolation, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) - Collects coverage for the .NET suite. The [integration fixture](../backend/tests/IntegrationHost.cs) starts PostgreSQL through Aspire and checks migration drift and rollback.
