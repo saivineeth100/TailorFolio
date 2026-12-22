@@ -67,3 +67,24 @@ Roll back application binaries to the previous release while preserving account 
 Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in setup.sh with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is deferred to Q04.
 
 Prefer rolling back binaries while retaining the schema. Before schema rollback stop writers and workers and back up the database. Reverting AccountContext to `20261222015153_Accounts` drops all five new tables, including retry history and in-flight work. Restoring only the old schema cannot deduplicate previous requests. The integration fixture exercises migration from zero and from a populated Accounts database, downgrade and reapplication.
+
+## Install the private queue worker (Q04)
+
+After the Operations migration and a compatible API release, run the following once as root from the unpacked package. The normal web release does not grant additional database rights. Use a fresh service identity and the existing local PostgreSQL peer authentication rule. The administrator creating the two scheduling views must bypass RLS. Only the worker can read these projections.
+
+```sh
+set -e
+useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_worker
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d tailorfolio < deploy/worker.sql
+install -m 644 deploy/tailorfolio-worker.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl start tailorfolio-worker.service
+journalctl -u tailorfolio-worker.service -n 10
+systemctl enable --now tailorfolio-worker.timer
+```
+
+The service uses the current API binary in a separate process with no HTTP listener, mail settings or web credentials. Each invocation handles up to 100 due owner/client scopes. The timer waits five seconds after each run. Inspect journal counts for depth, oldest unfinished age, expired leases, cumulative terminal failures and activations. Investigate increasing age, repeated expiries or increases in failures. Check PostgreSQL access and available disk space before restarting. A terminal failure needs operator review. Never reset a lease or expose a staged file to recover work.
+
+Keep /var/lib/tailorfolio-worker on persistent local storage outside all document roots. The directory is private to the worker (0700). Back it up with the database. This single-host adapter stores immutable print-defaults manifests, not PDFs. Only a ready Work.Result selects an output. Hourly cleanup deletes losing attempts for terminal jobs. Missing decisions retain files for investigation.
+
+Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.

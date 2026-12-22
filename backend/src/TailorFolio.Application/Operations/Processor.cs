@@ -1,6 +1,4 @@
-using TailorFolio.Application.Operations;
-
-namespace TailorFolio.Worker;
+namespace TailorFolio.Application.Operations;
 
 /// <summary>Run one scoped dispatch and claim. Only a committed activation counts as success.</summary>
 public sealed class Processor(IWorkQueue queue)

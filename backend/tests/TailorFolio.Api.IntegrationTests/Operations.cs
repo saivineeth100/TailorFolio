@@ -17,12 +17,12 @@ public sealed class Operations(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly Change Paper = new("paper", "A4");
 
-    private AccountContext Independent(bool worker = false)
+    private AccountContext Independent(string role = "account_runtime")
     {
         using var scope = host.Services.CreateScope();
         var connection = scope.ServiceProvider.GetRequiredService<AccountContext>().Database.GetConnectionString();
         var options = new NpgsqlConnectionStringBuilder(connection) { Pooling = false };
-        if (worker) options.Options = "-c role=test_worker";
+        options.Options = $"-c role={role}";
         return new AccountContext(new DbContextOptionsBuilder<AccountContext>().UseNpgsql(options.ConnectionString).Options);
     }
 
@@ -121,7 +121,7 @@ public sealed class Operations(IntegrationHost host)
         Assert.Single(edits, e => e.Error == "VERSION_MISMATCH");
         Assert.Single(edits, e => e.Result?.Version == 2);
         Assert.Equal(pair[0], await Save(owner, key, 0));
-        await using var db = Independent(true);
+        await using var db = Independent("audit_reader");
         await using var tx = await db.Database.BeginTransactionAsync(Token);
         await db.SetOwnerAsync(owner.Actor, Token);
         Assert.Equal(2, await db.Receipts.CountAsync(Token));
@@ -166,7 +166,10 @@ public sealed class Operations(IntegrationHost host)
         await using var api = Independent();
         var deniedRead = await Assert.ThrowsAsync<PostgresException>(() => api.Work.ToListAsync(Token));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, deniedRead.SqlState);
-        await using var db = Independent(true);
+        var deniedSchedule = await Assert.ThrowsAsync<PostgresException>(() =>
+            new WorkerSchedule(api, TimeProvider.System).DueAsync(Token));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, deniedSchedule.SqlState);
+        await using var db = Independent("audit_reader");
         await using var tx = await db.Database.BeginTransactionAsync(Token);
         Assert.Empty(await db.Receipts.ToListAsync(Token));
         await db.SetOwnerAsync(otherOwner.Actor, Token);
@@ -182,6 +185,53 @@ public sealed class Operations(IntegrationHost host)
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    [Fact]
+    public async Task ExpiredUploadStaysPrivateAndOnlyReplacementActivates()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        Assert.NotNull((await Save(owner, Guid.NewGuid(), 0)).Result);
+        await using var db = Independent("tailorfolio_worker");
+        var clock = new Clock();
+        var schedule = new WorkerSchedule(db, clock);
+        Assert.Contains(owner, await schedule.DueAsync(Token));
+        Assert.True((await schedule.MeasureAsync(Token)).Depth > 0);
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var storage = new Infrastructure.PrivateObjects(directory.FullName);
+            var queue = new WorkQueue(db, clock);
+            await queue.DispatchAsync(owner, Token);
+            var first = Assert.IsType<Lease>(await queue.ClaimAsync(owner, "first", Token));
+            var abandoned = await storage.StageAsync(first, Token);
+            Assert.DoesNotContain(owner, await schedule.DueAsync(Token));
+            clock.Now += TimeSpan.FromMinutes(3);
+            Assert.Contains(owner, await schedule.DueAsync(Token));
+            Assert.True((await schedule.MeasureAsync(Token)).Expired > 0);
+            Assert.True(await new Processor(queue).RunOnceAsync(owner, "second", storage.StageAsync, Token));
+            Assert.False(await queue.CompleteAsync(first, abandoned, Token));
+            Assert.DoesNotContain(owner, await schedule.DueAsync(Token));
+            await using var tx = await db.Database.BeginTransactionAsync(Token);
+            await db.SetOwnerAsync(owner.Actor, Token);
+            var active = await db.Work.SingleAsync(Token);
+            Assert.Equal("ready", active.State);
+            Assert.NotEqual(abandoned, active.Result);
+            Assert.Equal(2, directory.GetFiles().Length);
+            if (!OperatingSystem.IsWindows())
+            {
+                foreach (var file in directory.GetFiles())
+                    Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, file.UnixFileMode);
+            }
+            await storage.SweepAsync(schedule.FinishedAsync, clock, Token);
+            var remaining = Assert.Single(directory.GetFiles(), file => file.Name != ".last-sweep");
+            Assert.Equal($"{first.Id:N}.{active.Result:N}", remaining.Name);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData("revoked")]
     [InlineData("stale")]
@@ -194,8 +244,8 @@ public sealed class Operations(IntegrationHost host)
         var owner = await Register(client);
         var key = Guid.NewGuid();
         Assert.NotNull((await Save(owner, key, 0)).Result);
-        await using var db = Independent(true);
-        await using var second = Independent(true);
+        await using var db = Independent("tailorfolio_worker");
+        await using var second = Independent("tailorfolio_worker");
         var clock = new Clock();
         var queue = new WorkQueue(db, clock);
         var rival = new WorkQueue(second, clock);

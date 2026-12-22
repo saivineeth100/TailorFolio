@@ -72,6 +72,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         Assert.False(await identity.Users.AnyAsync(u => u.Id == AccountContext.SharedEditorId, token));
         await identity.Database.MigrateAsync(token);
         await identity.Database.ExecuteSqlRawAsync("""
+            CREATE ROLE audit_reader;
+            GRANT SELECT ON "Workspaces", "Defaults", "Receipts", "Events", "Audits" TO audit_reader;
             CREATE ROLE account_runtime;
             GRANT SELECT ON "AspNetRoles" TO account_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO account_runtime;
@@ -80,13 +82,9 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT, UPDATE ON "Defaults" TO account_runtime;
             GRANT SELECT, INSERT ON "Receipts" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;
-            CREATE ROLE test_worker;
-            GRANT SELECT ON "Defaults", "Workspaces", "Receipts" TO test_worker;
-            GRANT SELECT ("Id", "EmailConfirmed", "LockoutEnd"), UPDATE ("Id") ON "AspNetUsers" TO test_worker;
-            GRANT SELECT, UPDATE ("UserId") ON "AspNetUserRoles" TO test_worker;
-            GRANT SELECT ON "Events", "Audits" TO test_worker;
-            GRANT SELECT, INSERT, UPDATE ON "Work" TO test_worker;
             """, token);
+        var workerSql = Path.GetFullPath("../../../../../../deploy/worker.sql", AppContext.BaseDirectory);
+        await identity.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(workerSql, token), token);
         accounts = new NpgsqlConnectionStringBuilder(connection)
         {
             Options = "-c role=account_runtime",

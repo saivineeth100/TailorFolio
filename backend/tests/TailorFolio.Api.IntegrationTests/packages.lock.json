@@ -984,11 +984,6 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "tailorfolio.api": {
         "type": "Project",
         "dependencies": {
@@ -1008,7 +1003,8 @@
           "Aspire.Hosting.AppHost": "[17.0.2, )",
           "Aspire.Hosting.Dotnet": "[17.0.2, )",
           "Aspire.Hosting.PostgreSQL": "[17.0.2, )",
-          "TailorFolio.Api": "[1.0.0, )"
+          "TailorFolio.Api": "[1.0.0, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "tailorfolio.application": {
@@ -1252,6 +1248,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)",
           "Npgsql": "11.0.0"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }
