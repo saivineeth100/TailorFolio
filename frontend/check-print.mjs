@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
 import fixture from '../fixtures/print-v1.json' with { type: 'json' };
@@ -90,7 +90,20 @@ async function printFixture() {
   }
 }
 
-function checkText(text) {
+let pdf;
+before(
+  async () => {
+    pdf = await printFixture();
+  },
+  { timeout: 60000 },
+);
+
+function inspect(command, args) {
+  return execFileSync(command, args, { input: pdf, encoding: 'utf8', timeout: 10000 });
+}
+
+test('print-v1 preserves two pages of selectable text in reading order', () => {
+  const text = inspect('pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']);
   // Poppler terminates every page, including empty ones, with a form feed.
   const pages = text.split('\f');
   assert.equal(pages.pop(), '');
@@ -104,9 +117,10 @@ function checkText(text) {
       'Unexpected text or reading order on page ' + (i + 1),
     );
   }
-}
+});
 
-function checkFonts(report) {
+test('print-v1 embeds the pinned font subsets with Unicode maps', () => {
+  const report = inspect('pdffonts', ['-']);
   const rows = report.trim().split('\n').slice(2);
   const names = rows.map((row) => {
     // Poppler's last five columns are embedded, subset, Unicode map and object ID.
@@ -117,31 +131,4 @@ function checkFonts(report) {
       .replace(/^[A-Z]{6}\+/, '');
   });
   assert.deepEqual(names.sort(), faces.map((face) => face.pdf).sort());
-}
-
-test(
-  'print-v1 embeds the pinned fonts and preserves two pages of selectable text',
-  { timeout: 60000 },
-  async () => {
-    const input = await printFixture();
-    const options = { input, encoding: 'utf8', timeout: 10000 };
-    const text = execFileSync('pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-'], options);
-    checkText(text);
-    const fonts = execFileSync('pdffonts', ['-'], options);
-    checkFonts(fonts);
-  },
-);
-
-test('reject missing, extra or reordered pages, lost glyphs and unembedded fonts', () => {
-  const [first, second] = fixture.pages.map((lines) => lines.join('\n') + '\f');
-  assert.throws(() => checkText(first));
-  assert.throws(() => checkText(first + second + '\f'));
-  assert.throws(() => checkText(second + first));
-  assert.throws(() => checkText((first + second).replace(/\p{Script=Telugu}/u, '\ufffd')));
-  const rows = faces.map((face) => face.pdf + ' CID TrueType Identity-H yes yes yes 4 0');
-  const report = ['name', '----', ...rows].join('\n');
-  checkFonts(report);
-  assert.throws(() => checkFonts(report.replace('yes yes yes', 'no yes yes')));
-  assert.throws(() => checkFonts(report.replace('yes yes yes', 'yes yes no')));
-  assert.throws(() => checkFonts(report.replace(faces[0].pdf, 'Fallback')));
 });

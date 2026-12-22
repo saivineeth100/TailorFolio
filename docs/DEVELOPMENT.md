@@ -156,7 +156,7 @@ Open a task branch against `main` and include the roadmap ID in the title. Openi
 |---|---|---|
 | Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP |
 | Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds and Vitest |
-| Isolated print staging | `print` | Locked browser and fonts, two-page extraction, embedding and negative controls |
+| Isolated print staging | `print` | Locked browser and fonts, two-page text extraction and embedded Unicode font subsets |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 
 The job summaries show test counts and measured line coverage. The run retains TRX, JUnit and Cobertura reports for seven days. Missing, empty or skipped tests in a project fail verification. Coverage describes the code exercised by the runners, with backend tests, migrations and generated OpenAPI sources excluded. No percentage threshold applies. Use synthetic data only.
