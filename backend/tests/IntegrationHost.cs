@@ -60,14 +60,16 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             INSERT INTO "Workspaces" VALUES (gen_random_uuid(),'migration-test',1);
             """, token);
         await identity.Database.MigrateAsync(token);
+        Assert.True(await identity.Workspaces.AnyAsync(w => w.OwnerId == AccountContext.SharedEditorId, token));
         Assert.Empty(await identity.Receipts.ToListAsync(token));
         await identity.Database.ExecuteSqlRawAsync("""
             INSERT INTO "Defaults" ("WorkspaceId", "Version", "Paper", "Orientation")
-            SELECT "Id", 1, 'letter', 'portrait' FROM "Workspaces";
+            SELECT "Id", 1, 'letter', 'portrait' FROM "Workspaces" WHERE "OwnerId" = 'migration-test';
             """, token);
         Assert.Single(await identity.Defaults.AsNoTracking().ToArrayAsync(token));
         await migrator.MigrateAsync(baseline, token);
         Assert.True(await identity.Workspaces.AnyAsync(w => w.OwnerId == "migration-test", token));
+        Assert.False(await identity.Users.AnyAsync(u => u.Id == AccountContext.SharedEditorId, token));
         await identity.Database.MigrateAsync(token);
         await identity.Database.ExecuteSqlRawAsync("""
             CREATE ROLE account_runtime;

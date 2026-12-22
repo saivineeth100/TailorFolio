@@ -6,11 +6,15 @@ TailorFolio is a resume editor in development. You can [view Mira Rao's sample r
 
 The sample shows how a platform engineer presents her projects, achievements and education. Open it on a phone or desktop to see how the layout adapts. Use your browser's print preview to see the resume without the site header.
 
-## Can I create my own resume?
+## Sign in to the editor
 
-The public sample is read-only. The editor is currently a private prototype for creating job-specific drafts from one profile. Public sign-in and account creation are not available yet.
+Open the [resume editor](https://tailorfolio.saivineeth.com/admin/editor/) and sign in with this shared User account.
 
-If you see **Access restricted** in the workspace, choose **View public resume** to return to the sample.
+| Email | Password |
+|---|---|
+| `editor@tailorfolio.invalid` | `TailorFolio!User26` |
+
+Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Draft edits in the current editor are lost when you reload or sign out. The account cannot manage users or roles.
 
 ## For developers
 

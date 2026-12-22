@@ -7,6 +7,8 @@ namespace TailorFolio.Persistence.Identity;
 public sealed class AccountContext(DbContextOptions<AccountContext> options)
     : IdentityDbContext<IdentityUser>(options)
 {
+    public const string SharedEditorId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981";
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WebSession> Sessions => Set<WebSession>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();
@@ -20,6 +22,9 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        // The published login must never acquire management permissions, even through bootstrap SQL.
+        builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
+            "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));
         builder.Entity<Workspace>().HasOne<IdentityUser>().WithOne().HasForeignKey<Workspace>(x => x.OwnerId);
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
         builder.Entity<PrintDefaults>().HasKey(x => x.WorkspaceId);

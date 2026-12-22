@@ -12,10 +12,10 @@ Checks workspace access before showing administration or the in-memory profile a
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Keeps profile and draft snapshots in signals and handles demo navigation.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, direct profile snapshots, independent forks and the recipient projection.
     - `access/`
-      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Loads the editor only after approval. Management and restricted views link back to the public resume.
-      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the public resume link.
-      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks pending, allowed, denied and unavailable access responses for the two private pages.
-      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Receives the resolved page and supplies the editor component for deferred rendering.
+      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers sign-in on 401 and sign-out for authenticated sessions. Loads the editor only after approval.
+      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the session controls, error message and public resume link.
+      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy.
+      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Fetches an antiforgery token and submits login or logout to the account API. Reloads the route on success.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
     - `workspace/`
