@@ -1,9 +1,21 @@
+import { onTestFinished } from 'vitest';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Account } from 'core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { examples, fork, mira, project } from './workflow';
 
-function demo() {
+function demo(sample = true) {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const http = TestBed.inject(HttpTestingController);
+  onTestFinished(() => http.verify());
+  TestBed.inject(Account).check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'owner', roles: ['User'] });
   const view = TestBed.createComponent(App);
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  http.expectOne('/v1/workspaces/w/profile').flush({ ownerId: 'owner', entries: [], next: null });
   const root: HTMLElement = view.nativeElement;
   view.detectChanges();
   function click(text: string) {
@@ -25,7 +37,8 @@ function demo() {
     root.querySelector('summary')?.click();
     expect(root.querySelector('details')?.open).toBe(true);
   }
-  return { root, click, type, compare };
+  if (sample) click('Try sample');
+  return { root, click, type, compare, http, view };
 }
 it('shows the current edit scope and temporary destination throughout draft creation', () => {
   const { root, click, type } = demo();
@@ -77,6 +90,9 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   click('Start empty');
   click('Clear and start');
   type('input', 'Student');
+  const access = root.querySelector<HTMLSelectElement>('.policy select')!;
+  access.value = 'Eligible';
+  access.dispatchEvent(new Event('change'));
   type('label:last-child textarea', 'Owner only');
   click('My resumes');
   click('Create a resume');
@@ -108,4 +124,106 @@ it('keeps the accepted version and edits when projecting a copy after profile ch
       { heading: 'Education', text: mira.values.education },
     ],
   });
+});
+
+it('keeps private fields out of drafts, retries the same revision and reopens manual settings', () => {
+  const { click, type, root, http, view } = demo(false);
+  click('Master profile');
+  type('[name=displayName]', 'Private');
+  type('[name=summary]', 'Selected');
+  const pick = root.querySelector<HTMLSelectElement>('[aria-label="Summary visibility"]')!;
+  pick.value = 'Eligible';
+  pick.dispatchEvent(new Event('change'));
+  root.querySelector<HTMLInputElement>('[aria-label="Summary manual only"]')!.click();
+  root.querySelector<HTMLInputElement>('.privacy input')!.click();
+  click('Save profile');
+  const post = () => {
+    http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+    const req = http.expectOne({ method: 'POST', url: '/v1/workspaces/w/profile' });
+    expect(req.request.headers.get('X-CSRF-TOKEN')).toBe('sample');
+    return req;
+  };
+  const first = post();
+  const body = first.request.body;
+  expect(body).toMatchObject({
+    expectedVersion: 0,
+    manualOnly: true,
+    fields: [
+      { key: 'displayName', visibility: 'Private' },
+      { key: 'summary', visibility: 'Eligible', manualOnly: true },
+    ],
+  });
+  first.flush(null, { status: 503, statusText: 'Offline' });
+  view.detectChanges();
+  const warning = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(warning);
+  expect(warning.defaultPrevented).toBe(true);
+  click('Retry save');
+  const retry = post();
+  expect(retry.request.body).toEqual(body);
+  retry.flush({ id: body.id, version: 1 });
+  view.detectChanges();
+  expect(root.textContent).toContain('Saved');
+  click('My resumes');
+  click('Create a resume');
+  type('input', 'Intern');
+  click('Create draft');
+  expect(root.querySelector('dialog')?.textContent).toContain('Selected');
+  expect(root.querySelector('dialog')?.textContent).not.toContain('Private');
+  view.destroy();
+  const reopened = TestBed.createComponent(App);
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  const entry = {
+    ...body,
+    version: 1,
+    workspace: 'w',
+    parentId: null,
+    fields: body.fields.map((f: object) => ({ ...f, descriptive: false })),
+  };
+  http
+    .expectOne('/v1/workspaces/w/profile')
+    .flush({ ownerId: 'owner', entries: [entry], next: body.id });
+  http
+    .expectOne('/v1/workspaces/w/profile?after=' + body.id)
+    .flush({ ownerId: 'owner', entries: [], next: null });
+  reopened.detectChanges();
+  const opened: HTMLElement = reopened.nativeElement;
+  opened.querySelector<HTMLButtonElement>('.profile')!.click();
+  reopened.detectChanges();
+  expect(opened.querySelector<HTMLInputElement>('[name=displayName]')?.value).toBe('Private');
+  expect(opened.querySelectorAll('.privacy input:checked')).toHaveLength(2);
+  expect(opened.querySelector('aside')?.textContent).not.toContain('Private');
+});
+
+it('commits the parent first and preserves unsaved children on a version conflict', () => {
+  const { click, type, root, http, view } = demo(false);
+  click('Master profile');
+  click('Employment');
+  type('[name=employer]', 'Company');
+  type('[name=start]', '2027');
+  type('[name=end]', '2026');
+  expect(root.textContent).toContain('Fix dates');
+  type('[name=end]', '2028');
+  click('+ Add achievement');
+  type('[name=text]', 'First');
+  click('Save profile');
+  function next() {
+    http.expectOne('/v1/auth/csrf').flush({ token: 'ok' });
+    return http.expectOne('/v1/workspaces/w/profile');
+  }
+  const parent = next();
+  expect(parent.request.body.kind).toBe('Employment');
+  parent.flush({ id: parent.request.body.id, version: 1 });
+  const child = next();
+  expect(child.request.body.parentId).toBe(parent.request.body.id);
+  child.flush(null, { status: 412, statusText: 'Conflict' });
+  view.detectChanges();
+  expect(root.textContent).toContain('newer version');
+  expect(root.querySelector<HTMLTextAreaElement>('[name=text]')?.value).toBe('First');
+  click('Retry save');
+  const retry = next();
+  expect(retry.request.body).toEqual(child.request.body);
+  retry.flush({ id: child.request.body.id, version: 1 });
+  view.detectChanges();
+  expect(root.querySelector('[name=parentId]')?.matches(':disabled')).toBe(true);
 });

@@ -28,3 +28,20 @@ it('stops private requests on session expiry and blocks role reads', async () =>
   expect(api.session().page).toBe('login');
   await expect(firstValueFrom(api.users())).rejects.toThrow('Access required');
 });
+
+it('rejects a profile page from a changed session and an unrelated save receipt', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+  const page = firstValueFrom(account.profilePage('w'));
+  http.expectOne('/v1/workspaces/w/profile').flush({ ownerId: 'second', entries: [], next: null });
+  await expect(page).rejects.toThrow('Invalid profile page');
+  const save = firstValueFrom(
+    account.saveProfile('w', { id: 'one', expectedVersion: 2, requestId: 'key' }),
+  );
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  http.expectOne('/v1/workspaces/w/profile').flush({ id: 'two', version: 3 });
+  await expect(save).rejects.toThrow('Unconfirmed save');
+});

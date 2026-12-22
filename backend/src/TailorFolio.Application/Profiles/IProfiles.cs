@@ -26,6 +26,8 @@ public sealed record ProfileEntry(Guid Workspace, Guid Id, RecordKind Kind, Guid
 /// <summary>Owner operations only. The trusted adapter chooses the purpose before fetching any values.</summary>
 public interface IProfiles
 {
+    const int PageSize = 50;
+
     Task<ProfileResult> SaveAsync(Owner owner, ProfileEdit edit, CancellationToken token);
     Task<IReadOnlyList<ProfileEntry>?> ReadAsync(Owner owner, ProfileView view, Guid? after, CancellationToken token);
     Task<ProfileEntry?> RevisionAsync(Owner owner, Guid id, int version, CancellationToken token);

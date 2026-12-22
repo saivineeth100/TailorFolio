@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -24,6 +27,49 @@ public sealed class Profiles(IntegrationHost host)
 
     private static ProfileEdit Create(RecordKind kind, params ProfileField[] fields) =>
         new(Guid.NewGuid(), Guid.NewGuid(), 0, kind, fields);
+
+    [Fact]
+    public async Task EditorHttpRequiresOwnerAndVersionAndReplaysSaves()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}/profile";
+        var edit = new
+        {
+            requestId = Guid.NewGuid(),
+            id = Guid.NewGuid(),
+            expectedVersion = 0,
+            kind = "Education",
+            manualOnly = true,
+            fields = new[] { new { key = "credential", value = "Degree", visibility = "Hidden", manualOnly = true } }
+        };
+        for (var i = 0; i < 2; i++)
+        {
+            using var save = await client.PostAsJsonAsync(path, edit, Token);
+            Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+            Assert.Equal(new SavedProfile(edit.id, 1), await save.Content.ReadFromJsonAsync<SavedProfile>(Token));
+        }
+        var page = await client.GetFromJsonAsync<JsonElement>(path, Token);
+        Assert.Equal(owner.Actor, page.GetProperty("ownerId").GetString());
+        var entry = Assert.Single(page.GetProperty("entries").EnumerateArray());
+        Assert.True(entry.GetProperty("manualOnly").GetBoolean());
+        var field = Assert.Single(entry.GetProperty("fields").EnumerateArray());
+        Assert.Equal("Hidden", field.GetProperty("visibility").GetString());
+        Assert.True(field.GetProperty("manualOnly").GetBoolean());
+        var tail = await client.GetFromJsonAsync<JsonElement>($"{path}?after={edit.id}", Token);
+        Assert.Empty(tail.GetProperty("entries").EnumerateArray());
+        using var stale = await client.PostAsJsonAsync(path, edit with { requestId = Guid.NewGuid() }, Token);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        using var other = Accounts.Client(host);
+        await accounts.Register(other);
+        using var denied = await other.GetAsync(path, Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var write = await other.PostAsJsonAsync(path, edit, Token);
+        Assert.Equal(HttpStatusCode.NotFound, write.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        using var invalid = await client.PostAsJsonAsync(path, edit, Token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
 
     [Fact]
     public async Task IncompleteStudentReopensWithExactDatesAndPurposeFilters()

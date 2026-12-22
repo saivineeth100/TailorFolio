@@ -11,6 +11,11 @@ beforeEach(() => {
 
 afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+async function loadProfile(http: HttpTestingController, ownerId = 'owner') {
+  (await vi.waitFor(() => http.expectOne('/v1/workspaces/current'))).flush({ id: 'workspace' });
+  http.expectOne('/v1/workspaces/workspace/profile').flush({ ownerId, entries: [], next: null });
+}
+
 it.each([
   ['editor', 204, 'My resumes'],
   ['admin', 204, 'Administration'],
@@ -32,6 +37,7 @@ it.each([
       .expectOne('/v1/auth/session')
       .flush({ userId: 'owner', roles: [page === 'editor' ? 'User' : 'Admin'] });
   await navigation;
+  if (page === 'editor' && status === 204) await loadProfile(http);
   const root = harness.routeNativeElement!;
   await vi.waitFor(() => {
     harness.detectChanges();
@@ -84,6 +90,8 @@ it('keeps an expired edit detached until the same account returns and drops it o
     harness.detectChanges();
     expect(root.querySelector('app-editor')).toBeTruthy();
   });
+  await loadProfile(http);
+  harness.detectChanges();
   root.querySelector<HTMLButtonElement>('.profile')!.click();
   harness.detectChanges();
   const name = root.querySelector<HTMLInputElement>('input')!;
@@ -91,6 +99,13 @@ it('keeps an expired edit detached until the same account returns and drops it o
   name.dispatchEvent(new Event('input'));
   name.focus();
   harness.detectChanges();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  Array.from(root.querySelectorAll('button'))
+    .find((b) => b.textContent.includes('Sign out'))!
+    .click();
+  expect(confirm).toHaveBeenCalledOnce();
+  confirm.mockRestore();
+  expect(root.querySelector('app-profile-forms')).toBeTruthy();
   function expire() {
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
     harness.detectChanges();
@@ -114,6 +129,7 @@ it('keeps an expired edit detached until the same account returns and drops it o
   expect(document.activeElement).toBe(name);
   expire();
   login('other');
+  await loadProfile(http, 'other');
   await vi.waitFor(() => {
     harness.detectChanges();
     expect(root.textContent).toContain('My resumes');

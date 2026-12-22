@@ -57,6 +57,7 @@ export class Access {
   protected readonly email = signal('');
   protected readonly pending = signal(false);
   protected readonly message = signal('');
+  protected readonly unsaved = signal(false);
   protected readonly settingsOpen = signal(false);
   protected readonly settingsVisited = signal(false);
 
@@ -98,6 +99,7 @@ export class Access {
     this.slot().clear();
     this.owner = '';
     this.focusTarget = undefined;
+    this.unsaved.set(false);
     this.settingsOpen.set(false);
     this.settingsVisited.set(false);
   }
@@ -157,6 +159,12 @@ export class Access {
 
   protected send(action: AuthAction, body: Record<string, string> = {}) {
     if (this.pending()) return;
+    if (
+      action === 'logout' &&
+      this.unsaved() &&
+      !window.confirm('Signing out will discard unsaved profile changes. Sign out anyway?')
+    )
+      return;
     this.pending.set(true);
     this.message.set('');
     if (action === 'logout') {

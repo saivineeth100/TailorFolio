@@ -1,23 +1,23 @@
 # `frontend/projects/editor/`
 
-Checks workspace access before showing administration or the in-memory profile and draft editor.
+Checks workspace access before showing administration or the saved profile and tab-only draft editor.
 
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays the profile forms, draft workspace, draft list, creation form and empty-start confirmation.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays profile loading and retry, the sample option, profile forms, draft workspace, draft list, creation form and empty-start confirmation.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Styles responsive draft cards, profile entry point and creation form.
-    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Checks scope and tab retention during profile edits, draft creation and section changes. Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
-    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Keeps profile and draft snapshots in signals and handles demo navigation.
-    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, structured profile entries, single-entry draft snapshots, independent forks and the recipient projection.
+    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Tests paged reloads, privacy, stale edits, retry, scope and tab retention during profile edits, draft creation and section changes. Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
+    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, saves parents before children, tracks unconfirmed changes and keeps samples separate.
+    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, structured profile entries, eligible field snapshots, independent forks and the recipient projection.
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.
-      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, email verification, recovery and conditional private views.
+      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, email verification, recovery and private views with pending edit tracking.
       - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the account form, status messages and dashboard navigation.
-      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry and removal of private forms on account switching.
-      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks and same-account focus and edit recovery.
+      - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry, sign-out warnings and removal of private forms on account switching.
+      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks, sign-out warnings and same-account focus and edit recovery.
     - `users/`
       - [`users.ts`](../../../../../../frontend/projects/editor/src/app/users/users.ts) - Confirms role changes and refreshes the list after server approval.
       - [`users.html`](../../../../../../frontend/projects/editor/src/app/users/users.html) - Shows verification, lock status and role controls by account ID.
@@ -29,11 +29,12 @@ Checks workspace access before showing administration or the in-memory profile a
       - [`print-settings.scss`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.scss) - Wraps setting controls at narrow widths.
       - [`print-settings.spec.ts`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.spec.ts) - Simulates offline changes, retry, success and a version conflict.
     - `profile-forms/`
-      - [`profile-forms.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.ts) - Binds optional form controls to individual records, related entries and section counts.
-      - [`profile-forms.html`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.html) - Presents section navigation, entry selection, field errors, duplicate warnings and a filtered preview.
-      - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Arranges navigation, fields and preview for desktop and phone screens.
+      - [`profile-forms.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.ts) - Binds optional form controls to individual records, visibility and manual-only controls, related entries and section counts.
+      - [`profile-forms.html`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.html) - Presents section navigation, entry selection, save status, privacy choices, field errors, duplicate warnings and a filtered preview.
+      - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Arranges navigation, privacy controls, fields and preview for desktop and phone screens.
       - [`profile-forms.spec.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.spec.ts) - Checks incomplete records, labels, duplicate roles, achievement links, private details and date corrections.
-      - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, preview exclusions, duplicate matching and partial date validation.
+      - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility, duplicate matching and partial date validation.
+      - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Validates paged editor records and maps complete entries to versioned save requests.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
     - `workspace/`

@@ -1,4 +1,4 @@
-import type { Entry, Kind } from './profile-forms/records';
+import { eligible, type Entry, type Kind } from './profile-forms/records';
 import type { ResumeContent } from 'resume-components';
 
 export const headings = {
@@ -30,7 +30,7 @@ export interface Draft {
 // The draft prototype still consumes one source per section. Never combine separate records.
 export function master(entries: readonly Entry[], version: number): Profile {
   const first = (kind: Kind, key: string) =>
-    entries.find((e) => e.kind === kind)?.fields[key] ?? '';
+    entries.find((e) => e.kind === kind && eligible(e, key) && e.fields[key])?.fields[key] ?? '';
   return {
     entries,
     version,
@@ -50,16 +50,26 @@ export const mira = master(
     {
       id: 'about',
       kind: 'About',
+      policies: {
+        displayName: { visibility: 'Eligible', manualOnly: false },
+        summary: { visibility: 'Eligible', manualOnly: false },
+      },
       fields: {
         displayName: 'Mira Rao',
         summary: 'Engineer building tools for product teams.',
         notes: 'Client contact and budget',
       },
     },
-    { id: 'contact', kind: 'Contact', fields: { email: 'mira@example.org' } },
+    {
+      id: 'contact',
+      kind: 'Contact',
+      policies: { email: { visibility: 'Eligible', manualOnly: false } },
+      fields: { email: 'mira@example.org' },
+    },
     {
       id: 'project',
       kind: 'Project',
+      policies: { overview: { visibility: 'Eligible', manualOnly: false } },
       fields: {
         overview: 'Built an internal dashboard that showed deployment status to two teams.',
       },
@@ -67,9 +77,15 @@ export const mira = master(
     {
       id: 'achievement',
       kind: 'Achievement',
+      policies: { text: { visibility: 'Eligible', manualOnly: false } },
       fields: { text: 'Reduced checkout API latency by 28%.' },
     },
-    { id: 'education', kind: 'Education', fields: { credential: 'BSc Computer Science' } },
+    {
+      id: 'education',
+      kind: 'Education',
+      policies: { credential: { visibility: 'Eligible', manualOnly: false } },
+      fields: { credential: 'BSc Computer Science' },
+    },
   ],
   1,
 );

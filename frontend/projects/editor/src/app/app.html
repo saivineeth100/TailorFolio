@@ -1,5 +1,21 @@
-@if (screen() === 'profile') {
-  <app-profile-forms [(profile)]="profile" (leave)="navigate('home')" />
+@if (!ready()) {
+  <main role="status">
+    @if (busy()) {
+      Loading your profile...
+    } @else {
+      Could not load your profile. <button (click)="load()">Retry</button>
+    }
+  </main>
+} @else if (screen() === 'profile') {
+  <app-profile-forms
+    [profile]="profile()"
+    (profileChange)="profile.set($event); message.set('')"
+    [sample]="sample()"
+    [busy]="busy()"
+    [message]="message()"
+    (save)="save()"
+    (leave)="navigate('home')"
+  />
 } @else if (active(); as draft) {
   <app-workspace
     [profile]="profile()"
@@ -29,7 +45,16 @@
             <span aria-hidden="true">+</span> Create a resume
           </button>
         </div>
-        <p class="notice">Demo - Changes stay in this tab until reload. Use sample details only.</p>
+        <p class="notice">
+          @if (sample()) {
+            Sample workspace - Changes stay in this tab until reload.
+          } @else {
+            Drafts stay in this tab. Save profile changes in Master profile.
+            @if (changes().length) {
+              <strong>{{ changes().length }} unsaved entries</strong>
+            }
+          }
+        </p>
         <div class="cards">
           @for (item of drafts(); track item.id) {
             <button class="card" (click)="navigate('draft', item.id)">
@@ -52,7 +77,10 @@
             >
           </button>
         </div>
-        @if (drafts().length || profile().version > 1) {
+        @if (!sample() && !profile().entries.length && !drafts().length) {
+          <button class="link" (click)="trySample()">Try sample workspace</button>
+        }
+        @if (sample()) {
           <button class="link" (click)="navigate('empty')">Start empty</button>
         }
       }
@@ -90,7 +118,10 @@
       @case ('empty') {
         <section class="sheet">
           <h1>Start empty?</h1>
-          <p>This clears all drafts and profile edits in this tab. Reload to restore the sample.</p>
+          <p>
+            This clears all drafts and profile edits in this tab. Your saved workspace will stay
+            empty.
+          </p>
           <button class="primary" (click)="clear()">Clear and start</button
           ><button (click)="navigate('home')">Cancel</button>
         </section>

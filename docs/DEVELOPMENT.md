@@ -55,15 +55,18 @@ Use **Create account** with a private address and enter the single-use verificat
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
 - From the admin dashboard, open **Manage users & roles** at `/admin/users/`. Review the account ID and confirm a grant or removal. The server enforces role restrictions. The UI reloads membership after a successful write.
 
-The following walkthrough assumes an authorized editor session. The editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
+Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. Only the master profile persists. Sample edits and resume drafts stay in the tab until reload.
 
-1. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
+1. Choose **Try sample workspace** on the empty home screen. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
 2. Choose **Create a resume** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
 3. Choose **Start empty** and confirm to try an incomplete profile. In **Master profile**, add education without employment. Switch sections and return to confirm the values remain.
 4. Enter two roles with the same employer, title and dates. Choose **Keep both**. Add two achievements to one role and edit each separately. Check that private notes and evidence stay out of the entry preview.
 5. Enter an end date before the start date, then correct it. Try a year or year and month when the exact day is unknown.
 
-The draft demo uses the display name and summary from About and the first contact email, project overview or name, achievement text and education credential. Other entries remain in the profile. Reload to restore Mira's examples.
+6. At phone width, enter a display name, contact email, degree and project. Under **Visibility**, mark these fields eligible, set the degree to manual only and add a private note. Choose **Save profile**, wait for **Saved** and reload. Confirm the controls persisted. Create a draft and check its recipient preview for all four values and the absence of the note.
+7. At desktop width, save more than 50 roles and add an achievement to one. Reload and verify the count and parent link. Take the browser offline, edit a role and save. Restore the connection and retry. In a second tab, save another edit to that role. Verify a stale save keeps the local text visible.
+
+New drafts take the first eligible display name, summary, contact email, project overview or name, achievement text and education credential. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
 The public app renders a fixed synthetic sample with the same presentation model. It has no access to edits in the demo.
 
@@ -75,6 +78,7 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 |---|---|---|
 | `GET /health/live` | Check that the host is running | Public |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | Check page access | Application cookie with the corresponding role |
+| `GET` and `POST /v1/workspaces/{workspace}/profile` | Page through editor entries or save one complete revision | Owner with User role and CSRF protection on POST |
 | `GET` and `POST /v1/workspaces/{workspace}/print-defaults` | Read or change versioned workspace defaults | Owner with User role and CSRF protection on POST |
 | `GET /v1/operations/{id}` | Recover a committed receipt | Owner with User role |
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
@@ -263,9 +267,9 @@ Keep local edits on rejection. For 412 VERSION_MISMATCH or 428 VERSION_REQUIRED 
 
 The worker's Processor.RunOnceAsync takes a trusted owner scope and a processor callback. It dispatches committed events, claims one lease and accepts only an opaque output ID. Leases last two minutes. Failure retries after two then four seconds. After three attempts, failure or expiry is terminal. See the [Q04 installation](../deploy/README.md#install-the-private-queue-worker-q04) for the separate worker account, timer, private object directory and monitoring. The API cannot update work items. Test with `scripts/verify.sh backend-tests`. Aspire needs direct loopback access including IPv6. The B02 pool remains limited to one connection and concurrency cases open independent connections.
 
-### Save and reopen a profile (B04)
+### Save and reopen a profile (B04, W04)
 
-Use the scoped `IProfiles` application service with the authenticated web owner. W03 and W04 cover forms and wiring. The workspace owns one master profile. Use a separate GUID for each record and achievement, even when two entries have the same text. Keep the record kind and parent stable. Each save supplies the complete editor field set, expected version (zero for creation) and a fresh request ID. Preserve that request ID on retry. Replaying an identical save returns the original version. A changed retry returns KEY_REUSED. Reload before resolving VERSION_MISMATCH.
+Use the scoped `IProfiles` application service with the authenticated web owner. The editor follows the next cursor with the after query parameter and checks the owner and workspace before displaying any pages. Save profile writes changed records individually, parents first. Confirmed writes remain saved if a later entry fails. The workspace owns one master profile. Use a separate GUID for each record and achievement, even when two entries have the same text. Keep the record kind and parent stable. Each save supplies the complete editor field set, expected version (zero for creation) and a fresh request ID. Preserve that request ID on retry. Replaying an identical save returns the original version. A changed retry returns KEY_REUSED. Reload before resolving VERSION_MISMATCH.
 
 Omit unknown values. Dates retain YYYY, YYYY-MM or YYYY-MM-DD precision. Use ongoing=true for an open range and nonExpiring=true for an explicitly perpetual credential. Keep private notes and evidence separate from selectable links. Custom keys start with custom. and keep their identity when their label changes. Only custom fields accept a user-declared descriptive flag.
 

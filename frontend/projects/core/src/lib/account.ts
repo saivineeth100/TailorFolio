@@ -203,12 +203,61 @@ export class Account {
     );
   }
 
-  settings() {
+  workspace() {
     return this.protect('editor', () =>
       this.http.get<unknown>('/v1/workspaces/current').pipe(
-        switchMap((data) => {
+        map((data) => {
           if (!object(data) || !id(data['id'])) throw new Error('Invalid workspace');
-          const workspace = data['id'];
+          return data['id'];
+        }),
+      ),
+    );
+  }
+
+  profilePage(workspace: string, after?: string) {
+    return this.protect('editor', () => {
+      const session = this.session();
+      if (session.page !== 'editor' || !id(workspace)) throw new Error('Access required');
+      return this.http
+        .get<unknown>('/v1/workspaces/' + workspace + '/profile', {
+          params: after ? { after } : {},
+        })
+        .pipe(
+          map((data) => {
+            if (
+              !object(data) ||
+              data['ownerId'] !== session.id ||
+              !Array.isArray(data['entries']) ||
+              !(data['next'] === null || id(data['next']))
+            )
+              throw new Error('Invalid profile page');
+            return { entries: data['entries'] as unknown[], next: data['next'] };
+          }),
+        );
+    });
+  }
+
+  saveProfile(workspace: string, edit: { id: string; expectedVersion: number; requestId: string }) {
+    return this.protect('editor', () => {
+      if (!id(workspace)) throw new Error('Invalid workspace');
+      return this.write('POST', '/v1/workspaces/' + workspace + '/profile', edit).pipe(
+        map(({ body }) => {
+          if (
+            !object(body) ||
+            body['id'] !== edit.id ||
+            body['version'] !== edit.expectedVersion + 1
+          )
+            throw new Error('Unconfirmed save');
+          return edit.expectedVersion + 1;
+        }),
+      );
+    });
+  }
+
+  settings() {
+    return this.protect('editor', () =>
+      this.workspace().pipe(
+        switchMap((workspace) => {
           return this.http.get<unknown>('/v1/workspaces/' + workspace + '/print-defaults').pipe(
             map((result) => {
               if (!defaults(result)) throw new Error('Invalid print settings');

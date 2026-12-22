@@ -32,4 +32,4 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261222063306_ProfileRecords.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222063306_ProfileRecords.Designer.cs) - Captures the target model for the profile migration.
 - `Profiles/`
   - [ProfileRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileRows.cs) - Maps immutable record identities, parent links, revisions, request keys and field values.
-  - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Checks the owner, appends a version or recovers a retry and filters fields in PostgreSQL before pagination.
+  - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Checks the owner, appends a version or recovers a retry and filters fields in PostgreSQL before pagination at the application page size.

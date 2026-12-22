@@ -9,7 +9,6 @@ namespace TailorFolio.Persistence.Profiles;
 /// <summary>Serialize version checks with other owner writes. Each revision is also its retry receipt.</summary>
 public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfiles
 {
-    private const int PageSize = 50;
     private const int SchemaVersion = 1;
 
     private async Task<bool> AuthorizedAsync(Owner owner, CancellationToken token)
@@ -122,5 +121,5 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
          select new ProfileEntry(record.WorkspaceId, record.Id, record.Kind, record.ParentId, version.Version, version.ManualOnly,
              fields.Where(f => f.Id == record.Id && f.Version == version.Version).OrderBy(f => f.Key)
                  .Select(f => new ProfileField(f.Key, f.Value, f.Visibility, f.ManualOnly, f.Label, f.Descriptive))
-                 .ToList())).Take(PageSize);
+                 .ToList())).Take(IProfiles.PageSize);
 }

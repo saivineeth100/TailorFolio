@@ -26,7 +26,7 @@
     }
   }
   @defer (on immediate) {
-    <app-editor />
+    <app-editor (unsaved)="unsaved.set($event)" />
   }
 </ng-template>
 @if (state.page === 'users') {
