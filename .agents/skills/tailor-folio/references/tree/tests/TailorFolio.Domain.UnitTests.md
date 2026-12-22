@@ -10,3 +10,5 @@ Checks component keys and resume identities.
 - [`TailorFolio.Domain.UnitTests.csproj`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/TailorFolio.Domain.UnitTests.csproj) - Builds the Domain unit tests with xUnit and the Visual Studio test adapter.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the Domain unit tests.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the Domain unit tests. No runner defaults are overridden.
+- `Profiles/`
+  - [ProfileTests.cs](../../../../../../backend/tests/TailorFolio.Domain.UnitTests/Profiles/ProfileTests.cs) - Exercises ambiguous and invalid ranges, custom fields and protected attributes.

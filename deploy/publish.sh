@@ -13,7 +13,7 @@ ConnectionStrings__TailorFolio='Host=localhost;Database=tailorfolio' \
     --configuration Release --no-build -o "$out/catalog.sql"
 cp -R ../deploy "$out/"
 ConnectionStrings__TailorFolio='Host=localhost;Database=tailorfolio' \
-  dotnet ef migrations script 0 20261222050902_PublicEditor --idempotent \
+  dotnet ef migrations script 0 20261222063306_ProfileRecords --idempotent \
     --context AccountContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api \
     --configuration Release --no-build -o "$out/deploy/accounts.sql"
 tar -czf ../server.tar.gz -C "$out" .

@@ -11,13 +11,13 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
     - [`CatalogContextModelSnapshot.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/CatalogContextModelSnapshot.cs) - Captures the latest catalog model that EF compares against when generating the next migration.
 - [`GlobalUsings.cs`](../../../../../../backend/src/TailorFolio.Persistence/GlobalUsings.cs) - Makes the EF Core namespace available throughout this project.
 - `Identity/`
-  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Maps accounts, workspaces, sessions, print defaults, receipts, audits, events and work items. Sets transaction-local owner identity and locks role changes.
-- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Persistence/Registration.cs) - Wires the scoped catalog query, repository and Npgsql contexts. `AddAccountStore` registers the operations store and EF Identity store for the API.
+  - [`AccountContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Identity/AccountContext.cs) - Maps accounts, workspaces, sessions, profile records, print defaults, receipts, audits, events and work items. Sets transaction-local owner identity and locks role changes.
+- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Persistence/Registration.cs) - Wires the scoped catalog query, repository and Npgsql contexts. `AddAccountStore` registers the profile store, operations store and EF Identity store for the API.
 - [`TailorFolio.Persistence.csproj`](../../../../../../backend/src/TailorFolio.Persistence/TailorFolio.Persistence.csproj) - Selects the Npgsql EF provider and ASP.NET Core Identity stores and references the application ports and domain types.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Persistence/packages.lock.json) - Locks the PostgreSQL provider, EF Core and Identity storage dependencies for reproducible migrations.
 - [20261222015153_Accounts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.cs) - Creates Identity, session, workspace and audit tables and enforces owner isolation. Rollback drops account data.
 - [20261222015153_Accounts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222015153_Accounts.Designer.cs) - Captures the initial account migration model.
-- [AccountContextModelSnapshot.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/AccountContextModelSnapshot.cs) - Tracks schema drift for Identity and operations.
+- [AccountContextModelSnapshot.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/AccountContextModelSnapshot.cs) - Tracks schema drift for Identity, profiles and operations.
 - [20261222025941_Operations.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.cs) - Adds five workspace tables with forced owner policies. Downgrade removes all five.
 - [20261222025941_Operations.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.Designer.cs) - Captures the operations target model.
 - `Operations/`
@@ -28,3 +28,8 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [PostgresOperations.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/PostgresOperations.cs) - Isolates membership-first locking, conflict-safe outbox inserts, skip-locked claims and completion locks within the caller's transaction.
 - [20261222050902_PublicEditor.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222050902_PublicEditor.cs) - Seeds the shared editor, User membership and workspace. Rollback removes this account and its dependent rows.
 - [20261222050902_PublicEditor.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222050902_PublicEditor.Designer.cs) - Captures the Identity model at the shared editor migration.
+- [20261222063306_ProfileRecords.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222063306_ProfileRecords.cs) - Creates three profile tables with forced workspace policies. Downgrade deletes profile history.
+- [20261222063306_ProfileRecords.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222063306_ProfileRecords.Designer.cs) - Captures the target model for the profile migration.
+- `Profiles/`
+  - [ProfileRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileRows.cs) - Maps immutable record identities, parent links, revisions, request keys and field values.
+  - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Checks the owner, appends a version or recovers a retry and filters fields in PostgreSQL before pagination.

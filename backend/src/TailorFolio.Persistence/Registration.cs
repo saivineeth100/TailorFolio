@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Operations;
+using TailorFolio.Application.Profiles;
 using TailorFolio.Persistence.Catalog;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Operations;
+using TailorFolio.Persistence.Profiles;
 
 namespace TailorFolio.Persistence;
 
@@ -23,6 +25,7 @@ public static class Registration
     {
         services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
         services.AddScoped<IOperations, OperationsStore>();
+        services.AddScoped<IProfiles, ProfileStore>();
         return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountContext>();
