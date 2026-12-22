@@ -18,7 +18,8 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 | Change the catalog schema | [Component key](../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) | [EF mapping, migrations and registration](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) | [Model test](../backend/tests/TailorFolio.Persistence.UnitTests/Catalog/CatalogContextTests.cs) and [disposable database harness](../scripts/test-backend.sh) |
 | Diagnose a print environment failure | [Local setup and asset versions](DEVELOPMENT.md#verify-multilingual-printing) | [Two-page input](../fixtures/print-v1.json) | [Browser, extraction and embedding checks](../frontend/check-print.mjs) |
 | Diagnose a build or dependency failure | [Shared .NET settings](../.agents/skills/tailor-folio/references/tree/workspace.md) or [Angular workspace](../.agents/skills/tailor-folio-angular/references/tree/workspace.md) | [Project references](../scripts/check-backend.py) and [import boundaries](../frontend/check-boundaries.mjs) | [Full verification](../scripts/verify.sh) |
-| Investigate missing acceptance evidence | [Test ownership and redaction](DEVELOPMENT.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [matrix checks](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
+| Verify the MCP catalog response | [MCP tools](../backend/src/TailorFolio.Mcp/Tools/CatalogTools.cs) | [Catalog query](../backend/src/TailorFolio.Application/Catalog/ListComponents.cs) | [SDK discovery and schema validation](../.agents/skills/tailor-folio/references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) |
+| Investigate missing acceptance evidence | [Test ownership and redaction](DEVELOPMENT.md#acceptance-evidence) | [Versioned fixture](../fixtures/evidence-v1.json) and [output privacy tests](../scripts/test_evidence.py) | [Report checks](../scripts/test_reports.py) |
 
 The recipient app serves the public resume at `/` without account services. The private app checks access independently for management at `/admin/` and the editor at `/admin/editor/`. The editor keeps all edits in memory. [Draft snapshots and projection](../frontend/projects/editor/src/app/workflow.ts) supply the same read-only renderer as the independent recipient sample. [Workflow tests](../frontend/projects/editor/src/app/app.spec.ts) check isolation and incomplete profiles. Neither app loads private data.
 
@@ -47,14 +48,16 @@ The recipient app serves the public resume at `/` without account services. The 
 - `fixtures/`
   - [`print-v1.json`](../fixtures/print-v1.json) - Supplies two pages of synthetic Latin, Devanagari, Telugu and mixed-script text.
   - [`evidence-v1.json`](../fixtures/evidence-v1.json) - Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
+  - [`integration-v1.json`](../fixtures/integration-v1.json) - Defines I01 jobs, expected matches and gaps, permitted facts, restricted lookalikes and an insufficient-source result.
+  - [`rewrite-request-v1.schema.json`](../fixtures/rewrite-request-v1.schema.json) - Constrains the offline rewrite request to a single source and bounded instructions.
 - `scripts/`
-  - [`verify.sh`](../scripts/verify.sh) - Runs repository and acceptance plan checks, locked restores, builds, formatting, test suites and the isolated print stage.
+  - [`verify.sh`](../scripts/verify.sh) - Runs repository and report checks, locked restores, builds, formatting, test suites and the isolated print stage.
   - [`check-ignore.sh`](../scripts/check-ignore.sh) - Checks Git exclusions and ensures source, migrations and lockfiles are trackable.
   - [`check-backend.py`](../scripts/check-backend.py) - Validates solution membership, development host isolation, project dependencies and central package policy.
   - [`test-backend.sh`](../scripts/test-backend.sh) - Collects coverage for the .NET suite. The [integration fixture](../backend/tests/IntegrationHost.cs) starts PostgreSQL through Aspire and checks migration drift and rollback.
   - [`check-results.py`](../scripts/check-results.py) - Reconciles TRX and JUnit totals with individual results and reports test counts and line coverage by project using plain ASCII separators.
-  - [`evidence.py`](../scripts/evidence.py) - Loads independent fixture data, checks markers by audience and scans XML artifacts before upload.
-  - [`test_evidence.py`](../scripts/test_evidence.py) - Checks requirement mappings, scenario and regression ownership, fixture isolation and permitted output.
+  - [`evidence.py`](../scripts/evidence.py) - Validates workspace IDs and privacy markers, checks markers by audience and scans XML artifacts before upload.
+  - [`test_evidence.py`](../scripts/test_evidence.py) - Exercises independent fixture loading, invalid marker rejection and output permissions across workspaces.
   - [`test_reports.py`](../scripts/test_reports.py) - Exercises missing, duplicated, skipped and failed results and verifies that diagnostics withhold private test inputs.
   - [`dotnet-coverage.xml`](../scripts/dotnet-coverage.xml) - Limits .NET coverage to application assemblies and excludes migrations and generated code.
   - [`check-security.sh`](../scripts/check-security.sh) - Verifies the workflow syntax and audits npm and NuGet packages.

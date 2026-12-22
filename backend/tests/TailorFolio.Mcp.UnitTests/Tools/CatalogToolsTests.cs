@@ -1,19 +1,27 @@
-using System.Reflection;
-using ModelContextProtocol.Server;
+using TailorFolio.Application.Catalog;
+using TailorFolio.Contracts.Catalog;
+using TailorFolio.Domain.Catalog;
 using TailorFolio.Mcp.Tools;
 
 namespace TailorFolio.Mcp.UnitTests.Tools;
 
-public sealed class CatalogToolsTests
+public sealed class CatalogToolsTests : IComponentCatalog
 {
-    [Fact]
-    public void CatalogHasStableReadOnlyStructuredToolMetadata()
+    private CancellationToken? receivedToken;
+
+    public Task<IReadOnlyList<ComponentKey>> ListBuiltInsAsync(CancellationToken cancellationToken)
     {
-        var attribute = typeof(CatalogTools).GetMethod(nameof(CatalogTools.ListAsync))!
-            .GetCustomAttribute<McpServerToolAttribute>();
-        Assert.NotNull(attribute);
-        Assert.Equal("list_components", attribute.Name);
-        Assert.True(attribute.ReadOnly);
-        Assert.True(attribute.UseStructuredContent);
+        receivedToken = cancellationToken;
+        return Task.FromResult<IReadOnlyList<ComponentKey>>([new("heading", 2), new("heading", 1)]);
+    }
+
+    [Fact]
+    public async Task ListsOnlyRenderableVersionsAndForwardsCancellation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var result = await CatalogTools.ListAsync(new ListComponents(this), token);
+
+        Assert.Equal(token, receivedToken);
+        Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(result.Items));
     }
 }

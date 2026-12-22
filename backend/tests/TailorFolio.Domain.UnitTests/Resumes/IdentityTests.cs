@@ -7,7 +7,7 @@ public sealed class IdentityTests
     private static readonly DraftId Draft = new("workspace-a", "F1");
 
     [Fact]
-    public void IdentitiesAreScopedAndDoNotDependOnLayoutOrder()
+    public void IdentitiesIncludeWorkspaceDraftAndPlacementScopes()
     {
         var other = new DraftId("workspace-a", "F2");
         Assert.NotEqual(Draft, new DraftId("workspace-b", "F1"));

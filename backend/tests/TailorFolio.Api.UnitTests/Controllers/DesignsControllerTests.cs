@@ -7,9 +7,11 @@ namespace TailorFolio.Api.UnitTests.Controllers;
 
 public sealed class DesignsControllerTests : IComponentCatalog
 {
+    private CancellationToken? receivedToken;
+
     public Task<IReadOnlyList<ComponentKey>> ListBuiltInsAsync(CancellationToken cancellationToken)
     {
-        Assert.Equal(TestContext.Current.CancellationToken, cancellationToken);
+        receivedToken = cancellationToken;
         return Task.FromResult<IReadOnlyList<ComponentKey>>([new ComponentKey("heading", 1)]);
     }
 
@@ -18,6 +20,7 @@ public sealed class DesignsControllerTests : IComponentCatalog
     {
         var controller = new DesignsController(new ListComponents(this));
         var response = await controller.List("component", TestContext.Current.CancellationToken);
+        Assert.Equal(TestContext.Current.CancellationToken, receivedToken);
         Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(response.Items));
     }
 }
