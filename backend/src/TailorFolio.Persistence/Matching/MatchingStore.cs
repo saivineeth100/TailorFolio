@@ -105,6 +105,15 @@ public sealed class MatchingStore(AccountContext db, TimeProvider clock) : IMatc
     private IQueryable<EvidenceVersion> Settings(Owner owner) =>
         db.Set<EvidenceVersion>().AsNoTracking().Where(x => x.WorkspaceId == owner.Workspace);
 
+    public Task<IReadOnlyList<Revision<Evidence>>?> SettingsAsync(Owner owner, CancellationToken token) =>
+        ReadAsync<IReadOnlyList<Revision<Evidence>>>(owner, async () =>
+        {
+            var settings = Settings(owner);
+            return await settings.Where(x => !settings.Any(n => n.Record == x.Record && n.Version > x.Version))
+                .Select(x => new Revision<Evidence>(x.Version, new Evidence(x.Record, x.Setting, x.Roles,
+                    x.Projects, x.Excluded))).ToListAsync(token);
+        }, token);
+
     public Task<Revision<Evidence>?> EvidenceAsync(Owner owner, Guid record, CancellationToken token) =>
         ReadAsync(owner, () => Settings(owner).Where(x => x.Record == record).OrderByDescending(x => x.Version)
             .Select(x => new Revision<Evidence>(x.Version, new Evidence(x.Record, x.Setting, x.Roles,

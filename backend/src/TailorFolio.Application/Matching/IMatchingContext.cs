@@ -25,6 +25,7 @@ public interface IMatchingContext
     Task<Guid[]?> ExclusionsAsync(Owner owner, Guid job, CancellationToken token);
     Task<Revision<Job>?> JobAsync(Owner owner, Guid id, CancellationToken token);
     Task<WriteResult> SaveJobAsync(Owner owner, Edit<Job> edit, CancellationToken token);
+    Task<IReadOnlyList<Revision<Evidence>>?> SettingsAsync(Owner owner, CancellationToken token);
     Task<Revision<Evidence>?> EvidenceAsync(Owner owner, Guid record, CancellationToken token);
     Task<WriteResult> SaveEvidenceAsync(Owner owner, Edit<Evidence> edit, CancellationToken token);
     Task<Revision<Vocabulary>?> VocabularyAsync(Owner owner, CancellationToken token);

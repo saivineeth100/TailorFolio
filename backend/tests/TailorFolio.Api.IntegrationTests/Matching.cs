@@ -1,3 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
@@ -12,7 +16,50 @@ namespace TailorFolio.Api.IntegrationTests;
 public sealed class Matching(IntegrationHost host)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter<Approval>(), new JsonStringEnumConverter<EvidenceSetting>() }
+    };
     private readonly Operations accounts = new(host);
+
+    [Fact]
+    public async Task PickerScopesEditsPreviewsAndReadsToTheAuthenticatedOwner()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}/context";
+        var record = await CreateAsync(owner, RecordKind.Achievement);
+        var term = new Term(Guid.NewGuid(), "SQL", ["Postgres"]);
+        var vocabulary = new Vocabulary([term], [new(record, term.Id, Approval.Entered)]);
+        using var preview = await client.PostAsJsonAsync(path + "/preview", vocabulary, Web, Token);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var change = await preview.Content.ReadFromJsonAsync<VocabularyPreview>(Token);
+        Assert.Equal(record, Assert.Single(change!.Affected));
+        var edit = new Edit<Vocabulary>(Guid.NewGuid(), 0, vocabulary);
+        using var applied = await client.PostAsJsonAsync(path + "/apply", edit, Web, Token);
+        Assert.Equal(HttpStatusCode.OK, applied.StatusCode);
+        using var stale = await client.PostAsJsonAsync(path + "/apply", edit with { RequestId = Guid.NewGuid() }, Web, Token);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        var evidence = new Edit<Evidence>(Guid.NewGuid(), 0, new(record, EvidenceSetting.PaidWork, [], [], true));
+        using var saved = await client.PostAsJsonAsync(path + "/evidence", evidence, Web, Token);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var settings = await client.GetFromJsonAsync<Revision<Evidence>[]>(path + "/evidence", Web, Token);
+        Assert.True(Assert.Single(settings!).Value.Excluded);
+        var job = new Job(Guid.NewGuid(), "Sample", "Tester", new DateOnly(2026, 1, 1), null, "Private", []);
+        using var created = await client.PostAsJsonAsync(path + "/jobs", new Edit<Job>(Guid.NewGuid(), 0, job), Web, Token);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var details = await client.GetFromJsonAsync<Revision<Job>>(path + "/jobs/" + job.Id, Token);
+        Assert.Equal(job.Description, details!.Value.Description);
+        using var other = Accounts.Client(host);
+        await accounts.Register(other);
+        foreach (var route in new[] { "/jobs", "/jobs/" + job.Id, "/evidence", "/vocabulary" })
+        {
+            using var denied = await other.GetAsync(path + route, Token);
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+        using var forbidden = await other.PostAsJsonAsync(path + "/evidence", evidence, Web, Token);
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+    }
 
     private async Task<Owner> RegisterAsync()
     {

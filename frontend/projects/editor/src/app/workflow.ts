@@ -18,6 +18,10 @@ export interface Profile {
 }
 export interface Draft {
   readonly id: number;
+  readonly label?: string;
+  readonly jobId?: string;
+  readonly extra?: readonly { id: string; heading: string; text: string }[];
+  readonly recordIds?: readonly string[];
   readonly role: string;
   readonly company: string;
   readonly job: string;
@@ -27,7 +31,7 @@ export interface Draft {
   readonly edits: Readonly<Partial<Record<Section, string>>>;
   readonly titles: typeof headings;
 }
-// The draft prototype still consumes one source per section. Never combine separate records.
+// Use the first eligible value for each sample or master preview field. The picker preserves additional records.
 export function master(entries: readonly Entry[], version: number): Profile {
   const first = (kind: Kind, key: string) =>
     entries.find((e) => e.kind === kind && eligible(e, key) && e.fields[key])?.fields[key] ?? '';
@@ -106,6 +110,9 @@ export function fork(
     role,
     company,
     job,
+    ...('source' in from
+      ? { extra: from.extra, recordIds: from.recordIds, jobId: from.jobId }
+      : {}),
     source: base.source,
     version: base.version,
     edits: base.edits,
@@ -137,9 +144,12 @@ export function project(profile: Profile, draft?: Draft): ResumeContent {
   return {
     name: source.name,
     email: source.email,
-    sections: sections.map((key) => ({
-      heading: draft?.titles[key] ?? headings[key],
-      text: draft?.edits[key] ?? source[key],
-    })),
+    sections: [
+      ...sections.map((key) => ({
+        heading: draft?.titles[key] ?? headings[key],
+        text: draft?.edits[key] ?? source[key],
+      })),
+      ...(draft?.extra ?? []).map(({ heading, text }) => ({ heading, text })),
+    ],
   };
 }

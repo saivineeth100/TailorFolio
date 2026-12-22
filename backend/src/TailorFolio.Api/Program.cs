@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Identity;
 using TailorFolio.Api;
 using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Application.Matching;
+using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
@@ -53,6 +55,8 @@ builder.Services.AddControllersWithViews(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<Visibility>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<EvidenceSetting>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<Approval>(allowIntegerValues: false));
     });
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();

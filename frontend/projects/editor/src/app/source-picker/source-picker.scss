@@ -1,0 +1,125 @@
+:host {
+  display: block;
+  color: #163e32;
+  overflow-wrap: anywhere;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  border-bottom: 1px solid #cfded4;
+  gap: 0.6rem;
+  padding: 0.65rem 4%;
+}
+header div {
+  text-align: center;
+  font-size: 0.9rem;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  max-width: 76rem;
+  margin: 2rem auto;
+  padding: 0 4%;
+  align-items: start;
+}
+aside,
+section {
+  background: white;
+  border-radius: 1.3rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  min-width: 0;
+}
+h1,
+h2 {
+  font:
+    500 2rem Georgia,
+    serif;
+  margin: 0.5rem 0;
+}
+p {
+  line-height: 1.55;
+  color: #455f55;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+label,
+fieldset,
+select {
+  min-width: 0;
+  max-width: 100%;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+details,
+.review {
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #edf5ed;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+article {
+  border-top: 1px solid #ccdcd4;
+  padding: 1rem 0;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+input[type='checkbox'] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: #14503d;
+}
+span {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  background: #e5f2d7;
+  margin: 0.2rem;
+  font-size: 0.85rem;
+}
+button:not(.primary) {
+  color: #14503d;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+:is(input, button, select, textarea, summary) {
+  scroll-margin-top: 10rem;
+}
+@media (max-width: 48rem) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 1rem auto;
+  }
+  header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  header div {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 32rem) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
