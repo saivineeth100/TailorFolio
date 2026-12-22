@@ -155,7 +155,19 @@ export const parents: Partial<Record<Kind, Kind[]>> = {
   Contribution: ['Project'],
   Course: ['Education'],
 };
+export type Visibility = 'Private' | 'Hidden' | 'Eligible';
+export interface Policy {
+  visibility: Visibility;
+  manualOnly: boolean;
+  label?: string | null;
+  descriptive?: boolean;
+}
+export const defaults: Policy = { visibility: 'Private', manualOnly: false };
 export interface Entry {
+  readonly version?: number;
+  readonly requestId?: string;
+  readonly manualOnly?: boolean;
+  readonly policies?: Readonly<Record<string, Policy>>;
   readonly id: string;
   readonly kind: Kind;
   readonly parentId?: string;
@@ -165,10 +177,16 @@ export interface Entry {
 export function caption(entry: Entry) {
   const labels = catalog[entry.kind].fields
     .filter((f) => !privateField(f.key))
-    .slice(0, 2)
     .map((f) => entry.fields[f.key]?.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 2);
   return labels.join(' - ').slice(0, 80) || 'Untitled ' + catalog[entry.kind].singular;
+}
+export function locked(key: string) {
+  return key === 'notes' || key === 'evidence';
+}
+export function eligible(entry: Entry | undefined, key: string) {
+  return !locked(key) && entry?.policies?.[key]?.visibility === 'Eligible';
 }
 export function privateField(key: string) {
   return ['notes', 'evidence', 'credentialId', 'context', 'alternative'].includes(key);

@@ -206,3 +206,48 @@ aside {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.privacy {
+  margin-top: 1.5rem;
+  border-top: 1px solid #dae3d9;
+  padding-top: 1rem;
+  p {
+    color: #476359;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  input {
+    width: 1rem;
+    height: 1rem;
+    display: inline-block;
+    accent-color: #164e40;
+    vertical-align: middle;
+  }
+  label:has(input) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+.policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-top: 0.8rem;
+  label {
+    margin: 0;
+  }
+  label:has(select) {
+    flex: 1;
+    min-width: 9rem;
+  }
+}
+header {
+  flex-wrap: wrap;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

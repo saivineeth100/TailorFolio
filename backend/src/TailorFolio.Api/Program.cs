@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using TailorFolio.Api;
 using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Domain.Profiles;
 using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
@@ -46,7 +48,12 @@ builder.Services.AddAuthorizationBuilder()
             .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
 builder.Services.AddCatalogMcp();
 builder.Services.AddControllersWithViews(options =>
-    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()))
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<Visibility>(allowIntegerValues: false));
+    });
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 

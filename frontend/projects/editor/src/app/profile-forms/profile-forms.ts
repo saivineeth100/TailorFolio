@@ -1,5 +1,6 @@
 import {
   Component,
+  input,
   computed,
   model,
   output,
@@ -18,7 +19,10 @@ import {
   caption,
   kinds,
   parents,
-  privateField,
+  eligible,
+  defaults,
+  locked,
+  type Policy,
   dateErrors,
   duplicateKey,
   type Entry,
@@ -33,6 +37,37 @@ import {
 })
 export class ProfileForms implements OnInit {
   readonly profile = model.required<Profile>();
+  readonly sample = input(false);
+  readonly busy = input(false);
+  readonly message = input('');
+  readonly save = output<void>();
+  protected readonly locked = locked;
+  protected readonly dirty = computed(() => this.profile().entries.filter((e) => e.requestId));
+  protected readonly invalid = computed(() =>
+    this.dirty().find((e) => Object.keys(dateErrors(e)).length),
+  );
+  protected readonly filled = computed(() =>
+    this.section().fields.filter((f) => this.current()?.fields[f.key]?.trim()),
+  );
+  protected policy(key: string) {
+    return this.current()?.policies?.[key] ?? defaults;
+  }
+  protected updatePolicy(key: string, change: Partial<Policy>) {
+    const entry = this.current();
+    if (!entry || locked(key)) return;
+    this.put({
+      ...entry,
+      policies: { ...entry.policies, [key]: { ...this.policy(key), ...change } },
+    });
+  }
+  protected visibility(key: string, value: string) {
+    if (value === 'Private' || value === 'Hidden' || value === 'Eligible')
+      this.updatePolicy(key, { visibility: value });
+  }
+  protected manual(manualOnly: boolean) {
+    const entry = this.current();
+    if (entry) this.put({ ...entry, manualOnly });
+  }
   readonly leave = output<void>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -60,7 +95,7 @@ export class ProfileForms implements OnInit {
   });
   protected readonly preview = computed(() =>
     this.section().fields.filter(
-      (f) => !privateField(f.key) && this.current()?.fields[f.key]?.trim(),
+      (f) => eligible(this.current(), f.key) && this.current()?.fields[f.key]?.trim(),
     ),
   );
   protected readonly counts = computed(() => {
@@ -122,10 +157,26 @@ export class ProfileForms implements OnInit {
   }
   private record() {
     const { parentId, ...values } = this.form.getRawValue();
-    const fields = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''));
-    this.put({ id: this.selected(), kind: this.kind(), fields, parentId: parentId || undefined });
+    const fields: Record<string, string> = { ...this.current()?.fields };
+    const policies = { ...this.current()?.policies };
+    for (const [key, value] of Object.entries(values)) {
+      if (value.trim()) fields[key] = value;
+      else {
+        delete fields[key];
+        delete policies[key];
+      }
+    }
+    this.put({
+      ...this.current(),
+      id: this.selected(),
+      kind: this.kind(),
+      fields,
+      policies,
+      parentId: parentId || undefined,
+    });
   }
-  private put(entry: Entry) {
+  private put(change: Entry) {
+    const entry = { ...change, requestId: crypto.randomUUID() };
     this.profile.update((profile) => {
       const entries = profile.entries.some((e) => e.id === entry.id)
         ? profile.entries.map((e) => (e.id === entry.id ? entry : e))

@@ -1,10 +1,36 @@
 <header>
-  <button (click)="leave.emit()"><span aria-hidden="true">&larr;</span> My resumes</button>
+  <button [disabled]="busy()" (click)="leave.emit()">
+    <span aria-hidden="true">&larr;</span> My resumes
+  </button>
   <div role="status">
-    <strong>Master profile only</strong><span>Changes kept in this tab until reload</span>
+    <strong>Master profile only</strong
+    ><span>
+      @if (sample()) {
+        Changes kept in this tab until reload
+      } @else if (busy()) {
+        Saving profile...
+      } @else if (message()) {
+        Couldn't save. {{ message() }}
+      } @else if (dirty().length) {
+        Unsaved changes ({{ dirty().length }})
+      } @else {
+        {{ profile().entries.length ? 'Saved' : 'No changes yet' }}
+      }
+    </span>
   </div>
+  @if (!sample()) {
+    @if (invalid(); as bad) {
+      <button class="add" (click)="open(bad.kind, bad.id)">
+        Fix dates in {{ catalog[bad.kind].title }}
+      </button>
+    } @else {
+      <button class="primary" [disabled]="busy() || !dirty().length" (click)="save.emit()">
+        {{ message() ? 'Retry save' : 'Save profile' }}
+      </button>
+    }
+  }
 </header>
-<main>
+<main [inert]="busy()">
   <nav aria-label="Profile sections">
     <small>Profile sections</small>
     @for (group of kinds; track group) {
@@ -16,7 +42,13 @@
   <div class="body">
     <small>Personal workspace</small>
     <h1>Master profile</h1>
-    <p class="hint">All fields are optional. Use sample details only.</p>
+    <p class="hint">
+      Use sample details on shared accounts. All fields are optional. New fields are private. Choose
+      what can appear in a resume under Visibility.
+      @if (sample()) {
+        Sample workspace only.
+      }
+    </p>
     <section class="panel">
       <div class="line">
         <h2 tabindex="-1">{{ section().title }}</h2>
@@ -46,17 +78,22 @@
       }
       <form [formGroup]="form" (submit)="$event.preventDefault()" autocomplete="off">
         @if (parents[kind()]) {
-          <label class="wide"
-            >Related entry
-            <select name="parentId" formControlName="parentId">
-              <option value="">Independent entry</option>
-              @for (option of parentOptions(); track option.id) {
-                <option [value]="option.id">
-                  {{ catalog[option.kind].title }} - {{ caption(option) }}
-                </option>
+          <fieldset class="wide" [disabled]="!!current()?.version">
+            <label
+              >Related entry
+              @if (current()?.version) {
+                <span>Fixed after saving</span>
               }
-            </select></label
-          >
+              <select name="parentId" formControlName="parentId">
+                <option value="">Independent entry</option>
+                @for (option of parentOptions(); track option.id) {
+                  <option [value]="option.id">
+                    {{ catalog[option.kind].title }} - {{ caption(option) }}
+                  </option>
+                }
+              </select></label
+            >
+          </fieldset>
         }
         @for (field of section().fields; track field.key) {
           @let error = errors()[field.key];
@@ -105,6 +142,55 @@
         }
       </form>
       @if (current(); as entry) {
+        <section class="privacy">
+          <h3>Visibility</h3>
+          <p>
+            Only eligible fields can go into new drafts. Existing drafts keep their copies.
+            Manual-only content stays out of assisted matching.
+          </p>
+          <label
+            ><input
+              #recordOnly
+              type="checkbox"
+              [checked]="entry.manualOnly ?? false"
+              (change)="manual(recordOnly.checked)"
+            />
+            Manual only for this entry and its child entries</label
+          >
+          @for (field of filled(); track field.key) {
+            <div class="policy">
+              @if (locked(field.key)) {
+                <span>{{ field.label }} - Always private</span>
+              } @else {
+                <label
+                  >{{ field.label }}
+                  <select
+                    #visibilityPicker
+                    [attr.aria-label]="field.label + ' visibility'"
+                    [value]="policy(field.key).visibility"
+                    (change)="visibility(field.key, visibilityPicker.value)"
+                  >
+                    <option value="Private">Private</option>
+                    <option value="Hidden">Hidden</option>
+                    <option value="Eligible">Eligible</option>
+                  </select></label
+                >
+                <label
+                  ><input
+                    #manualPicker
+                    type="checkbox"
+                    [attr.aria-label]="field.label + ' manual only'"
+                    [checked]="policy(field.key).manualOnly"
+                    (change)="updatePolicy(field.key, { manualOnly: manualPicker.checked })"
+                  />
+                  Manual only</label
+                >
+              }
+            </div>
+          }
+        </section>
+      }
+      @if (current(); as entry) {
         @if (
           kind() === 'Employment' ||
           kind() === 'Project' ||
@@ -133,15 +219,15 @@
       }
     </section>
   </div>
-  <aside aria-label="Entry preview">
-    <small>Entry preview</small>
+  <aside aria-label="Eligible fields">
+    <small>Eligible fields</small>
     <h3>{{ section().title }}</h3>
     @for (field of preview(); track field.key) {
       <p>
         <b>{{ field.label }}</b>{{ current()?.fields?.[field.key] }}
       </p>
     } @empty {
-      <p>Enter details to preview this {{ section().singular }}.</p>
+      <p>Mark a field eligible to preview it here.</p>
     }
   </aside>
 </main>
