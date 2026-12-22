@@ -64,6 +64,19 @@ public sealed class Accounts(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SharedEditorUsesOrdinaryIdentityAndHasNoAdminAccess()
+    {
+        using var client = Client(host);
+        await Csrf(client);
+        await Post(client, "login", new { email = "editor@tailorfolio.invalid", password = "TailorFolio!User26" },
+            HttpStatusCode.NoContent);
+        Assert.Equal(AccountContext.SharedEditorId, await Read(client, "/v1/auth/session", "userId"));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/v1/access/editor", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/workspaces/current", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/admin/users", Token)).StatusCode);
+    }
+
+    [Fact]
     public async Task ResetRevokesSessionAndCannotBeReplayed()
     {
         using var client = Client(host);
@@ -143,6 +156,8 @@ public sealed class Accounts(IntegrationHost host)
         Assert.Equal(HttpStatusCode.Forbidden,
             (await first.PutAsync($"/v1/admin/users/{firstId}/roles/Admin", null, Token)).StatusCode);
         Assert.Equal(firstId, await grants.SingleAsync(Token));
+        var sharedAdmin = $"/v1/admin/users/{AccountContext.SharedEditorId}/roles/Admin";
+        Assert.Equal(HttpStatusCode.Forbidden, (await first.PutAsync(sharedAdmin, null, Token)).StatusCode);
         var path = $"/v1/admin/users/{secondId}/roles/Admin";
         first.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
         Assert.Equal(HttpStatusCode.BadRequest, (await first.PutAsync(path, null, Token)).StatusCode);

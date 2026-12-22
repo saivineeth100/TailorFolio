@@ -1,3 +1,9 @@
+@if (page() === 'editor' || page() === 'admin' || page() === 'forbidden') {
+  <div class="session">
+    <span role="alert">{{ message() }}</span>
+    <button [disabled]="pending()" (click)="changeSession('logout')">Sign out</button>
+  </div>
+}
 @if (page() === 'editor') {
   @defer (on immediate) {
     <app-editor />
@@ -5,7 +11,19 @@
 } @else {
   <main>
     <header>TailorFolio</header>
-    @if (page() === 'admin') {
+    @if (page() === 'login') {
+      <h1>Sign in</h1>
+      <form (submit)="login($event, email.value, password)">
+        <label>Email<input #email type="email" autocomplete="username" required /></label>
+        <label
+          >Password<input #password type="password" autocomplete="current-password" required
+        /></label>
+        <div role="alert">{{ message() }}</div>
+        <button class="primary" type="submit" [disabled]="pending()">
+          {{ pending() ? 'Signing in...' : 'Sign in' }}
+        </button>
+      </form>
+    } @else if (page() === 'admin') {
       <h1>Administration</h1>
       <p>Account and role management aren't available yet.</p>
     } @else {
