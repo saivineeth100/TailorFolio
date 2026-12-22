@@ -48,8 +48,16 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/v1")) context.Response.Headers.CacheControl = "no-store";
+    var api = context.Request.Path.StartsWithSegments("/v1");
+    if (api) context.Response.Headers.CacheControl = "no-store";
     await next();
+    if (api && HttpMethods.IsGet(context.Request.Method) && context.Response.StatusCode is 401 or 403 or 404)
+    {
+        // Keep identifiers and user-supplied path segments out of denial records.
+        var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+        app.Logger.LogInformation(new EventId(1001, "PrivateReadDenied"),
+            "Read denied for {Route} with status {Status}", route, context.Response.StatusCode);
+    }
 });
 app.UseAuthentication();
 app.UseAuthorization();
