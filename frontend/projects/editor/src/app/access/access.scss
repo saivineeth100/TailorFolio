@@ -2,3 +2,17 @@ a {
   color: inherit;
   text-underline-offset: 0.2em;
 }
+.session {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: 1rem;
+  background: #dfeae1;
+}
+form {
+  margin-bottom: 1.5rem;
+}
+[role='alert']:not(:empty) {
+  color: #8b2323;
+  padding-block: 0.6rem;
+}

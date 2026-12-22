@@ -47,7 +47,7 @@ The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace
 
 ## Test the editor prototype
 
-The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the account API below until the W02 forms are available. Until then, expect an access notice on both private paths. The editor tests simulate authorized access.
+The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The login form uses the account API and reloads the current route after sign-in or sign-out. A signed-in user without the requested role sees an access notice.
 
 The following walkthrough assumes an authorized editor session. The editor uses synthetic data. Changes stay in memory until reload. No profile API or publication is involved.
 
@@ -224,7 +224,7 @@ For server setup, GitHub Actions configuration, health checks and rollback, foll
 
 ## Account API
 
-Aspire applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Angular account forms remain W02 work.
+Aspire applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Full account creation, recovery and management screens remain W02 work.
 
 1. Use a cookie jar. GET `/v1/auth/csrf` and send the returned `token` as `X-CSRF-TOKEN` on unsafe browser requests. Refresh it after login and logout.
 2. POST JSON with `email` and `password` to `/v1/auth/register`. In Development without an SMTP host, read the latest message in the private `.tailorfolio-inbox` directory in your home folder. Never attach these files to reports.

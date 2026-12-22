@@ -6,6 +6,7 @@ WITH granted AS (
     INSERT INTO "AspNetUserRoles" ("UserId", "RoleId")
     SELECT "Id", 'Admin' FROM "AspNetUsers"
     WHERE "Id" = :'account_id' AND "EmailConfirmed"
+      AND "Id" <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981'
       AND ("LockoutEnd" IS NULL OR "LockoutEnd" <= now())
       AND NOT EXISTS (SELECT FROM "AspNetUserRoles" WHERE "RoleId" = 'Admin')
     RETURNING "UserId"

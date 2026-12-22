@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222025941_Operations";
+    public override string LastMigrationId => "20261222050902_PublicEditor";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -217,7 +217,10 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("RoleId");
 
-                b.ToTable("AspNetUserRoles");
+                b.ToTable("AspNetUserRoles", t =>
+                    {
+                        t.HasCheckConstraint("shared_editor_user_only", "\"UserId\" <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981' OR \"RoleId\" = 'User'");
+                    });
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>

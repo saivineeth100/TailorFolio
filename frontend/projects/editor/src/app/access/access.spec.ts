@@ -14,7 +14,7 @@ afterEach(() => TestBed.inject(HttpTestingController).verify());
 it.each([
   ['editor', 204, 'My resumes'],
   ['admin', 204, 'Administration'],
-  ['editor', 401, 'Access restricted'],
+  ['editor', 401, 'Sign in'],
   ['admin', 403, 'Access restricted'],
   ['editor', 503, 'Access restricted'],
   ['admin', 200, 'Access restricted'],
@@ -39,4 +39,27 @@ it.each([
     expect(root.querySelector('app-editor')).toBeNull();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/');
   }
+});
+
+it('posts the entered credentials with an antiforgery token and keeps denied content hidden', async () => {
+  const harness = await RouterTestingHarness.create();
+  const navigation = harness.navigateByUrl('/editor');
+  const http = TestBed.inject(HttpTestingController);
+  const check = await vi.waitFor(() => http.expectOne('/v1/access/editor'));
+  check.flush(null, { status: 401, statusText: 'Unauthorized' });
+  await navigation;
+  const root = harness.routeNativeElement!;
+  root.querySelector<HTMLInputElement>('input[type=email]')!.value = 'test@example.org';
+  const password = root.querySelector<HTMLInputElement>('input[type=password]')!;
+  password.value = 'synthetic';
+  root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });
+  const login = http.expectOne({ url: '/v1/auth/login', method: 'POST' });
+  expect(login.request.headers.get('X-CSRF-TOKEN')).toBe('fixture');
+  expect(login.request.body).toEqual({ email: 'test@example.org', password: 'synthetic' });
+  login.flush(null, { status: 401, statusText: 'Unauthorized' });
+  harness.detectChanges();
+  expect(root.querySelector('[role=alert]')?.textContent).toContain('Check');
+  expect(password.value).toBe('');
+  expect(root.querySelector('app-editor')).toBeNull();
 });
