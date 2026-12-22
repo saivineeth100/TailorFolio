@@ -125,6 +125,8 @@ The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblie
 
 ## Acceptance evidence
 
+The Python harness checks mappings for PR-01 through PR-20 across all 16 scenarios and validates task ownership and the five regression seeds. These checks verify the plan and fixture structure. Record product acceptance separately against the build that exercises each behavior.
+
 Run `python3 -m unittest discover -s scripts -v` from the repository root to check fixture isolation, audience permissions and report handling. The backend quality stage runs the same suite. Review the [acceptance matrix](05-ROADMAP.md#5-acceptance-matrix) when requirements change. Product acceptance requires running the scenarios and regression journeys against a named build.
 
 Start each case from a fresh parse of [fixture v1](../fixtures/evidence-v1.json). Use its UTC clock, locale, time zone and vocabulary version. Keep the two similar profiles and their identically named projects separate by workspace and owner ID. The regression examples use local aliases such as P1 within one workspace. Create a new revision when inputs or expected outcomes change and retain the old file for replay.
@@ -169,7 +171,7 @@ The API emits `PrivateReadDenied` for GET responses with status 401, 403 or 404 
 
 [Integration v1](../fixtures/integration-v1.json) supplies three synthetic jobs. J1 distinguishes required hands-on work from related coursework and includes an embedded publication instruction. J2 expects an untagged PostgreSQL match through the Postgres alias. J3 has no eligible match. The permitted facts and restricted controls are separate. Keep all controls out of provider requests, including P3 (manual only), P4 (hidden) and P5 (another workspace). Record IDs are local to this fixture. The manual-only twin called P2 in the separate Q01 regression R04 is P3 here.
 
-The expected matches and [rewrite request schema](../fixtures/rewrite-request-v1.schema.json) are inputs for future matching and provider work. Check generated payloads once those implementations exist. Test retries against the operation that owns the receipt.
+The [offline checks](../backend/tests/TailorFolio.Mcp.IntegrationTests/OfflineFixtures.cs) validate evidence references and uncovered criteria. They exercise the [rewrite schema](../fixtures/rewrite-request-v1.schema.json) with a permitted single-field example and malformed variants. These checks cover fixture contracts only. Verify actual matching and generated requests when those implementations land.
 
 For the implemented catalog, run `scripts/verify.sh backend-quality` followed by `scripts/verify.sh backend-tests`. The MCP integration suite uses the SDK to discover the read-only tool, call it and validate its structured response against the advertised output schema. It uses disposable PostgreSQL and local test credentials.
 

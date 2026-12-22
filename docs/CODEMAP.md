@@ -51,7 +51,7 @@ The recipient app serves the public resume at `/` without account services. The 
 - `fixtures/`
   - [`print-v1.json`](../fixtures/print-v1.json) - Supplies two pages of synthetic Latin, Devanagari, Telugu and mixed-script text.
   - [`evidence-v1.json`](../fixtures/evidence-v1.json) - Pins the test environment, two synthetic workspaces, field markers and starting cases for R01 through R05.
-  - [`integration-v1.json`](../fixtures/integration-v1.json) - Defines I01 jobs, expected matches and gaps, permitted facts, restricted lookalikes and an insufficient-source result.
+  - [`integration-v1.json`](../fixtures/integration-v1.json) - Validated by [offline contract tests](../backend/tests/TailorFolio.Mcp.IntegrationTests/OfflineFixtures.cs). Defines I01 jobs, expected matches and gaps, permitted facts, restricted lookalikes and an insufficient-source result.
   - [`rewrite-request-v1.schema.json`](../fixtures/rewrite-request-v1.schema.json) - Constrains the offline rewrite request to a single source and bounded instructions.
 - `scripts/`
   - [`verify.sh`](../scripts/verify.sh) - Runs repository and report checks, locked restores, builds, formatting, test suites and the isolated print stage.
@@ -60,7 +60,7 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`test-backend.sh`](../scripts/test-backend.sh) - Collects coverage for the .NET suite. The [integration fixture](../backend/tests/IntegrationHost.cs) starts PostgreSQL through Aspire and checks migration drift and rollback.
   - [`check-results.py`](../scripts/check-results.py) - Reconciles TRX and JUnit totals with individual results and reports test counts and line coverage by project using plain ASCII separators.
   - [`evidence.py`](../scripts/evidence.py) - Validates workspace IDs and privacy markers, checks markers by audience and scans XML artifacts before upload.
-  - [`test_evidence.py`](../scripts/test_evidence.py) - Exercises independent fixture loading, invalid marker rejection and output permissions across workspaces.
+  - [`test_evidence.py`](../scripts/test_evidence.py) - Checks requirement mappings, scenario ownership and regression inputs. Exercises independent fixture loading, invalid marker rejection and output permissions across workspaces.
   - [`test_reports.py`](../scripts/test_reports.py) - Exercises missing, duplicated, skipped and failed results and verifies that diagnostics withhold private test inputs.
   - [`dotnet-coverage.xml`](../scripts/dotnet-coverage.xml) - Limits .NET coverage to application assemblies and excludes migrations and generated code.
   - [`check-security.sh`](../scripts/check-security.sh) - Verifies the workflow syntax and audits npm and NuGet packages.

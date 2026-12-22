@@ -27,6 +27,26 @@ function demo() {
   }
   return { root, click, type, compare };
 }
+it('shows the current edit scope and temporary destination throughout draft creation', () => {
+  const { root, click, type } = demo();
+  function checkScope(scope: string) {
+    const status = root.querySelector('[role=status]')?.textContent;
+    expect(status).toContain(scope);
+    expect(status).toContain('this tab until reload');
+  }
+  click('Master profile');
+  checkScope('Master profile only');
+  click('My resumes');
+  click('Create a resume');
+  type('input', 'Architect');
+  expect(root.querySelector('.destination')?.textContent).toContain(
+    'New private draft - This tab only until reload',
+  );
+  click('Create draft');
+  checkScope('only - Architect');
+  click('Projects');
+  checkScope('only - Architect');
+});
 it('keeps the master and sibling unchanged and resets only the chosen wording', () => {
   const { root, click, type, compare } = demo();
   click('Platform engineer');

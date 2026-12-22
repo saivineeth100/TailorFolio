@@ -48,7 +48,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Guards the public JSON contract consumed by the frontend and MCP.
     - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) - Checks component keys, scoped identities and workspace constraints on field bindings.
     - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) - Guards the external adapter library against database and transport dependencies.
-    - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) - Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
+    - [`TailorFolio.Mcp.IntegrationTests/`](references/tree/tests/TailorFolio.Mcp.IntegrationTests.md) - Checks SDK discovery, authorization and invocation over Streamable HTTP plus offline job and rewrite contracts.
     - [`TailorFolio.Mcp.UnitTests/`](references/tree/tests/TailorFolio.Mcp.UnitTests.md) - Exercises catalog tool delegation, filtering and cancellation token forwarding.
     - [`TailorFolio.Persistence.UnitTests/`](references/tree/tests/TailorFolio.Persistence.UnitTests.md) - Checks catalog model boundaries without opening a PostgreSQL connection.
     - [`TailorFolio.Public.UnitTests/`](references/tree/tests/TailorFolio.Public.UnitTests.md) - Checks the public controller's liveness response.

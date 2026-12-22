@@ -1,8 +1,9 @@
 # `backend/tests/TailorFolio.Mcp.IntegrationTests/`
 
-Checks real SDK discovery, authorization and tool invocation over Streamable HTTP.
+Checks SDK discovery, authorization and invocation over Streamable HTTP plus offline job and rewrite contracts.
 
 - [`CatalogTests.cs`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/CatalogTests.cs) - Builds scoped test bearer tickets, verifies that the catalog and workspace routes reject bearer tokens, checks missing, expired and insufficient permissions, negotiates `2026-07-28` and checks the read-only hint and structured `list_components` result against the output schema discovered through the SDK.
-- [`TailorFolio.Mcp.IntegrationTests.csproj`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/TailorFolio.Mcp.IntegrationTests.csproj) - Builds the MCP integration tests with xUnit and the Visual Studio test adapter. Hosts TailorFolio.Api with an Aspire.Hosting.Testing database from the AppHost and uses the official MCP client and JsonSchema.Net.
+- [`TailorFolio.Mcp.IntegrationTests.csproj`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/TailorFolio.Mcp.IntegrationTests.csproj) - Builds the MCP integration tests with xUnit and the Visual Studio test adapter. Hosts TailorFolio.Api with an Aspire.Hosting.Testing database from the AppHost and uses the official MCP client and JsonSchema.Net. Links the versioned job fixture and rewrite schema.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the MCP integration tests.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the MCP integration tests. No runner defaults are overridden.
+- [OfflineFixtures.cs](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/OfflineFixtures.cs) - Checks permitted evidence references, unsupported criteria, private controls and valid and malformed single-field rewrite requests without a provider.
