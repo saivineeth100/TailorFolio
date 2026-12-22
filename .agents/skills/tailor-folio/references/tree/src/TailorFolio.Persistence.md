@@ -22,5 +22,6 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261222025941_Operations.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.Designer.cs) - Captures the operations target model.
 - `Operations/`
   - [Records.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/Records.cs) - Maps a workspace change to a version, receipt, audit, event and leased work.
-  - [OperationsStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) - Locks membership before the user row to match revocation, checks replay before version conflicts and commits all effects together.
-  - [WorkQueue.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/WorkQueue.cs) - Deduplicates dispatch, claims with skip locked, bounds retries and fences activation.
+  - [OperationsStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) - Refreshes tracked defaults under the owner lock and saves changes, receipts, audits and events in one SaveChangesAsync call.
+  - [WorkQueue.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/WorkQueue.cs) - Coordinates dispatch and claims, bounds retries and checks authority before activation.
+  - [PostgresOperations.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/PostgresOperations.cs) - Isolates membership-first locking, conflict-safe outbox inserts, skip-locked claims and completion locks within the caller's transaction.

@@ -21,6 +21,17 @@ Apply these rules to backend and frontend code, including tests and code reviews
 - **Design (SOLID, KISS, YAGNI).** Give each module a clear responsibility and keep dependencies explicit. Prefer the simplest design that meets current requirements. Introduce an abstraction when it protects a real boundary or simplifies existing code. Avoid speculative extension points.
 - **Before committing.** Review the diff for duplication, maintainability, stale documentation and avoidable performance costs such as repeated queries or unnecessary rendering. Run the applicable formatting, analysis and test checks. Verify affected consumers when shared behavior changes.
 
+## Database access
+
+- Use EF Core first for application data access. Keep provider-specific SQL in Persistence and document why EF Core cannot preserve the required behavior. Follow the [persistence and concurrency rules](.agents/skills/tailor-folio/references/aspnet-core.md#persistence-and-jobs).
+- Preserve transaction boundaries, workspace isolation and consistent lock order across Identity, API and worker paths. Verify competing operations on independent PostgreSQL connections and isolation on reused connections.
+
+## Pull request verification
+
+- Target `main` by default. Check the remote base and diff before opening a PR. If stacking is explicitly requested, track the dependency and verify or retarget the open PR to `main` after its parent lands.
+- Check the current head's required `CI Passed` result and Codex review summary, inline findings and unresolved threads separately. Report pending or unavailable results accurately. Address confirmed findings with regression coverage and repeat verification after fixes.
+- Distinguish implemented, reviewed and merged work. Verify the resulting changes on remote `main` before reporting integration, including after squash merges. A merge into a feature branch alone does not establish integration.
+
 ## Review guidelines
 
 - Prioritize reproducible correctness, security and privacy regressions. Cite the changed line, the affected caller and the smallest failing case.

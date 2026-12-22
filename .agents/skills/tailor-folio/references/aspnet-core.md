@@ -8,6 +8,10 @@
 
 ## Persistence and jobs
 
+- Use LINQ for queries and tracked changes with `SaveChangesAsync` for related writes. Use `ExecuteUpdateAsync` or `ExecuteDeleteAsync` for set-based operations. They bypass tracking and execute immediately. Include them in the same explicit transaction as related changes and refresh affected tracked state before reuse.
+- Recheck current values under the appropriate lock before comparing versions. A reused context can hold stale entities after another connection commits. Avoid reloading over pending edits.
+- Reserve raw SQL for guarantees the pinned provider cannot express, such as row locks, `SKIP LOCKED`, atomic conflict suppression, transaction-local owner settings and row-level security policies. Isolate these operations in Persistence, parameterize runtime values, pass cancellation and explain the guarantee. See [PostgresOperations](../../../../backend/src/TailorFolio.Persistence/Operations/PostgresOperations.cs).
+- Match Identity's revocation order by locking role membership before the user row. Keep work-item locks before authorization locks in claim and completion paths. Test contention with independent connections and observable synchronization. Assert the final database state and absence of unauthorized side effects.
 - Use EF Core with the compatible PostgreSQL provider. Keep mappings, migrations and query implementations in the persistence boundary. Generate migrations with the EF CLI. Review SQL and test both an empty database and a populated prior schema.
 - Apply workspace and field authorization before projection. Prefer bounded projections and no tracking for read-only paths. Avoid queries in loops. Do not run concurrent operations on one context. Test pooled connections across owners.
 - Enforce expected versions and operation keys. Commit state, receipts and outbox messages atomically where related. Recheck authority and versions before activating worker results. Preserve already issued artifacts and recheck revocations. A failed batch writes nothing.
