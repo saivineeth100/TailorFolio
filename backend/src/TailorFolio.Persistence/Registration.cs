@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Persistence.Catalog;
@@ -16,10 +17,11 @@ public static class Registration
         return services;
     }
 
-    public static void AddAccountStore(this IServiceCollection services, string connection)
+    public static IdentityBuilder AddAccountStore(this IServiceCollection services, string connection)
     {
-        services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection));
-        services.AddIdentityCore<Microsoft.AspNetCore.Identity.IdentityUser>()
+        services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
+        return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)
+            .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountContext>();
     }
 }

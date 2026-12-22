@@ -1,6 +1,7 @@
 # `backend/src/TailorFolio.Infrastructure/`
 
-Reserves the boundary for external service adapters. No adapter has been implemented yet.
+Delivers account codes through SMTP or a private development inbox.
 
 - [`TailorFolio.Infrastructure.csproj`](../../../../../../backend/src/TailorFolio.Infrastructure/TailorFolio.Infrastructure.csproj) - References Application and Domain so future adapters can implement their interfaces without taking a Persistence dependency.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Infrastructure/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Infrastructure`.
+- [AccountMail.cs](../../../../../../backend/src/TailorFolio.Infrastructure/AccountMail.cs) - Delivers account codes using SMTP or development pickup.

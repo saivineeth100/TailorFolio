@@ -89,3 +89,7 @@ The agent making a code change maintains the Markdown by hand in the same commit
 2. Mirror the real folders with nested bullets. Link each filename to its source using a relative path. Explain the behavior, key symbol or test assertion that would help another agent decide to open the file. See the [persistence guide](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md) and [heading guide](../.agents/skills/tailor-folio-angular/references/tree/projects/resume-components.md) for examples.
 3. Revise descriptions whenever behavior changes. Move entries and fix links for renames. Remove entries for deleted files. Update project summaries in `SKILL.md` and the task links on this page when responsibilities move.
 4. Before committing, compare the guides with the actual changes and follow the affected links. Include tracked tests, migrations and lockfiles. Exclude build output, caches, credentials and personal data.
+
+### Account access
+
+Follow the [account API](DEVELOPMENT.md#account-api) through the [API guide](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Api.md) and [Identity store](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md). The [bootstrap operation](../deploy/bootstrap-admin.sql) provisions the first verified admin under the same role table lock as API writes.

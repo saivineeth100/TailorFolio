@@ -20,7 +20,7 @@ The workflow pins the public RSA fingerprint as `SSH_HOST_FINGERPRINT`. Before l
 
 Setup uses `/usr/bin/dotnet` when it provides stable .NET and ASP.NET Core 11. Otherwise it installs the ASP.NET Core 11.0.1 runtime under `/opt/tailorfolio` on x64 or Arm64 and verifies the Microsoft archive against its pinned SHA-512 before extraction. Only TailorFolio uses the resulting `/opt/tailorfolio/dotnet` link. To patch the private runtime, update the version and both hashes in `runtime.sh` from [Microsoft release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) and rerun setup.
 
-Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies only the idempotent `20261220004007_InitialCatalog` migration and grants the system account `tailorfolio_api` read access to the catalog. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
+Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies the reviewed idempotent catalog and account migrations and grants the system account `tailorfolio_api` read access to the catalog and limited account table privileges. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
 
 ## Routing and verification
 
@@ -51,3 +51,11 @@ sudo mv -Tf .rollback current
 sudo systemctl restart tailorfolio.service
 curl -fsS --resolve tailorfolio.saivineeth.com:443:127.0.0.1 https://tailorfolio.saivineeth.com/health/live
 ```
+
+### Account setup and rollback
+
+Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. Run explicit setup on upgrade to apply the reviewed account SQL and grants. Ordinary startup never migrates. Keep migration credentials separate from the runtime role.
+
+To bootstrap the first administrator, verify the account by email, obtain its user ID from its authenticated session and run `psql -d tailorfolio -v account_id=<verified-uuid> -f deploy/bootstrap-admin.sql` as the deployment database operator. Check the returned Allowed flag. The operation logs both success and refusal. Subsequent changes use the authenticated management API.
+
+Roll back application binaries to the previous release while preserving account data. Reverting AccountContext to migration 0 deletes accounts, workspaces, sessions and role history. Use that destructive check only on disposable databases.
