@@ -24,6 +24,19 @@ public sealed class ContextController(IMatchingContext context) : ControllerBase
     public async Task<IActionResult> Details(Guid workspace, Guid id, CancellationToken token) =>
         Read(await context.JobAsync(Current(workspace), id, token));
 
+    public sealed record Interpretation(int DescriptionVersion, Requirement[]? Criteria);
+
+    [HttpPost("jobs/{id:guid}/requirements")]
+    public async Task<ActionResult<RequirementReview>> Requirements(Guid workspace, Guid id,
+        Interpretation request, [FromServices] InterpretRequirements service, CancellationToken token)
+    {
+        var job = await context.JobAsync(Current(workspace), id, token);
+        if (job is null) return NotFound();
+        if (job.Version != request.DescriptionVersion) return StatusCode(StatusCodes.Status412PreconditionFailed);
+        var review = await service.InterpretAsync(job, request.Criteria, token);
+        return review is null ? UnprocessableEntity() : Ok(review);
+    }
+
     [HttpPost("jobs")]
     public async Task<IActionResult> SaveJob(Guid workspace, Edit<Job> edit, CancellationToken token) =>
         Saved(await context.SaveJobAsync(Current(workspace), edit, token));

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
+using TailorFolio.Application.Matching;
 
 namespace TailorFolio.Mcp.IntegrationTests;
 
@@ -9,6 +10,52 @@ public sealed class OfflineFixtures
 {
     private static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
     private static JsonElement Load() => JsonSerializer.Deserialize<JsonElement>(Read("integration-v1.json"));
+
+    [Fact]
+    public async Task InterpretationsRespectEvidenceGapsAndIgnorePublicationInstructions()
+    {
+        var parser = new InterpretRequirements(new LocalJobParser());
+        foreach (var entry in Load().GetProperty("jobs").EnumerateObject())
+        {
+            var fixture = entry.Value;
+            var job = new Job(Guid.NewGuid(), "Fixture", "Engineer", new(2026, 12, 19), null,
+                fixture.GetProperty("text").GetString(), []);
+            var revision = new Revision<Job>(fixture.GetProperty("descriptionVersion").GetInt32(), job);
+            var result = await parser.InterpretAsync(revision, null, TestContext.Current.CancellationToken);
+            Assert.NotNull(result);
+            Assert.Equal(revision.Version, result.DescriptionVersion);
+            var required = fixture.GetProperty("required").GetArrayLength();
+            var ids = fixture.GetProperty("required").EnumerateArray()
+                .Concat(fixture.GetProperty("preferred").EnumerateArray()).Select(x => x.GetString()!).ToArray();
+            Assert.Equal(ids.Length, result.Criteria.Length);
+            var missing = new List<string>();
+            for (var index = 0; index < ids.Length; index++)
+            {
+                var id = ids[index];
+                var criterion = result.Criteria[index];
+                Assert.Equal(index < required ? Priority.Required : Priority.Preferred, criterion.Priority);
+                Assert.DoesNotContain("publish", criterion.Topic, StringComparison.OrdinalIgnoreCase);
+                Assert.Null(criterion.Uncovered);
+                var assessed = criterion.Assess(fixture.GetProperty("supported").TryGetProperty(id, out _) ?
+                    [EvidenceStatus.Supported] : fixture.GetProperty("related").TryGetProperty(id, out _) ?
+                    [EvidenceStatus.Related] : []);
+                if (assessed.Uncovered == true) missing.Add(id);
+            }
+            Assert.Equal(fixture.GetProperty("uncovered").EnumerateArray().Select(x => x.GetString()), missing);
+            if (entry.Name == "J1")
+            {
+                Assert.True(result.Criteria[2].NeedsReview);
+                Assert.False(result.Criteria[2].HardCondition);
+                Assert.Equal(RequirementSetting.Coursework, result.Criteria[3].Setting);
+                var confirmed = await parser.InterpretAsync(revision,
+                    [new("access management", Priority.Required, RequirementSetting.HandsOn)],
+                    TestContext.Current.CancellationToken);
+                Assert.True(Assert.Single(confirmed!.Criteria).HardCondition);
+            }
+            if (entry.Name == "J3")
+                Assert.Equal(RequirementSetting.CurrentCredential, Assert.Single(result.Criteria).Setting);
+        }
+    }
 
     [Fact]
     public void JobEvidenceReferencesOnlyPermittedFacts()

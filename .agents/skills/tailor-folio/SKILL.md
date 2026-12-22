@@ -33,7 +33,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) - Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) - Starts one host for owner controllers, public controllers and `/mcp`.
-    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Coordinates the shared catalog query and defines matching, batch, receipt and work queue contracts.
+    - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Interprets job requirements, coordinates the shared catalog query and defines matching, batch, receipt and work queue contracts.
     - [`TailorFolio.Contracts/`](references/tree/src/TailorFolio.Contracts.md) - Defines the response shared by the API and MCP clients.
     - [`TailorFolio.Domain/`](references/tree/src/TailorFolio.Domain.md) - Defines approved vocabulary, component keys, scoped resume identities and direct master field bindings.
     - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) - Delivers account codes through SMTP or a private development inbox.
@@ -46,7 +46,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
   - `tests/`
     - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises two-account isolation, denial logging, operation recovery and competing workers against PostgreSQL.
     - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) - Checks controller delegation and the API response shape.
-    - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) - Checks ordered changes, fingerprints, catalog filtering and cancellation.
+    - [`TailorFolio.Application.UnitTests/`](references/tree/tests/TailorFolio.Application.UnitTests.md) - Checks manual criteria, parser validation, ordered changes, fingerprints, catalog filtering and cancellation.
     - [`TailorFolio.Contracts.UnitTests/`](references/tree/tests/TailorFolio.Contracts.UnitTests.md) - Guards the public JSON contract consumed by the frontend and MCP.
     - [`TailorFolio.Domain.UnitTests/`](references/tree/tests/TailorFolio.Domain.UnitTests.md) - Checks component keys, scoped identities and workspace constraints on field bindings.
     - [`TailorFolio.Infrastructure.UnitTests/`](references/tree/tests/TailorFolio.Infrastructure.UnitTests.md) - Guards the external adapter library against database and transport dependencies.
