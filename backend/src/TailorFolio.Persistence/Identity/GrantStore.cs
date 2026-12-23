@@ -8,7 +8,7 @@ using TailorFolio.Persistence.Profiles;
 
 namespace TailorFolio.Persistence.Identity;
 
-public sealed class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server) : IGrants
+public sealed partial class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server) : IGrants
 {
     private const int MaxPermissions = 500;
     private static readonly TimeSpan ReviewWindow = TimeSpan.FromMinutes(10);
@@ -84,9 +84,32 @@ public sealed class GrantStore(AccountContext db, TimeProvider clock, ResourceSe
         return row?.Expires > now && caller.Expires > now ? row : null;
     }
 
+    private sealed class EligibleField
+    {
+        internal required ProfileRecord Record { get; init; }
+        internal required FieldRow Field { get; init; }
+    }
+
+    private IQueryable<EligibleField> Eligible(Guid workspace)
+    {
+        var versions = db.Set<ProfileVersion>().Where(v => v.WorkspaceId == workspace);
+        var latest = versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
+        var settings = db.Set<EvidenceVersion>().Where(e => e.WorkspaceId == workspace);
+        return from r in db.Set<ProfileRecord>()
+               join v in latest on new { r.WorkspaceId, r.Id } equals new { v.WorkspaceId, v.Id }
+               join f in db.Set<FieldRow>() on new { v.WorkspaceId, v.Id, v.Version }
+                   equals new { f.WorkspaceId, f.Id, f.Version }
+               where !v.ManualOnly && !f.ManualOnly && f.Visibility == Visibility.Eligible
+                   && !latest.Any(p => p.Id == r.ParentId && p.ManualOnly)
+                   && !settings.Any(e => e.Record == r.Id && e.Excluded &&
+                       !settings.Any(n => n.Record == e.Record && n.Version > e.Version))
+               select new EligibleField { Record = r, Field = f };
+    }
+
     private async Task<Command[]> AllowedAsync(Delegation caller, ClientGrant row, Command[] commands, CancellationToken token)
     {
-        var access = new Access(Describe(row).Consent.Permissions, caller.Scopes);
+        var permissions = Describe(row).Consent.Permissions;
+        var access = new Access(permissions, caller.Scopes);
         var candidates = commands.Where(access.Allows).ToArray();
         var searches = candidates.Where(c => c.Permission.Action == "search_evidence").Select(c => c.Permission).ToArray();
         if (searches.Length == 0) return candidates;
@@ -95,26 +118,20 @@ public sealed class GrantStore(AccountContext db, TimeProvider clock, ResourceSe
         var workspace = row.WorkspaceId;
         var ids = searches.Select(p => p.Resource!.Value).ToArray();
         var jobs = searches.Select(p => p.Application!.Value).ToArray();
-        var versions = db.Set<ProfileVersion>().Where(v => v.WorkspaceId == workspace);
-        var latest = versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
-        var settings = db.Set<EvidenceVersion>().Where(e => e.WorkspaceId == workspace);
-        var fields = await (from r in db.Set<ProfileRecord>()
-                            join v in latest on new { r.WorkspaceId, r.Id } equals new { v.WorkspaceId, v.Id }
-                            join f in db.Set<FieldRow>() on new { v.WorkspaceId, v.Id, v.Version }
-                                equals new { f.WorkspaceId, f.Id, f.Version }
-                            where ids.Contains(r.Id) && !v.ManualOnly && !f.ManualOnly && f.Visibility == Visibility.Eligible
-                                && !latest.Any(p => p.Id == r.ParentId && p.ManualOnly)
-                                && !settings.Any(e => e.Record == r.Id && e.Excluded &&
-                                    !settings.Any(n => n.Record == e.Record && n.Version > e.Version))
-                            select new { r.Id, f.Key }).ToListAsync(token);
+        var fields = await Eligible(workspace).Where(x => ids.Contains(x.Record.Id))
+            .Select(x => new { x.Record.Id, x.Field.Key }).ToListAsync(token);
         var eligible = fields.Select(f => (f.Id, f.Key)).ToHashSet();
+        // A matching metadata permission requires a live field on the same record and application.
+        var searchable = permissions.Where(p => p.Action == "search_evidence" &&
+            eligible.Contains((p.Resource!.Value, p.Field!))).Select(p => (p.Application, p.Resource)).ToHashSet();
         var applications = db.Set<JobVersion>().Where(j => j.WorkspaceId == workspace);
         var exclusions = await applications.Where(j => jobs.Contains(j.Id) &&
             !applications.Any(n => n.Id == j.Id && n.Version > j.Version))
             .ToDictionaryAsync(j => j.Id, j => j.ExcludedRecords, token);
         bool Visible(Permission p) => p.Action != "search_evidence" ||
-            eligible.Contains((p.Resource!.Value, p.Field!)) &&
-            exclusions.TryGetValue(p.Application!.Value, out var blocked) && !blocked.Contains(p.Resource.Value);
+            (p.Field is "tags" or "setting" ? searchable.Contains((p.Application, p.Resource)) :
+                eligible.Contains((p.Resource!.Value, p.Field!))) &&
+            exclusions.TryGetValue(p.Application!.Value, out var blocked) && !blocked.Contains(p.Resource!.Value);
         return candidates.Where(c => Visible(c.Permission)).ToArray();
     }
 

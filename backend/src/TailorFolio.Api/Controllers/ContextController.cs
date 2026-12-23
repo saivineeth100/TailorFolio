@@ -37,6 +37,14 @@ public sealed class ContextController(IMatchingContext context) : ControllerBase
         return review is null ? UnprocessableEntity() : Ok(review);
     }
 
+    [HttpPost("jobs/{id:guid}/evidence/search")]
+    public async Task<ActionResult<SearchResult>> Search(Guid workspace, Guid id, SearchRequest request,
+        [FromServices] IEvidenceSearch search, CancellationToken token)
+    {
+        var result = await search.SearchAsync(Current(workspace), id, request, token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("jobs")]
     public async Task<IActionResult> SaveJob(Guid workspace, Edit<Job> edit, CancellationToken token) =>
         Saved(await context.SaveJobAsync(Current(workspace), edit, token));

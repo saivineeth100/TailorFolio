@@ -306,3 +306,21 @@ Use an authenticated owner session with the User role. The shared editor cannot 
 For new tools, resolve each action, purpose, resource, field, current lock and eligibility on the server. Use `FilterAsync` before exposing handles or counts and recheck when retrieving late or cached output. Evidence checks require the exact application, record and field. Use `ExecuteAsync` for atomic local work with the same scoped context and transaction. Write callbacks must check current object versions and locks under the owner lock. Never perform network calls inside them. Reviewed actions require a specific operation key and SHA-256 digest of the complete intent, with a maximum ten-minute grant. Product-specific review flows and delivery replay belong to later tasks. Client claims cannot confer approval or unlock authority.
 
 Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07 still needs a real authorized client and issuer. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).
+
+### Authorized evidence search (I04)
+
+Use an owner session and antiforgery header to POST to `/v1/workspaces/{workspace}/context/jobs/{id}/evidence/search`. Send the current job version and reviewed criteria. For example, an untagged project describing PostgreSQL is searchable through the approved Postgres alias.
+
+```json
+{
+  "descriptionVersion": 1,
+  "criteria": [{"topic": "Postgres", "priority": "Required", "setting": "HandsOn"}],
+  "filters": {"strict": false, "any": [], "all": [], "excluded": [], "includeRelated": true}
+}
+```
+
+The three tag lists take term IDs. Exclusions always win. Strict mode requires every all-term and at least one any-term when supplied. Otherwise, positive tags improve ordering. Optional `kinds` filters record types and `lastYears` uses the job date. A tag alone gives related evidence. Reviewed phrases and approved aliases match complete terms in one eligible field. This local search does not infer synonyms or combine separate claims. Each criterion reports coverage, ordered record IDs, matching field keys, reasons and applicable credential validity. Missing evidence yields an empty list. No field values or notes are returned.
+
+The delegated application operation requires live `evidence.search` scope and individual `search_evidence` permissions for the application, record and field. Grant `tags` for vocabulary matching and `setting` for the evidence setting separately on each permitted record. Grant credential date fields explicitly for validity checks. Changing permissions, profile visibility or application exclusions takes effect on the next search. Searches are uncached. This is application-level search. Fork preferences and the MCP adapter follow in B07 and I06.
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. Ranking tests use the P1, A3 and C1 examples from integration-v1 with reviewed aliases for deployment tooling and cross-team collaboration. PostgreSQL tests compare results before and after a private note edit and exercise permission changes.
