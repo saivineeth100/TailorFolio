@@ -1,12 +1,15 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using TailorFolio.Application;
 using TailorFolio.Persistence.Catalog;
@@ -23,6 +26,16 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
     private DistributedApplication? resources;
     private string? connection;
     private string? accounts;
+    public const string Issuer = "https://issuer.invalid";
+    public const string Resource = "https://resource.invalid/mcp";
+    public RsaSecurityKey SigningKey { get; } = CreateSigningKey();
+
+    private static RsaSecurityKey CreateSigningKey()
+    {
+        using var rsa = RSA.Create(2048);
+        return new RsaSecurityKey(rsa.ExportParameters(true)) { KeyId = "test" };
+    }
+
     public TestInbox Inbox { get; } = new();
 
     public async ValueTask InitializeAsync()
@@ -83,6 +96,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT ON "Receipts" TO account_runtime;
             GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO account_runtime;
             GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
+            GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;
             """, token);
         var workerSql = Path.GetFullPath("../../../../../../deploy/worker.sql", AppContext.BaseDirectory);
@@ -95,7 +109,17 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureServices(services => services.AddSingleton<IAccountMail>(Inbox))
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IAccountMail>(Inbox);
+            services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                options.Configuration = new() { Issuer = Issuer };
+                options.Configuration.SigningKeys.Add(SigningKey);
+            });
+        })
+            .UseSetting("Mcp:Issuer", Issuer)
+            .UseSetting("Mcp:Resource", Resource)
             .UseSetting("ConnectionStrings:Accounts", accounts!)
             .UseSetting("ConnectionStrings:TailorFolio",
             connection ?? throw new InvalidOperationException("Test database is not ready."));

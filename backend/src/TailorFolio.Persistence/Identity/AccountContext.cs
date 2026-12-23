@@ -26,6 +26,10 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         base.OnModelCreating(builder);
         builder.ConfigureProfiles();
         builder.ConfigureMatching();
+        var grants = builder.Entity<ClientGrant>().ToTable("ClientGrants");
+        grants.HasKey(g => new { g.WorkspaceId, g.Id });
+        grants.HasOne<Workspace>().WithMany().HasForeignKey(g => g.WorkspaceId);
+        grants.Property(g => g.Permissions).HasColumnType("jsonb");
         // The published login must never acquire management permissions, even through bootstrap SQL.
         builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
             "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));

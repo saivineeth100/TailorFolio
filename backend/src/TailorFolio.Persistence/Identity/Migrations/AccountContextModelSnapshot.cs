@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222105831_MatchingContext";
+    public override string LastMigrationId => "20261222171057_ClientGrants";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -240,6 +240,44 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Actor")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Client")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("Expires")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Permissions")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset?>("Revoked")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.ToTable("ClientGrants");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.RoleChange", b =>
@@ -773,6 +811,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -35,13 +35,13 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /v1/access/editor` and `GET /v1/access/admin` | 401 without an owner session, 403 without the role, 204 with the role |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
-| `POST /mcp` | 401 without a valid bearer token |
+| `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
 
 Run setup once to install the new Nginx routes when upgrading. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
 
 ## Updates and recovery
 
-Leave both manual inputs unchecked for normal releases. Before activation, [readiness.sql](readiness.sql) uses the API peer identity to check all eight profile and matching tables, SELECT and INSERT grants and forced row security without fetching owner data. Failure keeps the current release active. Review the packaged migrations, back up the database and run explicit setup for a pending upgrade. Investigate policy or privilege drift separately. Ordinary releases never migrate.
+Leave both manual inputs unchecked for normal releases. Before activation, [readiness.sql](readiness.sql) uses the API peer identity to check profile, matching and client grant tables, SELECT and INSERT grants and forced row security without fetching owner data. Failure keeps the current release active. Review the packaged migrations, back up the database and run explicit setup for a pending upgrade. Investigate policy or privilege drift separately. Ordinary releases never migrate.
 
 After a successful web activation the worker check reports timer, last batch and view access. A warning on a normal release means queue operation remains unverified.
 
@@ -90,3 +90,9 @@ Before rollback to a release without queue support, stop and disable the timer a
 Review the generated accounts.sql through `20261222105831_MatchingContext` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. Apply the SELECT and INSERT grants in [api-grants.sql](api-grants.sql) to the API role. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
 
 Prefer rolling back the application while keeping the new tables. Back up the database and stop writers before any schema downgrade. Returning AccountContext to `20261222050902_PublicEditor` drops all profile data, including saved revisions and retry keys.
+
+## I03 client grants
+
+Review AccountContext through `20261222171057_ClientGrants`. Back up PostgreSQL and run explicit setup on main for this upgrade. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access.
+
+For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.

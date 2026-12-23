@@ -19,7 +19,7 @@ public sealed class CatalogToolsTests : IComponentCatalog
     public async Task ListsOnlyRenderableVersionsAndForwardsCancellation()
     {
         var token = TestContext.Current.CancellationToken;
-        var result = await CatalogTools.ListAsync(new ListComponents(this), token);
+        var result = await CatalogTools.ProjectAsync(new ListComponents(this), token);
 
         Assert.Equal(token, receivedToken);
         Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(result.Items));

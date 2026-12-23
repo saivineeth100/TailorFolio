@@ -8,7 +8,7 @@ BEGIN
         'public."ProfileRecords"'::regclass, 'public."ProfileVersions"'::regclass,
         'public."ProfileFields"'::regclass, 'public."JobVersions"'::regclass,
         'public."EvidenceVersions"'::regclass, 'public."VocabularyVersions"'::regclass,
-        'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass
+        'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass, 'public."ClientGrants"'::regclass
     ] LOOP
         IF NOT has_table_privilege(target, 'SELECT')
             OR NOT has_table_privilege(target, 'INSERT')
@@ -18,5 +18,9 @@ BEGIN
             RAISE EXCEPTION 'Check API grants and forced workspace isolation on %', target;
         END IF;
     END LOOP;
+    IF NOT has_column_privilege('public."ClientGrants"', 'Revoked', 'UPDATE')
+        OR NOT has_column_privilege('public."ClientGrants"', 'Version', 'UPDATE') THEN
+        RAISE EXCEPTION 'Missing grant revocation privileges';
+    END IF;
 END $$;
 ROLLBACK;
