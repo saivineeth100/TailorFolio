@@ -44,15 +44,15 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`pull_request_template.md`](../.github/pull_request_template.md) - Prompts authors to check ASCII text and record tests, privacy impact and rollback steps.
 - `deploy/`
   - [`README.md`](../deploy/README.md) - Covers Linux setup, Actions settings, verification and rollback.
-  - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and generates migration SQL through client grants.
+  - [`publish.sh`](../deploy/publish.sh) - Publishes the shared host and packages both EF contexts through their latest migrations with the API permission seed.
   - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages and separate setup and worker flags over SSH on port 222.
-  - [`setup.sh`](../deploy/setup.sh) - Grants the API append-only matching access. Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
-  - [`api-grants.sql`](../deploy/api-grants.sql) - Applies the API permissions including column-level revocation rights during explicit setup and package tests.
+  - [`setup.sh`](../deploy/setup.sh) - Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
+  - [`api-grants.sql`](../deploy/api-grants.sql) - Applies the API permissions including column-level revocation rights on every deployment.
   - [`readiness.sql`](../deploy/readiness.sql) - Checks profile, matching and client grant tables, permissions and forced isolation before release activation.
-  - [`test-package.sh`](../deploy/test-package.sh) - Tests rejection of incomplete setup, a worker batch and authenticated profile loading in a disposable database.
+  - [`test-package.sh`](../deploy/test-package.sh) - Tests migration rollback, catalog upgrade, grant repair, schema rejection, a worker batch and authenticated profile loading in a disposable database.
   - [`worker.sh`](../deploy/worker.sh) - Reports worker readiness. Explicit installation applies [worker.sql](../deploy/worker.sql) and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
-  - [`release.sh`](../deploy/release.sh) - Checks schema readiness, switches versions, verifies worker status, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
+  - [`release.sh`](../deploy/release.sh) - Applies migrations and API grants atomically, checks schema readiness, switches versions, verifies worker status, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
   - [`test.sh`](../deploy/test.sh) - Checks worker installation controls, runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
   - [`tailorfolio.service`](../deploy/tailorfolio.service) - Runs the API, MCP and public routes on one loopback socket.
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) - Serves ACME challenges and redirects other requests.
