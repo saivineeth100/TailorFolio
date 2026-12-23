@@ -78,6 +78,37 @@ public sealed class RankingTests
         Assert.Equal(EvidenceStatus.NeedsConfirmation, result.Matches[2].Status);
     }
 
+    [Fact]
+    public void StrongerAliasBeatsTerminologyButDirectEvidenceWinsTies()
+    {
+        var project = Record(RecordKind.Project, "overview", "Tuned Postgres queries");
+        project.Fields.Add("technologies", "PostgreSQL");
+        var vocabulary = new Vocabulary([new(Guid.NewGuid(), "PostgreSQL", ["Postgres"])], []);
+        Match Run() => Assert.Single(Search("PostgreSQL", RequirementSetting.HandsOn, [project], vocabulary).Matches);
+        var match = Run();
+        Assert.Equal(EvidenceStatus.Supported, match.Status);
+        Assert.Equal("overview", match.Field);
+        Assert.Contains("alias", match.Reason);
+        project.Fields.Add("approach", "Tuned Postgres queries");
+        project.Fields.Add("outcome", "Tuned PostgreSQL queries");
+        Assert.Equal("outcome", Run().Field);
+    }
+
+    [Theory]
+    [InlineData("2024-12-25", "2024", EvidenceStatus.Supported)]
+    [InlineData("2024-12-19", "2024", EvidenceStatus.Supported)]
+    [InlineData("2024-12-18", "2024", EvidenceStatus.NeedsConfirmation)]
+    [InlineData("2024", "2024", EvidenceStatus.NeedsConfirmation)]
+    [InlineData("2023", "2025", EvidenceStatus.Supported)]
+    public void IntervalUsesBothEndpoints(string start, string end, EvidenceStatus expected)
+    {
+        var project = Record(RecordKind.Project, "overview", "Tuned queries");
+        project.Fields.Add("start", start);
+        project.Fields.Add("end", end);
+        var result = Search("queries", RequirementSetting.HandsOn, [project], filters: new(LastYears: 2));
+        Assert.Equal(expected, Assert.Single(result.Matches).Status);
+    }
+
     [Theory]
     [InlineData("2026-12-19", false, CredentialState.Current, EvidenceStatus.Supported)]
     [InlineData("2026", false, CredentialState.Uncertain, EvidenceStatus.NeedsConfirmation)]

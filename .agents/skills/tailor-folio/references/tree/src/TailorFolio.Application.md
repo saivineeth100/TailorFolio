@@ -15,7 +15,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.
 - `Matching/`
-  - [Ranking.cs](../../../../../../backend/src/TailorFolio.Application/Matching/Ranking.cs) - Defines the search contract, tag filters, per-criterion evidence judgments, credential states and deterministic ordering.
+  - [Ranking.cs](../../../../../../backend/src/TailorFolio.Application/Matching/Ranking.cs) - Defines the search contract, tag filters, evidence strength before literal or alias tie-breaking, interval overlap, credential states and deterministic ordering.
   - [InterpretRequirements.cs](../../../../../../backend/src/TailorFolio.Application/Matching/InterpretRequirements.cs) - Validates manual or provider criteria, preserves the job revision and distinguishes unassessed criteria from evidence gaps.
   - [LocalJobParser.cs](../../../../../../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) - Extracts English clauses locally and marks ambiguous priorities for review.
   - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, current and individual evidence settings, exclusions, versioned edits, vocabulary previews and undo.

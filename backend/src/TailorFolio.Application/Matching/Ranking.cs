@@ -70,8 +70,7 @@ public static class Ranking
             }
             var assessed = criterion.Assess(ranked.Select(x => x.Match.Status));
             var matches = ranked.Where(x => filters.IncludeRelated || x.Match.Status != EvidenceStatus.Related)
-                .OrderBy(x => x.Match.Status == EvidenceStatus.Supported ? 0 :
-                    x.Match.Status == EvidenceStatus.NeedsConfirmation ? 1 : 2)
+                .OrderBy(x => StatusOrder(x.Match.Status))
                 .ThenByDescending(x => x.Candidate.Record.Kind is RecordKind.Contribution or RecordKind.Achievement)
                 .ThenByDescending(x => x.Direct).ThenByDescending(x => x.Candidate.Preference)
                 .ThenByDescending(x => x.Candidate.Recent).ThenBy(x => x.Match.Record)
@@ -80,6 +79,13 @@ public static class Ranking
         }
         return review.Criteria.Select(Assess).ToArray();
     }
+
+    private static int StatusOrder(EvidenceStatus status) => status switch
+    {
+        EvidenceStatus.Supported => 0,
+        EvidenceStatus.NeedsConfirmation => 1,
+        _ => 2
+    };
 
     private static bool Contains(string text, string topic)
     {
@@ -101,11 +107,15 @@ public static class Ranking
     {
         var record = candidate.Record;
         var validity = Validity(record, date);
-        var fields = record.Fields.OrderBy(f => Classify(record, criterion.Setting, f.Key, validity).Item1 == EvidenceStatus.Supported ? 0 : 1)
-            .ThenBy(f => f.Key, StringComparer.Ordinal).ToArray();
-        var field = fields.FirstOrDefault(f => Contains(f.Value, criterion.Topic)).Key;
-        var direct = field != null;
-        if (record.AllowVocabulary) field ??= fields.FirstOrDefault(f => aliases.Any(name => Contains(f.Value, name))).Key;
+        var best = record.Fields
+            .Select(f => (Field: f, Direct: Contains(f.Value, criterion.Topic)))
+            .Where(x => x.Direct || record.AllowVocabulary && aliases.Any(name => Contains(x.Field.Value, name)))
+            .OrderBy(x => StatusOrder(Classify(record, criterion.Setting, x.Field.Key, validity).Item1))
+            .ThenByDescending(x => x.Direct)
+            .ThenBy(x => x.Field.Key, StringComparer.Ordinal)
+            .FirstOrDefault();
+        var field = best.Field.Key;
+        var direct = best.Direct;
         if (field is null && (term == null || !candidate.Tags.Contains(term.Id))) return null;
         var source = direct ? "Matching field" : field != null ? "Approved alias in field" : "Confirmed tag only";
         var (status, explanation) = Classify(record, criterion.Setting, field, validity);
@@ -115,10 +125,12 @@ public static class Ranking
             var last = Last(record);
             var start = record.Fields.GetValueOrDefault("start");
             var ongoing = record.Fields.GetValueOrDefault("ongoing") == "true";
+            // A valid interval cannot end before its start, even when the end only specifies a year.
+            var startInWindow = start != null && Bound(start, false) >= since && Bound(start, true) <= date;
             if (start != null && Bound(start, false) > date ||
                 !ongoing && last != null && Bound(last, true) < since)
                 (status, explanation) = (EvidenceStatus.Related, "Outside the requested period");
-            else if (candidate.Recent is not { } recent || recent < since ||
+            else if (candidate.Recent is not { } recent || recent < since && !startInWindow ||
                 (last != null && Bound(last, true) > date && (start == null || Bound(start, true) > date)))
                 (status, explanation) = (EvidenceStatus.NeedsConfirmation, "Time window needs confirmation");
         }
