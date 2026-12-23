@@ -82,7 +82,7 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 | `GET` and `POST /v1/workspaces/{workspace}/print-defaults` | Read or change versioned workspace defaults | Owner with User role and CSRF protection on POST |
 | `GET /v1/operations/{id}` | Recover a committed receipt | Owner with User role |
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
-| `/mcp` | Call the `list_components` tool | Bearer token with `catalog.read` |
+| `/mcp` | Call the `list_components` tool | Signed access token with `catalog.read` and active `list_components` consent |
 
 Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migration sets explicitly and start the shared host.
 
@@ -96,7 +96,7 @@ dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 
 Normal host startup never applies migrations. In another terminal, run `curl -i http://127.0.0.1:5101/health/live` and check for HTTP 204.
 
-Remote OAuth and live grants remain planned. Use the integration tests to exercise authenticated requests with isolated test credentials.
+See [MCP grant enforcement](#mcp-grant-enforcement-i03) for issuer configuration and the isolated authorization tests.
 
 ## Verify multilingual printing
 
@@ -294,3 +294,15 @@ PreviewUndoAsync compares the current vocabulary with its immediate predecessor.
 In the signed-in editor, open **Create a resume**. Use synthetic data on shared accounts. **Save private job** stores the label, application date, role, company, job description and job-specific exclusions. **Create draft** takes the current selection into a tab-only copy. The sample workspace remains local. Additional selected records appear independently in preview. Per-record draft editing and durable forks follow in B06, B07 and W06.
 
 Check two independent achievements, a project and a role. Set the fields to Eligible and save the profile before linking evidence. Link one achievement to both the project and role. Preview a tag across multiple records and verify the affected count before applying. Search by alias, untagged text and evidence setting. Change a private note and verify identical counts. Uncheck one bullet, create a draft and inspect the recipient preview for omitted text, notes, tags and job instructions. Reopen the saved job and undo the tag change. Run `scripts/verify.sh frontend-tests` for automated picker checks.
+
+### MCP grant enforcement (I03)
+
+The API acts as a resource server. The integration target for I07 is a separate OpenIddict authorization server using signed, unencrypted access tokens and HTTPS discovery. No external issuer is deployed here. Configure `Mcp__Issuer` with the trusted issuer URL and `Mcp__Resource` with the exact HTTPS MCP endpoint. Missing settings disable bearer access and new approvals. No client secret or token belongs in this repository.
+
+The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The only exposed MCP tool today is `list_components`. Its endpoint requires the matching live permission for discovery and calls. The tool checks again before returning a result.
+
+Use an authenticated owner session with the User role. The shared editor cannot consent. List grants with `GET /v1/workspaces/{workspace}/grants`. Approve with POST on that route using the owner antiforgery header, a fresh random GUID as `requestId`, the registered `client`, an explicit future `expires` timestamp and a `permissions` array. For catalog access use `[{"action":"list_components"}]`. The request ID doubles as the workspace-local grant ID. Reuse it only for identical retries. Revoke with `DELETE /v1/workspaces/{workspace}/grants/{id}` and the antiforgery header. Revocation advances the version once and retains the revocation time. It cannot recall information already sent to another system.
+
+For new tools, resolve each action, purpose, resource, field, current lock and eligibility on the server. Use `FilterAsync` before exposing handles or counts and recheck when retrieving late or cached output. Evidence checks require the exact application, record and field. Use `ExecuteAsync` for atomic local work with the same scoped context and transaction. Write callbacks must check current object versions and locks under the owner lock. Never perform network calls inside them. Reviewed actions require a specific operation key and SHA-256 digest of the complete intent, with a maximum ten-minute grant. Product-specific review flows and delivery replay belong to later tasks. Client claims cannot confer approval or unlock authority.
+
+Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07 still needs a real authorized client and issuer. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).

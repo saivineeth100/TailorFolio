@@ -1,33 +1,95 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Security.Claims;
 using Json.Schema;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using ModelContextProtocol.Client;
+using TailorFolio.Application.Grants;
+using TailorFolio.Application.Operations;
+using TailorFolio.Persistence.Identity;
 
 namespace TailorFolio.Mcp.IntegrationTests;
 
 public sealed class CatalogTests(IntegrationHost host)
 {
-    private HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null)
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private readonly Owner owner = new(Guid.NewGuid().ToString(), Guid.NewGuid(), "web");
+
+    private async Task<Grant> ApproveAsync()
+    {
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var user = new IdentityUser(owner.Actor) { Id = owner.Actor, Email = owner.Actor + "@example.invalid", EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, "User")).Succeeded);
+        var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        await using (var tx = await db.Database.BeginTransactionAsync(Token))
+        {
+            await db.SetOwnerAsync(owner.Actor, Token);
+            db.Workspaces.Add(new(owner.Workspace, owner.Actor, 1));
+            await db.SaveChangesAsync(Token);
+            await tx.CommitAsync(Token);
+        }
+        var store = scope.ServiceProvider.GetRequiredService<IGrants>();
+        return Assert.IsType<Grant>(await store.ApproveAsync(owner,
+            new(Guid.NewGuid(), "reader", DateTimeOffset.UtcNow.AddMinutes(5), [Permission.Catalog]), Token));
+    }
+
+    private HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null, Grant? grant = null,
+        string clientId = "reader", string audience = IntegrationHost.Resource, int version = 1)
     {
         var client = host.CreateClient();
-        if (scope is null)
+        if (scope is null) return client;
+        var expires = expiresUtc?.UtcDateTime ?? DateTime.UtcNow.AddMinutes(5);
+        var access = new SecurityTokenDescriptor
         {
-            return client;
-        }
-
-        const string scheme = BearerTokenDefaults.AuthenticationScheme;
-        var options = host.Services.GetRequiredService<IOptionsMonitor<BearerTokenOptions>>().Get(scheme);
-        var identity = new ClaimsIdentity([new Claim("scope", scope)], scheme);
-        var properties = new AuthenticationProperties { ExpiresUtc = expiresUtc ?? DateTimeOffset.UtcNow.AddMinutes(5) };
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, scheme);
+            Issuer = IntegrationHost.Issuer,
+            Audience = audience,
+            TokenType = "at+jwt",
+            Expires = expires,
+            NotBefore = expires.AddMinutes(-6),
+            IssuedAt = expires.AddMinutes(-6),
+            SigningCredentials = new(host.SigningKey, SecurityAlgorithms.RsaSha256),
+            Claims = new Dictionary<string, object>
+            {
+                ["scope"] = scope,
+                ["sub"] = owner.Actor,
+                ["client_id"] = clientId,
+                ["workspace_id"] = owner.Workspace.ToString(),
+                ["grant_id"] = (grant?.Id ?? Guid.NewGuid()).ToString(),
+                ["grant_version"] = version
+            }
+        };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            options.BearerTokenProtector.Protect(ticket));
+            new JsonWebTokenHandler().CreateToken(access));
         return client;
+    }
+
+    [Fact]
+    public async Task TokenCannotSelfApproveOrOutliveItsGrant()
+    {
+        var grant = await ApproveAsync();
+        using var http = CreateClient("catalog.read", grant: grant);
+        using var self = await http.PostAsync($"/v1/workspaces/{owner.Workspace}/grants", null, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, self.StatusCode);
+        using var wrong = CreateClient("catalog.read", grant: grant, audience: "https://other.invalid/mcp");
+        using var denied = await wrong.PostAsync("/mcp", null, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        foreach (var client in new[] { CreateClient("other.read", grant: grant),
+            CreateClient("catalog.read", grant: grant, clientId: "other"), CreateClient("catalog.read", grant: grant, version: 2) })
+        {
+            using (client)
+            {
+                using var mismatch = await client.PostAsync("/mcp", null, Token);
+                Assert.Equal(HttpStatusCode.Forbidden, mismatch.StatusCode);
+            }
+        }
+        using var scope = host.Services.CreateScope();
+        Assert.True(await scope.ServiceProvider.GetRequiredService<IGrants>().RevokeAsync(owner, grant.Id, Token));
+        using var rejected = await http.PostAsync("/mcp", null, Token);
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
     }
 
     [Theory]
@@ -63,7 +125,7 @@ public sealed class CatalogTests(IntegrationHost host)
     public async Task DiscoversAndCallsCatalogOnPinnedProtocol()
     {
         var token = TestContext.Current.CancellationToken;
-        using var http = CreateClient("catalog.read");
+        using var http = CreateClient("other.read catalog.read", grant: await ApproveAsync());
         var transport = new HttpClientTransport(new HttpClientTransportOptions
         {
             Endpoint = new Uri(http.BaseAddress!, "/mcp"),

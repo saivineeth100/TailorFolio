@@ -11,3 +11,4 @@ Checks catalog filtering, cancellation and job interpretation.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the Application unit tests.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the Application unit tests. No runner defaults are overridden.
 - [Operations/CommandTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Operations/CommandTests.cs) - Checks normalized ordered changes, invalid batches and fingerprint scope.
+- [AccessTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Grants/AccessTests.cs) - Separates actions with shared scopes, rejects owner-only operations and checks locked batches.

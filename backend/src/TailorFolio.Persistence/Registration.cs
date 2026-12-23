@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
@@ -26,6 +27,7 @@ public static class Registration
     public static IdentityBuilder AddAccountStore(this IServiceCollection services, string connection)
     {
         services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
+        services.AddScoped<IGrants, GrantStore>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();

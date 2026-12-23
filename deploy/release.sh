@@ -75,10 +75,10 @@ main() {
     "SELECT 1 FROM \"AspNetRoles\" WHERE \"Id\" = 'User'" | grep -qx 1
   if ! runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
     -v ON_ERROR_STOP=1 -q < deploy/readiness.sql; then
-    echo "Profile or matching schema unavailable. Review migrations and run explicit setup on main." >&2
+    echo "Profile, matching or grant schema unavailable. Review migrations and run explicit setup on main." >&2
     return 1
   fi
-  echo "Profile and matching tables, API grants and forced row security verified."
+  echo "Profile, matching and client grant tables, API grants and forced row security verified."
   local release
   release=$(mktemp -d "$base/releases/release-XXXXXXXX")
   cp -R api site "$release/"

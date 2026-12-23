@@ -29,6 +29,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
 
     public async Task<Receipt?> RecoverAsync(string actor, string client, Guid id, CancellationToken token)
     {
+        if (client != "web") return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(actor, token);
         var row = await Receipts(actor, client).SingleOrDefaultAsync(r => r.Id == id, token);
@@ -52,6 +53,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
 
     public async Task<Settings?> ReadAsync(Owner owner, CancellationToken token)
     {
+        if (owner.Client != "web") return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(owner.Actor, token);
         if (await AuthorizeAsync(db, owner, clock, token) is null) return null;
@@ -60,6 +62,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
 
     public async Task<Outcome> ExecuteAsync(Owner owner, Batch batch, CancellationToken token)
     {
+        if (owner.Client != "web") return new(null, "NOT_FOUND");
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(owner.Actor, token);
         var workspace = await AuthorizeAsync(db, owner, clock, token);
