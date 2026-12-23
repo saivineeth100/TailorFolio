@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the published host with setup grants against an isolated PostgreSQL 18.
+# Exercise the published host with release migrations and grants against an isolated PostgreSQL 18.
 set -euo pipefail
 umask 077
 stage=$(mktemp -d)
@@ -18,21 +18,28 @@ for attempt in {1..60}; do
   if docker exec "$database" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
   sleep 1
 done
-sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d postgres; }
+sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d postgres "${@:2}"; }
 check_schema() { sql tailorfolio_api < deploy/readiness.sql; }
 expect_failure() {
   if check_schema 2>failure; then echo "Unexpected schema success: $1" >&2; exit 1; fi
   grep -Fq "$1" failure
 }
+source deploy/release.sh
+# A missing API role fails late in the batch. Neither context may be committed.
+if apply_migrations sql postgres 2>failure; then exit 1; fi
+grep -Fq 'role "tailorfolio_api" does not exist' failure
+[[ $(sql postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'") == 0 ]]
 sql postgres <<< "CREATE ROLE tailorfolio_api LOGIN PASSWORD '$password';"
-sql postgres < catalog.sql
+# Upgrade a populated catalog that predates the account schema.
+sed '/^-- AccountContext$/,$d' deploy/migrate.sql | sql postgres
+[[ $(sql postgres -Atc 'SELECT count(*) FROM built_in_components') -gt 0 ]]
 expect_failure ProfileRecords
-sql postgres < deploy/accounts.sql
-sql postgres < deploy/api-grants.sql
+apply_migrations sql postgres
 check_schema
 sql postgres <<< 'REVOKE INSERT ON "TagLinks" FROM tailorfolio_api;'
 expect_failure TagLinks
-sql postgres < deploy/api-grants.sql
+apply_migrations sql postgres
+check_schema
 sql postgres <<< 'ALTER TABLE "ProfileFields" NO FORCE ROW LEVEL SECURITY;'
 expect_failure ProfileFields
 sql postgres <<< 'ALTER TABLE "ProfileFields" FORCE ROW LEVEL SECURITY;'
@@ -65,4 +72,4 @@ request auth/login -H "X-CSRF-TOKEN: $token" \
   --json '{"email":"editor@tailorfolio.invalid","password":"TailorFolio!User26"}' >/dev/null
 workspace=$(request workspaces/current | jq -er .id)
 request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
-echo 'Verified schema rejection, worker batch and authenticated profile load.'
+echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch and authenticated profile load.'

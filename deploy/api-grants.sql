@@ -1,3 +1,4 @@
+-- Seed API privileges on every release, including when both contexts are current.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO tailorfolio_api;
 GRANT SELECT ON built_in_components TO tailorfolio_api;

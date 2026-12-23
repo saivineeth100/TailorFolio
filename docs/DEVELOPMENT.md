@@ -230,7 +230,7 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Deployment
 
-For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
+Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review the packaged SQL before merging and update the seed when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
 
 ## Project references
 

@@ -50,6 +50,11 @@ activate() {
   return 1
 }
 
+apply_migrations() {
+  echo 'Applying pending EF Core migrations and API grants.'
+  "$@" -v ON_ERROR_STOP=1 --single-transaction -f - < deploy/migrate.sql
+}
+
 main() {
   exec 9>/run/lock/tailorfolio-deploy.lock
   flock -n 9
@@ -68,6 +73,7 @@ main() {
     echo 'ASP.NET Core 11 is missing. Run the setup workflow on main.' >&2
     exit 1
   fi
+  apply_migrations runuser -u postgres -- psql -Xq -h /var/run/postgresql -p 5432 -d tailorfolio
   echo 'Checking the TailorFolio catalog.'
   runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
     "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
@@ -75,10 +81,11 @@ main() {
     "SELECT 1 FROM \"AspNetRoles\" WHERE \"Id\" = 'User'" | grep -qx 1
   if ! runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
     -v ON_ERROR_STOP=1 -q < deploy/readiness.sql; then
-    echo "Profile, matching or grant schema unavailable. Review migrations and run explicit setup on main." >&2
+    echo "Profile, matching or grant schema unavailable. Check migration history, grants and row security." >&2
     return 1
   fi
   echo "Profile, matching and client grant tables, API grants and forced row security verified."
+  if [[ $1 == setup ]]; then touch "$base/.ready"; fi
   local release
   release=$(mktemp -d "$base/releases/release-XXXXXXXX")
   cp -R api site "$release/"

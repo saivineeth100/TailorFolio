@@ -64,9 +64,6 @@ GRANT CONNECT ON DATABASE tailorfolio TO tailorfolio_api;
 SQL
   touch "$base/.database"
 fi
-"${psql_admin[@]}" -d tailorfolio < catalog.sql
-"${psql_admin[@]}" -d tailorfolio < deploy/accounts.sql
-"${psql_admin[@]}" -d tailorfolio < deploy/api-grants.sql
 id tailorfolio_api &>/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_api
 install -m 644 deploy/tailorfolio.service "$unit"
 systemctl daemon-reload
@@ -91,4 +88,3 @@ if [[ ! -s $cert/fullchain.pem ]]; then
     --cert-name "$domain" -d "$domain" --deploy-hook 'nginx -t && systemctl reload nginx'
 fi
 enable_site deploy/tailorfolio-{http,https}.conf
-touch "$base/.ready"

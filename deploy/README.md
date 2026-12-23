@@ -20,7 +20,7 @@ The workflow pins the public RSA fingerprint as `SSH_HOST_FINGERPRINT`. Before l
 
 Setup uses `/usr/bin/dotnet` when it provides stable .NET and ASP.NET Core 11. Otherwise it installs the ASP.NET Core 11.0.1 runtime under `/opt/tailorfolio` on x64 or Arm64 and verifies the Microsoft archive against its pinned SHA-512 before extraction. Only TailorFolio uses the resulting `/opt/tailorfolio/dotnet` link. To patch the private runtime, update the version and both hashes in `runtime.sh` from [Microsoft release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) and rerun setup.
 
-Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database, applies the reviewed idempotent catalog and account migrations and grants the system account `tailorfolio_api` read access to the catalog and limited account table privileges. Back up this database separately. Review and apply later migrations explicitly before rolling out dependent code.
+Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It creates the `tailorfolio` database and the restricted `tailorfolio_api` role. Back up this database separately.
 
 ## Routing and verification
 
@@ -41,7 +41,11 @@ Run setup once to install the new Nginx routes when upgrading. The site serves t
 
 ## Updates and recovery
 
-Leave both manual inputs unchecked for normal releases. Before activation, [readiness.sql](readiness.sql) uses the API peer identity to check profile, matching and client grant tables, SELECT and INSERT grants and forced row security without fetching owner data. Failure keeps the current release active. Review the packaged migrations, back up the database and run explicit setup for a pending upgrade. Investigate policy or privilege drift separately. Ordinary releases never migrate.
+Leave both manual inputs unchecked for normal releases. Every deployment on main applies pending migrations automatically, including the first installation. Before merging, review the generated `deploy/migrate.sql` in `server.tar.gz`, verify backups and check compatibility with the running and previous releases. Use transaction-safe migrations. Split incompatible changes across releases.
+
+Under the deployment lock, [release.sh](release.sh) runs the packaged SQL as local `postgres` in one transaction. EF Core history skips completed catalog and account migrations. The [API permission seed](api-grants.sql) runs every time, even with no schema changes. Update it alongside new tables. Include explicit REVOKE statements to remove obsolete privileges. It does not seed user consent or worker permissions. A SQL error rolls back the batch and stops deployment.
+
+After commit, [readiness.sql](readiness.sql) checks table access, revocation permissions and forced row security as the API role without fetching owner data. A failed check keeps the current release active. Inspect migration history, grants and policies before retrying.
 
 After a successful web activation the worker check reports timer, last batch and view access. A warning on a normal release means queue operation remains unverified.
 
@@ -59,9 +63,9 @@ curl -fsS --resolve tailorfolio.saivineeth.com:443:127.0.0.1 https://tailorfolio
 
 ### Account setup and rollback
 
-Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. Run explicit setup on upgrade to apply the reviewed account SQL and grants. Ordinary startup never migrates. Keep migration credentials separate from the runtime role.
+Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. Ordinary startup never migrates. Keep migration credentials separate from the runtime role.
 
-The PublicEditor migration inserts the [shared User account](../README.md#sign-in-to-the-editor) and one workspace. It uses the standard Identity password hash and sign-in pipeline. It runs once during explicit migration. A conflicting username fails setup instead of taking over an account. Before enabling durable private editing, retire the shared account and revoke its sessions. Never use the published password for a private account.
+The PublicEditor migration inserts the [shared User account](../README.md#sign-in-to-the-editor) and one workspace. It uses the standard Identity password hash and sign-in pipeline. It runs once when deployed. A conflicting username fails the migration instead of taking over an account. Before enabling durable private editing, retire the shared account and revoke its sessions. Never use the published password for a private account.
 
 To bootstrap the first administrator, verify the account by email, obtain its user ID from its authenticated session and run `psql -d tailorfolio -v account_id=<verified-uuid> -f deploy/bootstrap-admin.sql` as the deployment database operator. Check the returned Allowed flag. The operation logs both success and refusal. Subsequent changes use the authenticated management API.
 
@@ -69,7 +73,7 @@ Roll back application binaries to the previous release while preserving account 
 
 ### B03 account migration
 
-Review the idempotent accounts.sql through `20261222050902_PublicEditor` before explicit setup. It adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. Apply the new grants in [api-grants.sql](api-grants.sql) with the migration. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is described below.
+The Operations migration adds workspace print defaults, receipts, immutable audit and outbox rows for the API, and leased work with forced owner policies. The API role has no direct work table privileges. Do not run the API as the migration owner. Worker provisioning is described below.
 
 Prefer rolling back binaries while retaining the schema. Before schema rollback stop writers and workers and back up the database. Reverting AccountContext to `20261222015153_Accounts` drops all five new tables, including retry history and in-flight work. Restoring only the old schema cannot deduplicate previous requests. The integration fixture exercises migration from zero and from a populated Accounts database, downgrade and reapplication.
 
@@ -87,12 +91,12 @@ Before rollback to a release without queue support, stop and disable the timer a
 
 ## B04 profile storage and B05 matching context
 
-Review the generated accounts.sql through `20261222105831_MatchingContext` before explicit setup. After the shared editor migration, this adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. Apply the SELECT and INSERT grants in [api-grants.sql](api-grants.sql) to the API role. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
+After the shared editor migration, the profile migration adds ProfileRecords, ProfileVersions and ProfileFields with forced workspace policies and composite foreign keys. The matching migration adds JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks with forced owner policies. The API permission seed grants SELECT and INSERT. Back up all five tables before a downgrade to ProfileRecords. That downgrade drops private application and matching history. Workers and public delivery receive no profile access. No startup migration runs.
 
 Prefer rolling back the application while keeping the new tables. Back up the database and stop writers before any schema downgrade. Returning AccountContext to `20261222050902_PublicEditor` drops all profile data, including saved revisions and retry keys.
 
 ## I03 client grants
 
-Review AccountContext through `20261222171057_ClientGrants`. Back up PostgreSQL and run explicit setup on main for this upgrade. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access.
+Review AccountContext through `20261222171057_ClientGrants`. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access.
 
 For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.

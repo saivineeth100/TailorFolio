@@ -39,7 +39,7 @@ else
 fi
 REMOTE
 )
-tar -czf - api site deploy catalog.sql |
+tar -czf - api site deploy |
   ssh -T -i "$keys/deploy" -p 222 -l "$SSH_USER" \
     -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
     -o StrictHostKeyChecking=yes -o HostKeyAlias=tailorfolio -o HostKeyAlgorithms=rsa-sha2-512,rsa-sha2-256 \

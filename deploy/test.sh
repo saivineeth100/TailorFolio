@@ -81,7 +81,6 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
 
 # Test the SSH trust decision without contacting the production server.
 mkdir -p "$base"/{api,site,deploy}
-touch "$base/catalog.sql"
 cp send.sh "$base/deploy/"
 cd "$base"
 ssh-keygen -q -t rsa -b 2048 -N '' -f host
