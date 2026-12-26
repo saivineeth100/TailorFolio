@@ -9,7 +9,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the editor base URL to `/admin/` and packages its pinned paper fonts and license notices.
 - [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) - Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
 - [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
-- [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component output and measures physical columns, font fallbacks and mixed-script PDF extraction in isolated Chromium.
+- [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component output and measures physical columns and font fallbacks in isolated Chromium. Verifies pagination and extracted PDF reading order on both paper sizes.
 - [`check-output.mjs`](../../../../../frontend/check-output.mjs) - Launches the pinned browser from an isolated directory and invokes Poppler on the PDF bytes supplied by a check.
 - [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises reorder, preview order, paper layout and keyboard inspection. Checks scroll and field position while the save label wraps at a narrow Chromium viewport.
 - [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and reopening the saved design in a separate Chromium context.

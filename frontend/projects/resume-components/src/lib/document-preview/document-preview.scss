@@ -54,6 +54,9 @@ p {
   p {
     color: inherit;
   }
+  li {
+    white-space: pre-line;
+  }
 
   .page {
     max-width: none;
@@ -61,9 +64,32 @@ p {
     border: 0;
   }
 }
+.pagination-source {
+  position: fixed;
+  inset: 0 100% auto auto;
+  visibility: hidden;
+}
+.print-pages {
+  display: block;
+
+  &.planning {
+    visibility: hidden;
+  }
+
+  & > .paper + .paper {
+    margin-block-start: 1rem;
+  }
+}
 @media print {
+  .print-status {
+    display: none;
+  }
   .paper {
     outline: none;
+  }
+  .print-pages > .paper + .paper {
+    margin-block-start: 0;
+    break-before: page;
   }
 }
 .space {

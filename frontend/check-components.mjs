@@ -83,6 +83,7 @@ async function render(entries, verify, options = {}) {
             accent: options.accent ?? corpus.colors.accent,
             local: options.local ?? corpus.colors.local,
             printDocument: options.printDocument,
+            paginate: options.paginate,
           },
         });
       }
@@ -92,9 +93,12 @@ async function render(entries, verify, options = {}) {
       return route.fulfill({ path: 'dist/component-check/browser/' + directory + asset });
     });
     await page.goto(origin);
-    await page
-      .locator(options.printDocument ? '[data-print-surface]' : 'article[aria-label="Resume"]')
-      .waitFor();
+    const ready = options.paginate
+      ? '.print-pages:not(.planning), [data-print-issue="NO_LEGAL_BREAK"], [data-print-issue="PAGINATION_LIMIT"]'
+      : options.printDocument
+        ? '[data-print-surface]'
+        : 'article[aria-label="Resume"]';
+    await page.locator(ready).waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await verify(page);
     assert.deepEqual(errors, []);
@@ -383,6 +387,209 @@ test('flags the fragment when text needs a font outside the approved stack', asy
       ]);
     },
     { printDocument: paperDocument(0, 15, 'Unsupported glyph: \u6f22') },
+  );
+});
+
+const mm = (value) => ({ $type: 'length', value, unit: 0 });
+const lineStyle = {
+  BodySize: { $type: 'length', value: 12.75, unit: 1 },
+  HeadingSize: { $type: 'length', value: 12.75, unit: 1 },
+  LineHeight: { $type: 'number', value: 1 },
+};
+
+function semantic(handle, role, children = [], text, details = {}) {
+  return { handle, role, children, text, style: lineStyle, ...details };
+}
+
+function paginatedDocument(children, size = 0, verticalMargin = 15) {
+  return {
+    root: semantic('document', 'Document', [semantic('page', 'Page', children)]),
+    page: {
+      Paper: { $type: 'paper', size },
+      MarginTop: mm(verticalMargin),
+      MarginBottom: mm(verticalMargin),
+      HeaderReserve: mm(6),
+      FooterReserve: mm(6),
+    },
+    destinations: [],
+  };
+}
+
+async function extractedPages(page, size) {
+  const paper =
+    size === 0 ? { width: '210mm', height: '297mm' } : { width: '215.9mm', height: '279.4mm' };
+  const pdf = await page.pdf({ ...paper, tagged: true, printBackground: true });
+  const pages = inspectPdf(pdf, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']).split('\f');
+  assert.equal(pages.pop(), '');
+  return pages.map((text) => text.trim());
+}
+
+test('paginates the same complete records on A4 and Letter and offers a one-page suggestion', async () => {
+  const sizes = [6, 5, 24, 13, 7];
+  const groups = sizes.map((lines, index) =>
+    semantic('record-' + index, 'Article', [
+      semantic('heading-' + index, 'Heading', [], 'Record ' + index),
+      semantic(
+        'text-' + index,
+        'Text',
+        [],
+        Array.from({ length: lines - 1 }, (_, line) => 'Description ' + index + '.' + line).join(
+          '\n',
+        ),
+      ),
+    ]),
+  );
+  const section = semantic('certificates', 'Section', [
+    semantic('certificates-title', 'Heading', [], 'Certificates'),
+    groups[4],
+  ]);
+  const expected = groups.flatMap(({ children }) =>
+    children.flatMap(({ text }) => text.split('\n')),
+  );
+  expected.splice(
+    sizes.slice(0, 4).reduce((total, size) => total + size, 0),
+    0,
+    'Certificates',
+  );
+  for (const size of [0, 1]) {
+    await render(
+      [],
+      async (page) => {
+        const paper = page.locator('[data-print-surface]');
+        assert.equal(await paper.count(), size + 1);
+        assert.equal(await page.locator('[data-print-issue="PAGE_GOAL_EXCEEDED"]').count(), size);
+        if (size) {
+          assert.match(
+            await page.locator('[data-print-issue="PAGE_GOAL_EXCEEDED"]').textContent(),
+            /height by at least [\d.]+ mm/,
+          );
+          assert.deepEqual(
+            (await paper.nth(1).getByRole('heading').allTextContents()).map((text) => text.trim()),
+            ['Certificates', 'Record 4'],
+          );
+        }
+        const pdf = await extractedPages(page, size);
+        assert.equal(pdf.length, size + 1);
+        assert.deepEqual(pdf.join('\n').split('\n'), expected);
+      },
+      { printDocument: paginatedDocument([...groups.slice(0, 4), section], size), paginate: true },
+    );
+  }
+});
+
+test('breaks an oversized bullet on shaped lines with one marker and exact source range coverage', async () => {
+  const wording = Array.from({ length: 150 }, (_, index) => 'Entry' + index + ' ' + run).join(
+    ' / ',
+  );
+  const bullet = semantic('long-bullet', 'ListItem', [], wording);
+  const article = semantic('oversized-article', 'Article', [
+    semantic('role', 'Heading', [], 'Experience'),
+    semantic('employer', 'Text', [], 'Example company', { keepWithNext: true }),
+    semantic('dates', 'Date', [], '2024'),
+    semantic('bullets', 'List', [bullet]),
+  ]);
+  const leadIn = semantic('lead-in', 'Text', [], Array(53).fill('Earlier entry').join('\n'));
+  await render(
+    [],
+    async (page) => {
+      const parts = page.locator('[data-print-surface] [data-print-fragment="long-bullet"]');
+      assert.ok((await parts.count()) > 1);
+      const fragments = await parts.evaluateAll((items) =>
+        items.map((item) => ({
+          text: item.textContent,
+          start: Number(item.getAttribute('data-print-start')),
+          end: Number(
+            item.getAttribute('data-print-end') ??
+              Number(item.getAttribute('data-print-start')) + item.textContent.length,
+          ),
+          marker: getComputedStyle(item).listStyleType,
+        })),
+      );
+      assert.equal(fragments.map(({ text }) => text).join(''), wording);
+      const boundaries = new Set(
+        Array.from(new Intl.Segmenter().segment(wording), ({ index }) => index),
+      );
+      assert.ok(
+        fragments.every(
+          ({ start }, index) =>
+            boundaries.has(start) && (!index || start === fragments[index - 1].end),
+        ),
+      );
+      assert.equal(fragments[0].marker, 'disc');
+      assert.ok(fragments.slice(1).every(({ marker }) => marker === 'none'));
+      const pages = page.locator('[data-print-surface]');
+      assert.equal(await pages.first().getByRole('heading', { name: 'Experience' }).count(), 0);
+      assert.equal(await pages.nth(1).getByRole('heading', { name: 'Experience' }).count(), 1);
+      assert.match(
+        await pages.nth(1).textContent(),
+        /Experience\s+Example company\s+2024\s+Entry0/,
+      );
+      const pdf = await extractedPages(page, 0);
+      assert.equal(pdf.length, await pages.count());
+      assert.deepEqual(
+        pdf.join('\n').match(/Entry\d+/g),
+        Array.from({ length: 150 }, (_, index) => 'Entry' + index),
+      );
+    },
+    { printDocument: paginatedDocument([leadIn, article]), paginate: true },
+  );
+});
+
+test('keeps sequential column and independent sidebar content in source order across pages', async () => {
+  const entries = Array.from({ length: 35 }, (_, index) =>
+    semantic('entry-' + index, 'Text', [], 'Item ' + index),
+  );
+  for (const role of ['Column', 'Sidebar']) {
+    const columns = semantic('columns', 'Columns', [
+      semantic('main', 'Column', entries.slice(0, 24), undefined, { weight: 2 }),
+      semantic('second', role, entries.slice(24)),
+    ]);
+    await render(
+      [],
+      async (page) => {
+        const paper = page.locator('[data-print-surface]');
+        const firstPageSecondColumn = paper.first().locator('[data-print-fragment="second"]');
+        assert.equal((await firstPageSecondColumn.locator('p').count()) > 0, role === 'Column');
+        const pdf = await extractedPages(page, 0);
+        assert.ok(pdf.length > 1);
+        assert.deepEqual(
+          pdf.join('\n').split('\n'),
+          entries.map(({ text }) => text),
+        );
+      },
+      { printDocument: paginatedDocument([columns], 0, 108), paginate: true },
+    );
+  }
+});
+
+test('returns a block diagnostic without mounting clipped or empty pages', async () => {
+  const header = semantic('oversized', 'Header', [
+    semantic('header-text', 'Text', [], 'Header text\n'.repeat(80)),
+  ]);
+  await render(
+    [],
+    async (page) => {
+      const issue = page.locator('[data-print-issue="NO_LEGAL_BREAK"]');
+      assert.equal(await issue.getAttribute('data-print-handle'), 'oversized');
+      assert.equal(await page.locator('[data-print-surface]').count(), 0);
+    },
+    { printDocument: paginatedDocument([header]), paginate: true },
+  );
+});
+
+test('honors explicit page boundaries and discards a trailing decorative page', async () => {
+  const template = paginatedDocument([]);
+  const children = [
+    semantic('explicit-one', 'Page', [semantic('first', 'Text', [], 'First page')]),
+    semantic('explicit-two', 'Page', [semantic('second', 'Text', [], 'Second page')]),
+    semantic('explicit-decoration', 'Page', [semantic('spacer', 'Space')]),
+  ];
+  await render(
+    [],
+    async (page) => {
+      assert.deepEqual(await extractedPages(page, 0), ['First page', 'Second page']);
+    },
+    { printDocument: { ...template, root: { ...template.root, children } }, paginate: true },
   );
 });
 

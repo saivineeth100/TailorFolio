@@ -6,11 +6,12 @@ Renders semantic pages from permitted text in both applications.
 - `src/`
   - `lib/`
     - `document-preview/`
-      - [`document-preview.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.ts) - Resolves semantic document styles, supplies pinned font stacks on paper and guards async measurement against changes to the current preview.
-      - [`document-preview.html`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.html) - Projects semantic elements, keyboard inspection buttons for the interactive view and opaque measurement handles for paper.
-      - [`document-preview.scss`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.scss) - Reflows interactive columns and preserves their widths and measured insets on the physical paper surface.
+      - [`document-preview.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.ts) - Resolves semantic styles and pinned fonts. Measures the paper and discards stale pagination when the current document changes.
+      - [`document-preview.html`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.html) - Projects semantic elements and keyboard inspection buttons. Displays measured pages, the page count and pagination diagnostics.
+      - [`document-preview.scss`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.scss) - Reflows interactive columns and preserves physical widths and insets on paper. Keeps measurement markup out of the visible layout and applies explicit print breaks.
       - [`document-preview.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.spec.ts) - Checks text escaping, order, safe links, inspection and fractional landscape geometry.
-      - [`print-layout.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/print-layout.ts) - Resolves physical dimensions and records paper-relative fragment and text bounds after resources load.
+      - [`print-layout.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/print-layout.ts) - Resolves physical dimensions, waits for fonts and images and records paper-relative fragment and text bounds.
+      - [`pagination.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/pagination.ts) - Fits ordered blocks in measured page and column regions, splits oversized text at shaped grapheme boundaries and stops partial previews on layout failures.
     - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies only the public career records shared by the recipient page and sample workspace.
     - [`catalog/block-values.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/block-values.ts) - Validates partial ISO dates and normalizes safe web destinations for shared renderers and profile validation.
     - `catalog/catalog-block/`

@@ -30,7 +30,9 @@ public sealed class DocumentResolverTests
             .Change("body", _ => Node("stack", "about", "columns"));
         var inputs = Inputs with
         {
-            Items = Inputs.Items.SetItem(About, Selection(RecordKind.About, "displayName", "summary"))
+            Items = Inputs.Items
+                .SetItem(About, Selection(RecordKind.About, "displayName", "summary"))
+                .SetItem(Employment, Selection(RecordKind.Employment, "title", "employer"))
         };
         var source = new DocumentSnapshot(tree, inputs,
         [
@@ -41,6 +43,7 @@ public sealed class DocumentResolverTests
             Field(Project, "start", "2024"),
             Field(Achievement, "text", "One achievement"),
             Field(Employment, "title", "Engineering"),
+            Field(Employment, "employer", "Example company"),
             Field(About, "displayName", "Sample applicant"),
             Field(About, "summary", "One summary")
         ])
@@ -49,7 +52,7 @@ public sealed class DocumentResolverTests
         };
 
         var preview = Preview(source);
-        Assert.Equal(["Sample applicant", "One summary", "Experience", "Engineering", "One achievement",
+        Assert.Equal(["Sample applicant", "One summary", "Experience", "Engineering", "Example company", "One achievement",
             "Visible project", "Placement wording", "2024"], Text(preview.Recipient));
         Assert.Equal(Text(preview.Recipient).Concat(["Certifications", "Manual credential"]), Text(preview.Owner));
         var rendered = JsonSerializer.Serialize(preview.Recipient);
@@ -58,6 +61,7 @@ public sealed class DocumentResolverTests
         Assert.DoesNotContain("Shared wording", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("master-P1", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("Certifications", rendered, StringComparison.Ordinal);
+        Assert.Equal("Example company", Assert.Single(Flatten(preview.Recipient.Root), item => item.KeepWithNext).Text);
         Assert.DoesNotContain("sidebar", rendered, StringComparison.OrdinalIgnoreCase);
 
         var paragraph = Assert.Single(Flatten(preview.Recipient.Root), item => item.Text == "Placement wording");

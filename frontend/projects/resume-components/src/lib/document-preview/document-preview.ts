@@ -1,6 +1,16 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, input, output, viewChild } from '@angular/core';
-import { measurePrintLayout, printGeometry } from './print-layout';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { measurePrintLayout, printAssetsReady, printGeometry } from './print-layout';
+import { paginatePaper, PaginationError } from './pagination';
 
 export type StyleValue =
   | { readonly $type: 'color'; readonly hex: string }
@@ -44,6 +54,7 @@ export interface DocumentElement {
   readonly text?: string | null;
   readonly level?: number | null;
   readonly weight?: number | null;
+  readonly keepWithNext?: boolean;
   readonly link?: string | null;
   readonly style: StyleMap;
 }
@@ -114,10 +125,15 @@ function destination(value: string) {
 export class DocumentPreview {
   readonly document = input.required<ResumeDocument>();
   readonly paperLayout = input(false);
+  readonly paginate = input(false);
+  readonly onePageGoal = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
   readonly inspected = output<string>();
   private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
+  private readonly pages = viewChild<ElementRef<HTMLElement>>('pages');
+  protected readonly pagePlan = signal<ReturnType<typeof paginatePaper> | null>(null);
+  protected readonly pageError = signal<{ code: string; handle?: string } | null>(null);
   protected readonly destinations = computed(
     () =>
       new Map(
@@ -141,6 +157,38 @@ export class DocumentPreview {
       padding: `${top}mm ${right}mm ${bottom}mm ${left}mm`,
     };
   });
+
+  constructor() {
+    afterRenderEffect((onCleanup) => {
+      const source = this.paper()?.nativeElement;
+      const pages = this.pages()?.nativeElement;
+      const document = this.document();
+      if (!source || !pages) return;
+      pages.replaceChildren();
+      this.pagePlan.set(null);
+      this.pageError.set(null);
+      let cancelled = false;
+      onCleanup(() => {
+        cancelled = true;
+      });
+      void printAssetsReady(source)
+        .then(() => {
+          if (cancelled || this.document() !== document) return;
+          this.pagePlan.set(
+            paginatePaper(document.root, source, pages, printGeometry(document.page)),
+          );
+        })
+        .catch((error: unknown) => {
+          if (cancelled || this.document() !== document) return;
+          pages.replaceChildren();
+          this.pageError.set(
+            error instanceof PaginationError
+              ? { code: error.code, handle: error.handle }
+              : { code: 'PRINT_LAYOUT_UNAVAILABLE' },
+          );
+        });
+    });
+  }
 
   protected canInspect(handle: string) {
     return !this.paperLayout() && this.inspectionLabels().has(handle);

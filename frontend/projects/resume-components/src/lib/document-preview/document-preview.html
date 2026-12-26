@@ -1,7 +1,50 @@
 @if (paperLayout()) {
-  <div #paper class="paper" data-print-surface [style]="paperStyle()">
+  <div
+    #paper
+    class="paper"
+    [class.pagination-source]="paginate()"
+    [attr.aria-hidden]="paginate() ? 'true' : null"
+    [inert]="paginate()"
+    [attr.data-print-surface]="paginate() ? null : ''"
+    [style]="paperStyle()"
+  >
     <ng-container [ngTemplateOutlet]="content" />
   </div>
+  @if (paginate()) {
+    <div class="print-status" role="status">
+      @if (pagePlan(); as plan) {
+        <p>{{ plan.pages === 1 ? '1 page' : plan.pages + ' pages' }}</p>
+        @if (plan.relaxedLineBreak) {
+          <p>A long field needed a single line on one side of a page break.</p>
+        }
+        @if (onePageGoal() && plan.pages > 1) {
+          <p data-print-issue="PAGE_GOAL_EXCEEDED">
+            @if (plan.reductionMm) {
+              Reduce the layout height by at least {{ plan.reductionMm }} mm.
+            }
+            Try tighter spacing or review optional content to fit one page.
+          </p>
+        }
+      } @else if (pageError(); as error) {
+        <p [attr.data-print-issue]="error.code" [attr.data-print-handle]="error.handle">
+          @switch (error.code) {
+            @case ('NO_LEGAL_BREAK') {
+              A block cannot fit on the selected paper. Review the layout or paper settings.
+            }
+            @case ('PAGINATION_LIMIT') {
+              This layout exceeded the preview limit. Review long sections or simplify the layout.
+            }
+            @default {
+              The paper preview could not be measured.
+            }
+          }
+        </p>
+      } @else {
+        <p>Measuring page breaks...</p>
+      }
+    </div>
+    <div #pages class="print-pages" [class.planning]="!pagePlan()"></div>
+  }
 } @else {
   <ng-container [ngTemplateOutlet]="content" />
 }
