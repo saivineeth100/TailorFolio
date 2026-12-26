@@ -13,4 +13,12 @@
       </section>
     }
   }
+  @for (section of populatedRecords(); track $index) {
+    <section>
+      <tf-catalog-block [block]="{ id: 'heading', version: 1, text: section.heading }" />
+      @for (record of section.records; track $index) {
+        <tf-record-block [record]="record" />
+      }
+    </section>
+  }
 </article>

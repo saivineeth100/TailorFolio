@@ -8,9 +8,10 @@ Checks workspace access before showing administration or the saved profile and t
     - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays profile loading and retry, the sample option, profile forms, draft workspace, draft list, source picker, copy form and empty-start confirmation.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Styles responsive draft cards, profile entry point and creation form.
-    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Tests paged reloads, privacy, context loading, stale edits, retry, scope and tab retention during profile edits, draft creation and section changes. Exercises edit isolation and reset, partial profiles, both preview projections and copying an accepted version across profile changes.
+    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises profile reloads, save retry and conflict handling, draft edit isolation, protected facts and the shared record renderer. Checks exact accepted fields across corrections and newly hidden fields across previews.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, saves parents before children, tracks pending changes and creates private drafts from selected sources.
-    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Defines sample records, structured profile entries, independent record snapshots, independent forks and the recipient projection.
+    - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
+    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.
@@ -34,19 +35,19 @@ Checks workspace access before showing administration or the saved profile and t
       - [`source-picker.scss`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.scss) - Keeps draft actions in view and stacks the job and sources on phones.
       - [`source-picker.spec.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.spec.ts) - Tests approved aliases, hidden fields, separate bullets, tag merging, exclusions, replay, preview and undo.
       - [`context.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/context.ts) - Validates private API data and merges tags while preserving distinct links.
-      - [`sources.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/sources.ts) - Filters fields before search and builds draft snapshots without private context.
+      - [`sources.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/sources.ts) - Filters fields before search and captures independent records from the selected rows.
     - `profile-forms/`
       - [`profile-forms.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.ts) - Binds optional form controls to individual records, visibility and manual-only controls, related entries and section counts.
       - [`profile-forms.html`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.html) - Presents section navigation, entry selection, save status, privacy choices, field errors, duplicate warnings and a filtered preview.
       - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Keeps profile scope, status and actions visible above the scrolling form on desktop and mobile.
       - [`profile-forms.spec.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.spec.ts) - Checks incomplete records, labels, duplicate roles, achievement links, private details and date corrections.
-      - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility, duplicate matching and partial date validation.
+      - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility and duplicate matching. Uses the shared date validator before comparing date ranges.
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
     - `workspace/`
-      - [`workspace.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.ts) - Applies edits to draft overrides and focuses the requested view.
-      - [`workspace.html`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.html) - Shows draft scope, focusable content, preview and design regions and the recipient dialog.
+      - [`workspace.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.ts) - Applies local wording to editable bindings, compares the exact profile field and collects repair messages for missing required values.
+      - [`workspace.html`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.html) - Shows draft scope, read-only facts, owner repair messages and the recipient dialog.
       - [`workspace.scss`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.scss) - Shows view navigation above desktop columns and narrow-screen panels.
       - [`workspace.spec.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.spec.ts) - Checks the heading before and after reset in the rendered preview, the save destination and wording preservation.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.

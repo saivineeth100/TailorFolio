@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+h3 {
+  color: var(--resume-ink, #203d38);
+  font:
+    600 1.08rem/1.3 Georgia,
+    serif;
+  margin: 0;
+  break-after: avoid;
+}
+
+.details {
+  display: grid;
+}
+
+.compact .details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.85em;
+}
+
+.details > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}

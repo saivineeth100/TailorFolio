@@ -17,5 +17,6 @@ public sealed class CatalogContext(DbContextOptions<CatalogContext> options) : D
             new ComponentKey("spacer", 1), new ComponentKey("date-range", 1),
             new ComponentKey("contact-item", 1), new ComponentKey("link", 1),
             new ComponentKey("bullet-list", 1));
+        entry.HasData(RecordComponents.Keys);
     }
 }

@@ -26,8 +26,10 @@ public static class BuiltIns
             [new("bullet-list", 1)] = Slots(new ComponentSlot("items", ComponentSlotKind.Lines))
         }.ToFrozenDictionary();
 
-    public static bool CanRender(ComponentKey key) => Registrations.ContainsKey(key);
+    public static bool CanRender(ComponentKey key) => Registrations.ContainsKey(key) ||
+        RecordComponents.FindKind(key) is not null;
 
+    /// <summary>Record components require typed selections. A primitive recipe can only use these slots.</summary>
     public static IReadOnlyList<ComponentSlot>? FindSlots(ComponentKey key) => Registrations.GetValueOrDefault(key);
 
     private static IReadOnlyList<ComponentSlot> Slots(params ComponentSlot[] slots) => Array.AsReadOnly(slots);

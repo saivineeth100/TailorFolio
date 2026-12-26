@@ -147,8 +147,8 @@ export const catalog = {
     field('text', 'Description', 'long'),
     links,
   ]),
-};
-export type Kind = keyof typeof catalog;
+} satisfies Record<RecordKind, ReturnType<typeof section>>;
+export type Kind = RecordKind;
 export const kinds = Object.keys(catalog) as Kind[];
 export const parents: Partial<Record<Kind, Kind[]>> = {
   Achievement: ['Employment', 'Project', 'Volunteering'],
@@ -203,25 +203,12 @@ export function duplicateKey(entry: Entry) {
   );
 }
 
-// Compare only the precision both dates share. Never infer January from a year.
-function validDate(value: string) {
-  if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(value)) return false;
-  const [year, month = 1, day = 1] = value.split('-').map(Number);
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  return (
-    year > 0 &&
-    month >= 1 &&
-    month <= 12 &&
-    day >= 1 &&
-    day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  );
-}
 export function dateErrors(entry: Entry) {
   const errors: Record<string, string> = {};
   const values = entry.fields;
   for (const field of catalog[entry.kind].fields) {
     const value = values[field.key]?.trim();
-    if (field.editor === 'date' && value && !validDate(value))
+    if (field.editor === 'date' && value && !isPartialDate(value))
       errors[field.key] = 'Enter a valid year, YYYY-MM or YYYY-MM-DD.';
   }
   for (const [from, to, flag] of [
@@ -237,6 +224,7 @@ export function dateErrors(entry: Entry) {
           ? 'Clear the end date or change Ongoing.'
           : 'Clear the expiry date or change Does not expire.';
     else if (start && !errors[from]) {
+      // Compare only the precision both dates share.
       const precision = Math.min(start.length, end.length);
       if (start.slice(0, precision) > end.slice(0, precision))
         errors[to] =
@@ -247,3 +235,4 @@ export function dateErrors(entry: Entry) {
   }
   return errors;
 }
+import { isPartialDate, type RecordKind } from 'resume-components';

@@ -10,11 +10,49 @@ export class App {
   protected readonly sample: ResumeContent = {
     name: 'Mira Rao',
     email: 'mira@example.org',
-    sections: [
-      { heading: 'Summary', text: 'Platform engineer building tools for deployment teams.' },
-      { heading: 'Projects', text: 'Built a dashboard to track deployment status.' },
-      { heading: 'Achievements', text: 'Reduced checkout API latency by 28%.' },
-      { heading: 'Education', text: 'BSc Computer Science' },
+    sections: [],
+    recordSections: [
+      {
+        heading: 'Summary',
+        records: [
+          {
+            kind: 'About',
+            version: 1,
+            fields: { summary: 'Platform engineer building tools for deployment teams.' },
+          },
+        ],
+      },
+      {
+        heading: 'Projects',
+        records: [
+          {
+            kind: 'Project',
+            version: 1,
+            fields: { overview: 'Built a dashboard to track deployment status.' },
+          },
+        ],
+      },
+      {
+        heading: 'Achievements',
+        records: [
+          {
+            kind: 'Achievement',
+            version: 1,
+            fields: { text: 'Reduced checkout API latency by 28%.' },
+          },
+        ],
+      },
+      {
+        heading: 'Education',
+        records: [
+          {
+            kind: 'Education',
+            version: 1,
+            variant: 'compact',
+            fields: { credential: 'BSc Computer Science' },
+          },
+        ],
+      },
     ],
   };
 }

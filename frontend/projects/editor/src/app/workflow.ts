@@ -1,5 +1,13 @@
-import { eligible, type Entry, type Kind } from './profile-forms/records';
-import type { ResumeContent } from 'resume-components';
+import { recordSectionTitle, type ResumeContent, type ResolvedRecord } from 'resume-components';
+import type { Entry, Kind } from './profile-forms/records';
+import {
+  capture,
+  fields,
+  isSelectable,
+  selectRecord,
+  type CapturedRecords,
+  type Values,
+} from './record-selection';
 
 export const headings = {
   summary: 'Summary',
@@ -9,44 +17,28 @@ export const headings = {
 };
 export type Section = keyof typeof headings;
 export const sections = Object.keys(headings) as Section[];
-export type Field = Section | 'name' | 'email';
-type Values = Readonly<Record<Field, string>>;
 export interface Profile {
-  readonly values: Values;
   readonly version: number;
   readonly entries: readonly Entry[];
+  readonly selection: CapturedRecords;
 }
 export interface Draft {
   readonly id: number;
   readonly label?: string;
   readonly jobId?: string;
-  readonly extra?: readonly { id: string; heading: string; text: string }[];
-  readonly recordIds?: readonly string[];
   readonly role: string;
   readonly company: string;
   readonly job: string;
-  // Keys identify the same individual fields in this single-record prototype.
   readonly source: Values;
+  readonly records: CapturedRecords['records'];
+  readonly bindings: CapturedRecords['bindings'];
   readonly version: number;
   readonly edits: Readonly<Partial<Record<Section, string>>>;
   readonly titles: typeof headings;
 }
-// Use the first eligible value for each sample or master preview field. The picker preserves additional records.
 export function master(entries: readonly Entry[], version: number): Profile {
-  const first = (kind: Kind, key: string) =>
-    entries.find((e) => e.kind === kind && eligible(e, key) && e.fields[key])?.fields[key] ?? '';
-  return {
-    entries,
-    version,
-    values: {
-      name: first('About', 'displayName'),
-      email: first('Contact', 'email'),
-      summary: first('About', 'summary'),
-      project: first('Project', 'overview') || first('Project', 'name'),
-      achievement: first('Achievement', 'text'),
-      education: first('Education', 'credential'),
-    },
-  };
+  const selection = capture(entries.map(selectRecord));
+  return { entries, version, selection };
 }
 export const empty = master([], 1);
 export const mira = master(
@@ -104,16 +96,23 @@ export function fork(
   const base =
     'source' in from
       ? from
-      : { source: from.values, version: from.version, edits: {}, titles: headings };
+      : {
+          source: from.selection.values,
+          records: from.selection.records,
+          bindings: from.selection.bindings,
+          version: from.version,
+          edits: {},
+          titles: headings,
+        };
   return {
     id,
     role,
     company,
     job,
-    ...('source' in from
-      ? { extra: from.extra, recordIds: from.recordIds, jobId: from.jobId }
-      : {}),
+    ...('source' in from ? { jobId: from.jobId } : {}),
     source: base.source,
+    records: base.records,
+    bindings: base.bindings,
     version: base.version,
     edits: base.edits,
     titles: base.titles,
@@ -140,16 +139,80 @@ export const examples: readonly Draft[] = [
 ];
 
 export function project(profile: Profile, draft?: Draft): ResumeContent {
-  const source = draft?.source ?? profile.values;
+  const source = draft?.source ?? profile.selection.values;
+  const bindings = draft?.bindings ?? profile.selection.bindings;
+  const records = draft?.records ?? profile.selection.records;
+  const current = new Map(profile.entries.map((entry) => [entry.id, entry]));
+  const groups = new Map<Kind, ResolvedRecord[]>();
+  for (const record of records) {
+    const entry = current.get(record.id);
+    const accepted = Object.fromEntries(
+      Object.entries(record.fields).filter(([key]) => isSelectable(entry, key)),
+    );
+    for (const field of fields) {
+      const binding = bindings[field];
+      if (binding?.recordId !== record.id) continue;
+      if (field === 'name' || field === 'email') {
+        delete accepted[binding.key];
+      } else if (
+        binding.editable &&
+        isSelectable(entry, binding.key) &&
+        draft?.edits[field] !== undefined
+      ) {
+        accepted[binding.key] = draft.edits[field];
+      }
+    }
+    const items = groups.get(record.kind) ?? [];
+    items.push({
+      kind: record.kind,
+      version: 1,
+      fields: accepted,
+      custom: record.custom
+        .filter(({ key }) => isSelectable(entry, key))
+        .map(({ label, value }) => ({ label, value })),
+    });
+    groups.set(record.kind, items);
+  }
   return {
-    name: source.name,
-    email: source.email,
-    sections: [
-      ...sections.map((key) => ({
+    name: visibleIdentity('name'),
+    email: visibleIdentity('email'),
+    sections: sections
+      .filter((key) => !bindings[key] && draft?.edits[key])
+      .map((key) => ({
         heading: draft?.titles[key] ?? headings[key],
-        text: draft?.edits[key] ?? source[key],
+        text: draft?.edits[key] ?? '',
       })),
-      ...(draft?.extra ?? []).map(({ heading, text }) => ({ heading, text })),
-    ],
+    recordSections: Array.from(groups, ([kind, items]) => ({
+      heading: sectionHeading(kind, draft),
+      records: items,
+    })),
   };
+
+  function visibleIdentity(field: 'name' | 'email'): string {
+    const binding = bindings[field];
+    return binding && isSelectable(current.get(binding.recordId), binding.key) ? source[field] : '';
+  }
+}
+
+const prototypeSection: Partial<Record<Kind, Section>> = {
+  About: 'summary',
+  Project: 'project',
+  Achievement: 'achievement',
+  Education: 'education',
+};
+
+function sectionHeading(kind: Kind, draft?: Draft): string {
+  const slot = prototypeSection[kind];
+  return slot && draft ? draft.titles[slot] : recordSectionTitle(kind);
+}
+
+export function currentSource(
+  profile: Profile,
+  draft: Draft,
+  section: Section,
+): string | undefined {
+  const binding = draft.bindings[section];
+  if (!binding) return;
+  const entry = profile.entries.find(({ id }) => id === binding.recordId);
+  return isSelectable(entry, binding.key) ? entry?.fields[binding.key] : undefined;
 }

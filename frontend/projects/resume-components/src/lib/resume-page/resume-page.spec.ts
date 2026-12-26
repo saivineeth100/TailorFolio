@@ -22,3 +22,32 @@ it('renders only populated sections in order and treats markup as text', () => {
   expect(root.textContent).toContain(markupWithTelugu);
   expect(root.querySelector('img')).toBeNull();
 });
+
+it('omits the headings and spacing of sections with no visible record content', () => {
+  const view = TestBed.createComponent(ResumePage);
+  view.componentRef.setInput('page', {
+    name: '',
+    email: '',
+    sections: [],
+    recordSections: [
+      {
+        heading: 'Contacts',
+        records: [{ kind: 'Contact', version: 1, fields: { label: 'Empty' } }],
+      },
+      {
+        heading: 'Certifications',
+        records: [{ kind: 'Certification', version: 1, fields: { expiry: '' } }],
+      },
+      {
+        heading: 'Education',
+        records: [{ kind: 'Education', version: 1, fields: { credential: 'BSc Mathematics' } }],
+      },
+    ],
+  });
+  view.detectChanges();
+  const root: HTMLElement = view.nativeElement;
+  expect(root.querySelectorAll('section')).toHaveLength(1);
+  expect(root.querySelector('h2')?.textContent).toBe('Education');
+  expect(root.querySelector('h3')?.textContent).toBe('BSc Mathematics');
+  expect(root.querySelector('a, img, .details')).toBeNull();
+});

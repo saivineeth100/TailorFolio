@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using ModelContextProtocol.Client;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
+using TailorFolio.Domain.Catalog;
 using TailorFolio.Persistence.Identity;
 
 namespace TailorFolio.Mcp.IntegrationTests;
@@ -146,7 +147,8 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.NotNull(result.StructuredContent);
         Assert.True(schema.Evaluate(result.StructuredContent.Value).IsValid);
         var items = result.StructuredContent.Value.GetProperty("items").EnumerateArray().ToArray();
-        Assert.Equal(["bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text"],
+        var primitives = new[] { "bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text" };
+        Assert.Equal(primitives.Concat(RecordComponents.Keys.Select(key => key.Id)).Order(StringComparer.Ordinal),
             items.Select(item => item.GetProperty("id").GetString()));
         Assert.All(items, item =>
         {

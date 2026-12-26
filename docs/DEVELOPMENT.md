@@ -353,7 +353,7 @@ Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and t
 
 ### Component catalog (E02)
 
-`GET /v1/designs?kind=component` and MCP's `list_components` list the same seven built-in version 1 keys. `BuiltInCatalog` adds six rows alongside the existing heading. Downgrading this migration removes the six new rows.
+`GET /v1/designs?kind=component` and MCP's `list_components` share one catalog. E02 introduced seven primitive and small combination keys at version 1. `BuiltInCatalog` adds six rows alongside the existing heading. Downgrading this migration removes the six new rows.
 
 `CustomComponentDefinition.Read` validates version 1 recipes with an ordered list of up to 32 trusted blocks. Each slot maps to one standard field on the chosen record kind. An editable slot must use a field that already permits draft wording. Unknown properties, unsupported blocks and additional sources invalidate the recipe.
 
@@ -373,3 +373,13 @@ Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and t
 The renderer takes values already resolved for the current audience. Resolve a link binding to one approved destination before rendering. Custom definition storage and authoring follow in B08 and W07.
 
 Verify with `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests`, `scripts/verify.sh frontend-quality`, `scripts/verify.sh frontend-tests` and `scripts/verify.sh print`.
+
+### Record components (E03)
+
+`RecordComponentCatalog` adds one version 1 registration per profile record kind. For example, `project-record` and `education-record` are discoverable through the existing catalog. Downgrading this migration removes the 16 record registrations.
+
+The editor snapshots selected records and individual fields. Reopening a preview uses the accepted values and local wording, subject to current field visibility. When a field becomes hidden or private, both previews omit its accepted and tailored values. The prototype's wording control is read only for bound facts such as a degree or project name. Its comparison uses the exact bound record ID and field key. The editor displays missing required titles alongside its preview.
+
+The shared renderer accepts resolved records at version 1 with `standard` or `compact` layout. Both variants use the same fields and reading order. Empty contact or credential records leave no section heading or spacing. Independently selected achievements, contributions and courses render in their own groups. E04 defines nested design slots, and W07 covers changing variants in the design studio.
+
+Run the backend and frontend verification stages above. The recipe and record tests cover exact versions, both variants, missing fields, long text, partial dates, unsafe links and visibility changes. Run `bash deploy/publish.sh` and `bash deploy/test-package.sh` to rehearse migration and rollback with disposable PostgreSQL.

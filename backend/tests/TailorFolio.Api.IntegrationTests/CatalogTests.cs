@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Contracts.Catalog;
+using TailorFolio.Domain.Catalog;
 using TailorFolio.Persistence.Catalog;
 
 namespace TailorFolio.Api.IntegrationTests;
@@ -83,7 +84,8 @@ public sealed class CatalogTests
         var before = await db.BuiltIns.AsNoTracking().ToArrayAsync(token);
         var result = await client.GetFromJsonAsync<ComponentList>("/v1/designs?kind=component", token);
         Assert.NotNull(result);
-        Assert.Equal(["bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text"],
+        var primitives = new[] { "bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text" };
+        Assert.Equal(primitives.Concat(RecordComponents.Keys.Select(key => key.Id)).Order(StringComparer.Ordinal),
             result.Items.Select(item => item.Id));
         Assert.All(result.Items, item => Assert.Equal(1, item.Version));
         Assert.Equal(before, await db.BuiltIns.AsNoTracking().ToArrayAsync(token));

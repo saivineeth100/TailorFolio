@@ -26,6 +26,9 @@ section {
   padding-top: 1rem;
   break-inside: avoid;
 }
+tf-record-block + tf-record-block {
+  margin-block-start: 1rem;
+}
 p {
   margin: 0.45rem 0 0;
   white-space: pre-line;
