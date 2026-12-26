@@ -16,10 +16,22 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, expand, finalize, forkJoin, map, reduce, switchMap, type Observable } from 'rxjs';
+import {
+  EMPTY,
+  expand,
+  finalize,
+  forkJoin,
+  map,
+  of,
+  reduce,
+  switchMap,
+  tap,
+  type Observable,
+} from 'rxjs';
 import { Account } from 'core';
 import { catalog, kinds, type Entry } from '../profile-forms/records';
-import { match, snapshot, sources, type Source } from './sources';
+import { createDraft, type CreateDraft, type DraftReference } from '../fork-editor/draft-api';
+import { draftSelections, match, sources, type Source } from './sources';
 import {
   mergeTerms,
   readEvidence,
@@ -37,10 +49,6 @@ import {
   type JobSummary,
 } from './context';
 
-export interface Selection {
-  job: Job;
-  content: ReturnType<typeof snapshot>;
-}
 function blank(): Job {
   const now = new Date();
   return {
@@ -62,7 +70,7 @@ function blank(): Job {
 export class SourcePicker implements OnInit {
   readonly workspace = input.required<string>();
   readonly entries = input.required<readonly Entry[]>();
-  readonly create = output<Selection>();
+  readonly create = output<DraftReference>();
   readonly leave = output<void>();
   readonly dirty = output<boolean>();
   private readonly account = inject(Account);
@@ -175,8 +183,16 @@ export class SourcePicker implements OnInit {
   protected readonly evidencePanel = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   protected readonly tagDirty = signal(false);
   protected readonly jobDirty = signal(false);
+  protected readonly originalText = signal('');
+  protected readonly creation = signal<(CreateDraft & { requestId: string }) | null>(null);
   protected readonly pending = computed(
-    () => this.jobDirty() || this.tagDirty() || !!this.editing() || !!this.preview(),
+    () =>
+      this.jobDirty() ||
+      this.tagDirty() ||
+      !!this.editing() ||
+      !!this.preview() ||
+      !!this.originalText() ||
+      !!this.creation(),
   );
   constructor() {
     effect(() => this.dirty.emit(this.pending()));
@@ -194,7 +210,12 @@ export class SourcePicker implements OnInit {
     });
     this.load();
   }
-  private run<T>(request: Observable<T>, accept: (value: T) => void, notice = '') {
+  private run<T>(
+    request: Observable<T>,
+    accept: (value: T) => void,
+    notice = '',
+    failure?: (error: unknown) => string,
+  ) {
     if (this.busy()) return;
     this.busy.set(true);
     this.message.set('');
@@ -210,9 +231,11 @@ export class SourcePicker implements OnInit {
         },
         error: (err: unknown) =>
           this.message.set(
-            err instanceof HttpErrorResponse && [409, 412].includes(err.status)
-              ? 'A newer version exists. Keep a copy of your changes and reopen the picker.'
-              : 'Could not complete this action. Check your connection, tag names and aliases, then retry.',
+            failure
+              ? failure(err)
+              : err instanceof HttpErrorResponse && [409, 412].includes(err.status)
+                ? 'A newer version exists. Keep a copy of your changes and reopen the picker.'
+                : 'Could not complete this action. Check your connection, tag names and aliases, then retry.',
           ),
       });
   }
@@ -317,11 +340,8 @@ export class SourcePicker implements OnInit {
     const value = this.currentJob();
     this.run(
       this.save('jobs', this.job().version, value),
-      (version) => {
-        this.jobs.update((list) => [value, ...list.filter((j) => j.id !== value.id)]);
-        this.resetJob({ value, version });
-      },
-      'Private job saved. Draft selections stay in this tab.',
+      (version) => this.confirmJob(value, version),
+      'Private job saved.',
     );
   }
   protected exclude(id: string) {
@@ -331,8 +351,76 @@ export class SourcePicker implements OnInit {
     this.jobDirty.set(true);
   }
   protected start() {
-    if (this.form.valid)
-      this.create.emit({ job: this.currentJob(), content: snapshot(this.included()) });
+    if (this.busy() || this.form.invalid) return;
+    const attempt = this.creation();
+    if (attempt) {
+      this.run(
+        createDraft(this.account, this.workspace(), attempt),
+        (saved) => this.create.emit(saved),
+        '',
+        (error) => this.creationError(error),
+      );
+      return;
+    }
+    const selections = draftSelections(this.included());
+    if (selections.length !== this.included().length) {
+      this.message.set('Save changes to the selected records in Master profile or deselect them.');
+      return;
+    }
+    const originalText = this.originalText().trim() ? [this.originalText()] : [];
+    if (
+      selections.reduce(
+        (count, selection) => count + selection.fields.length,
+        originalText.length,
+      ) > 500
+    ) {
+      this.message.set('Choose up to 500 fields for this resume.');
+      return;
+    }
+    const value = this.currentJob();
+    const savedJob =
+      this.job().version && !this.jobDirty()
+        ? of(this.job().version)
+        : this.save('jobs', this.job().version, value).pipe(
+            tap((version) => this.confirmJob(value, version)),
+          );
+    this.run(
+      savedJob.pipe(
+        switchMap((version) => {
+          const request = {
+            requestId: crypto.randomUUID(),
+            title: value.label,
+            application: value.id,
+            expectedApplicationVersion: version,
+            selections,
+            originalText,
+          };
+          this.creation.set(request);
+          return createDraft(this.account, this.workspace(), request);
+        }),
+      ),
+      (saved) => this.create.emit(saved),
+      '',
+      (error) => this.creationError(error),
+    );
+  }
+
+  private confirmJob(value: Job, version: number) {
+    this.jobs.update((list) => [value, ...list.filter((job) => job.id !== value.id)]);
+    this.resetJob({ value, version });
+  }
+
+  private creationError(error: unknown) {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if ([404, 409, 412, 422].includes(status)) {
+      this.creation.set(null);
+      return status === 422
+        ? 'Check the job and selected content before creating this resume.'
+        : 'A source or job changed. Reopen the editor to load the latest profile and job before creating this resume.';
+    }
+    return this.creation()
+      ? 'Creation could not be confirmed. Retry to recover the same resume.'
+      : 'The private job could not be saved. Try creating the resume again.';
   }
   protected edit(row: Source) {
     this.editing.set(row.context.value);

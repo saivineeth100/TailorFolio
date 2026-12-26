@@ -1,0 +1,233 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Account } from 'core';
+import { onTestFinished } from 'vitest';
+import type { Entry } from '../profile-forms/records';
+import { ForkEditor } from './fork-editor';
+
+const workspace = '7ee17515-81a0-4ab6-a0eb-93e23ef28afb';
+const id = '837d8d74-f6ab-4115-baf9-c39685ab3dcf';
+const first = '46b37af6-936e-49f2-b5a5-5cb805c3a8db';
+const second = 'd898d34a-19c2-4290-ae77-8f50911b5e1c';
+const project = '77343c09-a1b0-4412-83a8-4a72e791de4a';
+const credential = '501c802e-baa5-4586-9e6f-ca184dfaa0e2';
+const path = '/v1/workspaces/' + workspace + '/resumes/' + id;
+const entries: Entry[] = [
+  { id: project, kind: 'Project', fields: { name: 'Dashboard' } },
+  { id: credential, kind: 'Certification', fields: { credential: 'Certification' } },
+];
+function field(item: string, record: string, key: string, text: string, allowsWording = true) {
+  return {
+    target: { item: { draft: { workspace, value: id }, value: item }, key: { value: key } },
+    source: { field: { record: { workspace, value: record }, key: { value: key } }, version: 1 },
+    baseText: text,
+    replacement: null,
+    hidden: false,
+    locked: false,
+    sourceUnavailable: false,
+    allowsWording,
+    review: null,
+  };
+}
+const overview = field(first, project, 'overview', 'Built a dashboard');
+const name = field(first, project, 'name', 'Dashboard', false);
+const description = field(second, credential, 'description', 'Credential description');
+const title = field(second, credential, 'credential', 'Certification', false);
+const preferences = { pinned: [], preferred: [], excluded: [] };
+function version(version: number, fields: unknown[] = [overview, name, description, title]) {
+  return {
+    draft: { id, version, title: 'Platform', created: '2026-12-20T00:00:00Z' },
+    fields,
+    preferences,
+  };
+}
+
+function editor(initial = version(1)) {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const http = TestBed.inject(HttpTestingController);
+  onTestFinished(() => http.verify());
+  TestBed.inject(Account).check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'owner', roles: ['User'] });
+  const view = TestBed.createComponent(ForkEditor);
+  view.componentRef.setInput('workspace', workspace);
+  view.componentRef.setInput('id', id);
+  view.componentRef.setInput('entries', entries);
+  const root: HTMLElement = view.nativeElement;
+  const update = () => view.detectChanges();
+  update();
+  http.expectOne(path).flush(initial);
+  update();
+  function click(label: string, parent = root) {
+    const button = [...parent.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === label,
+    );
+    if (!button || button.disabled) throw new Error('Button unavailable ' + label);
+    button.click();
+    update();
+  }
+  function write(value: string) {
+    const control = root.querySelector('textarea');
+    if (!control) throw new Error('Wording control unavailable');
+    control.value = value;
+    control.dispatchEvent(new Event('input'));
+    control.dispatchEvent(new Event('blur'));
+    update();
+  }
+  function request() {
+    http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
+    return http.expectOne({ method: 'POST', url: path + '/commands' });
+  }
+  return { click, write, root, update, http, request };
+}
+
+it('stages per-field edits, reset, hide, lock, preferences and accessible reorder, then retries the same save', () => {
+  const { click, write, root, update, http, request } = editor();
+  const preview = () => root.querySelector('tf-resume-page')?.textContent ?? '';
+  write('My project overview');
+  click('Hide field');
+  expect(preview()).not.toContain('My project overview');
+  click('Undo');
+  expect(preview()).toContain('My project overview');
+  click('Redo');
+  click('Show field');
+  click('Lock field');
+  click('Description');
+  write('My credential wording');
+  click('Reset this field to saved wording');
+  expect(preview()).toContain('Credential description');
+  expect(preview()).toContain('My project overview');
+  click('Credential');
+  expect(root.querySelector('textarea')).toBeNull();
+  const top = root.querySelector<HTMLElement>('.content-list ol > li');
+  if (!top) throw new Error('First item unavailable');
+  click('Move down', top);
+  expect(preview().indexOf('Certification')).toBeLessThan(preview().indexOf('Dashboard'));
+  click('Undo');
+  expect(preview().indexOf('Dashboard')).toBeLessThan(preview().indexOf('Certification'));
+  click('Redo');
+  const projectPin = () =>
+    Array.from(root.querySelectorAll('.preferences fieldset'))
+      .find((group) => group.querySelector('legend')?.textContent?.includes('Dashboard'))
+      ?.querySelector<HTMLInputElement>('input');
+  const pin = projectPin();
+  if (!pin) throw new Error('Preference unavailable');
+  pin.click();
+  update();
+
+  click('Save this resume');
+  const lost = request();
+  expect(lost.request.body).toMatchObject({
+    expectedVersion: 1,
+    commands: [
+      { item: first, key: 'overview', action: 'replace', text: 'My project overview' },
+      { item: first, key: 'overview', action: 'lock' },
+    ],
+    itemOrder: [second, first],
+    preferences: { pinned: [project], preferred: [], excluded: [] },
+  });
+  lost.flush(null, { status: 503, statusText: 'Offline' });
+  update();
+  click('Retry save');
+  const retry = request();
+  expect(retry.request.body).toEqual(lost.request.body);
+  retry.flush({ id, version: 2 });
+  http.expectOne(path).flush({
+    ...version(2, [
+      description,
+      title,
+      { ...overview, replacement: 'My project overview', locked: true },
+      name,
+    ]),
+    preferences: { ...preferences, pinned: [project] },
+  });
+  update();
+  expect(root.querySelector('[role=status]')?.textContent).toContain('Saved.');
+  expect(preview().indexOf('Certification')).toBeLessThan(preview().indexOf('Dashboard'));
+  click('Undo');
+  expect(projectPin()?.checked).toBe(false);
+  click('Redo');
+  expect(projectPin()?.checked).toBe(true);
+});
+
+it('retains distinct edits and asks before replacing overlapping edits from another tab', () => {
+  const { click, write, root, update, http, request } = editor();
+  write('My project wording');
+  click('Description');
+  write('My credential wording');
+  click('Save this resume');
+  request().flush(null, { status: 412, statusText: 'Version mismatch' });
+  update();
+  click('Load latest version');
+  http
+    .expectOne(path)
+    .flush(
+      version(2, [
+        { ...overview, replacement: 'Other tab wording' },
+        name,
+        description,
+        { ...title, locked: true },
+      ]),
+    );
+  update();
+  const conflicts = root.querySelector('.conflicts')?.textContent;
+  expect(conflicts).toContain('My project wording');
+  expect(conflicts).toContain('Other tab wording');
+  expect(conflicts).not.toContain('My credential wording');
+  click('Use latest');
+  click('Save this resume');
+  const save = request();
+  expect(save.request.body).toMatchObject({
+    expectedVersion: 2,
+    commands: [
+      { item: second, key: 'description', action: 'replace', text: 'My credential wording' },
+    ],
+  });
+  save.flush({ id, version: 3 });
+  http
+    .expectOne(path)
+    .flush(
+      version(3, [
+        { ...overview, replacement: 'Other tab wording' },
+        name,
+        { ...description, replacement: 'My credential wording' },
+        { ...title, locked: true },
+      ]),
+    );
+  update();
+  expect(root.querySelector('tf-resume-page')?.textContent).toContain('Other tab wording');
+  expect(root.querySelector('tf-resume-page')?.textContent).toContain('My credential wording');
+});
+
+it('compares the accepted source, current source and local wording before recording a review', () => {
+  const { click, root, http, request } = editor(
+    version(2, [
+      {
+        ...overview,
+        replacement: 'Tailored previously',
+        review: { version: 2, text: 'Updated fact' },
+      },
+      name,
+      description,
+      title,
+    ]),
+  );
+  expect(root.querySelector('details')?.textContent).toContain('Built a dashboard');
+  expect(root.querySelector('details')?.textContent).toContain('Updated fact');
+  expect(root.querySelector('details')?.textContent).toContain('Tailored previously');
+  click('Keep this wording');
+  click('Save this resume');
+  const save = request();
+  expect(save.request.body.commands).toEqual([
+    {
+      action: 'keep-local',
+      item: first,
+      key: 'overview',
+      text: 'Tailored previously',
+      sourceVersion: 2,
+    },
+  ]);
+  save.flush({ id, version: 3 });
+  http.expectOne(path).flush(version(3, [overview, name, description, title]));
+});

@@ -1,0 +1,265 @@
+<header class="toolbar">
+  <button type="button" [disabled]="busy()" (click)="leaveEditor()">My resumes</button>
+  <div>
+    <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
+    <p role="status">
+      @if (feedback()) {
+        {{ feedback() }}
+      } @else if (busy()) {
+        {{ attempt() ? 'Saving this resume...' : 'Loading this resume...' }}
+      } @else if (snapshot()) {
+        {{ changed() ? 'Unsaved changes in this resume' : 'Private resume / Saved' }}
+      }
+    </p>
+  </div>
+  @if (snapshot()) {
+    <div class="actions">
+      <button type="button" [disabled]="blocked() || !past().length" (click)="undo()">Undo</button>
+      <button type="button" [disabled]="blocked() || !future().length" (click)="redo()">
+        Redo
+      </button>
+      @if (needsLatest()) {
+        <button type="button" [disabled]="busy()" (click)="refresh()">Load latest version</button>
+      } @else {
+        <button
+          type="button"
+          class="primary"
+          data-save
+          [disabled]="
+            busy() || !!conflicts().length || (!attempt() && (!changed() || !!validation()))
+          "
+          (click)="save()"
+        >
+          {{ attempt() ? 'Retry save' : 'Save this resume' }}
+        </button>
+      }
+    </div>
+  }
+</header>
+
+@if (validation()) {
+  <p class="notice" role="status">{{ validation() }}</p>
+}
+
+@if (!snapshot() && !busy()) {
+  <p class="notice"><button type="button" (click)="refresh()">Retry loading resume</button></p>
+}
+
+@if (conflicts().length) {
+  <section class="notice conflicts" aria-labelledby="conflict-title">
+    <h2 id="conflict-title" data-conflicts tabindex="-1">
+      Review changes from another tab or source update
+    </h2>
+    <p>Choose a version for each conflict. Your other edits are ready to save.</p>
+    @for (conflict of conflicts(); track conflict.id) {
+      <article>
+        <h3>{{ conflict.label }}</h3>
+        <dl>
+          <dt>Latest saved</dt>
+          <dd>{{ conflict.latest }}</dd>
+          <dt>Your unsaved change</dt>
+          <dd>{{ conflict.mine }}</dd>
+        </dl>
+        <div class="actions">
+          <button type="button" (click)="resolve(conflict, false)">Use latest</button>
+          @if (conflict.applyMine) {
+            <button type="button" (click)="resolve(conflict, true)">Keep my change</button>
+          } @else {
+            <p>Copy your wording before using the latest version.</p>
+          }
+        </div>
+      </article>
+    }
+  </section>
+}
+
+@if (content(); as draft) {
+  <nav class="views" aria-label="Resume views">
+    <button type="button" [attr.aria-pressed]="mode() === 'Content'" (click)="open('Content')">
+      Content
+    </button>
+    <button type="button" [attr.aria-pressed]="mode() === 'Preview'" (click)="open('Preview')">
+      Preview
+    </button>
+  </nav>
+  <main class="workspace" [class.preview-active]="mode() === 'Preview'">
+    <aside class="content-list" aria-labelledby="content-title">
+      <h2 id="content-title" tabindex="-1" data-content>Content order</h2>
+      @if (!items().length) {
+        <p>This resume has no selected content.</p>
+      }
+      <ol>
+        @for (item of items(); track item.id; let position = $index) {
+          <li>
+            <h3>{{ item.title }}</h3>
+            <div class="actions" role="group" [attr.aria-label]="'Reorder ' + item.title">
+              <button
+                type="button"
+                [attr.aria-disabled]="blocked() || $first ? 'true' : null"
+                #up
+                (click)="move(position, -1, up)"
+              >
+                Move up
+              </button>
+              <button
+                type="button"
+                [attr.aria-disabled]="blocked() || $last ? 'true' : null"
+                #down
+                (click)="move(position, 1, down)"
+              >
+                Move down
+              </button>
+            </div>
+            <ul>
+              @for (field of item.fields; track fieldId(field)) {
+                <li>
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="active() === fieldId(field)"
+                    (click)="select(field)"
+                  >
+                    {{ label(field) }}{{ field.hidden ? ' / Hidden' : ''
+                    }}{{ field.locked ? ' / Locked' : ''
+                    }}{{ field.review && !field.acceptedReview ? ' / Review source' : '' }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ol>
+    </aside>
+
+    <section class="inspector" aria-label="Edit in this resume">
+      @if (selected(); as field) {
+        <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
+        <p class="scope">
+          This resume only /
+          {{
+            field.replacement !== null && field.allowsWording
+              ? 'Tailored here'
+              : field.source
+                ? 'From profile'
+                : 'Resume-only text'
+          }}
+        </p>
+        @if (field.unavailable) {
+          <p>The source is unavailable. This field is omitted from preview.</p>
+        } @else if (field.allowsWording) {
+          <label for="fork-wording">Edit wording in this resume</label>
+          <textarea
+            id="fork-wording"
+            #wordingInput
+            rows="6"
+            maxlength="16000"
+            [disabled]="blocked()"
+            [value]="wording(field)"
+            (input)="type(field, wordingInput.value)"
+            (blur)="endTyping()"
+          ></textarea>
+        } @else {
+          <p>Profile fact</p>
+          <p class="value">{{ wording(field) }}</p>
+        }
+        <div class="actions">
+          <button
+            type="button"
+            [disabled]="blocked()"
+            (click)="patch(field, { hidden: !field.hidden })"
+          >
+            {{ field.hidden ? 'Show field' : 'Hide field' }}
+          </button>
+          <button
+            type="button"
+            [disabled]="blocked()"
+            (click)="patch(field, { locked: !field.locked })"
+          >
+            {{ field.locked ? 'Unlock field' : 'Lock field' }}
+          </button>
+        </div>
+        @if (field.locked) {
+          <p>Locked against automated changes.</p>
+        }
+        @if (field.review && !field.acceptedReview) {
+          <p role="status">
+            The profile changed. Review the source before adopting the correction.
+          </p>
+        }
+        <details [open]="!!field.review">
+          <summary>Compare wording and reset</summary>
+          <dl>
+            <dt>{{ field.source ? 'Saved profile wording' : 'Original resume wording' }}</dt>
+            <dd>{{ field.base }}</dd>
+            @if (field.review; as review) {
+              <dt>Current profile wording</dt>
+              <dd>{{ review.text }}</dd>
+            }
+            @if (field.replacement !== null) {
+              <dt>Local wording</dt>
+              <dd>{{ field.replacement }}</dd>
+            }
+          </dl>
+          @if (field.replacement !== null || field.acceptedReview) {
+            <button
+              type="button"
+              [disabled]="blocked()"
+              (click)="patch(field, { replacement: null, acceptedReview: undefined })"
+            >
+              Reset this field to saved wording
+            </button>
+          }
+          @if (field.review && !field.acceptedReview) {
+            <div class="actions">
+              <button type="button" [disabled]="blocked()" (click)="review(field, false)">
+                Use current profile wording
+              </button>
+              @if (field.allowsWording) {
+                <button
+                  type="button"
+                  [disabled]="blocked() || !wording(field).trim()"
+                  (click)="review(field, true)"
+                >
+                  Keep this wording
+                </button>
+              }
+            </div>
+          } @else if (field.acceptedReview) {
+            <p>Source review pending save.</p>
+          }
+        </details>
+      }
+      <details class="preferences">
+        <summary>Preferences for this resume</summary>
+        <p>
+          Pins, preferences and exclusions guide evidence selection for this resume. Exclusions take
+          priority.
+        </p>
+        @if (!preferenceRecords().length) {
+          <p>Choose profile records when creating a resume to set preferences here.</p>
+        }
+        @for (record of preferenceRecords(); track record.id) {
+          <fieldset [disabled]="blocked()">
+            <legend>{{ record.name }}</legend>
+            @for (key of preferences; track key) {
+              <label>
+                <input
+                  type="checkbox"
+                  #choice
+                  [checked]="draft.preferences[key].includes(record.id)"
+                  (change)="choose(key, record.id, choice.checked)"
+                />
+                {{ key === 'pinned' ? 'Pin' : key === 'preferred' ? 'Prefer' : 'Exclude' }}
+              </label>
+            }
+          </fieldset>
+        }
+      </details>
+    </section>
+    <section class="preview" aria-labelledby="preview-title">
+      <h2 id="preview-title" tabindex="-1" data-preview>Content preview</h2>
+      @if (page(); as preview) {
+        <tf-resume-page [page]="preview" />
+      }
+    </section>
+  </main>
+}

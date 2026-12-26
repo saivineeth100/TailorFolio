@@ -30,6 +30,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
 
     private static bool Valid(CreateDraft request) =>
         request.RequestId != Guid.Empty && Text(request.Title, MaxTitleLength) && request.Application != Guid.Empty &&
+        (request.ExpectedApplicationVersion is null || request.Application.HasValue && request.ExpectedApplicationVersion > 0) &&
         request.Selections is { Length: <= MaxFields } && request.OriginalText is { Length: <= MaxFields } &&
         request.OriginalText.All(text => Text(text, MaxTextLength)) &&
         request.Selections.All(selection => selection is { Record: var id, Version: > 0, Fields.Length: > 0 and <= MaxFields } &&
@@ -49,6 +50,8 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
                 applicationVersion = await db.Set<JobVersion>().Where(j => j.WorkspaceId == owner.Workspace && j.Id == application)
                     .MaxAsync(j => (int?)j.Version, ct);
                 if (applicationVersion is null) return new(null, "NOT_FOUND");
+                if (request.ExpectedApplicationVersion is { } expected && applicationVersion != expected)
+                    return new(null, "VERSION_MISMATCH");
             }
 
             var error = await ValidateSourcesAsync(owner, request.Selections, ct);
@@ -197,7 +200,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
             var canUseWording = source is null || current is { AllowsWording: true };
             var effective = canUseWording ? row.Replacement ?? text : text;
             return (new DraftField(target, source, effective, row.Replacement, row.Hidden, row.Locked,
-                review, source != null && current is null, text), row.Origin, row.SourceRecord);
+                review, source != null && current is null, text, canUseWording), row.Origin, row.SourceRecord);
         }).ToArray();
     }
 

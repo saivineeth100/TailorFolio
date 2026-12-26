@@ -14,6 +14,7 @@ afterEach(() => TestBed.inject(HttpTestingController).verify());
 async function loadProfile(http: HttpTestingController, ownerId = 'owner') {
   (await vi.waitFor(() => http.expectOne('/v1/workspaces/current'))).flush({ id: 'workspace' });
   http.expectOne('/v1/workspaces/workspace/profile').flush({ ownerId, entries: [], next: null });
+  http.expectOne('/v1/workspaces/workspace/resumes').flush({ drafts: [], next: null });
 }
 
 it.each([

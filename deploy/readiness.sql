@@ -36,7 +36,7 @@ BEGIN
             ('public."Drafts"', 'Version'), ('public."Drafts"', 'Pinned'),
             ('public."Drafts"', 'Preferred'), ('public."Drafts"', 'Excluded'), ('public."Drafts"', 'DesignVersion'),
             ('public."DraftFields"', 'SourceVersion'), ('public."DraftFields"', 'Replacement'),
-            ('public."DraftFields"', 'Hidden'), ('public."DraftFields"', 'Locked')
+            ('public."DraftFields"', 'Hidden'), ('public."DraftFields"', 'Locked'), ('public."DraftFields"', 'Position')
         ) AS draft_permissions(table_name, column_name)
         WHERE NOT has_column_privilege(table_name, column_name, 'UPDATE')
     ) THEN

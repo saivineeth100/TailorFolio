@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Resumes;
 
@@ -5,7 +6,12 @@ namespace TailorFolio.Application.Drafts;
 
 /// <summary>Field keys refer to one record at the selected master version.</summary>
 public sealed record DraftSelection(Guid Record, int Version, string[] Fields);
-public sealed record CreateDraft(Guid RequestId, string Title, Guid? Application, DraftSelection[] Selections, string[] OriginalText);
+public sealed record CreateDraft(Guid RequestId, string Title, Guid? Application, DraftSelection[] Selections, string[] OriginalText)
+{
+    // Omit absent values so existing request fingerprints remain valid.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ExpectedApplicationVersion { get; init; }
+}
 public sealed record ForkDraft(Guid RequestId, string Title, int ExpectedVersion);
 public sealed record DraftReference(Guid Id, int Version);
 public sealed record DraftResult(DraftReference? Saved, string? Error);
@@ -19,7 +25,7 @@ public sealed record DraftSummary(Guid Id, int Version, string Title, Guid? Appl
 /// </summary>
 public sealed record DraftField(DraftFieldId Target, SourceVersion? Source, string Text,
     string? Replacement = null, bool Hidden = false, bool Locked = false, SourceReview? Review = null,
-    bool SourceUnavailable = false, string? BaseText = null);
+    bool SourceUnavailable = false, string? BaseText = null, bool AllowsWording = false);
 public sealed record DraftSnapshot(DraftSummary Draft, DraftField[] Fields, DraftPreferences? Preferences = null);
 public sealed record DraftDifference(DraftField? Left, DraftField? Right);
 public sealed record DraftComparison(DraftSummary Left, DraftSummary Right, DraftDifference[] Differences,

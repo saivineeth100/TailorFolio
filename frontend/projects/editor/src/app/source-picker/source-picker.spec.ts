@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Account } from 'core';
-import { SourcePicker, type Selection } from './source-picker';
-import { match, snapshot, sources } from './sources';
+import { SourcePicker } from './source-picker';
+import type { DraftReference } from '../fork-editor/draft-api';
+import { draftSelections, match, sources } from './sources';
 import { mergeTerms, readEvidence, type Vocabulary } from './context';
 import type { Entry } from '../profile-forms/records';
 
@@ -31,13 +32,12 @@ it('matches approved aliases and untagged descriptions while keeping bullets ind
   expect(match(rows[1], 'bullet')).toBe('Profile text');
   expect(match(rows[0], 'secret')).toBe('');
   expect(rows[0].manual).toBe(true);
-  expect(snapshot(rows).records.map((record) => record.fields['text'])).toEqual([
-    'Bullet 0',
-    'Bullet 1',
+  expect(draftSelections(rows)).toEqual([
+    { record: first, version: 1, fields: ['text'] },
+    { record: second, version: 1, fields: ['text'] },
   ]);
-  const selected = snapshot(rows.slice(1));
-  expect(selected.values.achievement).toBe('Bullet 1');
-  expect(selected.bindings.achievement).toEqual({ recordId: second, key: 'text', editable: true });
+  const selected = draftSelections(rows.slice(1));
+  expect(selected).toEqual([{ record: second, version: 1, fields: ['text'] }]);
   expect(JSON.stringify(selected)).not.toMatch(/secret|hidden|PostgreSQL|Bullet 0/);
   expect(() => readEvidence([{ version: 1, value: { record: first } }])).toThrow();
 });
@@ -138,9 +138,26 @@ it('previews before applying, preserves job retry identity and honors both exclu
   apply.flush({ version: 3 });
   http.expectOne(path + 'vocabulary').flush({ version: 3, value: proposed.request.body });
   change();
-  const output: Selection[] = [];
+  const output: DraftReference[] = [];
   fixture.componentInstance.create.subscribe((value) => output.push(value));
   click('Create draft');
-  expect(output[0].content.records).toEqual([]);
+  const create = () => {
+    http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+    return http.expectOne({ method: 'POST', url: '/v1/workspaces/w/resumes' });
+  };
+  const request = create();
+  expect(request.request.body).toMatchObject({
+    selections: [],
+    title: 'Engineer',
+    expectedApplicationVersion: 1,
+  });
+  request.flush(null, { status: 503, statusText: 'Offline' });
+  change();
+  click('Retry creation');
+  const retryDraft = create();
+  expect(retryDraft.request.body).toEqual(request.request.body);
+  const saved = { id: request.request.body.requestId, version: 1 };
+  retryDraft.flush(saved);
+  expect(output).toEqual([saved]);
   http.verify();
 });

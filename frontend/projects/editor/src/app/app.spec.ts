@@ -18,6 +18,7 @@ function demo(sample = true) {
   const view = TestBed.createComponent(App);
   http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
   http.expectOne('/v1/workspaces/w/profile').flush({ ownerId: 'owner', entries: [], next: null });
+  http.expectOne('/v1/workspaces/w/resumes').flush({ drafts: [], next: null });
   const root: HTMLElement = view.nativeElement;
   view.detectChanges();
   function click(text: string) {
@@ -97,6 +98,48 @@ function loadContext(http: HttpTestingController, view: { detectChanges(): void 
     .flush({ version: 0, value: { terms: [], tags: [] } });
   view.detectChanges();
 }
+function finishDraft(http: HttpTestingController, record: string, key: string, text: string) {
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  const job = http.expectOne({ method: 'POST', url: '/v1/workspaces/w/context/jobs' });
+  const application = job.request.body.value.id;
+  job.flush({ version: 1 });
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  const request = http.expectOne({ method: 'POST', url: '/v1/workspaces/w/resumes' });
+  expect(request.request.body).toMatchObject({
+    application,
+    expectedApplicationVersion: 1,
+    selections: [{ record, version: 1, fields: [key] }],
+  });
+  expect(JSON.stringify(request.request.body)).not.toMatch(/Private job|Owner only/);
+  const id = request.request.body.requestId;
+  request.flush({ id, version: 1 });
+  return {
+    id,
+    snapshot: {
+      draft: { id, version: 1, title: 'Intern', created: '2026-12-26T00:00:00Z' },
+      fields: [
+        {
+          target: {
+            item: { draft: { workspace: 'w', value: id }, value: crypto.randomUUID() },
+            key: { value: key },
+          },
+          source: {
+            field: { record: { workspace: 'w', value: record }, key: { value: key } },
+            version: 1,
+          },
+          baseText: text,
+          replacement: null,
+          hidden: false,
+          locked: false,
+          review: null,
+          sourceUnavailable: false,
+          allowsWording: key === 'summary',
+        },
+      ],
+      preferences: { pinned: [], preferred: [], excluded: [] },
+    },
+  };
+}
 it('creates from incomplete data without exposing notes or job instructions', () => {
   const { root, click, type, http, view } = demo();
   click('Start empty');
@@ -106,18 +149,26 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   access.value = 'Eligible';
   access.dispatchEvent(new Event('change'));
   type('label:last-child textarea', 'Owner only');
+  click('Save profile');
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  const profile = http.expectOne({ method: 'POST', url: '/v1/workspaces/w/profile' });
+  const record = profile.request.body.id;
+  profile.flush({ id: record, version: 1 });
+  view.detectChanges();
   click('My resumes');
   click('Create a resume');
   loadContext(http, view);
   type('input', 'Intern');
-  type('textarea', 'Private job');
+  type('[formControlName=description]', 'Private job');
   click('Create draft');
-  for (const selector of ['.preview', 'dialog']) {
-    const page = root.querySelector(selector + ' tf-resume-page');
-    expect(page?.querySelector('h1')?.textContent).toBe('Student');
-    expect(page?.querySelector('h2')).toBeNull();
-    expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
-  }
+  const { id, snapshot } = finishDraft(http, record, 'displayName', 'Student');
+  view.detectChanges();
+  http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
+  view.detectChanges();
+  const page = root.querySelector('.preview tf-resume-page');
+  expect(page?.querySelector('h1')?.textContent).toBe('Student');
+  expect(page?.querySelector('h2')).toBeNull();
+  expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
 });
 it('seeds the editor with the public profile fields in order', () => {
   const resume = sampleResume();
@@ -274,8 +325,12 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   loadContext(http, view);
   type('input', 'Intern');
   click('Create draft');
-  expect(root.querySelector('dialog')?.textContent).toContain('Selected');
-  expect(root.querySelector('dialog')?.textContent).not.toContain('Private');
+  const { id, snapshot } = finishDraft(http, body.id, 'summary', 'Selected');
+  view.detectChanges();
+  http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
+  view.detectChanges();
+  expect(root.querySelector('.preview tf-resume-page')?.textContent).toContain('Selected');
+  expect(root.querySelector('.preview tf-resume-page')?.textContent).not.toContain('Private');
   view.destroy();
   const reopened = TestBed.createComponent(App);
   http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
@@ -292,6 +347,18 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   http
     .expectOne('/v1/workspaces/w/profile?after=' + body.id)
     .flush({ ownerId: 'owner', entries: [], next: null });
+  http.expectOne('/v1/workspaces/w/resumes').flush({ drafts: [snapshot.draft], next: null });
+  reopened.detectChanges();
+  (reopened.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.cards .card')?.click();
+  reopened.detectChanges();
+  http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
+  reopened.detectChanges();
+  expect((reopened.nativeElement as HTMLElement).querySelector('.preview')?.textContent).toContain(
+    'Selected',
+  );
+  (reopened.nativeElement as HTMLElement)
+    .querySelector<HTMLButtonElement>('.toolbar button')
+    ?.click();
   reopened.detectChanges();
   const opened: HTMLElement = reopened.nativeElement;
   opened.querySelector<HTMLButtonElement>('.profile')!.click();
