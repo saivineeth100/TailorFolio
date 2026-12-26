@@ -1,3 +1,4 @@
+using System.Text.Json;
 using TailorFolio.Domain.Catalog;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Domain.Resumes;
@@ -39,6 +40,18 @@ public sealed class CustomComponentDefinitionTests
     [InlineData("contact", """{"id":"contact-item","version":1,"slots":{"value":{"field":"email"}}}""")]
     public void AcceptsCompatibleTypedSlots(string recordKind, string block) =>
         Assert.NotNull(CustomComponentDefinition.Read(Recipe(block, recordKind)));
+
+    [Theory]
+    [InlineData("award", "body", false)]
+    [InlineData("award", "significance", true)]
+    [InlineData("publication", "citation", true)]
+    [InlineData("publication", "authors", false)]
+    [InlineData("publication", "publisher", false)]
+    public void EnforcesWordingPolicyForAwardAndPublicationSlots(string kind, string field, bool editable)
+    {
+        var block = JsonSerializer.Serialize(new { id = "text", version = 1, slots = new { text = new { field, editable = true } } });
+        Assert.Equal(editable, CustomComponentDefinition.Read(Recipe(block, kind)) is not null);
+    }
 
     [Theory]
     [InlineData("""{"id":"heading","version":2,"slots":{"text":{"field":"name"}}}""")]

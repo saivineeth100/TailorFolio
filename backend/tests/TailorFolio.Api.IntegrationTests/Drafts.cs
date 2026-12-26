@@ -210,6 +210,100 @@ public sealed class Drafts(IntegrationHost host)
     }
 
     [Fact]
+    public async Task ReusedStoreChecksTheLatestVersionAndEditsTheLatestFieldState()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}/resumes";
+        var draft = await PostAsync<DraftReference>(client, path, new CreateDraft(Guid.NewGuid(), "Draft", null, [], ["Opening"]));
+        var initial = await GetAsync<DraftSnapshot>(client, $"{path}/{draft.Id}");
+        var item = Guid.Parse(Assert.Single(initial.Fields).Target.Item.Value);
+        await using var db = accounts.Independent();
+        var store = new DraftStore(db, TimeProvider.System);
+        var first = new EditDraft(Guid.NewGuid(), 1, [new("lock", item, "text")]);
+        Assert.Equal(2, (await store.EditAsync(owner, draft.Id, first, Token)).Saved?.Version);
+
+        var independent = new EditDraft(Guid.NewGuid(), 2,
+            [new("replace", item, "text", "Second wording"), new("hide", item, "text")]);
+        Assert.Equal(3, (await PostAsync<DraftReference>(client, $"{path}/{draft.Id}/commands", independent)).Version);
+
+        var show = new EditDraft(Guid.NewGuid(), 2, [new("show", item, "text")]);
+        Assert.Equal("VERSION_MISMATCH", (await store.EditAsync(owner, draft.Id, show, Token)).Error);
+        var current = show with { ExpectedVersion = 3 };
+        Assert.Equal(4, (await store.EditAsync(owner, draft.Id, current, Token)).Saved?.Version);
+        var saved = await GetAsync<DraftSnapshot>(client, $"{path}/{draft.Id}");
+        var field = Assert.Single(saved.Fields);
+        Assert.Equal(4, saved.Draft.Version);
+        Assert.False(field.Hidden);
+        Assert.True(field.Locked);
+        Assert.Equal("Second wording", field.Text);
+    }
+
+    [Fact]
+    public async Task AwardingBodyIsProtectedEvenInABatchWithEditableSignificance()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var award = Guid.NewGuid();
+        await PostAsync<SavedProfile>(client, path + "/profile", new ProfileEdit(Guid.NewGuid(), award, 0, RecordKind.Award,
+            [new("body", "Academy", Visibility.Eligible), new("significance", "Annual award", Visibility.Eligible)]));
+        var draft = await PostAsync<DraftReference>(client, path + "/resumes",
+            new CreateDraft(Guid.NewGuid(), "Draft", null, [new(award, 1, ["body", "significance"])], []));
+        var url = $"{path}/resumes/{draft.Id}";
+        var item = Guid.Parse((await GetAsync<DraftSnapshot>(client, url)).Fields[0].Target.Item.Value);
+        var wording = new DraftCommand("replace", item, "significance", "Recognized annually");
+        var attempt = new EditDraft(Guid.NewGuid(), 1, [wording, new("replace", item, "body", "Other")]);
+        await StatusAsync(client, url + "/commands", attempt, HttpStatusCode.UnprocessableEntity);
+        var original = await GetAsync<DraftSnapshot>(client, url);
+        Assert.Equal(1, original.Draft.Version);
+        Assert.All(original.Fields, field => Assert.Null(field.Replacement));
+        await PostAsync<DraftReference>(client, url + "/commands", attempt with { Commands = [wording] });
+        var edited = await GetAsync<DraftSnapshot>(client, url);
+        Assert.Equal("Academy", edited.Fields[0].Text);
+        Assert.Equal(wording.Text, edited.Fields[1].Text);
+    }
+
+    [Fact]
+    public async Task CurrentPolicyProtectsAcceptedFactsAndPreventsFallbackToOlderEligibleFields()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var project = Guid.NewGuid();
+        const string key = "custom.scope";
+        ProfileEdit Revision(int version, Visibility visibility, bool descriptive) =>
+            new(Guid.NewGuid(), project, version, RecordKind.Project,
+                [new(key, "Original scope", visibility, Label: "Scope", Descriptive: descriptive)]);
+
+        await PostAsync<SavedProfile>(client, path + "/profile", Revision(0, Visibility.Eligible, true));
+        var create = new CreateDraft(Guid.NewGuid(), "Draft", null, [new(project, 1, [key])], []);
+        var draft = await PostAsync<DraftReference>(client, path + "/resumes", create);
+        var url = $"{path}/resumes/{draft.Id}";
+        async Task<DraftField> ReadField() => Assert.Single((await GetAsync<DraftSnapshot>(client, url)).Fields);
+        var item = Guid.Parse((await ReadField()).Target.Item.Value);
+        var edit = new EditDraft(Guid.NewGuid(), 1, [new("replace", item, key, "Local wording")]);
+        await PostAsync<DraftReference>(client, url + "/commands", edit);
+        Assert.Equal("Local wording", (await ReadField()).Text);
+
+        await PostAsync<SavedProfile>(client, path + "/profile", Revision(1, Visibility.Eligible, false));
+        var fact = await ReadField();
+        Assert.Equal("Original scope", fact.Text);
+        Assert.Equal("Local wording", fact.Replacement);
+        var retry = edit with { RequestId = Guid.NewGuid(), ExpectedVersion = 2 };
+        await StatusAsync(client, url + "/commands", retry, HttpStatusCode.UnprocessableEntity);
+
+        await PostAsync<SavedProfile>(client, path + "/profile", Revision(2, Visibility.Hidden, false));
+        var unavailable = await ReadField();
+        Assert.True(unavailable.SourceUnavailable);
+        Assert.Equal(fact.Text, unavailable.Text);
+        Assert.Equal(fact.Replacement, unavailable.Replacement);
+        await StatusAsync(client, url + "/commands", retry, HttpStatusCode.NotFound);
+        var hidden = create with { RequestId = Guid.NewGuid(), Selections = [new(project, 3, [key])] };
+        await StatusAsync(client, path + "/resumes", hidden, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task SearchUsesPreferencesFromOnlyTheRequestedForkAfterEligibility()
     {
         using var client = Accounts.Client(host);
