@@ -145,9 +145,13 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.False(result.IsError is true);
         Assert.NotNull(result.StructuredContent);
         Assert.True(schema.Evaluate(result.StructuredContent.Value).IsValid);
-        var item = Assert.Single(result.StructuredContent.Value.GetProperty("items").EnumerateArray());
-        Assert.Equal("built-in", item.GetProperty("origin").GetString());
-        Assert.Equal("heading", item.GetProperty("id").GetString());
-        Assert.Equal(1, item.GetProperty("version").GetInt32());
+        var items = result.StructuredContent.Value.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(["bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text"],
+            items.Select(item => item.GetProperty("id").GetString()));
+        Assert.All(items, item =>
+        {
+            Assert.Equal("built-in", item.GetProperty("origin").GetString());
+            Assert.Equal(1, item.GetProperty("version").GetInt32());
+        });
     }
 }

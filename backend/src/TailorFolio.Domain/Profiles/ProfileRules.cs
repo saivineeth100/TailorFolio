@@ -39,6 +39,13 @@ public static class ProfileRules
         (RecordKind.Achievement, RecordKind.Employment or RecordKind.Project or RecordKind.Volunteering) or
         (RecordKind.Contribution, RecordKind.Project) or (RecordKind.Course, RecordKind.Education);
 
+    public static bool IsStandardField(RecordKind kind, string key) =>
+        Fields.TryGetValue(kind == RecordKind.License ? RecordKind.Certification : kind, out var allowed) &&
+        IsStandardField(allowed, key);
+
+    private static bool IsStandardField(string[] allowed, string key) =>
+        key is "start" or "end" or "ongoing" or "context" or "lastUsed" || allowed.Contains(key);
+
     public static bool AllowsDraftWording(RecordKind kind, string key, bool descriptive) => kind switch
     {
         _ when key.StartsWith("custom.", StringComparison.Ordinal) => descriptive,
@@ -77,8 +84,7 @@ public static class ProfileRules
             {
                 if (field.Visibility != Visibility.Private) return false;
             }
-            else if (field.Key is not ("start" or "end" or "ongoing" or "context" or "lastUsed") &&
-                     !allowed.Contains(field.Key)) return false;
+            else if (!IsStandardField(allowed, field.Key)) return false;
             if (field.Key is "start" or "end" or "issued" or "expiry" or "renewal" or "lastUsed" &&
                 !ValidDate(field.Value)) return false;
             if (field.Key is "ongoing" or "nonExpiring" && field.Value is not ("true" or "false")) return false;

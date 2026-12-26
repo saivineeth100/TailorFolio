@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { Heading } from '../primitives/heading/heading';
+import { CatalogBlock } from '../catalog/catalog-block/catalog-block';
 
 export interface ResumeContent {
   readonly name: string;
@@ -9,7 +9,7 @@ export interface ResumeContent {
 
 @Component({
   selector: 'tf-resume-page',
-  imports: [Heading],
+  imports: [CatalogBlock],
   styleUrl: './resume-page.scss',
   templateUrl: './resume-page.html',
 })

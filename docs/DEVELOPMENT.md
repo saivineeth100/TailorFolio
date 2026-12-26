@@ -350,3 +350,26 @@ POST to `/v1/workspaces/{workspace}/resumes/{id}/commands` with `requestId`, `ex
 An optional `preferences` object replaces the draft's `pinned`, `preferred` and `excluded` record ID lists. Use an empty command array for a preferences-only batch. POST to `/{id}/evidence/search` with reviewed criteria and the current application description version to apply those preferences. Job and draft exclusions, field eligibility and evidence status take precedence over ranking preferences. Changing a search preference does not remove existing draft content.
 
 Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the deployment package checks. Rolling back the application can retain the B07 schema. Downgrading past DraftEditing removes replacements, hidden flags, locks, saved options and fork preferences. Previously adopted source versions remain on draft fields.
+
+### Component catalog (E02)
+
+`GET /v1/designs?kind=component` and MCP's `list_components` list the same seven built-in version 1 keys. `BuiltInCatalog` adds six rows alongside the existing heading. Downgrading this migration removes the six new rows.
+
+`CustomComponentDefinition.Read` validates version 1 recipes with an ordered list of up to 32 trusted blocks. Each slot maps to one standard field on the chosen record kind. An editable slot must use a field that already permits draft wording. Unknown properties, unsupported blocks and additional sources invalidate the recipe.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Project highlight",
+  "recordKind": "project",
+  "blocks": [
+    { "id": "heading", "version": 1, "slots": { "text": { "field": "name" } } },
+    { "id": "text", "version": 1, "slots": { "text": { "field": "overview", "editable": true } } },
+    { "id": "link", "version": 1, "slots": { "destination": { "field": "links" } } }
+  ]
+}
+```
+
+The renderer takes values already resolved for the current audience. Resolve a link binding to one approved destination before rendering. Custom definition storage and authoring follow in B08 and W07.
+
+Verify with `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests`, `scripts/verify.sh frontend-quality`, `scripts/verify.sh frontend-tests` and `scripts/verify.sh print`.

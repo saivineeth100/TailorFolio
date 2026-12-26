@@ -1,0 +1,57 @@
+@let item = block();
+@if (item.version === 1) {
+  @switch (item.id) {
+    @case ('heading') {
+      @if (item.text.trim()) {
+        <tf-heading [text]="item.text" />
+      }
+    }
+    @case ('text') {
+      @if (item.text.trim()) {
+        <p class="text">{{ item.text }}</p>
+      }
+    }
+    @case ('spacer') {
+      <div class="spacer" aria-hidden="true"></div>
+    }
+    @case ('date-range') {
+      @if (item.start || item.end) {
+        <span>
+          @if (item.start) {
+            <time [attr.datetime]="item.start">{{ item.start }}</time>
+          }
+          @if (item.start && item.end) {
+            <span> - </span>
+          }
+          @if (item.end) {
+            <time [attr.datetime]="item.end">{{ item.end }}</time>
+          }
+        </span>
+      }
+    }
+    @case ('contact-item') {
+      @if (item.value.trim()) {
+        <span>
+          @if (item.label?.trim()) {
+            <span>{{ item.label }}: </span>
+          }
+          <span>{{ item.value }}</span>
+        </span>
+      }
+    }
+    @case ('link') {
+      @if (destination(); as href) {
+        <a [href]="href">{{ item.label?.trim() || href }}</a>
+      }
+    }
+    @case ('bullet-list') {
+      @if (bullets().length) {
+        <ul>
+          @for (bullet of bullets(); track $index) {
+            <li>{{ bullet }}</li>
+          }
+        </ul>
+      }
+    }
+  }
+}
