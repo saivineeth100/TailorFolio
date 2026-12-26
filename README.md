@@ -14,7 +14,13 @@ Open the [hosted resume editor](https://tailorfolio.saivineeth.com/admin/editor/
 |---|---|
 | `demo@user.com` | `Demo@12356` |
 
-Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Draft edits in the current editor are lost when you reload or sign out. The account cannot manage users or roles. Email recovery is disabled for this shared login.
+Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Changes in the sample workspace stay in the current tab. The account cannot manage users or roles. Email recovery is disabled for this shared login.
+
+## Open Design Studio
+
+In **My resumes**, open a card marked **Private resume**, then choose **Design studio** in the resume toolbar. If you have unsaved wording changes, select **Save this resume** first.
+
+If you are in **Try sample workspace**, choose **Start empty** and confirm **Clear and start** to discard the sample edits. Go to **My resumes** and select **Create a resume**. Enter a target role and select saved profile fields or add **Resume-only text**. Choose **Create draft** to open the saved resume and its toolbar.
 
 ## For developers
 

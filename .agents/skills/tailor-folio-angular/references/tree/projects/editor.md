@@ -5,7 +5,7 @@ Checks workspace access before showing administration or the saved profile and p
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays profile loading and retry, the sample option, profile forms, fork editor, sample workspace, saved draft list, source picker, copy form and empty-start confirmation.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays profile loading and retry, the sample option, saved draft list, profile forms, fork editor and source picker. Explains how to open Design Studio from a saved resume.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Wraps long names on responsive draft cards and styles the profile entry point and creation form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises profile reloads, date precision and prose spacing in save requests, retries, conflicts, draft edit isolation, protected facts and the shared record renderer. Checks the sample against the public records and verifies durable draft creation, reopening and preview privacy.

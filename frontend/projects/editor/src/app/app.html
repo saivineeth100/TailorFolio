@@ -64,9 +64,13 @@
         </div>
         <p class="notice">
           @if (sample()) {
-            Sample workspace - Changes stay in this tab until reload.
+            Sample workspace. Changes stay in this tab until reload. Choose Start empty to create a
+            saved resume and use Design Studio.
           } @else {
             Your saved resumes are private to this workspace.
+            @if (!savedDrafts().length && !listBusy() && !listError()) {
+              Create a saved resume to open Design Studio.
+            }
             @if (changes().length) {
               <strong
                 >{{ changes().length }} unsaved entries. Save to enable tags and evidence
