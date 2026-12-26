@@ -48,7 +48,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
       - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and stores the private paper preview toggle.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the interactive and paper layouts, provisional content and actionable private diagnostics.
-      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks views on narrow screens and keeps focused headings and preview recovery actions accessible.
+      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks narrow-screen views and reserves space for save and scope labels so wrapping does not move the focused wording field.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`
       - [`source-picker.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.ts) - Loads private context, filters records, saves jobs, evidence and private resumes, and checks preview versions before applying bulk edits.

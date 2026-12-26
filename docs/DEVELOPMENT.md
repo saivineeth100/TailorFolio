@@ -391,7 +391,7 @@ Open a saved resume and select underlined text in **Preview** with a click, tap 
 
 Type in the inspector to update the provisional content preview. Save to see the edits in the resolved layout. In the design studio, a layout or theme change refreshes the candidate preview automatically. While it refreshes, the preview labels the previous result as provisional and keeps the design controls active.
 
-Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window.
+Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window. The fork check increases text spacing so the unsaved status wraps, then verifies that the scroll and wording field position stay steady after typing.
 
 ### Manual isolation gate (Q06)
 

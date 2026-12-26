@@ -208,6 +208,14 @@ fieldset input {
   }
 }
 
+@media (max-width: 30rem) {
+  // Save and scope labels can wrap differently when a saved field becomes tailored.
+  .toolbar [role='status'],
+  .inspector .scope {
+    min-block-size: 2lh;
+  }
+}
+
 @media (max-height: 32rem) {
   .toolbar {
     position: static;

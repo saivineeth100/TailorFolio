@@ -192,6 +192,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
 
     // 200% effective viewport for a 640 by 800 CSS-pixel window.
     await page.setViewportSize({ width: 320, height: 400 });
+    // Exercise a save label that wraps when the user applies wider text spacing.
+    await page.addStyleTag({ content: '.toolbar [role=status] { letter-spacing: 0.12em; }' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-inspector]').waitFor({ state: 'hidden' });
     await button('Opening text / Inspect Resume-only text').press('Enter');
@@ -200,12 +202,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const wording = page.getByLabel('Edit wording in this resume');
     assert.equal(await wording.inputValue(), 'Opening text');
     await wording.focus();
-    const scroll = await page.evaluate(() => scrollY);
     await wording.press('End');
+    const position = () => wording.evaluate((node) => [scrollY, node.getBoundingClientRect().top]);
+    const beforeTyping = await position();
     await wording.press('!');
+    await page
+      .getByRole('status')
+      .getByText('Unsaved changes in this resume', { exact: true })
+      .waitFor();
+    await page.getByText('This resume only / Tailored here', { exact: true }).waitFor();
     assert.equal(await wording.inputValue(), 'Opening text!');
     assert.equal(await wording.evaluate((node) => document.activeElement === node), true);
-    assert.equal(await page.evaluate(() => scrollY), scroll);
+    assert.deepEqual(await position(), beforeTyping);
   } finally {
     await browser.close();
   }
