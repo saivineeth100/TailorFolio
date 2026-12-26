@@ -37,6 +37,12 @@ Checks workspace access before showing administration or the saved profile and p
       - [`print-settings.html`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.html) - Presents workspace paper, orientation and save status.
       - [`print-settings.scss`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.scss) - Wraps setting controls at narrow widths.
       - [`print-settings.spec.ts`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.spec.ts) - Simulates offline changes, retry, success and a version conflict.
+    - `draft-design/`
+      - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Loads private studio state, runs candidate previews and retries versioned saves.
+      - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows the save state, recovery actions and design studio.
+      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps studio actions visible on narrow screens.
+      - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies initial preview and reuse of an unconfirmed save request.
+      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, ordered semantic previews and reusable library versions.
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for content preview.

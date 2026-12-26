@@ -5,6 +5,7 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - `Controllers/`
   - [GrantsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/GrantsController.cs) - Lists, approves and revokes client grants with the owner session and workspace identity.
   - [`CustomComponentsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/CustomComponentsController.cs) - Saves and reads exact custom component versions through the owner session and antiforgery policy.
+  - [`DesignStudioController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DesignStudioController.cs) - Opens the owner studio, previews candidates, applies templates and saves library versions.
   - [`DraftDesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DraftDesignsController.cs) - Loads the active or a historical design, saves a candidate at the expected draft version and serves separate owner and recipient previews.
   - [`DesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) - Requires `catalog.read` and `kind=component`, forwards cancellation to `ListComponents` and returns built-in and authorized workspace versions.
   - [`PageAccessController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/PageAccessController.cs) - Returns 204 for an application cookie with the requested workspace role. Checks current `User` for editing and `Admin` for management.

@@ -1,0 +1,62 @@
+<header class="toolbar">
+  <button type="button" [disabled]="busy()" (click)="exit()">Back to content</button>
+  <div>
+    <h1>Design for {{ title() }}</h1>
+    <p role="status">
+      {{ status() || (edited() ? 'Unsaved design in this resume' : 'Private design') }}
+    </p>
+  </div>
+  @if (design()) {
+    <div class="actions">
+      <button type="button" [disabled]="busy() || !!retry() || !history().length" (click)="undo()">
+        Undo design change
+      </button>
+      <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
+        Refresh preview
+      </button>
+      <button
+        type="button"
+        class="primary"
+        [disabled]="busy() || !canSave() || !!retry() || stale()"
+        (click)="saveDesign()"
+      >
+        Save design to resume
+      </button>
+    </div>
+  }
+  @if (retry(); as retrySave) {
+    <button type="button" [disabled]="busy()" (click)="retrySave()">Retry save</button>
+  }
+  @if (stale() || (!snapshot() && !busy())) {
+    <button type="button" [disabled]="busy()" (click)="load()">Reload saved design</button>
+  }
+</header>
+@if (design(); as current) {
+  @if (snapshot(); as source) {
+    @if (library(); as resources) {
+      <main>
+        <fieldset [disabled]="busy() || !!retry() || stale()">
+          <legend>Private resume design</legend>
+          <tf-studio
+            [design]="current"
+            [items]="source.items"
+            [itemNames]="itemNames()"
+            [library]="resources"
+            [review]="review()"
+            [preview]="preview()"
+            [savedComponent]="savedComponent()"
+            [comparison]="comparison()"
+            (readComponent)="compareComponent($event)"
+            (designChange)="change($event)"
+            (applyTemplate)="applyLayout($event)"
+            (saveTemplate)="storeTemplate($event)"
+            (saveTheme)="storeTheme($event)"
+            (saveComponent)="storeComponent($event)"
+          />
+        </fieldset>
+      </main>
+    } @else if (!busy()) {
+      <button type="button" (click)="reloadLibrary()">Reload design library</button>
+    }
+  }
+}

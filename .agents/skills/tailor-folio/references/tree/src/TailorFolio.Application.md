@@ -15,6 +15,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
   - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot, comparison and edit contracts. Explains how effective text, retained replacements and retries relate to the accepted version.
+  - [IDesignStudio.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDesignStudio.cs) - Defines the owner studio library, typed component palette, candidate preview and layout operations.
   - [DraftDesigns.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDesigns.cs) - Defines the draft-local document, placement captions, version commands and conversion to a draft-scoped engine tree.
   - [DraftDocumentPreview.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDocumentPreview.cs) - Defines private preview queries tied to the active draft and design versions.
   - [DraftEdits.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftEdits.cs) - Defines atomic draft commands, item order, source reviews, wording options and fork preferences.

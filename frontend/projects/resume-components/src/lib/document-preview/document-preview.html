@@ -1,0 +1,78 @@
+<ng-container
+  [ngTemplateOutlet]="element"
+  [ngTemplateOutletContext]="{ $implicit: document().root }"
+/>
+
+<ng-template #element let-node>
+  @let style = styles(node);
+  @switch (node.role) {
+    @case ('Heading') {
+      <div class="heading" role="heading" [attr.aria-level]="node.level || 2" [style]="style">
+        {{ node.text }}
+      </div>
+    }
+    @case ('Link') {
+      @if (destinations().get(node.link); as href) {
+        <a [href]="href" [style]="style">{{ node.text }}</a>
+      } @else {
+        <span>{{ node.text }}</span>
+      }
+    }
+    @case ('List') {
+      <ul [style]="style">
+        @for (item of node.children; track item.handle) {
+          <li [style]="styles(item)">
+            {{ item.text }}
+            <ng-container
+              [ngTemplateOutlet]="children"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </li>
+        }
+      </ul>
+    }
+    @case ('Text') {
+      <p [style]="style">{{ node.text }}</p>
+    }
+    @case ('Space') {
+      <div class="space" [style]="style" aria-hidden="true"></div>
+    }
+    @case ('Section') {
+      <section [style]="style">
+        <ng-container
+          [ngTemplateOutlet]="children"
+          [ngTemplateOutletContext]="{ $implicit: node }"
+        />
+      </section>
+    }
+    @case ('Article') {
+      <article [style]="style">
+        <ng-container
+          [ngTemplateOutlet]="children"
+          [ngTemplateOutletContext]="{ $implicit: node }"
+        />
+      </article>
+    }
+    @default {
+      <div
+        [class.columns]="node.role === 'Columns'"
+        [class.page]="node.role === 'Page'"
+        [style]="style"
+      >
+        @if (node.text) {
+          <span>{{ node.text }}</span>
+        }
+        <ng-container
+          [ngTemplateOutlet]="children"
+          [ngTemplateOutletContext]="{ $implicit: node }"
+        />
+      </div>
+    }
+  }
+</ng-template>
+
+<ng-template #children let-node>
+  @for (child of node.children; track child.handle) {
+    <ng-container [ngTemplateOutlet]="element" [ngTemplateOutletContext]="{ $implicit: child }" />
+  }
+</ng-template>

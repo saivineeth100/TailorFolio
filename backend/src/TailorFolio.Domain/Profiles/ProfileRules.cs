@@ -43,6 +43,10 @@ public static class ProfileRules
         Fields.TryGetValue(kind == RecordKind.License ? RecordKind.Certification : kind, out var allowed) &&
         IsStandardField(allowed, key);
 
+    public static IEnumerable<string> StandardFields(RecordKind kind) =>
+        Fields.GetValueOrDefault(kind == RecordKind.License ? RecordKind.Certification : kind, [])
+            .Concat(["start", "end", "ongoing", "lastUsed"]);
+
     private static bool IsStandardField(string[] allowed, string key) =>
         key is "start" or "end" or "ongoing" or "context" or "lastUsed" || allowed.Contains(key);
 

@@ -92,4 +92,9 @@ for attempt in 1 2; do
   request "$resumes/$draft/commands" -H "X-CSRF-TOKEN: $token" --json "$commands" | jq -e '.version == 2' >/dev/null
 done
 request "$resumes/$draft" | jq -e '.draft.version == 2 and ([.fields[].baseText] == ["Closing", "Middle", "Opening"])' >/dev/null
-echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch and authenticated profile and draft writes.'
+studio="workspaces/$workspace/design-studio"
+request "$studio/library" | jq -e '.templates | length == 3' >/dev/null
+candidate=$(request "$studio/drafts/$draft" | jq -ce '{expectedVersion:.reference.draftVersion,design}')
+request "$studio/drafts/$draft/preview" -H "X-CSRF-TOKEN: $token" --json "$candidate" |
+  jq -e '([.owner.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
+echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and design preview.'

@@ -11,6 +11,7 @@ using TailorFolio.Contracts.Catalog;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.ResumeEngine.Designs;
+using ResolvedPreview = TailorFolio.ResumeEngine.Documents.DocumentPreview;
 
 namespace TailorFolio.Api.IntegrationTests;
 
@@ -106,6 +107,87 @@ public sealed class DesignPersistence(IntegrationHost host)
     }
 
     [Fact]
+    public async Task StudioReusesAThemeAndTemplateWithoutCarryingTheSourceDraftContent()
+    {
+        using var ownerClient = Accounts.Client(host);
+        using var otherClient = Accounts.Client(host);
+        var owner = await accounts.Register(ownerClient);
+        var other = await accounts.Register(otherClient);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var studio = $"{path}/design-studio";
+        var (draft, item) = await CreateProjectAsync(ownerClient, path, "First project overview");
+        var firstPath = $"{studio}/drafts/{draft.Id}";
+        var first = await GetAsync<StudioDraft>(ownerClient, firstPath);
+        Assert.Equal(0, first.Reference.Version);
+
+        var themeId = Guid.NewGuid();
+        var tokens = ImmutableDictionary<StyleToken, StyleValue>.Empty.Add(StyleToken.Accent, new StyleColor("#164E70"));
+        var theme = await PostAsync<StudioTheme>(ownerClient, $"{studio}/themes/{themeId}",
+            new SaveStudioTheme(Guid.NewGuid(), 0, "Company colors", tokens));
+        var componentId = Guid.NewGuid();
+        var customPath = $"{path}/designs/{componentId}/versions";
+        var component = await PostAsync<CustomComponentVersion>(ownerClient, customPath,
+            new SaveComponentVersion(Guid.NewGuid(), 0, Recipe("Project highlight")));
+        var design = first.Design with
+        {
+            Theme = new(theme.Id, theme.Version),
+            Nodes = [.. first.Design.Nodes.Select(node => node.Item == item
+                ? node with { Component = component.Id.ToString(), ComponentVersion = component.Version }
+                : node)],
+            Captions = [new(first.Design.Nodes.Single(node => node.Item == item).Placement!, "overview", "First draft caption")]
+        };
+        var candidate = await PostAsync<ResolvedPreview>(ownerClient, $"{firstPath}/preview", new StudioCandidate(draft.Version, design));
+        Assert.Contains("First draft caption", JsonSerializer.Serialize(candidate.Owner, Web));
+        var save = await PostAsync<DraftDesignVersion>(ownerClient, $"{path}/resumes/{draft.Id}/design",
+            new SaveDraftDesign(Guid.NewGuid(), draft.Version, design));
+        await StatusAsync(ownerClient, $"{firstPath}/preview", new StudioCandidate(draft.Version, design), HttpStatusCode.PreconditionFailed);
+
+        var templateId = Guid.NewGuid();
+        var templateRequest = new SaveStudioTemplate(Guid.NewGuid(), 0, "Project layout", save.DraftVersion, design);
+        var template = await PostAsync<StudioTemplate>(ownerClient, $"{firstPath}/templates/{templateId}", templateRequest);
+        Assert.Equal(template, await PostAsync<StudioTemplate>(ownerClient, $"{firstPath}/templates/{templateId}", templateRequest));
+        var library = await GetAsync<StudioLibrary>(ownerClient, $"{studio}/library");
+        Assert.Contains(library.Templates, entry => entry.Id == template.Id);
+        Assert.Single(library.Themes, entry => entry.Id == theme.Id);
+
+        var (second, secondItem) = await CreateProjectAsync(ownerClient, path, "Second project overview", includeOpening: true);
+        var secondPath = $"{studio}/drafts/{second.Id}";
+        var target = await GetAsync<StudioDraft>(ownerClient, secondPath);
+        var applied = await PostAsync<StudioLayout>(ownerClient, $"{secondPath}/layout",
+            new ApplyStudioTemplate(second.Version, target.Design, new(template.Id, template.Version), true));
+        Assert.Equal(new ThemeKey(theme.Id, theme.Version), applied.Design.Theme);
+        Assert.Empty(applied.Design.Captions);
+        Assert.DoesNotContain(applied.Design.Nodes, node => node.Item == item);
+        Assert.Contains(applied.Design.Nodes, node => node.Item == secondItem && node.Component == component.Id.ToString());
+        var unplaced = Assert.Single(applied.Design.Unplaced);
+        Assert.Contains(applied.Review, review => review.Node == unplaced && review.Reason == "NeedsPlacement");
+        var appliedPreview = await PostAsync<ResolvedPreview>(ownerClient, $"{secondPath}/preview", new StudioCandidate(second.Version, applied.Design));
+        var text = JsonSerializer.Serialize(appliedPreview.Owner, Web);
+        Assert.Contains("Second project overview", text);
+        Assert.DoesNotContain("First draft caption", text);
+        Assert.DoesNotContain("First project overview", text);
+        Assert.DoesNotContain("Draft-only opening", text);
+
+        var archived = await PostAsync<CustomComponentVersion>(ownerClient, customPath,
+            new SaveComponentVersion(Guid.NewGuid(), component.Version, component.Definition) { Archive = true });
+        Assert.True(archived.Archived);
+        Assert.DoesNotContain((await GetAsync<ComponentList>(ownerClient, "/v1/designs?kind=component")).Items,
+            entry => entry.Id == component.Id.ToString());
+        var reopened = await GetAsync<DraftDocumentPreview>(ownerClient, $"{path}/resumes/{draft.Id}/design/preview");
+        Assert.NotNull(reopened.Resolution.Preview);
+        await StatusAsync(ownerClient, $"{path}/resumes/{second.Id}/design",
+            new SaveDraftDesign(Guid.NewGuid(), second.Version, applied.Design), HttpStatusCode.UnprocessableEntity);
+        Assert.True(Assert.Single((await GetAsync<StudioLibrary>(ownerClient, $"{studio}/library")).Components).Archived);
+
+        var otherLibrary = await GetAsync<StudioLibrary>(otherClient, $"/v1/workspaces/{other.Workspace}/design-studio/library");
+        Assert.Empty(otherLibrary.Themes);
+        Assert.Empty(otherLibrary.Components);
+        Assert.DoesNotContain(otherLibrary.Templates, entry => entry.Id == template.Id);
+        using var denied = await otherClient.GetAsync(firstPath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+    }
+
+    [Fact]
     public async Task CustomVersionsStayPinnedAndTheCatalogIsWorkspaceScoped()
     {
         using var client = Accounts.Client(host);
@@ -181,15 +263,17 @@ public sealed class DesignPersistence(IntegrationHost host)
         Captions = [new("spare-project", "overview", "Project caption", Hidden: true, Locked: true)]
     };
 
-    private static async Task<(DraftReference Draft, Guid Item)> CreateProjectAsync(HttpClient client, string path)
+    private static async Task<(DraftReference Draft, Guid Item)> CreateProjectAsync(HttpClient client, string path,
+        string overview = "Synthetic project", bool includeOpening = false)
     {
         var record = Guid.NewGuid();
         await PostAsync<SavedProfile>(client, $"{path}/profile", new ProfileEdit(Guid.NewGuid(), record, 0,
-            RecordKind.Project, [new("overview", "Synthetic project", Visibility.Eligible)]));
+            RecordKind.Project, [new("overview", overview, Visibility.Eligible)]));
         var draft = await PostAsync<DraftReference>(client, $"{path}/resumes",
-            new CreateDraft(Guid.NewGuid(), "Design test", null, [new(record, 1, ["overview"])], []));
+            new CreateDraft(Guid.NewGuid(), "Design test", null, [new(record, 1, ["overview"])],
+                includeOpening ? ["Draft-only opening"] : []));
         var stored = await GetAsync<DraftSnapshot>(client, $"{path}/resumes/{draft.Id}");
-        return (draft, Guid.Parse(Assert.Single(stored.Fields).Target.Item.Value));
+        return (draft, Guid.Parse(Assert.Single(stored.Fields, field => field.Source is not null).Target.Item.Value));
     }
 
     private static async Task<T> PostAsync<T>(HttpClient client, string path, object input)

@@ -30,7 +30,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
 - `frontend/`
   - `projects/`
     - [`core/`](references/tree/projects/core.md) - Validates account, session, role, print setting and owner catalog responses.
-    - [`design-studio/`](references/tree/projects/design-studio.md) - Owns the editable section heading field and previews it using the shared renderer.
+    - [`design-studio/`](references/tree/projects/design-studio.md) - Authors draft layouts, company themes and custom component recipes with shared previews.
     - [`editor/`](references/tree/projects/editor.md) - Guards private routes and handles account recovery, roles, print settings and saved profiles and private resume forks.
     - [`recipient/`](references/tree/projects/recipient.md) - Displays the public resume at the site root and adapts the page for printing.
     - [`resume-components/`](references/tree/projects/resume-components.md) - Renders typed resume pages and section headings in both applications.

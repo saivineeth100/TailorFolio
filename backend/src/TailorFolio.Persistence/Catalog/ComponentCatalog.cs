@@ -27,7 +27,7 @@ internal sealed class ComponentCatalog(CatalogContext database, AccountContext a
         var versions = accounts.Set<CustomComponentRow>().AsNoTracking().Where(row => row.WorkspaceId == owned);
         var latest = await versions.Where(row => !versions.Any(next => next.Id == row.Id && next.Version > row.Version))
             .OrderBy(row => row.Id).ToArrayAsync(token);
-        return latest.Where(row => CustomComponentDefinition.Read(row.Definition) is not null)
+        return latest.Where(row => !row.Archived && CustomComponentDefinition.Read(row.Definition) is not null)
             .Select(row => new CatalogComponent(new(row.Id.ToString(), row.Version),
                 JsonSerializer.Deserialize<JsonElement>(row.Definition))).ToArray();
     }

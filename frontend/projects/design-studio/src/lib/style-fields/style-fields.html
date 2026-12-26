@@ -1,0 +1,98 @@
+<div class="fields">
+  @for (control of controls(); track control.key) {
+    <div>
+      <label [attr.for]="prefix + control.key">
+        {{ nameFor(control.key)
+        }}{{ control.type === 'length' ? (control.unit === 1 ? ' (pt)' : ' (mm)') : '' }}
+      </label>
+      @switch (control.type) {
+        @case ('color') {
+          <input
+            [id]="prefix + control.key"
+            type="color"
+            #picker
+            [value]="value(tokens()[control.key]) || '#244a82'"
+            (change)="change(control, picker.value)"
+          />
+        }
+        @case ('number') {
+          <input
+            [id]="prefix + control.key"
+            type="number"
+            #number
+            [value]="value(tokens()[control.key])"
+            [min]="control.min"
+            [max]="control.max"
+            [step]="control.step"
+            placeholder="Inherited"
+            (change)="change(control, number.value)"
+          />
+        }
+        @case ('length') {
+          <input
+            [id]="prefix + control.key"
+            type="number"
+            #length
+            [value]="value(tokens()[control.key])"
+            [min]="control.min"
+            [max]="control.max"
+            [step]="control.step"
+            placeholder="Inherited"
+            (change)="change(control, length.value)"
+          />
+        }
+        @case ('font') {
+          <select
+            [id]="prefix + control.key"
+            #font
+            [value]="value(tokens()[control.key])"
+            (change)="change(control, font.value)"
+          >
+            <option value="">Inherited</option>
+            @for (choice of fonts(); track choice.id) {
+              <option [value]="choice.id">
+                {{ choice.id === 'sans' ? 'Sans serif' : 'Serif' }}
+              </option>
+            }
+          </select>
+        }
+        @case ('underline') {
+          <select
+            [id]="prefix + control.key"
+            #underline
+            [value]="value(tokens()[control.key])"
+            (change)="change(control, underline.value)"
+          >
+            <option value="">Inherited</option>
+            <option value="true">Underlined</option>
+            <option value="false">Plain</option>
+          </select>
+        }
+        @default {
+          <select
+            [id]="prefix + control.key"
+            #choice
+            [value]="value(tokens()[control.key])"
+            (change)="change(control, choice.value)"
+          >
+            <option value="">Inherited</option>
+            @for (label of control.choices; track label; let index = $index) {
+              <option [value]="index">{{ label }}</option>
+            }
+          </select>
+        }
+      }
+      @if (tokens()[control.key]) {
+        <button
+          type="button"
+          [attr.aria-label]="'Reset ' + nameFor(control.key) + ' to inherited'"
+          (click)="reset(control.key)"
+        >
+          Reset
+        </button>
+      } @else if (control.type === 'color') {
+        <small>Inherited</small>
+      }
+    </div>
+  }
+</div>

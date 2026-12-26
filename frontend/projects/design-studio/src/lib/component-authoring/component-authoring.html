@@ -1,0 +1,143 @@
+<section aria-label="Custom components">
+  <button type="button" (click)="edit()">New component</button>
+  @if (library().components.length) {
+    <ul class="components">
+      @for (component of library().components; track component.id) {
+        <li>
+          <strong>{{ component.definition.name }}</strong>
+          <span
+            >{{ nameFor(component.definition.recordKind) }} / v{{ component.version
+            }}{{ component.archived ? ' / Archived' : '' }}</span
+          >
+          <div class="actions">
+            @if (!component.archived) {
+              <button type="button" (click)="edit(component)">Edit</button>
+              <button type="button" (click)="archive(component)">Archive</button>
+            } @else {
+              <button type="button" (click)="edit(component)">Restore as new version</button>
+            }
+            <button type="button" (click)="edit(component, true)">Duplicate</button>
+          </div>
+          @if (component.version > 1) {
+            <label
+              >Earlier version
+              <input
+                #older
+                type="number"
+                min="1"
+                [max]="component.version - 1"
+                [value]="component.version - 1"
+              />
+            </label>
+            <button type="button" (click)="compare(component, older.valueAsNumber)">
+              Compare versions
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (comparison(); as prior) {
+    @if (currentVersion(); as current) {
+      <section aria-label="Component version comparison">
+        <h3>{{ current.definition.name }} versions</h3>
+        <dl>
+          <dt>Earlier / v{{ prior.version }}</dt>
+          <dd>
+            {{ prior.definition.name }}
+            <ol>
+              @for (block of describe(prior.definition); track $index) {
+                <li>{{ block }}</li>
+              }
+            </ol>
+          </dd>
+          <dt>Current / v{{ current.version }}</dt>
+          <dd>
+            {{ current.definition.name }}
+            <ol>
+              @for (block of describe(current.definition); track $index) {
+                <li>{{ block }}</li>
+              }
+            </ol>
+          </dd>
+        </dl>
+      </section>
+    }
+  }
+  @if (authoring()) {
+    <div class="builder">
+      <h3>{{ target() ? 'Create component version' : 'New component' }}</h3>
+      <label
+        >Component name
+        <input maxlength="120" #label [value]="name()" (input)="name.set(label.value)" />
+      </label>
+      <label
+        >Record type
+        <select
+          #record
+          [value]="kind()"
+          [disabled]="!!blocks().length || !!target()"
+          (change)="selectKind(record.value)"
+        >
+          @for (choice of library().records; track choice.kind) {
+            <option [value]="choice.kind">{{ nameFor(choice.kind) }}</option>
+          }
+        </select>
+      </label>
+      <label
+        >Add a block
+        <select #primitiveSelector>
+          @for (choice of available(); track choice.id) {
+            <option [value]="choice.id">{{ nameFor(choice.id) }}</option>
+          }
+        </select>
+      </label>
+      <button
+        type="button"
+        [disabled]="blocks().length >= 32"
+        (click)="add(primitiveSelector.value)"
+      >
+        Add block
+      </button>
+      <ol>
+        @for (block of blocks(); track $index; let index = $index) {
+          <li>
+            <h4>{{ nameFor(block.id) }}</h4>
+            @for (slot of primitive(block.id, block.version)?.slots || []; track slot.name) {
+              <label
+                >{{ nameFor(slot.name) }}
+                <select
+                  #field
+                  [value]="block.slots[slot.name]?.field || ''"
+                  (change)="bind(index, slot.name, field.value)"
+                >
+                  <option value="" [disabled]="slot.required">
+                    {{ slot.required ? 'Choose a field' : 'Omit slot' }}
+                  </option>
+                  @for (option of slot.choices; track option.field) {
+                    <option [value]="option.field">{{ nameFor(option.field) }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <div class="actions">
+              <button type="button" [disabled]="$first" (click)="move(index, -1)">Move up</button>
+              <button type="button" [disabled]="$last" (click)="move(index, 1)">Move down</button>
+              <button type="button" (click)="remove(index)">Remove block</button>
+            </div>
+          </li>
+        }
+      </ol>
+      @if (blocks().length) {
+        <h4>Sample preview</h4>
+        <tf-document-preview [document]="sample()" />
+      }
+      <div class="actions">
+        <button type="button" class="primary" [disabled]="!ready()" (click)="save()">
+          Save component
+        </button>
+        <button type="button" (click)="authoring.set(false)">Close builder</button>
+      </div>
+    </div>
+  }
+</section>

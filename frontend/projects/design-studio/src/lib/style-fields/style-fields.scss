@@ -1,0 +1,19 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+label {
+  display: block;
+  margin: 0;
+}
+input[type='color'] {
+  min-height: 44px;
+  padding: 0.2rem;
+}
+label span,
+small {
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: #436155;
+}

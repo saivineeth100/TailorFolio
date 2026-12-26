@@ -268,6 +268,42 @@ export class Account {
     });
   }
 
+  studio(
+    workspace: string,
+    route:
+      'library' | 'draft' | 'preview' | 'layout' | 'template' | 'theme' | 'component' | 'design',
+    ids: { draft?: string; asset?: string; version?: number } = {},
+    body?: unknown,
+  ) {
+    return this.protect('editor', () => {
+      const base = '/v1/workspaces/' + workspace;
+      if (
+        !id(workspace) ||
+        (ids.draft !== undefined && !id(ids.draft)) ||
+        (ids.asset !== undefined && !id(ids.asset)) ||
+        (ids.version !== undefined && (!Number.isSafeInteger(ids.version) || ids.version <= 0))
+      ) {
+        throw new Error('Invalid design resource');
+      }
+      const studio = base + '/design-studio';
+      const draft = studio + '/drafts/' + ids.draft;
+      const paths = {
+        library: studio + '/library',
+        draft,
+        preview: draft + '/preview',
+        layout: draft + '/layout',
+        template: draft + '/templates/' + ids.asset,
+        theme: studio + '/themes/' + ids.asset,
+        component:
+          base + '/designs/' + ids.asset + '/versions' + (ids.version ? '/' + ids.version : ''),
+        design: base + '/resumes/' + ids.draft + '/design',
+      };
+      return body === undefined
+        ? this.http.get<unknown>(paths[route])
+        : this.write('POST', paths[route], body).pipe(map((response) => response.body));
+    });
+  }
+
   private draftPath(workspace: string, draft?: string) {
     if (!id(workspace) || (draft !== undefined && !id(draft)))
       throw new Error('Invalid draft path');
