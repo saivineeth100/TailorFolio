@@ -33,8 +33,10 @@ export function printGeometry(page: StyleMap) {
   }
 }
 
-/** Measures laid-out fragments in CSS pixels, relative to the paper origin. */
-export async function measurePrintLayout(paper: HTMLElement) {
+export const pixelsPerMillimeter = 96 / 25.4;
+
+/** Waits for the assets requested by a laid-out paper surface. */
+export async function printAssetsReady(paper: HTMLElement) {
   const document = paper.ownerDocument;
   const bounds = paper.getBoundingClientRect();
   if (!bounds.width || !bounds.height)
@@ -48,6 +50,12 @@ export async function measurePrintLayout(paper: HTMLElement) {
   if (!paper.isConnected || !paper.getClientRects().length) {
     throw new Error('The print surface was removed during measurement.');
   }
+}
+
+/** Measures laid-out fragments in CSS pixels, relative to the paper origin. */
+export async function measurePrintLayout(paper: HTMLElement) {
+  await printAssetsReady(paper);
+  const document = paper.ownerDocument;
   const origin = paper.getBoundingClientRect();
   const range = document.createRange();
   return Array.from(paper.querySelectorAll<HTMLElement>('[data-print-fragment]'), (element) => {

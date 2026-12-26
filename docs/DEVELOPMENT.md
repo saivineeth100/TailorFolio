@@ -415,7 +415,15 @@ The paper surface loads the self-hosted Noto Sans and Noto Serif variable faces,
 
 The shared renderer's `measure()` method waits for shaped fonts and decoded images. It returns paper geometry in millimeters and fresh fragment and text rectangles in CSS pixels, keyed by opaque handles. The Chromium check uses `printFontFindings` to inspect the faces that supplied glyphs. An approved fallback produces `FONT_SUBSTITUTION`. A font outside the approved set produces `TEXT_UNRENDERABLE` at the affected fragment.
 
-Run `scripts/verify.sh frontend-tests` to exercise the private paper toggle and the responsive editor. Run `scripts/verify.sh print` and `scripts/verify.sh components` for the pinned Chromium checks. The component fixture reuses the mixed-script `print-v1` text with a serif primary face, a weighted column layout, margins and header and footer reserves. It checks actual fallback fonts, embedded Unicode-mapped faces, extracted text, exact A4 and Letter dimensions and rewrapping at a narrower column width. A separate fixture keeps an unsupported character visible for diagnosis and identifies its fragment. E08 owns page breaks and E09 owns approved PDF generation.
+Run `scripts/verify.sh frontend-tests` to exercise the private paper toggle and the responsive editor. Run `scripts/verify.sh print` and `scripts/verify.sh components` for the pinned Chromium checks. The component fixture reuses the mixed-script `print-v1` text with a serif primary face, a weighted column layout, margins and header and footer reserves. It checks actual fallback fonts, embedded Unicode-mapped faces, extracted text, exact A4 and Letter dimensions and rewrapping at a narrower column width. A separate fixture keeps an unsupported character visible for diagnosis and identifies its fragment.
+
+### Pagination (E08)
+
+Open a saved resume and select **Preview**, then **Paper layout**. The editor shows the measured page count. Select **One-page goal** to show spacing and content suggestions when the layout needs more pages. The goal applies to the current private preview. It does not change the draft or its paper settings.
+
+The shared renderer fills physical pages using the available body space. It keeps section headings with their first entry, moves records that fit intact on a fresh page and breaks oversized records between bullets or at shaped line boundaries. Continued bullets keep one marker and retain consecutive grapheme ranges. Sequential columns fill in reading order at each column's width. A sidebar starts after the preceding region's final content. When a block cannot fit, the preview reports the affected fragment and withholds the partial pages. Explicit page boundaries and empty pages are handled before the paper plan is shown.
+
+Run `scripts/verify.sh components` for the A4 and Letter page counts, meaningful starts, mixed-script bullet breaks, exact PDF text order across columns, explicit boundaries and the oversized-block negative case. Run `scripts/verify.sh frontend-tests` for the private preview and editor workflow. E09 owns approved PDF generation.
 
 ### Document previews (E06)
 

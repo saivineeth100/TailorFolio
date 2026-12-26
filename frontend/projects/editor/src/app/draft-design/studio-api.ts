@@ -226,6 +226,7 @@ function element(value: unknown, depth = 0): value is DocumentElement {
     missing(value['link'], text) &&
     missing(value['level'], integer) &&
     missing(value['weight'], integer) &&
+    missing(value['keepWithNext'], bool) &&
     styles(value['style']) &&
     Array.isArray(value['children']) &&
     value['children'].every((child: unknown) => element(child, depth + 1))

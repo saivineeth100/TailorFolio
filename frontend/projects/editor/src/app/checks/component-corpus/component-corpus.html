@@ -1,7 +1,14 @@
 @if (fixture.printDocument; as printDocument) {
-  <button type="button" class="measure" (click)="measure()">Measure paper</button>
-  <output hidden>{{ measurement() }}</output>
-  <tf-document-preview [document]="printDocument" [paperLayout]="true" />
+  @if (!fixture.paginate) {
+    <button type="button" class="measure" (click)="measure()">Measure paper</button>
+    <output hidden>{{ measurement() }}</output>
+  }
+  <tf-document-preview
+    [document]="printDocument"
+    [paperLayout]="true"
+    [paginate]="fixture.paginate ?? false"
+    [onePageGoal]="true"
+  />
 } @else {
   <main>
     <tf-resume-page [page]="page" [style.--resume-ink]="fixture.accent" />

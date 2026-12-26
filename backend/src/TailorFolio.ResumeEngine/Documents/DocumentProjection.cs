@@ -136,7 +136,11 @@ internal sealed partial class DocumentProjection(DocumentSnapshot snapshot, Reso
     }
 
     private SemanticElement? TextElement(NodeId node, Placement placement, SemanticRole role, Wording? wording) =>
-        wording is null ? null : Element(node, role, placement, wording) with { Text = wording.Text };
+        wording is null ? null : Element(node, role, placement, wording) with
+        {
+            Text = wording.Text,
+            KeepWithNext = role == SemanticRole.Text && wording.Field.Target.Key.Value == "employer"
+        };
 
     private void AddDiagnostic(string code, NodeId node, DraftFieldId? field = null)
     {

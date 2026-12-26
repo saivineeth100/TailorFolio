@@ -307,11 +307,20 @@
           Paper layout
         </button>
         @if (paperLayout()) {
-          <p>Private paper preview. Final page breaks are pending.</p>
+          <label>
+            <input
+              type="checkbox"
+              [checked]="onePageGoal()"
+              (change)="onePageGoal.set(!onePageGoal())"
+            />
+            One-page goal
+          </label>
         }
         <tf-document-preview
           [document]="preview.owner"
           [paperLayout]="paperLayout()"
+          [paginate]="true"
+          [onePageGoal]="onePageGoal()"
           [inspectionLabels]="inspectionLabels()"
           (inspected)="inspect($event)"
         />

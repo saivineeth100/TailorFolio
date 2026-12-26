@@ -16,8 +16,8 @@ Checks workspace access before showing administration or the saved profile and p
     - `checks/component-corpus/`
       - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.
       - [`tsconfig.json`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/tsconfig.json) - Compiles the corpus entry point and its dependencies for the isolated check.
-      - [`component-corpus.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.ts) - Passes eligible fields to the normal resume renderer, composes the custom recipe leaves and exposes shared measurement for the synthetic print document.
-      - [`component-corpus.html`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.html) - Renders either the built-in and custom blocks under scoped colors or the print document with a measurement control.
+      - [`component-corpus.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.ts) - Passes eligible fields to the normal resume renderer and supplies synthetic documents for print measurement and pagination.
+      - [`component-corpus.html`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.html) - Renders built-in and custom blocks, an unpaginated measurement surface or a measured page sequence.
       - [`component-corpus.scss`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.scss) - Supplies fixture surfaces, wraps long text and excludes the measurement control from PDF output.
       - [`component-corpus.spec.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.spec.ts) - Checks that only eligible values reach the custom renderer.
     - `access/`
@@ -42,12 +42,12 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
       - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Wraps studio actions and keeps the toolbar in normal flow in short viewports.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
-      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings and reusable library versions.
+      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings, print break hints and reusable library versions.
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and stores the private paper preview toggle.
-      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the interactive and paper layouts, provisional content and actionable private diagnostics.
+      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits and preview versions. Stores the paper toggle and advisory one-page goal for the current session.
+      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the interactive and paginated paper layouts, the one-page goal and private diagnostics.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks narrow-screen views and reserves space for save and scope labels so wrapping does not move the focused wording field.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`

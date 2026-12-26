@@ -25,6 +25,7 @@ export interface CorpusInput {
   readonly accent: string;
   readonly local: string;
   readonly printDocument?: ResumeDocument;
+  readonly paginate?: boolean;
 }
 
 export const CORPUS = new InjectionToken<CorpusInput>('Component check input');

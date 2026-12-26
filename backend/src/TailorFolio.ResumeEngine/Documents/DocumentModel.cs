@@ -39,6 +39,8 @@ public sealed record SemanticElement(string Handle, SemanticRole Role)
     public string? Text { get; init; }
     public int? Level { get; init; }
     public int? Weight { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepWithNext { get; init; }
     public string? Variant { get; init; }
     public string? Link { get; init; }
     public ImmutableDictionary<StyleToken, StyleValue> Style { get; init; } = ImmutableDictionary<StyleToken, StyleValue>.Empty;
