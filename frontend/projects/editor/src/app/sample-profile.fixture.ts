@@ -5,7 +5,7 @@ import type { Entry, Policy } from './profile-forms/records';
 const resume = sampleResume();
 const eligible: Policy = { visibility: 'Eligible', manualOnly: false };
 
-// Rebuild tab-only entries from the public copy. No workspace IDs or saved records are used.
+// Rebuild the public copy as profile records for projection tests.
 const entries: Entry[] = (resume.recordSections ?? []).flatMap(({ records }) =>
   records.map(({ kind, fields }, index) => {
     const values = kind === 'About' ? { displayName: resume.name, ...fields } : fields;

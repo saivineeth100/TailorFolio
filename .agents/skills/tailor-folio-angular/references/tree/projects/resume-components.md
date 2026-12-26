@@ -12,7 +12,7 @@ Renders semantic pages from permitted text in both applications.
       - [`document-preview.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.spec.ts) - Checks text escaping, order, safe links, inspection and fractional landscape geometry.
       - [`print-layout.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/print-layout.ts) - Resolves physical dimensions, waits for fonts and images and records paper-relative fragment and text bounds.
       - [`pagination.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/pagination.ts) - Fits ordered blocks in measured page and column regions, splits oversized text at shaped grapheme boundaries and stops partial previews on layout failures.
-    - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies only the public career records shared by the recipient page and sample workspace.
+    - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies the recipient page's public career records and a fixture for projection tests.
     - [`catalog/block-values.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/block-values.ts) - Validates partial ISO dates and normalizes safe web destinations for shared renderers and profile validation.
     - `catalog/catalog-block/`
       - [`catalog-block.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/catalog-block/catalog-block.ts) - Declares the shared resolved block inputs and derives safe web destinations and visible list items.

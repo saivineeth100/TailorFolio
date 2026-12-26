@@ -37,7 +37,6 @@ import {
 })
 export class ProfileForms implements OnInit {
   readonly profile = model.required<Profile>();
-  readonly sample = input(false);
   readonly busy = input(false);
   readonly message = input('');
   readonly save = output<void>();

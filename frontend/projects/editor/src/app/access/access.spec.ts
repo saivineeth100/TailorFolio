@@ -135,7 +135,7 @@ it('keeps an expired edit detached until the same account returns and drops it o
     harness.detectChanges();
     expect(root.textContent).toContain('My resumes');
   });
-  expect(root.querySelector('app-workspace, app-profile-forms')).toBeNull();
+  expect(root.querySelector('app-fork-editor, app-profile-forms')).toBeNull();
 });
 
 it.each([

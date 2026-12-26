@@ -1,27 +1,26 @@
 import { Account } from 'core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, finalize, from, tap } from 'rxjs';
+import { concatMap, finalize, from, map, switchMap, tap } from 'rxjs';
 import { loadProfile, editFor } from './profile-forms/storage';
 import { type Entry } from './profile-forms/records';
 import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed, inject, DestroyRef, output, effect } from '@angular/core';
 import { SourcePicker } from './source-picker/source-picker';
-import { Workspace } from './workspace/workspace';
 import { ForkEditor } from './fork-editor/fork-editor';
 import {
+  addSampleResumes,
   forkDraft,
   listDrafts,
   type DraftReference,
   type DraftSummary,
 } from './fork-editor/draft-api';
-import { examples, sampleProfile } from './sample-profile';
-import { empty, fork, master, type Draft } from './workflow';
-type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty' | 'fork';
+import { empty, master } from './workflow';
+type Screen = 'home' | 'profile' | 'fork';
 @Component({
   selector: 'app-editor',
   host: { '(window:beforeunload)': 'warn($event)' },
-  imports: [Workspace, ForkEditor, ProfileForms, SourcePicker],
+  imports: [ForkEditor, ProfileForms, SourcePicker],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -33,8 +32,8 @@ export class App {
   protected readonly ready = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
-  protected readonly sample = signal(false);
-  protected readonly drafts = signal<readonly Draft[]>([]);
+  protected readonly sampleBusy = signal(false);
+  protected readonly sampleMessage = signal('');
   protected readonly savedDrafts = signal<readonly DraftSummary[]>([]);
   protected readonly savedDraft = signal('');
   protected readonly listBusy = signal(false);
@@ -57,11 +56,7 @@ export class App {
   protected readonly draftDirty = signal(false);
   private readonly pending = computed(
     () =>
-      !this.sample() &&
-      (this.changes().length > 0 ||
-        this.pickerDirty() ||
-        this.draftDirty() ||
-        !!this.copyAttempt()),
+      this.changes().length > 0 || this.pickerDirty() || this.draftDirty() || !!this.copyAttempt(),
   );
   readonly unsaved = output<boolean>();
   constructor() {
@@ -106,14 +101,37 @@ export class App {
       });
   }
 
-  protected trySample() {
-    this.sample.set(true);
-    this.profile.set(sampleProfile);
-    this.drafts.set(examples);
+  protected addSamples() {
+    if (this.sampleBusy()) return;
+    this.sampleBusy.set(true);
+    this.sampleMessage.set('Adding sample resumes...');
+    addSampleResumes(this.account, this.workspace)
+      .pipe(
+        switchMap((drafts) =>
+          loadProfile(this.account).pipe(map(({ entries }) => ({ entries, drafts }))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.sampleBusy.set(false)),
+      )
+      .subscribe({
+        next: ({ entries, drafts }) => {
+          this.profile.set(master(entries, 1));
+          this.savedDrafts.set(drafts);
+          this.sampleMessage.set('Sample resumes saved. Open one to use Design Studio.');
+        },
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.sampleMessage.set('Sample resumes can be added to an empty workspace.');
+            this.load();
+          } else {
+            this.sampleMessage.set('Could not load the sample resumes. Try adding them again.');
+          }
+        },
+      });
   }
 
   protected save() {
-    if (this.busy() || this.sample() || !this.changes().length) return;
+    if (this.busy() || !this.changes().length) return;
     this.busy.set(true);
     this.message.set('');
     // Save parents first. A confirmed revision stays clean if a later write fails.
@@ -152,13 +170,9 @@ export class App {
     );
   }
 
-  protected readonly current = signal<number | undefined>(undefined);
-  protected readonly active = computed(() => this.drafts().find((d) => d.id === this.current()));
-
-  protected navigate(screen: Screen, id?: number) {
+  protected navigate(screen: Screen) {
     this.savedDraft.set('');
     this.draftDirty.set(false);
-    this.current.set(id);
     this.screen.set(screen);
   }
   protected closePicker() {
@@ -246,20 +260,5 @@ export class App {
     if (this.copyAttempt()) this.loadDrafts();
     this.copyAttempt.set(null);
     this.navigate('home');
-  }
-  protected create(base: string, role: string, company: string, job: string) {
-    const source = this.drafts().find((d) => d.id === Number(base)) ?? this.profile();
-    const draft = fork(source, this.drafts().length + 1, role.trim(), company.trim(), job);
-    this.drafts.update((list) => [...list, draft]);
-    this.navigate('draft', draft.id);
-  }
-  protected update(draft: Draft) {
-    this.drafts.update((list) => list.map((item) => (item.id === draft.id ? draft : item)));
-  }
-  protected clear() {
-    this.sample.set(false);
-    this.profile.set(empty);
-    this.drafts.set([]);
-    this.navigate('profile');
   }
 }
