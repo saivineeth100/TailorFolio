@@ -169,11 +169,10 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     // 200% effective viewport for a 640 by 800 CSS-pixel window.
     await page.setViewportSize({ width: 320, height: 400 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator('[data-inspector]').waitFor({ state: 'hidden' });
     await button('Opening text / Inspect Resume-only text').press('Enter');
-    assert.equal(
-      await page.locator('[data-inspector]').evaluate((node) => document.activeElement === node),
-      true,
-    );
+    // Angular transfers focus after rendering the content view.
+    await page.locator('[data-inspector]:focus').waitFor();
     const wording = page.getByLabel('Edit wording in this resume');
     assert.equal(await wording.inputValue(), 'Opening text');
     await wording.focus();
