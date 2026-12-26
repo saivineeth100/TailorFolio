@@ -28,6 +28,7 @@ public static class Registration
     {
         services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
         services.AddScoped<IGrants, GrantStore>();
+        services.AddScoped<IEvidenceSearch, GrantStore>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();

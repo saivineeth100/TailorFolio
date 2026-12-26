@@ -41,17 +41,23 @@ public sealed class InterpretRequirements(IJobParser parser)
     private const int MaxCriteria = 100;
     private const int MaxTopicLength = 300;
 
+    public static Criterion[]? Manual(Requirement[] manual) =>
+        manual.Length is 0 or > MaxCriteria ? null : Validate(manual.Select(item => new Proposal(item, false)).ToArray());
+
     /// <summary>Pass an authorized job revision. Null selects extraction, an explicit list replaces
     /// all suggestions without sharing job text. Invalid batches fail as a whole.</summary>
     public async Task<RequirementReview?> InterpretAsync(Revision<Job> job, Requirement[]? manual, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (manual is { Length: 0 or > MaxCriteria }) return null;
         var description = job.Value.Description;
         if (manual is null && string.IsNullOrWhiteSpace(description)) return null;
-        var proposals = manual is null ? await parser.ParseAsync(description!, token) :
-            manual.Select(item => new Proposal(item, false)).ToArray();
+        var criteria = manual != null ? Manual(manual) : Validate(await parser.ParseAsync(description!, token));
         token.ThrowIfCancellationRequested();
+        return criteria is null ? null : new(job.Value.Id, job.Version, job.Value.Date, criteria);
+    }
+
+    private static Criterion[]? Validate(Proposal[] proposals)
+    {
         if (proposals is null || proposals.Length > MaxCriteria) return null;
         var criteria = new List<Criterion>();
         foreach (var proposal in proposals)
@@ -61,6 +67,6 @@ public sealed class InterpretRequirements(IJobParser parser)
                 item.Topic.Length > MaxTopicLength || item.Topic.Any(char.IsControl)) return null;
             criteria.Add(new(criteria.Count + 1, item.Topic.Trim(), item.Priority, item.Setting, proposal.NeedsReview));
         }
-        return new(job.Value.Id, job.Version, job.Value.Date, criteria.ToArray());
+        return criteria.ToArray();
     }
 }

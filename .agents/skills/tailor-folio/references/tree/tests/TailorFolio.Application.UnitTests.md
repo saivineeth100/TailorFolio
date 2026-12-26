@@ -3,6 +3,7 @@
 Checks catalog filtering, cancellation and job interpretation.
 
 - `Matching/`
+  - [RankingTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Matching/RankingTests.cs) - Checks P1, A3 and C1, strict tags, alias precedence, deduplication, partial interval boundaries and credential states.
   - [RequirementTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Matching/RequirementTests.cs) - Covers manual input isolation, malformed proposals, ambiguity and evidence status.
 
 - `Catalog/`
