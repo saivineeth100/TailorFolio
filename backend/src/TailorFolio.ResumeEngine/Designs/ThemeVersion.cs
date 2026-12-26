@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using TailorFolio.Domain.Resumes;
 
 namespace TailorFolio.ResumeEngine.Designs;
@@ -20,6 +21,15 @@ public enum PaperSize { A4, Letter }
 public enum PageOrientation { Portrait, Landscape }
 public enum BulletMarker { Disc, Circle, Square }
 
+[JsonDerivedType(typeof(StyleColor), "color")]
+[JsonDerivedType(typeof(StyleFont), "font")]
+[JsonDerivedType(typeof(StyleLength), "length")]
+[JsonDerivedType(typeof(StyleNumber), "number")]
+[JsonDerivedType(typeof(StylePaper), "paper")]
+[JsonDerivedType(typeof(StyleOrientation), "orientation")]
+[JsonDerivedType(typeof(StyleBullet), "bullet")]
+[JsonDerivedType(typeof(StyleUnderline), "underline")]
+[JsonDerivedType(typeof(StyleReference), "reference")]
 public abstract record StyleValue;
 public sealed record StyleColor(string Hex) : StyleValue;
 public sealed record StyleFont(FontFaceKey Face) : StyleValue;

@@ -41,7 +41,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) - Owns PostgreSQL access, Identity storage, matching history, operation transactions, queue leases and EF migrations.
     - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) - Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
     - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) - Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.
-    - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Validates component recipes and design trees, resolves scoped themes and checks wording against accepted sources.
+    - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Validates component recipes and design trees, resolves scoped themes, compiles portable templates and checks wording against accepted sources.
     - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) - Processes one dispatch and lease through the Application queue contract.
   - `tests/`
     - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises two-account isolation, denial logging, operation recovery and competing workers against PostgreSQL.
@@ -55,6 +55,6 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Persistence.UnitTests/`](references/tree/tests/TailorFolio.Persistence.UnitTests.md) - Checks catalog model boundaries without opening a PostgreSQL connection.
     - [`TailorFolio.Public.UnitTests/`](references/tree/tests/TailorFolio.Public.UnitTests.md) - Checks the public controller's liveness response.
     - [`TailorFolio.RenderWorker.UnitTests/`](references/tree/tests/TailorFolio.RenderWorker.UnitTests.md) - Guards the renderer's isolation from profile data and application services.
-    - [`TailorFolio.ResumeEngine.UnitTests/`](references/tree/tests/TailorFolio.ResumeEngine.UnitTests.md) - Tests render registrations, tree structure, theme inheritance and independent draft wording.
+    - [`TailorFolio.ResumeEngine.UnitTests/`](references/tree/tests/TailorFolio.ResumeEngine.UnitTests.md) - Tests render registrations, tree structure, theme inheritance, template transfer and independent draft wording.
     - [`TailorFolio.Worker.UnitTests/`](references/tree/tests/TailorFolio.Worker.UnitTests.md) - Checks failed processing, rejected activation and worker dependency boundaries.
   - [`Shared files`](references/tree/workspace.md) - Start here for SDK selection, solution membership, shared build settings and test defaults.

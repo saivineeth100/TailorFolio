@@ -19,6 +19,7 @@ public sealed record DesignNode(ComponentKey Component)
     public string? LinkKey { get; init; }
     public string? Variant { get; init; }
     public string? LabelKey { get; init; }
+    public int? ColumnWeight { get; init; }
     public ThemeScope? Scope { get; init; }
     public ImmutableDictionary<StyleToken, StyleValue> Overrides { get; init; } = ThemeVersion.EmptyTokens;
 }

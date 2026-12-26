@@ -489,6 +489,8 @@ Exclude resume IDs, item IDs, source versions, personal text, images of the owne
 
 Never use fuzzy title matching to decide that two unrelated fields are equivalent. If two placements of the same project become one, present both caption choices to the owner. Keep the other placement recoverable. A draft-only client cannot remove a locked field by hiding its parent, changing a template or choosing a variant that drops it.
 
+The engine's `TemplateExporter.Export` constructs the portable recipe from a validated design and explicitly reusable dependencies. `TemplateCompiler.Compile` previews that recipe against a destination draft. It takes selected records from the existing active and unplaced tree, matches by record kind and section purpose, and preserves the destination's placement and link identities. A missing section produces a review entry with a suggested compatible slot. Multiple placements remain separately recoverable. The compiler returns a candidate for owner review and the caller's version-checked save.
+
 ### 7.4 F1 and F2 after a switch
 
 F1's working tree appears in section 4. F2 uses the same registry with different selections. Before applying the sidebar template, F2 has A2 and a locally reworded A3, a team-oriented P1 summary and C1's access-management description. A1 is absent. The following is the expected active structure after the owner selects the sidebar and its charcoal theme.

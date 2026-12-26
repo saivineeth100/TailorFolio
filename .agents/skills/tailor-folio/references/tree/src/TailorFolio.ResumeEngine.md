@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.ResumeEngine/`
 
-Validates versioned component recipes and design trees, resolves styles and keeps local wording separate from the master.
+Validates versioned component recipes and design trees, resolves styles, compiles portable templates and keeps local wording separate from the master.
 
 - `Resumes/`
   - [`BoundField.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Resumes/BoundField.cs) - Accepts wording for one exact source version, preserves visibility and locks on copy, and returns the original field on rejection.
@@ -9,12 +9,18 @@ Validates versioned component recipes and design trees, resolves styles and keep
   - [`BuiltIns.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Catalog/BuiltIns.cs) - Provides typed primitive slots, shared field compatibility checks and exact render versions for primitive and record components.
   - [`CustomComponentDefinition.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Catalog/CustomComponentDefinition.cs) - Reads bounded recipes of trusted blocks, checks each slot against one field of the selected record kind and applies the existing limits on draft wording.
 - `Designs/`
-  - [`DesignTree.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/DesignTree.cs) - Holds immutable design nodes, authorized dependencies, normalized slots, indexes and repair diagnostics.
+  - [`DesignTree.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/DesignTree.cs) - Holds immutable design nodes, authorized dependencies, column weights, normalized slots, indexes and repair diagnostics.
   - [`DesignResolver.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/DesignResolver.cs) - Validates and styles a whole design. A failure returns the first repair diagnostic.
   - [`DesignGrammar.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/DesignGrammar.cs) - Maps pinned component keys to legal child roles and slot cardinalities.
   - [`DesignValidator.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/DesignValidator.cs) - Checks ordered active and unplaced trees, same-draft bindings, relationships, node ownership, placement identity and bounded expansion.
   - [`ThemeVersion.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/ThemeVersion.cs) - Defines pinned theme and font keys, typed tokens, effective values and reset provenance.
   - [`TokenSchema.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TokenSchema.cs) - Defines system defaults and validates token types, references, units and ranges.
   - [`ThemeResolver.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/ThemeResolver.cs) - Resolves reusable themes, scope overlays, replacements, component defaults and local changes. Reports cycles, font availability, root geometry and each local token's reset value.
+  - [`TemplateRecipe.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateRecipe.cs) - Defines portable layouts, repeat slots, reusable dependency approvals and draft review results.
+  - [`TemplatePresets.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplatePresets.cs) - Defines built-in single-column, sequential-column and sidebar starters in reading order.
+  - [`TemplateCompiler.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateCompiler.cs) - Checks the recipe and both design snapshots against the authorized catalog and resolves the optional suggested theme.
+  - [`TemplateExporter.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateExporter.cs) - Builds a portable recipe from allowlisted layout, styles and approved dependency versions.
+  - [`TemplateRemapping.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateRemapping.cs) - Moves selected record subtrees by kind and purpose, retains caption keys and keeps unmatched placements recoverable.
+  - [`TemplateStructure.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateStructure.cs) - Locates the page and body slots through theme wrappers in a validated design.
 - [`TailorFolio.ResumeEngine.csproj`](../../../../../../backend/src/TailorFolio.ResumeEngine/TailorFolio.ResumeEngine.csproj) - Limits the rendering library to a single project dependency on Domain.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.ResumeEngine/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.ResumeEngine`.
