@@ -103,7 +103,7 @@
           </button>
         </div>
         @if (!profile().entries.length && !savedDrafts().length && !listBusy() && !listError()) {
-          <p>Add a fictional profile and two saved resumes to try the editor and Design Studio.</p>
+          <p>Add two private sample resumes based on the public resume.</p>
           <button class="link" [disabled]="sampleBusy()" (click)="addSamples()">
             Add sample resumes
           </button>

@@ -70,7 +70,7 @@ Use a fresh test account with editor access and synthetic details. Anyone with t
 
 New drafts use explicitly selected fields from saved profile records. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
-The public app reads the separately published database snapshot. The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a fictional master profile and two drafts in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
+The public app reads the separately published database snapshot. The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a master profile and two private drafts based on the curated public resume in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
 
 ## Run the backend
 

@@ -38,7 +38,7 @@ public interface IDrafts
     const int PageSize = 50;
 
     Task<IReadOnlyList<DraftSummary>?> ListAsync(Owner owner, Guid? after, CancellationToken token);
-    /// <summary>Seeds a fictional profile and resumes in an empty workspace, or returns the existing sample resumes.</summary>
+    /// <summary>Seeds the public sample profile and resumes in an empty workspace, or returns the existing sample resumes.</summary>
     Task<SampleResumesResult> SeedSamplesAsync(Owner owner, CancellationToken token);
     Task<DraftResult> CreateAsync(Owner owner, CreateDraft request, CancellationToken token);
     Task<DraftResult> ForkAsync(Owner owner, Guid parent, ForkDraft request, CancellationToken token);

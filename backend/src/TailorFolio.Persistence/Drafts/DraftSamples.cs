@@ -1,6 +1,5 @@
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
-using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
@@ -26,18 +25,8 @@ public sealed partial class DraftStore
             return new(null, "WORKSPACE_NOT_EMPTY");
 
         var at = clock.GetUtcNow();
-        var about = Profile(RecordKind.About, ("displayName", "Mira Rao"),
-            ("headline", "Software Engineer"), ("summary", "I build internal tools for finance and operations teams."));
-        ProfileEdit[] records = [about,
-            Profile(RecordKind.Employment, ("employer", "Example Ledger"), ("title", "Software Engineer"),
-                ("start", "2022-04"), ("ongoing", "true"), ("overview", "Built tools that reduced manual reconciliation work.")),
-            Profile(RecordKind.Project, ("name", "Ledger Toolkit"),
-                ("overview", "Built a typed C# toolkit for validating ledger imports."), ("technologies", "C#, PostgreSQL")),
-            Profile(RecordKind.Project, ("name", "Operations Dashboard"),
-                ("overview", "Created a dashboard for reviewers to track reconciliation exceptions.")),
-            Profile(RecordKind.Skill, ("label", "C#"), ("example", "Developed typed libraries for accounting workflows.")),
-            Profile(RecordKind.Education, ("institution", "Example Institute"),
-                ("credential", "BSc Computer Science"), ("end", "2021"))];
+        var records = PublishedSampleProfile.Create();
+        var about = records.Single(record => record.Kind == RecordKind.About);
 
         foreach (var record in records)
         {
@@ -48,8 +37,10 @@ public sealed partial class DraftStore
         var selections = records.Select(record => new DraftSelection(record.Id, 1,
             record.Fields.Select(field => field.Key).ToArray())).ToArray();
         DraftRow[] samples = [
-            AddSample(".NET SDK Developer", "I build typed .NET libraries for accounting workflows."),
-            AddSample("FinTech Systems Architect", "I design internal tools for finance and operations teams.")];
+            AddSample(".NET SDK Developer",
+                "I build .NET SDKs and developer tools for accounting systems. I created TallyConnector to give C# developers typed access to Tally data."),
+            AddSample("FinTech Systems Architect",
+                "I combine three years of audit experience with software engineering to build local accounting tools, ledger integrations and SQL replication systems.")];
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return new(samples.Select(Summary).ToArray(), null);
@@ -63,12 +54,5 @@ public sealed partial class DraftStore
                 ? field with { Replacement = summary } : field));
             return draft;
         }
-    }
-
-    private static ProfileEdit Profile(RecordKind kind, params (string Key, string Value)[] values)
-    {
-        var fields = values.Select(field => new ProfileField(field.Key, field.Value, Visibility.Eligible)).ToArray();
-        if (!ProfileRules.Valid(kind, fields)) throw new InvalidOperationException("Invalid sample profile data.");
-        return new(Guid.NewGuid(), Guid.NewGuid(), 0, kind, fields);
     }
 }
