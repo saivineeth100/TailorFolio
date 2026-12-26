@@ -265,6 +265,24 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   expect(opened.querySelector('aside')?.textContent).not.toContain('Private');
 });
 
+it('sends dates at the validated precision and preserves whitespace in prose', () => {
+  const { click, type, http } = demo(false);
+  click('Master profile');
+  click('Employment');
+  type('[name=start]', ' 2024-02 ');
+  type('[name=overview]', '  First line\n  Second line');
+  click('Save profile');
+  http.expectOne('/v1/auth/csrf').flush({ token: 'ok' });
+  const save = http.expectOne('/v1/workspaces/w/profile');
+  expect(save.request.body.fields).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ key: 'start', value: '2024-02' }),
+      expect.objectContaining({ key: 'overview', value: '  First line\n  Second line' }),
+    ]),
+  );
+  save.flush({ id: save.request.body.id, version: 1 });
+});
+
 it('commits the parent first and preserves unsaved children on a version conflict', () => {
   const { click, type, root, http, view } = demo(false);
   click('Master profile');

@@ -159,8 +159,10 @@ export class ProfileForms implements OnInit {
     const { parentId, ...values } = this.form.getRawValue();
     const fields: Record<string, string> = { ...this.current()?.fields };
     const policies = { ...this.current()?.policies };
-    for (const [key, value] of Object.entries(values)) {
-      if (value.trim()) fields[key] = value;
+    for (const { key, editor } of this.section().fields) {
+      // Persist the same ISO date that validation checks. Prose can contain intentional indentation.
+      const trimmed = values[key].trim();
+      if (trimmed) fields[key] = editor === 'date' ? trimmed : values[key];
       else {
         delete fields[key];
         delete policies[key];
