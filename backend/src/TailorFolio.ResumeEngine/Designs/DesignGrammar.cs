@@ -15,6 +15,8 @@ internal readonly record struct SlotRule(DesignSlot Slot, DesignRole Roles, int 
 
 internal static class DesignGrammar
 {
+    internal const int MaxColumnWeight = 12;
+
     private const DesignRole Inline = DesignRole.Primitive | DesignRole.Record | DesignRole.Summary;
     private const DesignRole Flow = Inline | DesignRole.Section | DesignRole.Stack | DesignRole.Columns;
 

@@ -1,6 +1,6 @@
 # `backend/tests/TailorFolio.ResumeEngine.UnitTests/`
 
-Tests component support, design resolution and resume field behavior.
+Tests component support, design resolution, portable templates and resume field behavior.
 
 - `Resumes/`
   - [`BoundFieldTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) - Exercises editing a hidden copy without changing its source draft, direct master bindings, local text, locks and rejection of mismatched or multiple sources.
@@ -12,6 +12,7 @@ Tests component support, design resolution and resume field behavior.
   - [`ComponentCorpusTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Designs/ComponentCorpusTests.cs) - Runs the shared Q05 fixture through the design and theme resolver and rejects unavailable field bindings, cyclic graphs, recursive recipes and unsupported versions.
   - [`DesignFixture.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Designs/DesignFixture.cs) - Creates synthetic, draft-scoped nodes, selections and token layers for design tests.
   - [`DesignTreeTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Designs/DesignTreeTests.cs) - Checks ordered slots, repeated placements, unplaced content, compatible fields and relationships, exact custom versions and malformed graphs.
+  - [`TemplateCompilerTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Designs/TemplateCompilerTests.cs) - Checks safe portable transfer to a student, ordered layouts, review and recovery of unmatched content, caption identities, and incompatible or unapproved dependencies.
   - [`ThemeTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Designs/ThemeTests.cs) - Checks sibling isolation, scoped preset overlays and replacement, reset provenance, root page constraints, cycles and rejected styles.
 - [`TailorFolio.ResumeEngine.UnitTests.csproj`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/TailorFolio.ResumeEngine.UnitTests.csproj) - Builds the ResumeEngine unit tests with xUnit and copies the Q05 fixture to the test output.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the ResumeEngine unit tests.

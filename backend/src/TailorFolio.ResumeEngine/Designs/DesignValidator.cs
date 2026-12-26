@@ -60,6 +60,8 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
             return Issue("DESIGN_ROOT", "Use the active document as the only document node.", id);
         if (node.Scope is not null && role != DesignRole.Theme ||
             node.LabelKey is { } label && (role != DesignRole.Section || !IsKey(label)) ||
+            node.ColumnWeight is { } weight && (role is not (DesignRole.Column or DesignRole.Sidebar) ||
+                weight is < 1 or > DesignGrammar.MaxColumnWeight) ||
             node.LinkKey is not null && role != DesignRole.Link || node.Children.IsDefault)
             return Issue("INVALID_NODE_SETTING", "Use settings declared by this component.", id);
 
