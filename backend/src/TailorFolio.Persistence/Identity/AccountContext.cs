@@ -29,6 +29,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.ConfigureProfiles();
         builder.ConfigureDrafts();
         builder.ConfigureDesigns();
+        builder.ConfigureRevisions();
         builder.ConfigureMatching();
         var grants = builder.Entity<ClientGrant>().ToTable("ClientGrants");
         grants.HasKey(g => new { g.WorkspaceId, g.Id });

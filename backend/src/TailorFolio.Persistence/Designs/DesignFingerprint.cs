@@ -6,11 +6,11 @@ namespace TailorFolio.Persistence.Designs;
 
 internal static class DesignFingerprint
 {
-    internal static string Create<T>(T request)
+    internal static string Create<T>(T request, JsonSerializerOptions? options = null)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
-            Write(writer, JsonSerializer.SerializeToElement(request));
+            Write(writer, JsonSerializer.SerializeToElement(request, options));
         return Convert.ToHexString(SHA256.HashData(buffer.WrittenSpan));
     }
 

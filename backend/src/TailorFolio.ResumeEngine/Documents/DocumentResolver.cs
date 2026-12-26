@@ -7,12 +7,13 @@ namespace TailorFolio.ResumeEngine.Documents;
 public static class DocumentResolver
 {
     /// <summary>Builds both previews from the saved inputs. Diagnostics and source mappings stay in the owner envelope.</summary>
-    public static PreviewResult Preview(DocumentSnapshot snapshot)
+    public static PreviewResult Preview(DocumentSnapshot snapshot,
+        ImmutableHashSet<DraftFieldId>? approvedManual = null)
     {
         var (design, issue) = Resolve(snapshot);
         if (design is null) return new(null, issue);
         var owner = new DocumentProjection(snapshot, design, DocumentAudience.Owner);
-        var recipient = new DocumentProjection(snapshot, design, DocumentAudience.Recipient);
+        var recipient = new DocumentProjection(snapshot, design, DocumentAudience.Recipient, approvedManual);
         return new(new(owner.Build(), recipient.Build(), [.. owner.References], [.. recipient.References],
             [.. owner.Diagnostics.Concat(recipient.Diagnostics).Distinct()]), null);
     }

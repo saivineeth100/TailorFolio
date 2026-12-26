@@ -1,0 +1,261 @@
+using System.Collections.Immutable;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using TailorFolio.Application.Drafts;
+using TailorFolio.Application.Operations;
+using TailorFolio.Application.Profiles;
+using TailorFolio.Domain.Profiles;
+using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Profiles;
+using TailorFolio.ResumeEngine.Designs;
+
+namespace TailorFolio.Api.IntegrationTests;
+
+[Collection("Account lifecycle")]
+public sealed class Revisions(IntegrationHost host)
+{
+    private const string OldFact = "Reduced build time by 28%";
+    private const string CorrectedFact = "Reduced build time by 26%";
+    private const string HiddenText = "synthetic-hidden-wording";
+    private const string HiddenCaption = "synthetic-unplaced-caption";
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>() }
+    };
+    private readonly Operations accounts = new(host);
+
+    [Fact]
+    public async Task FreezeIndexesAcceptedSourcesAndRestoresAnIndependentCopyAfterCorrection()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var request = new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval);
+        var first = await PostAsync<RevisionSummary>(client, fixture.Revisions, request);
+        Assert.Equal(1, first.Number);
+        var firstPath = $"{fixture.Revisions}/{first.Id}";
+        var approved = await client.GetStringAsync($"{firstPath}/recipient", Token);
+        Assert.Contains(OldFact, approved);
+        Assert.DoesNotContain(HiddenText, approved);
+        Assert.DoesNotContain(HiddenCaption, approved);
+        Assert.DoesNotContain(fixture.Record.ToString(), approved);
+        Assert.DoesNotContain(fixture.Draft.Id.ToString(), approved);
+        Assert.DoesNotContain("main-project", approved);
+        Assert.DoesNotContain("restoration", approved);
+        Assert.Contains("https://example.test/project", approved);
+        var frozen = JsonSerializer.Deserialize<RevisionBundle>(approved, Web);
+        Assert.NotNull(frozen);
+        Assert.Equal(new StylePaper(PaperSize.Letter), frozen.Document.Page[StyleToken.Paper]);
+
+        await PostAsync<SavedProfile>(client, $"{fixture.Workspace}/profile", Project(fixture.Record, 1, CorrectedFact));
+        Assert.Equal(first, await PostAsync<RevisionSummary>(client, fixture.Revisions, request));
+        await ExpectAsync(client, fixture.Revisions, request with { Approval = new string('0', 64) }, HttpStatusCode.Conflict);
+        await ExpectAsync(client, fixture.Revisions, request with { RequestId = Guid.NewGuid() }, HttpStatusCode.PreconditionFailed);
+        Assert.Contains("SOURCE_CHANGED",
+            (await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision())).Diagnostics.Select(issue => issue.Code));
+
+        var designPath = $"{fixture.Workspace}/resumes/{fixture.Draft.Id}/design";
+        var originalDesign = await GetAsync<DraftDesignSnapshot>(client, designPath);
+        var active = await PostAsync<DraftDesignVersion>(client, designPath, new SaveDraftDesign(Guid.NewGuid(),
+            originalDesign.Reference.DraftVersion, originalDesign.Design with { PageOverrides = null }));
+        var restore = new RestoreRevision(Guid.NewGuid(), "Restored privately");
+        var restored = await PostAsync<DraftReference>(client, $"{firstPath}/restore", restore);
+        var restoredPath = $"{fixture.Workspace}/resumes/{restored.Id}";
+        var restoredDraft = await GetAsync<DraftSnapshot>(client, restoredPath);
+        Assert.Equal(fixture.Draft.Id, restoredDraft.Draft.Parent);
+        Assert.Equal(first.DraftVersion, restoredDraft.Draft.ParentVersion);
+        Assert.Equal(fixture.Record, Assert.Single(restoredDraft.Preferences!.Pinned));
+        var restoredField = Assert.Single(restoredDraft.Fields, field => field.Target.Key.Value == "overview");
+        Assert.Equal(OldFact, restoredField.Text);
+        Assert.Equal(CorrectedFact, restoredField.Review?.Text);
+        Assert.True(restoredField.Locked);
+        Assert.NotEqual(fixture.Item.ToString(), restoredField.Target.Item.Value);
+        Assert.Equal(HiddenText, Assert.Single(restoredDraft.Fields, field => field.Source is null).Text);
+        Assert.True(Assert.Single(restoredDraft.Fields, field => field.Target.Key.Value == "role").Hidden);
+        var restoredDesign = await GetAsync<DraftDesignSnapshot>(client, $"{restoredPath}/design");
+        Assert.Equal(new StylePaper(PaperSize.Letter), restoredDesign.Design.PageOverrides?[StyleToken.Paper]);
+        var caption = Assert.Single(restoredDesign.Design.Captions);
+        Assert.Equal(HiddenCaption, caption.Text);
+        Assert.True(caption.Hidden && caption.Locked);
+        Assert.NotEqual("spare-project", caption.Placement);
+        Assert.Equal(caption.Placement, Assert.Single(restoredDesign.Design.Nodes,
+            node => node.Id == Assert.Single(restoredDesign.Design.Unplaced)).Placement);
+        Assert.Equal(restored, await PostAsync<DraftReference>(client, $"{firstPath}/restore", restore));
+
+        var corrected = await PostAsync<DraftReference>(client, $"{fixture.Workspace}/resumes/{fixture.Draft.Id}/commands",
+            new EditDraft(Guid.NewGuid(), active.DraftVersion, [new("adopt-source", fixture.Item, "overview", SourceVersion: 2)]));
+        var nextReview = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(nextReview.Approval);
+        var second = await PostAsync<RevisionSummary>(client, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), corrected.Version, nextReview.Reference.Version, nextReview.Approval));
+        Assert.Equal(2, second.Number);
+        Assert.Contains(CorrectedFact, await client.GetStringAsync($"{fixture.Revisions}/{second.Id}/recipient", Token));
+        Assert.Equal(approved, await client.GetStringAsync($"{firstPath}/recipient", Token));
+        var history = await GetAsync<RevisionSummary[]>(client, fixture.Revisions);
+        Assert.Equal(new[] { second, first }, history);
+
+        var impact = await GetAsync<RevisionImpact[]>(client, $"{fixture.Workspace}/profile/{fixture.Record}/revision-impact");
+        Assert.Equal(1, Assert.Single(Assert.Single(impact, hit => hit.Revision == first).Sources, field => field.Field == "overview").Version);
+        Assert.Equal(2, Assert.Single(Assert.Single(impact, hit => hit.Revision == second).Sources, field => field.Field == "overview").Version);
+        var firstSources = Assert.Single(impact, hit => hit.Revision == first).Sources;
+        Assert.True(Assert.Single(firstSources, field => field.Field == "links").Recipient);
+        Assert.False(Assert.Single(firstSources, field => field.Field == "role").Recipient);
+
+        await PostAsync<SavedProfile>(client, $"{fixture.Workspace}/profile", Project(fixture.Record, 2, CorrectedFact, Visibility.Hidden));
+        await ExpectAsync(client, $"{firstPath}/restore", restore with { RequestId = Guid.NewGuid() }, HttpStatusCode.UnprocessableEntity);
+        Assert.Equal(approved, await client.GetStringAsync($"{firstPath}/recipient", Token));
+
+        using var stranger = Accounts.Client(host);
+        await accounts.Register(stranger);
+        await ExpectAsync(stranger, $"{firstPath}/restore", restore, HttpStatusCode.NotFound);
+        using var denied = await stranger.GetAsync($"{firstPath}/recipient", Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var deniedImpact = await stranger.GetAsync($"{fixture.Workspace}/profile/{fixture.Record}/revision-impact", Token);
+        Assert.Equal(HttpStatusCode.NotFound, deniedImpact.StatusCode);
+        using var anonymous = Accounts.Client(host);
+        using var unauthenticated = await anonymous.GetAsync($"{firstPath}/recipient", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+
+        await using var db = accounts.Independent();
+        Assert.Equal(0, await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM "ResumeRevisions" WHERE "Id" = {first.Id}
+            """).SingleAsync(Token));
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(fixture.Owner.Actor, Token);
+        Assert.False(await db.Database.SqlQuery<bool>($"""
+            SELECT has_any_column_privilege('public."ResumeRevisions"', 'UPDATE') OR
+                has_table_privilege('public."ResumeRevisions"', 'DELETE') AS "Value"
+            """).SingleAsync(Token));
+    }
+
+    [Fact]
+    public async Task ReviewBindsManualApprovalAndTheExactSavedDesign()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client, manualOnly: true);
+        var reviewPath = $"{fixture.Revisions}/review";
+        var original = await PostAsync<RevisionReview>(client, reviewPath, new ReviewRevision());
+        Assert.NotNull(original.Approval);
+        Assert.DoesNotContain(OldFact, JsonSerializer.Serialize(original.Recipient));
+        Assert.Contains(original.Diagnostics, issue => issue.Code == "RECIPIENT_APPROVAL_REQUIRED");
+
+        var approval = new RevisionField(fixture.Item, "overview");
+        var expanded = await PostAsync<RevisionReview>(client, reviewPath, new ReviewRevision([approval]));
+        Assert.NotNull(expanded.Approval);
+        Assert.Contains(OldFact, JsonSerializer.Serialize(expanded.Recipient));
+        var request = new FreezeRevision(Guid.NewGuid(), expanded.Reference.DraftVersion, expanded.Reference.Version,
+            original.Approval, [approval]);
+        await ExpectAsync(client, fixture.Revisions, request, HttpStatusCode.PreconditionFailed);
+        var hidden = await PostAsync<RevisionReview>(client, reviewPath, new ReviewRevision([new(fixture.Item, "role")]));
+        Assert.Null(hidden.Approval);
+        Assert.Equal("INVALID_MANUAL_APPROVAL", hidden.Error);
+
+        var designPath = $"{fixture.Workspace}/resumes/{fixture.Draft.Id}/design";
+        var current = await GetAsync<DraftDesignSnapshot>(client, designPath);
+        var changed = await PostAsync<DraftDesignVersion>(client, designPath, new SaveDraftDesign(Guid.NewGuid(),
+            current.Reference.DraftVersion, current.Design with { PageOverrides = null }));
+        await ExpectAsync(client, fixture.Revisions, request with { Approval = expanded.Approval }, HttpStatusCode.PreconditionFailed);
+        var latest = await PostAsync<RevisionReview>(client, reviewPath, new ReviewRevision([approval]));
+        Assert.Equal(changed, latest.Reference);
+        Assert.NotNull(latest.Approval);
+        var saved = await PostAsync<RevisionSummary>(client, fixture.Revisions, request with
+        {
+            Approval = latest.Approval,
+            ExpectedDraftVersion = changed.DraftVersion,
+            ExpectedDesignVersion = changed.Version
+        });
+        var bundle = await GetAsync<RevisionBundle>(client, $"{fixture.Revisions}/{saved.Id}/recipient");
+        Assert.Equal(new StylePaper(PaperSize.A4), bundle.Document.Page[StyleToken.Paper]);
+        Assert.Contains(OldFact, JsonSerializer.Serialize(bundle));
+    }
+
+    [Fact]
+    public async Task FreezeSerializesWithCorrectionAndIdenticalRetriesOnIndependentConnections()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var request = new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval);
+        await using var firstDb = accounts.Independent();
+        await using var secondDb = accounts.Independent();
+        await using var profileDb = accounts.Independent();
+        var first = new DraftStore(firstDb, TimeProvider.System);
+        var retry = new DraftStore(secondDb, TimeProvider.System);
+        var profile = new ProfileStore(profileDb, TimeProvider.System);
+        var firstSave = first.FreezeAsync(fixture.Owner, fixture.Draft.Id, request, Token);
+        var repeat = retry.FreezeAsync(fixture.Owner, fixture.Draft.Id, request, Token);
+        var correction = profile.SaveAsync(fixture.Owner, Project(fixture.Record, 1, CorrectedFact), Token);
+        Assert.NotNull((await correction).Saved);
+        var saved = await firstSave;
+        Assert.Equal(saved, await repeat);
+        var history = await GetAsync<RevisionSummary[]>(client, fixture.Revisions);
+        if (saved.Saved is { } revision)
+        {
+            Assert.Equal(revision, Assert.Single(history));
+            Assert.Contains(OldFact, await client.GetStringAsync($"{fixture.Revisions}/{revision.Id}/recipient", Token));
+        }
+        else
+        {
+            Assert.Equal("SOURCE_CHANGED", saved.Error);
+            Assert.Empty(history);
+        }
+    }
+
+    private async Task<Fixture> PrepareAsync(HttpClient client, bool manualOnly = false)
+    {
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var record = Guid.NewGuid();
+        await PostAsync<SavedProfile>(client, $"{path}/profile", Project(record, 0, OldFact, manualOnly: manualOnly));
+        var draft = await PostAsync<DraftReference>(client, $"{path}/resumes", new CreateDraft(Guid.NewGuid(), "Private revision",
+            null, [new(record, 1, ["name", "overview", "links", "role"])], [HiddenText]));
+        var draftPath = $"{path}/resumes/{draft.Id}";
+        var snapshot = await GetAsync<DraftSnapshot>(client, draftPath);
+        var item = Guid.Parse(Assert.Single(snapshot.Fields, field => field.Target.Key.Value == "overview").Target.Item.Value);
+        var original = Guid.Parse(Assert.Single(snapshot.Fields, field => field.Source is null).Target.Item.Value);
+        var edited = await PostAsync<DraftReference>(client, $"{draftPath}/commands",
+            new EditDraft(Guid.NewGuid(), draft.Version, [new("lock", item, "overview"), new("hide", original, "text"), new("hide", item, "role")],
+                new([record], [], [])));
+        var design = new DraftDesignDocument(1, "root",
+            [new("root", "document", 1, [new("page")]), new("page", "page-layout", 1, [new("body")]),
+             new("body", "stack", 1, [new("main")]),
+             new("main", "project-record", 1, []) { Item = item, Placement = "main-project" },
+             new("spare", "project-record", 1, []) { Item = item, Placement = "spare-project" }], ["spare"])
+        {
+            Captions = [new("spare-project", "overview", HiddenCaption, Hidden: true, Locked: true)],
+            PageOverrides = ImmutableDictionary<StyleToken, StyleValue>.Empty.Add(StyleToken.Paper, new StylePaper(PaperSize.Letter))
+        };
+        await PostAsync<DraftDesignVersion>(client, $"{draftPath}/design", new SaveDraftDesign(Guid.NewGuid(), edited.Version, design));
+        return new(owner, path, draft, record, item, $"{draftPath}/revisions");
+    }
+
+    private static ProfileEdit Project(Guid record, int version, string overview, Visibility policy = Visibility.Eligible,
+        bool manualOnly = false) =>
+        new(Guid.NewGuid(), record, version, RecordKind.Project, [new("name", "Synthetic build tools", Visibility.Eligible),
+            new("overview", overview, policy, ManualOnly: manualOnly), new("links", "https://example.test/project", Visibility.Eligible),
+            new("role", "synthetic-hidden-role", Visibility.Eligible)]);
+
+    private static async Task<T> GetAsync<T>(HttpClient client, string path) =>
+        Assert.IsType<T>(await client.GetFromJsonAsync<T>(path, Web, Token));
+
+    private static async Task<T> PostAsync<T>(HttpClient client, string path, object request)
+    {
+        using var response = await client.PostAsJsonAsync(path, request, Web, Token);
+        response.EnsureSuccessStatusCode();
+        return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Web, Token));
+    }
+
+    private static async Task ExpectAsync(HttpClient client, string path, object request, HttpStatusCode status)
+    {
+        using var response = await client.PostAsJsonAsync(path, request, Web, Token);
+        Assert.Equal(status, response.StatusCode);
+    }
+
+    private sealed record Fixture(Owner Owner, string Workspace, DraftReference Draft, Guid Record, Guid Item, string Revisions);
+}

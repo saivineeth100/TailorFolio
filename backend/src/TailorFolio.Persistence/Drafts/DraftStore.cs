@@ -181,8 +181,9 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
                 f.Replacement,
                 f.Hidden,
                 f.Locked,
-                Value = f.OriginalText ?? master.Where(m => m.WorkspaceId == f.WorkspaceId && m.Id == f.SourceRecord &&
-                    m.Version == f.SourceVersion && m.Key == f.Key).Select(m => m.Value).FirstOrDefault()
+                f.OriginalText,
+                Accepted = master.Where(m => m.WorkspaceId == f.WorkspaceId && m.Id == f.SourceRecord &&
+                    m.Version == f.SourceVersion && m.Key == f.Key).Select(m => new { m.Value, m.Label }).FirstOrDefault()
             }).ToArrayAsync(token);
         var latest = await LatestFieldsAsync(owner, rows.Where(f => f.SourceRecord.HasValue)
             .Select(f => f.SourceRecord!.Value).Distinct().ToArray(), token);
@@ -190,12 +191,14 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         return rows.Select(row =>
         {
             var target = new DraftFieldId(new(draft, row.Item.ToString()), new(row.Key));
-            var text = row.Value ?? throw new InvalidOperationException("Draft content unavailable.");
+            var text = row.OriginalText ?? row.Accepted?.Value ?? throw new InvalidOperationException("Draft content unavailable.");
             var source = row.SourceRecord is { } record && row.SourceVersion is { } version
                 ? new FieldBinding(target, new(draft.Workspace, record.ToString()), version).Source
                 : null;
             var current = row.SourceRecord is Guid id && latest.TryGetValue((id, row.Key), out var field) ? field : null;
-            var review = current != null && current.Value != text ? new SourceReview(current.Version, current.Value) : null;
+            var review = current != null && (current.Value != text || current.Label != row.Accepted?.Label)
+                ? new SourceReview(current.Version, current.Value)
+                : null;
             // Retain earlier wording for owner review if a field has since become a protected fact.
             var canUseWording = source is null || current is { AllowsWording: true };
             var effective = canUseWording ? row.Replacement ?? text : text;

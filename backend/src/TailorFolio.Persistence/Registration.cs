@@ -39,6 +39,7 @@ public static class Registration
         services.AddScoped<IDrafts>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDesigns>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDesignStudio>(provider => provider.GetRequiredService<DraftStore>());
+        services.AddScoped<IDraftRevisions>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDocuments>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<ICustomComponents, CustomComponentStore>();
         return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)

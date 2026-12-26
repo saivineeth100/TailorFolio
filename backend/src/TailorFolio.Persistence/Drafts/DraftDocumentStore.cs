@@ -30,18 +30,20 @@ public sealed partial class DraftStore : IDraftDocuments
     }
 
     private async Task<PreviewResult> ResolveDocumentAsync(Owner owner, Guid id, DraftDesignDocument document, DesignTree tree,
+        CancellationToken token) => DocumentResolver.Preview(await LoadDocumentAsync(owner, id, document, tree, token));
+
+    private async Task<DocumentSnapshot> LoadDocumentAsync(Owner owner, Guid id, DraftDesignDocument document, DesignTree tree,
         CancellationToken token)
     {
         // An accepted structural binding can outlive current visibility. Resolve the remaining content without
         // fetching or rendering the newly restricted value.
         var (design, wording) = await DesignInputsAsync(owner, id, tree, token, includePreviouslySelected: true);
         var fields = await ReadDocumentFieldsAsync(owner, id, tree.Draft, wording, token);
-        var input = new DocumentSnapshot(tree, design, [.. fields])
+        return new DocumentSnapshot(tree, design, [.. fields])
         {
             Captions = [.. document.Captions.Select(caption => new DocumentCaption(new(tree.Draft, caption.Placement),
                 new(caption.Field), caption.Text, caption.Hidden, caption.Locked))]
         };
-        return DocumentResolver.Preview(input);
     }
 
     private async Task<DocumentField[]> ReadDocumentFieldsAsync(Owner owner, Guid id, DraftId draft,
@@ -75,6 +77,7 @@ public sealed partial class DraftStore : IDraftDocuments
                         Accepted = accepted.Value,
                         Current = current.Value,
                         accepted.Label,
+                        CurrentLabel = current.Label,
                         Manual = accepted.ManualOnly || current.ManualOnly ||
                             versions.Any(v => v.Id == record.Id && v.ManualOnly &&
                                 (v.Version == accepted.Version || v.Version == current.Version)) ||
@@ -102,7 +105,7 @@ public sealed partial class DraftStore : IDraftDocuments
                 Locked = row.Locked,
                 ManualOnly = value?.Manual == true,
                 AllowsCaption = canEdit,
-                SourceChanged = value is not null && value.Accepted != value.Current
+                SourceChanged = value is not null && (value.Accepted != value.Current || value.Label != value.CurrentLabel)
             };
         })];
     }
