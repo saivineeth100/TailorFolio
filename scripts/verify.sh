@@ -19,7 +19,7 @@ frontend_quality() (
   npm ci --no-audit
   node check-boundaries.mjs
   npm run lint
-  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-print.mjs check-profile.mjs eslint.config.mjs
+  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs check-profile.mjs eslint.config.mjs ../fixtures/components-v1.json
 )
 
 frontend_tests() (
@@ -44,12 +44,22 @@ browser_check() (
     node --test "$1"
 )
 
+component_checks() (
+  cd frontend
+  npx --no-install ng build resume-components
+  npx --no-install ng build editor --base-href / --output-path dist/component-check \
+    --browser projects/editor/src/app/checks/component-corpus/main.ts \
+    --ts-config projects/editor/src/app/checks/component-corpus/tsconfig.json
+  browser_check check-components.mjs
+)
+
 case "${1:-all}" in
   backend-quality) backend_quality ;;
   backend-tests) scripts/test-backend.sh ;;
   frontend-quality) frontend_quality ;;
   frontend-tests) frontend_tests ;;
   print) (cd frontend && browser_check check-print.mjs) ;;
+  components) component_checks ;;
   security) scripts/check-security.sh ;;
   all)
     backend_quality
@@ -57,6 +67,7 @@ case "${1:-all}" in
     frontend_quality
     frontend_tests
     (cd frontend && browser_check check-print.mjs)
+    component_checks
     scripts/check-security.sh
     ;;
   *) echo "Unknown verification stage: $1" >&2; exit 2 ;;

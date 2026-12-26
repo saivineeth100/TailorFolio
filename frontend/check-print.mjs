@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
-import packagedChromium from '@sparticuz/chromium';
-import { chromium } from 'playwright-core';
 import fixture from '../fixtures/print-v1.json' with { type: 'json' };
 import environment from '../fixtures/evidence-v1.json' with { type: 'json' };
 import manifest from './package.json' with { type: 'json' };
+import { browserVersion, inspectPdf, launchFixtureBrowser } from './check-output.mjs';
 
-const browserVersion = '158.0.8127.0';
 const faces = [
   { name: 'noto-sans', subset: 'latin', pdf: 'NotoSans-Regular' },
   { name: 'noto-sans-devanagari', subset: 'devanagari', pdf: 'NotoSansDevanagari-Regular' },
@@ -39,19 +36,10 @@ async function printFixture() {
     'Playwright',
     manifest.devDependencies['playwright-core'],
   );
-  // The package reuses TMPDIR/chromium if present. Only run in the isolated staging directory.
-  assert.ok(
-    process.env.TMPDIR && process.env.TMPDIR === process.env.HOME,
-    'Run scripts/verify.sh print',
-  );
-  assert.equal(process.platform, 'linux');
-  assert.equal(process.arch, 'x64');
   const rules = await Promise.all(faces.map(fontRule));
-  const executablePath = await packagedChromium.executablePath();
-  const browser = await chromium.launch({ executablePath });
+  const browser = await launchFixtureBrowser('print');
   try {
     console.log('Running Chromium', browser.version());
-    assert.equal(browser.version(), browserVersion);
     const page = await browser.newPage({
       locale: environment.locale,
       timeZoneId: environment.timeZone,
@@ -98,12 +86,8 @@ before(
   { timeout: 60000 },
 );
 
-function inspect(command, args) {
-  return execFileSync(command, args, { input: pdf, encoding: 'utf8', timeout: 10000 });
-}
-
 test('print-v1 preserves two pages of selectable text in reading order', () => {
-  const text = inspect('pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']);
+  const text = inspectPdf(pdf, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']);
   // Poppler terminates every page, including empty ones, with a form feed.
   const pages = text.split('\f');
   assert.equal(pages.pop(), '');
@@ -120,7 +104,7 @@ test('print-v1 preserves two pages of selectable text in reading order', () => {
 });
 
 test('print-v1 embeds the pinned font subsets with Unicode maps', () => {
-  const report = inspect('pdffonts', ['-']);
+  const report = inspectPdf(pdf, 'pdffonts', ['-']);
   const rows = report.trim().split('\n').slice(2);
   const names = rows.map((row) => {
     // Poppler's last five columns are embedded, subset, Unicode map and object ID.

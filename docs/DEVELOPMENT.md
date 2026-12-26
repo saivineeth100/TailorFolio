@@ -201,7 +201,7 @@ Open a task branch against `main` and include the roadmap ID in the title. Openi
 |---|---|---|
 | Backend | `backend-quality`, `backend-tests` | Evidence checks, locked restore, architecture, analyzers, build and formatting, xUnit, migrations, API and MCP. CI also runs `bash deploy/publish.sh` and `bash deploy/test-package.sh` with Docker, curl, jq and OpenSSL on Linux. |
 | Angular | `frontend-quality`, `frontend-tests` | Locked install, imports, ESLint and template accessibility, Prettier, strict builds, Vitest and a mobile profile save and retry check in Linux Chromium (libnss3 and libexpat1) |
-| Isolated print staging | `print` | Locked browser and fonts, two-page text extraction and embedded Unicode font subsets |
+| Isolated print staging | `print`, `components` | Locked browser and fonts, two-page Unicode extraction, component styles, pixel comparison, reading order and keyboard focus |
 | Dependency and workflow checks | `security` | actionlint, npm audit and transitive NuGet audit. High and critical advisories fail CI |
 
 The job summaries show test counts and measured line coverage. The run retains TRX, JUnit and Cobertura reports for seven days. Missing, empty or skipped tests in a project fail verification. Coverage describes the code exercised by the runners, with backend tests, migrations and generated OpenAPI sources excluded. No percentage threshold applies. Use synthetic data only.
@@ -393,3 +393,11 @@ Run the backend and frontend verification stages above. The recipe and record te
 Style values resolve from system defaults, the saved theme chain and resume adjustments. A nested provider wraps one child. A preset overlay uses the preset's own declarations, and a subtree replacement uses its full base chain. Component defaults fill missing authored styles. Node overrides affect only that node and its inheriting descendants. Page geometry stays at the root. Each effective token carries its declaration and reference origins. The reset preview resolves the value obtained by removing just that node's declaration.
 
 Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. The synthetic design cases cover repeated projects, approved links and unplaced credentials. The theme cases exercise the navy, purple and green example, reset, font and unit checks, and rejected cycles. E05 consumes the checked tree for template compilation, B08 covers saved design versions and W07 covers the authoring controls.
+
+### Component checks (Q05)
+
+Run `scripts/verify.sh components` after the locked frontend install with the same Linux and Poppler prerequisites as the print stage. The command builds a separate synthetic browser entry point in `frontend/dist/component-check`. It checks the shared resume renderer and the trusted blocks used by the [components-v1 recipe](../fixtures/components-v1.json). Run `scripts/verify.sh backend-tests` for the same fixture's typed tree, recipe and theme checks.
+
+Chromium checks headings and link names in reading order, visible keyboard focus, heading contrast, independent colors and reflow at 360px and 960px. Poppler compares selectable A4 text in order. Empty and restricted cases must produce the same pixels as the ordinary case with the same approved values. Negative controls deliberately change pixels, weaken contrast, hide a link from accessibility and inject a private marker into a print. The backend checks cyclic and recursive inputs and refuses unavailable field bindings.
+
+The print job retains the approved synthetic `ordinary.png` reference for seven days. Pixel comparisons use captures from the same run. The component fixture projects approved fields and draws the custom recipe's leaves. E06 covers document resolution and E12 covers the wider layout and PDF output matrix.
