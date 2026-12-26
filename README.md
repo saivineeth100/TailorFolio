@@ -14,7 +14,7 @@ Open the [hosted resume editor](https://tailorfolio.saivineeth.com/admin/editor/
 |---|---|
 | `demo@user.com` | `Demo@12356` |
 
-Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Draft edits in the current editor are lost when you reload or sign out. The account cannot manage users or roles.
+Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Draft edits in the current editor are lost when you reload or sign out. The account cannot manage users or roles. Email recovery is disabled for this shared login.
 
 ## For developers
 

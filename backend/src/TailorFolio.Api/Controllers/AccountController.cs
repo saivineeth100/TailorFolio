@@ -79,7 +79,8 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     [AllowAnonymous, HttpPost("forgot-password")]
     public async Task<IActionResult> Forgot(Address input, CancellationToken token)
     {
-        if (await users.FindByEmailAsync(input.Email) is { } account)
+        // The public demo address is a login identifier, not a recovery mailbox.
+        if (await users.FindByEmailAsync(input.Email) is { Id: not AccountContext.SharedEditorId } account)
             await DeliverAsync(account, account.EmailConfirmed, token);
         return Accepted();
     }
@@ -102,7 +103,7 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     public async Task<IActionResult> ResetPassword(Reset input)
     {
         var account = await users.FindByEmailAsync(input.Email);
-        return account is { EmailConfirmed: true }
+        return account is { EmailConfirmed: true, Id: not AccountContext.SharedEditorId }
             && (await users.ResetPasswordAsync(account, input.Code, input.Password)).Succeeded
             ? NoContent() : BadRequest();
     }

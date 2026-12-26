@@ -65,7 +65,9 @@ curl -fsS --resolve tailorfolio.saivineeth.com:443:127.0.0.1 https://tailorfolio
 
 Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. Ordinary startup never migrates. Keep migration credentials separate from the runtime role.
 
-The PublicEditor migration inserts the [shared User account](../README.md#sign-in-to-the-editor) and one workspace. It uses the standard Identity password hash and sign-in pipeline. It runs once when deployed. A conflicting username fails the migration instead of taking over an account. Before enabling durable private editing, retire the shared account and revoke its sessions. Never use the published password for a private account.
+The PublicEditor migration inserts the [shared User account](../README.md#sign-in-to-the-editor) and one workspace. The DemoLogin migration rotates that account's email, username, Identity password hash and session stamp in place. Existing cookies become invalid. The workspace and role are preserved. If another user already owns the target email or username, the migration aborts. Resolve the conflict before retrying and never transfer the other user's workspace to the demo.
+
+Downgrading DemoLogin restores the original seeded credentials and invalidates demo sessions again. Keep the shared account on a release that blocks email recovery while it uses the published demo address. Before enabling durable private editing, retire the shared account and revoke its sessions. Never use the published password for a private account.
 
 To bootstrap the first administrator, verify the account by email, obtain its user ID from its authenticated session and run `psql -d tailorfolio -v account_id=<verified-uuid> -f deploy/bootstrap-admin.sql` as the deployment database operator. Check the returned Allowed flag. The operation logs both success and refusal. Subsequent changes use the authenticated management API.
 
