@@ -1,0 +1,54 @@
+import { TestBed } from '@angular/core/testing';
+import { ComponentAuthoring, type ComponentWrite } from './component-authoring';
+import type { StudioLibrary } from '../design';
+
+it('previews synthetic data and emits field selectors without personal content', () => {
+  const fixture = TestBed.createComponent(ComponentAuthoring);
+  const library: StudioLibrary = {
+    templates: [],
+    themes: [],
+    components: [],
+    fonts: [],
+    records: [
+      {
+        kind: 'Project',
+        component: 'project-record',
+        primitives: [
+          {
+            id: 'text',
+            version: 1,
+            slots: [
+              { name: 'text', required: true, choices: [{ field: 'overview', editable: true }] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  fixture.componentRef.setInput('library', library);
+  const writes: ComponentWrite[] = [];
+  fixture.componentInstance.write.subscribe((value) => writes.push(value));
+  const root: HTMLElement = fixture.nativeElement;
+  function click(label: string) {
+    root.querySelectorAll('button').forEach((button) => {
+      if (button.textContent?.trim() === label) button.click();
+    });
+    fixture.detectChanges();
+  }
+  fixture.detectChanges();
+  click('New component');
+  const name = root.querySelector('input');
+  if (!name) throw new Error('Missing name input');
+  name.value = 'Project detail';
+  name.dispatchEvent(new Event('input'));
+  click('Add block');
+  expect(root.querySelector('tf-document-preview')?.textContent).toContain('Sample overview');
+  click('Save component');
+  expect(writes[0]?.definition).toEqual({
+    schemaVersion: 1,
+    name: 'Project detail',
+    recordKind: 'Project',
+    blocks: [{ id: 'text', version: 1, slots: { text: { field: 'overview', editable: true } } }],
+  });
+  expect(JSON.stringify(writes)).not.toContain('Sample overview');
+});

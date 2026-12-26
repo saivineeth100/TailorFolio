@@ -1,0 +1,48 @@
+import { TestBed } from '@angular/core/testing';
+import { DocumentPreview, type ResumeDocument } from './document-preview';
+
+it('renders ordered fragments as text and permits only supported link destinations', () => {
+  const fixture = TestBed.createComponent(DocumentPreview);
+  const document: ResumeDocument = {
+    root: {
+      handle: 'root',
+      role: 'Document',
+      style: {},
+      children: [
+        {
+          handle: 'title',
+          role: 'Heading',
+          level: 2,
+          text: '<b>Literal heading</b>',
+          style: {},
+          children: [],
+        },
+        { handle: 'project', role: 'Text', text: 'First content', style: {}, children: [] },
+        {
+          handle: 'unsafe',
+          role: 'Link',
+          link: 'unsafe',
+          text: 'Unsafe label',
+          style: {},
+          children: [],
+        },
+        { handle: 'safe', role: 'Link', link: 'safe', text: 'Safe label', style: {}, children: [] },
+      ],
+    },
+    page: {},
+    destinations: [
+      { handle: 'unsafe', destination: 'javascript:void(0)' },
+      { handle: 'safe', destination: 'https://example.test/project' },
+    ],
+  };
+  fixture.componentRef.setInput('document', document);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  expect(root.querySelector('[role=heading]')?.textContent?.trim()).toBe('<b>Literal heading</b>');
+  expect(root.querySelector('b')).toBeNull();
+  expect(root.querySelectorAll('a')).toHaveLength(1);
+  expect(root.querySelector('a')?.getAttribute('href')).toBe('https://example.test/project');
+  expect(root.textContent?.indexOf('First content')).toBeLessThan(
+    root.textContent?.indexOf('Safe label') ?? 0,
+  );
+});

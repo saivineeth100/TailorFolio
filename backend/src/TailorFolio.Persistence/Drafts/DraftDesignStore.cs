@@ -66,6 +66,8 @@ public sealed partial class DraftStore : IDraftDesigns
             : [];
         if (index.Any(row => current.TryGetValue(row.Placement, out var item) && row.Item != item))
             return new(null, "PLACEMENT_REBOUND");
+        if (!await AllowsArchivedPlacementsAsync(owner, draft, request.Design, token))
+            return new(null, "COMPONENT_ARCHIVED");
 
         var document = request.Design with
         {
@@ -101,7 +103,7 @@ public sealed partial class DraftStore : IDraftDesigns
     }
 
     private async Task<(DesignInputs Inputs, HashSet<(DraftItemId Item, string Field)> Wording)> DesignInputsAsync(
-        Owner owner, Guid id, DesignTree tree, CancellationToken token, bool includePreviouslySelected = false)
+        Owner owner, Guid id, DesignTree tree, CancellationToken token, bool includePreviouslySelected = false, TemplateRecipe? recipe = null)
     {
         var fields = await Fields(owner, id).Select(row => new { row.Item, row.Key, row.SourceRecord }).ToArrayAsync(token);
         var sources = fields.Where(row => row.SourceRecord.HasValue).Select(row => row.SourceRecord.GetValueOrDefault())
@@ -143,6 +145,7 @@ public sealed partial class DraftStore : IDraftDesigns
         }
 
         var components = tree.Nodes.Values.Select(node => node.Component)
+            .Concat(recipe?.Regions.SelectMany(region => region.Sections.Select(section => section.Component)) ?? [])
             .Where(key => Guid.TryParseExact(key.Id, "D", out _)).ToHashSet();
         var ids = components.Select(key => Guid.Parse(key.Id)).Distinct().ToArray();
         var custom = ImmutableDictionary.CreateBuilder<ComponentKey, CustomComponentDefinition>();
@@ -154,11 +157,13 @@ public sealed partial class DraftStore : IDraftDesigns
             foreach (var row in rows)
             {
                 var key = new ComponentKey(row.Id.ToString(), row.Version);
-                if (components.Contains(key) && CustomComponentDefinition.Read(row.Definition) is { } definition)
+                if (!row.Archived && components.Contains(key) && CustomComponentDefinition.Read(row.Definition) is { } definition)
                     custom.Add(key, definition);
             }
         }
-        return (new() { Items = items.ToImmutable(), CustomComponents = custom.ToImmutable() }, wording);
+        var themes = await StudioThemesAsync(owner, tree.Nodes.Values.Select(node => node.Scope?.Preset)
+            .Append(tree.Theme).Append(recipe?.SuggestedTheme).OfType<ThemeKey>(), token);
+        return (new() { Items = items.ToImmutable(), CustomComponents = custom.ToImmutable(), Themes = themes, Fonts = StudioFonts }, wording);
     }
 
     private static bool ValidCaptions(PlacementCaption[] captions, DraftPlacementRow[] index, DesignInputs inputs,
@@ -168,6 +173,24 @@ public sealed partial class DraftStore : IDraftDesigns
         return captions.All(caption => placements.TryGetValue(caption.Placement, out var item) &&
             inputs.Items[item].Fields.Contains(new(caption.Field)) &&
             (caption.Text is null || wording.Contains((item, caption.Field))));
+    }
+
+    private async Task<bool> AllowsArchivedPlacementsAsync(Owner owner, DraftRow draft, DraftDesignDocument design,
+        CancellationToken token)
+    {
+        var custom = design.Nodes.Where(entry => Guid.TryParseExact(entry.Component, "D", out _)).ToArray();
+        if (custom.Length == 0) return true;
+        var ids = custom.Select(entry => Guid.Parse(entry.Component)).Distinct().ToArray();
+        var versions = db.Set<CustomComponentRow>().AsNoTracking().Where(row => row.WorkspaceId == owner.Workspace && ids.Contains(row.Id));
+        var archived = (await versions.Where(row => row.Archived && !versions.Any(next => next.Id == row.Id && next.Version > row.Version))
+            .Select(row => row.Id).ToArrayAsync(token)).Select(id => id.ToString()).ToHashSet();
+        if (archived.Count == 0) return true;
+        if (draft.DesignVersion is not { } version) return false;
+        var active = ReadDocument(await Designs(owner, draft.Id).SingleAsync(row => row.Version == version, token));
+        var pinned = active.Nodes.Where(entry => entry.Placement != null)
+            .Select(entry => (entry.Placement, entry.Component, entry.ComponentVersion)).ToHashSet();
+        return custom.Where(entry => archived.Contains(entry.Component))
+            .All(entry => pinned.Contains((entry.Placement, entry.Component, entry.ComponentVersion)));
     }
 
     private async Task CopyDesignAsync(Owner owner, DraftRow source, DraftRow target, Dictionary<Guid, Guid> items, CancellationToken token)

@@ -39,9 +39,12 @@ internal sealed class CustomComponentStore(AccountContext db, TimeProvider clock
             return new(ToVersion(saved), null);
         }
 
-        var version = await Versions(owner, id).MaxAsync(row => (int?)row.Version, token) ?? 0;
+        var current = await Versions(owner, id).OrderByDescending(row => row.Version).FirstOrDefaultAsync(token);
+        var version = current?.Version ?? 0;
         if (version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
-        var row = new CustomComponentRow(owner.Workspace, id, version + 1, recipe);
+        if (request.Archive && current is null) return new(null, "NOT_FOUND");
+        var row = new CustomComponentRow(owner.Workspace, id, version + 1,
+            request.Archive && current is not null ? current.Definition : recipe, request.Archive);
         db.Add(row);
         db.Receipts.Add(new(owner.Workspace, Guid.NewGuid(), owner.Actor, owner.Client, Operation, request.RequestId,
             fingerprint, row.Version, clock.GetUtcNow()));
@@ -54,5 +57,5 @@ internal sealed class CustomComponentStore(AccountContext db, TimeProvider clock
         .Where(row => row.WorkspaceId == owner.Workspace && row.Id == id);
 
     private static CustomComponentVersion ToVersion(CustomComponentRow row) =>
-        new(row.Id, row.Version, JsonSerializer.Deserialize<JsonElement>(row.Definition));
+        new(row.Id, row.Version, JsonSerializer.Deserialize<JsonElement>(row.Definition), row.Archived);
 }

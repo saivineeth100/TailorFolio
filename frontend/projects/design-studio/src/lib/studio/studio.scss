@@ -1,0 +1,60 @@
+nav,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.studio {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 1rem;
+}
+.tools > section,
+.preview {
+  background: white;
+  border: 1px solid #dce1d9;
+  border-radius: 0.65rem;
+  padding: 0.8rem;
+  margin-block: 0.65rem;
+  min-width: 0;
+}
+h2 {
+  margin-top: 0;
+}
+h2,
+p {
+  overflow-wrap: anywhere;
+}
+.tree {
+  list-style: none;
+  padding: 0;
+}
+.tree li {
+  padding-inline-start: min(calc(var(--depth) * 0.7rem), 3rem);
+  border-bottom: 1px solid #dce1d9;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+summary {
+  cursor: pointer;
+  padding-block: 0.55rem;
+  min-height: 44px;
+}
+.unplaced {
+  padding: 0.6rem;
+  border: 1px solid #dce1d9;
+  margin-block: 0.55rem;
+}
+@media (max-width: 48rem) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

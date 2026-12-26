@@ -5,6 +5,11 @@ Renders semantic pages from permitted text in both applications.
 - [`package.json`](../../../../../../frontend/projects/resume-components/package.json) - Declares the `resume-components` package, Angular peer dependencies and public entry point for library consumers.
 - `src/`
   - `lib/`
+    - `document-preview/`
+      - [`document-preview.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.ts) - Renders an ordered semantic document with typed styles and safe destination handles.
+      - [`document-preview.html`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.html) - Recursively projects headings, lists, sections, columns and text.
+      - [`document-preview.scss`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.scss) - Fits columns and page content to the available preview width.
+      - [`document-preview.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.spec.ts) - Checks text escaping, reading order and link validation.
     - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies only the public career records shared by the recipient page and sample workspace.
     - [`catalog/block-values.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/block-values.ts) - Validates partial ISO dates and normalizes safe web destinations for shared renderers and profile validation.
     - `catalog/catalog-block/`

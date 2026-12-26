@@ -1,0 +1,30 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+div,
+section,
+article {
+  display: grid;
+  min-width: 0;
+}
+p {
+  margin: 0;
+  white-space: pre-line;
+}
+.page {
+  max-width: 60rem;
+  margin-inline: auto;
+  border: 1px solid #dfe3da;
+}
+.space {
+  border-top-style: solid;
+}
+@container (max-width: 26rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+:host {
+  container-type: inline-size;
+}

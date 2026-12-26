@@ -199,3 +199,7 @@ fieldset input {
     display: block;
   }
 }
+
+.toolbar[hidden] {
+  display: none;
+}

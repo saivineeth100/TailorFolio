@@ -371,6 +371,20 @@ Use an owner session and the antiforgery header on writes. POST to `/v1/workspac
 
 GET `/v1/workspaces/{workspace}/resumes/{id}/design` for the active design and current draft version, or add `?version=1` to load a historical snapshot. POST a request ID, the expected draft version, and the ordered draft-local design document to save it. The server validates the tree and its field and component references, then commits the design, placement lookup, draft version and retry receipt together. Wording edits reuse the current design. Forking copies the design and remaps node, item and placement IDs, including unplaced nodes and captions.
 
+### Design studio (W07)
+
+Open a saved resume and choose **Design studio**. Save pending content changes before opening the studio. The layout tree edits only the opened resume. Choose an item to change its component or variant, set a subtree theme, or reset a local style. **Set aside** keeps the item and its placement available for later placement. Use the preview to review the current candidate and **Save design to resume** to persist it.
+
+In **Components**, choose a record type and assemble trusted blocks by mapping their slots to allowed fields. The sample preview uses labels and synthetic text. Save the component, use it on a compatible record in the layout tree, and compare later versions. Archive removes the component from new selection and keeps existing placements pinned. Restoring from the library saves a new version.
+
+In **Themes**, create a named set of design settings and apply a specific saved version. The resume overrides and local component properties stay separate and can reset to their inherited values. Switch drafts and apply the same named theme explicitly. Open one of those drafts in a second session and check its saved theme and local overrides.
+
+Use **Save as new template** to capture the candidate layout. The server exports structural slots, pinned component and theme references, and style tokens. Resume wording, private captions, and draft item identities stay in the source draft. Apply the saved template to a different resume, check the candidate preview and unplaced-item list, and place the intended items before saving.
+
+The studio uses the owner-scoped `/v1/workspaces/{workspace}/design-studio` routes. Preview and layout planning validate the candidate against the expected draft version and the selected sources. The draft design save uses the B08 endpoint and its retry receipt. The DesignStudioLibrary migration adds immutable template and theme versions and a component archive flag. The release seeds insert and read permissions on the design library. An application rollback can retain this schema. Earlier applications do not interpret component archive flags. Reverting the migration removes library versions and archive state.
+
+Run `scripts/verify.sh frontend-tests` for the mobile and desktop Chromium scenario. Run `scripts/verify.sh backend-tests` for workspace ownership, private template reuse, exact theme and component versions, stale saves and archive behavior. Run `deploy/publish.sh` and `deploy/test-package.sh` to check upgrades and the API role grants.
+
 ### Document previews (E06)
 
 Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.

@@ -8,6 +8,7 @@ namespace TailorFolio.Api.Controllers;
 
 [ApiController]
 [Authorize(Policy = "OwnerSession", Roles = "User")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("/v1/workspaces/{workspace:guid}/designs/{id:guid}/versions")]
 public sealed class CustomComponentsController(ICustomComponents components) : ControllerBase
 {

@@ -1,4 +1,14 @@
-<header class="toolbar">
+@if (designOpen()) {
+  <app-draft-design
+    [workspace]="workspace()"
+    [id]="id()"
+    [title]="snapshot()?.draft?.title ?? 'Private resume'"
+    [itemNames]="itemNames()"
+    (dirtyChange)="designDirty.set($event)"
+    (leave)="closeDesign()"
+  />
+}
+<header class="toolbar" [hidden]="designOpen()">
   <button type="button" [disabled]="busy()" (click)="leaveEditor()">My resumes</button>
   <div>
     <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
@@ -14,6 +24,14 @@
   </div>
   @if (snapshot()) {
     <div class="actions">
+      <button
+        type="button"
+        data-open-design
+        [disabled]="blocked() || changed()"
+        (click)="designOpen.set(true)"
+      >
+        Design studio
+      </button>
       <button type="button" [disabled]="blocked() || !past().length" (click)="undo()">Undo</button>
       <button type="button" [disabled]="blocked() || !future().length" (click)="redo()">
         Redo
@@ -37,15 +55,15 @@
   }
 </header>
 
-@if (validation()) {
+@if (!designOpen() && validation()) {
   <p class="notice" role="status">{{ validation() }}</p>
 }
 
-@if (!snapshot() && !busy()) {
+@if (!designOpen() && !snapshot() && !busy()) {
   <p class="notice"><button type="button" (click)="refresh()">Retry loading resume</button></p>
 }
 
-@if (conflicts().length) {
+@if (!designOpen() && conflicts().length) {
   <section class="notice conflicts" aria-labelledby="conflict-title">
     <h2 id="conflict-title" data-conflicts tabindex="-1">
       Review changes from another tab or source update
@@ -73,7 +91,7 @@
   </section>
 }
 
-@if (content(); as draft) {
+@if (designOpen() ? null : content(); as draft) {
   <nav class="views" aria-label="Resume views">
     <button type="button" [attr.aria-pressed]="mode() === 'Content'" (click)="open('Content')">
       Content

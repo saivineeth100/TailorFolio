@@ -17,6 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
 import { ResumePage } from 'resume-components';
 import { finalize, switchMap, tap } from 'rxjs';
+import { DraftDesignEditor } from '../draft-design/draft-design';
 import { caption, catalog, type Entry } from '../profile-forms/records';
 import {
   editDraft,
@@ -47,7 +48,7 @@ const historyLimit = 100;
 
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage],
+  imports: [ResumePage, DraftDesignEditor],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -91,6 +92,9 @@ export class ForkEditor implements OnInit {
       fields: this.byItem().get(id) ?? [],
     })),
   );
+  protected readonly itemNames = computed(() =>
+    Object.fromEntries(this.items().map(({ id, title }) => [id, title])),
+  );
   protected readonly preferenceRecords = computed(() => {
     const ids = new Set(
       this.content()?.fields.flatMap(({ source }) => (source ? [source.record] : [])),
@@ -130,8 +134,10 @@ export class ForkEditor implements OnInit {
   protected readonly blocked = computed(
     () => this.busy() || !!this.attempt() || this.needsLatest() || this.conflicts().length > 0,
   );
+  protected readonly designOpen = signal(false);
+  protected readonly designDirty = signal(false);
   private readonly unsaved = computed(
-    () => this.changed() || this.conflicts().length > 0 || !!this.attempt(),
+    () => this.changed() || this.conflicts().length > 0 || !!this.attempt() || this.designDirty(),
   );
 
   constructor() {
@@ -140,6 +146,13 @@ export class ForkEditor implements OnInit {
 
   ngOnInit() {
     this.refresh();
+  }
+
+  protected closeDesign() {
+    this.designOpen.set(false);
+    this.designDirty.set(false);
+    this.refresh();
+    this.focus('[data-open-design]');
   }
 
   protected leaveEditor() {

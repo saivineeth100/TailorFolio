@@ -1,0 +1,24 @@
+.components {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.components li,
+.builder {
+  border: 1px solid #dce1d9;
+  padding: 0.7rem;
+  margin-block: 0.6rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.components strong,
+.components span {
+  display: block;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+label {
+  margin-bottom: 0.65rem;
+}

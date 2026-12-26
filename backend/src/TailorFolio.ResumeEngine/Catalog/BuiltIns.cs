@@ -33,6 +33,11 @@ public static class BuiltIns
     /// <summary>Record components require typed selections. A primitive recipe can only use these slots.</summary>
     public static IReadOnlyList<ComponentSlot>? FindSlots(ComponentKey key) => Registrations.GetValueOrDefault(key);
 
+    public static IReadOnlyCollection<ComponentKey> PrimitiveKeys => Registrations.Keys;
+
+    public static IEnumerable<string> BindableFields(RecordKind kind, ComponentSlotKind slot) =>
+        ProfileRules.StandardFields(kind).Where(field => AcceptsField(kind, slot, field));
+
     internal static bool AcceptsField(RecordKind? record, ComponentSlotKind slot, string field)
     {
         if (record is null) return slot == ComponentSlotKind.Text && field == "text";
