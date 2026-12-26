@@ -82,7 +82,8 @@ h1 {
   transform: rotate(-6deg) translateY(0.65rem);
   box-shadow: 0 6px 24px #19334321;
   overflow: hidden;
-  white-space: nowrap;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .card:nth-child(even) .paper {
   transform: rotate(6deg) translateY(0.65rem);

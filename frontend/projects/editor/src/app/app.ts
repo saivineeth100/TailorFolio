@@ -8,7 +8,8 @@ import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed, inject, DestroyRef, output, effect } from '@angular/core';
 import { SourcePicker, type Selection } from './source-picker/source-picker';
 import { Workspace } from './workspace/workspace';
-import { empty, examples, fork, mira, master, type Draft } from './workflow';
+import { examples, sampleProfile } from './sample-profile';
+import { empty, fork, master, type Draft } from './workflow';
 type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty';
 @Component({
   selector: 'app-editor',
@@ -63,7 +64,7 @@ export class App {
 
   protected trySample() {
     this.sample.set(true);
-    this.profile.set(mira);
+    this.profile.set(sampleProfile);
     this.drafts.set(examples);
   }
 

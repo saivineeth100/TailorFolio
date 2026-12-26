@@ -4,7 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Account } from 'core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
-import { examples, fork, master, mira, project } from './workflow';
+import { fork, master, project } from './workflow';
+import { examples, sampleProfile } from './sample-profile';
+import { sampleResume } from 'resume-components';
 
 function demo(sample = true) {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
@@ -62,7 +64,7 @@ it('shows the current edit scope and temporary destination throughout draft crea
 });
 it('keeps the master and sibling unchanged and resets only the chosen wording', () => {
   const { root, click, type, compare } = demo();
-  click('Platform engineer');
+  click('.NET SDK Developer');
   expect(root.querySelector('[role=status]')?.textContent).toContain('Draft #1 only');
   type('textarea', 'Local wording');
   click('Projects');
@@ -70,19 +72,21 @@ it('keeps the master and sibling unchanged and resets only the chosen wording', 
   expect(root.querySelector('.preview')?.textContent).toContain('Local project');
   compare();
   click('Reset to original');
-  expect(root.querySelector('textarea')?.value).toBe(mira.selection.values.project);
+  expect(root.querySelector('textarea')?.value).toBe(sampleProfile.selection.values.project);
   click('My resumes');
-  click('Team lead');
+  click('FinTech Systems Architect');
   expect(root.querySelector('textarea')?.value).toBe(examples[1].edits.summary);
   click('My resumes');
   click('Master profile');
-  expect(root.querySelector('textarea')?.value).toBe(mira.selection.values.summary);
+  expect(root.querySelector('textarea')?.value).toBe(sampleProfile.selection.values.summary);
   type('textarea', 'New source');
   click('My resumes');
-  click('Platform engineer');
+  click('.NET SDK Developer');
   expect(root.querySelector('textarea')?.value).toBe('Local wording');
   compare();
-  expect(root.querySelector('details')?.textContent).toContain(mira.selection.values.summary);
+  expect(root.querySelector('details')?.textContent).toContain(
+    sampleProfile.selection.values.summary,
+  );
   expect(root.querySelector('details')?.textContent).toContain('New source');
 });
 function loadContext(http: HttpTestingController, view: { detectChanges(): void }) {
@@ -112,13 +116,22 @@ it('creates from incomplete data without exposing notes or job instructions', ()
     const page = root.querySelector(selector + ' tf-resume-page');
     expect(page?.querySelector('h1')?.textContent).toBe('Student');
     expect(page?.querySelector('h2')).toBeNull();
-    expect(page?.textContent).not.toMatch(/Owner only|Private job|Mira/);
+    expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
   }
 });
+it('seeds the editor with the public profile fields in order', () => {
+  const resume = sampleResume();
+  const initial = project(sampleProfile);
+  expect(initial.name).toBe(resume.name);
+  expect(initial.recordSections?.map(({ records }) => records.map(({ fields }) => fields))).toEqual(
+    resume.recordSections?.map(({ records }) => records.map(({ fields }) => fields)),
+  );
+});
+
 it('keeps the accepted version and edits when projecting a copy after profile changes', () => {
   const copy = fork(examples[0], 3, 'Copy', 'Employer', 'Internal description');
   const updated = master(
-    mira.entries.map((entry) => ({
+    sampleProfile.entries.map((entry) => ({
       ...entry,
       fields: {
         ...entry.fields,
@@ -126,35 +139,58 @@ it('keeps the accepted version and edits when projecting a copy after profile ch
         ...(entry.kind === 'Education' ? { credential: 'New qualification' } : {}),
       },
     })),
-    mira.version + 1,
+    sampleProfile.version + 1,
   );
-  expect(copy.version).toBe(mira.version);
-  expect(project(updated, copy)).toMatchObject({
-    name: mira.selection.values.name,
-    email: mira.selection.values.email,
-    sections: [],
-    recordSections: [
-      { heading: 'Summary', records: [{ fields: { summary: examples[0].edits.summary } }] },
-      { heading: 'Contacts', records: [{ fields: {} }] },
-      { heading: 'Projects', records: [{ fields: { overview: examples[0].edits.project } }] },
-      { heading: 'Achievements', records: [{ fields: { text: examples[0].edits.achievement } }] },
-      {
-        heading: 'Education',
-        records: [{ fields: { credential: mira.selection.values.education } }],
-      },
-    ],
-  });
+  expect(copy.version).toBe(sampleProfile.version);
+  const projected = project(updated, copy);
+  expect(projected).toEqual(project(sampleProfile, examples[0]));
+  expect(projected.name).toBe(sampleProfile.selection.values.name);
+  const records = projected.recordSections?.flatMap((section) => section.records);
+  expect(records?.find((item) => item.kind === 'About')?.fields['summary']).toBe(
+    examples[0].edits.summary,
+  );
+  expect(records?.find((item) => item.kind === 'Project')?.fields['overview']).toBe(
+    examples[0].edits.project,
+  );
+  expect(records?.find((item) => item.kind === 'Achievement')?.fields['text']).toBe(
+    examples[0].edits.achievement,
+  );
+  expect(records?.find((item) => item.kind === 'Education')?.fields['credential']).toBe(
+    sampleProfile.selection.values.education,
+  );
+});
+
+it('keeps an accepted email in the header only until it becomes hidden', () => {
+  const contact = (email: string, visibility: 'Eligible' | 'Hidden') =>
+    master(
+      [
+        {
+          kind: 'Contact',
+          id: 'contact',
+          fields: { email },
+          policies: { email: { visibility, manualOnly: false } },
+        },
+      ],
+      1,
+    );
+  const draft = fork(contact('first@example.invalid', 'Eligible'), 1, 'Developer');
+  const updated = project(contact('next@example.invalid', 'Eligible'), draft);
+  expect(updated.email).toBe('first@example.invalid');
+  expect(updated.recordSections?.[0].records[0].fields).toEqual({});
+  expect(project(contact('next@example.invalid', 'Hidden'), draft).email).toBe('');
 });
 
 it('uses the record renderer in both previews and keeps credential wording read only', () => {
   const { root, click } = demo();
-  click('Platform engineer');
+  click('.NET SDK Developer');
   click('Education');
   const field = root.querySelector('textarea')!;
   expect(field.readOnly).toBe(true);
-  expect(field.value).toBe('BSc Computer Science');
+  expect(field.value).toBe('CA IPCC & 3-Year Audit Articleship');
   for (const preview of root.querySelectorAll('.preview, dialog')) {
-    expect(preview.querySelector('tf-record-block h3')?.textContent).toBe('BSc Computer Science');
+    expect(
+      Array.from(preview.querySelectorAll('tf-record-block h3'), (heading) => heading.textContent),
+    ).toContain(field.value);
   }
   expect(root.querySelector('dialog')?.textContent).not.toContain('Add a visible project name');
 });
