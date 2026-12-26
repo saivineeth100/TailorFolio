@@ -6,15 +6,16 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`.gitignore`](../../../../../frontend/.gitignore) - Excludes local npm dependencies, Angular caches, compiled output, coverage and editor artifacts.
 - [`.nvmrc`](../../../../../frontend/.nvmrc) - Selects Node.js 26.15.1 for local version managers and the verification workflow.
 - [`.prettierrc`](../../../../../frontend/.prettierrc) - Sets the 100-column format, single quotes and Angular template parser used in the Prettier check.
-- [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the workspace base URL to `/admin/`, the SCSS generator default, size budgets and shared public assets.
+- [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the editor base URL to `/admin/` and packages its pinned paper fonts and license notices.
 - [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) - Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
 - [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
-- [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component reading order, link focus, styles, visual differences and extracted PDF text. Runs positive cases and negative controls in the isolated Chromium stage.
+- [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component output and measures physical columns, font fallbacks and mixed-script PDF extraction in isolated Chromium.
 - [`check-output.mjs`](../../../../../frontend/check-output.mjs) - Launches the pinned browser from an isolated directory and invokes Poppler on the PDF bytes supplied by a check.
-- [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises reorder, provisional and saved preview order, keyboard inspection and scroll in a narrow Chromium viewport. Waits for inspector focus after the content view renders.
+- [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises reorder, provisional and saved preview order, paper layout, keyboard inspection and scroll in a narrow Chromium viewport.
 - [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and reopening the saved design in a separate Chromium context.
 - [`check-profile.mjs`](../../../../../frontend/check-profile.mjs) - Checks the compiled mobile editor in Chromium with synthetic save failure and retry responses.
 - [`check-print.mjs`](../../../../../frontend/check-print.mjs) - Prints the Q02 fixture once in isolated Chromium and inspects the text order and embedded Unicode font subsets in the same PDF.
+- [`print-fonts.mjs`](../../../../../frontend/print-fonts.mjs) - Queries actual Chromium font usage for measured fragments and reports approved substitution or unsupported text by opaque handle.
 - [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) - Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.
 - [`package-lock.json`](../../../../../frontend/package-lock.json) - Pins the resolved npm dependency tree and integrity values used by `npm ci`.
 - [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools, exact print browser and font dependencies and compatible TypeScript range.

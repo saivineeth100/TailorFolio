@@ -1,6 +1,7 @@
 :host {
   display: block;
   overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 div,
 section,
@@ -37,14 +38,39 @@ p {
   margin-inline: auto;
   border: 1px solid #dfe3da;
 }
+.paper {
+  box-sizing: border-box;
+  margin-inline: auto;
+  background: white;
+  color: #202b38;
+  outline: 1px solid #dfe3da;
+  font:
+    10.5pt/1.35 'Noto Sans Variable',
+    'Noto Sans Devanagari Variable',
+    'Noto Sans Telugu Variable';
+  font-synthesis: none;
+  align-content: start;
+
+  p {
+    color: inherit;
+  }
+
+  .page {
+    max-width: none;
+    margin: 0;
+    border: 0;
+  }
+}
+@media print {
+  .paper {
+    outline: none;
+  }
+}
 .space {
   border-top-style: solid;
 }
 @container (max-width: 26rem) {
-  .columns {
+  :host(:not(.paper-layout)) .columns {
     grid-template-columns: minmax(0, 1fr) !important;
   }
-}
-:host {
-  container-type: inline-size;
 }

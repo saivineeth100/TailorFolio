@@ -4,7 +4,9 @@ import { basename } from 'node:path';
 import { after, before, test } from 'node:test';
 import corpus from '../fixtures/components-v1.json' with { type: 'json' };
 import environment from '../fixtures/evidence-v1.json' with { type: 'json' };
+import printFixture from '../fixtures/print-v1.json' with { type: 'json' };
 import { inspectPdf, launchFixtureBrowser } from './check-output.mjs';
+import { printFontFindings } from './print-fonts.mjs';
 
 const origin = 'https://component-check.invalid';
 const forbidden = Object.values(corpus.restricted);
@@ -80,15 +82,19 @@ async function render(entries, verify, options = {}) {
             recipe: corpus.recipe,
             accent: options.accent ?? corpus.colors.accent,
             local: options.local ?? corpus.colors.local,
+            printDocument: options.printDocument,
           },
         });
       }
       const asset = url.pathname === '/' ? 'index.html' : basename(url.pathname);
       if (!/^[\w.-]+$/.test(asset) || asset === '.' || asset === '..') return route.abort();
-      return route.fulfill({ path: 'dist/component-check/browser/' + asset });
+      const directory = url.pathname === '/media/' + asset ? 'media/' : '';
+      return route.fulfill({ path: 'dist/component-check/browser/' + directory + asset });
     });
     await page.goto(origin);
-    await page.locator('article[aria-label="Resume"]').waitFor();
+    await page
+      .locator(options.printDocument ? '[data-print-surface]' : 'article[aria-label="Resume"]')
+      .waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await verify(page);
     assert.deepEqual(errors, []);
@@ -249,6 +255,135 @@ test('empty and restricted inputs leave no headings, pixels or extracted private
   });
   await mkdir('artifacts/component-check', { recursive: true });
   await writeFile('artifacts/component-check/ordinary.png', reference);
+});
+
+const serif = { $type: 'font', face: { id: 'serif', version: 1 } };
+const run = printFixture.pages[0][2];
+const paragraph = Array(5).fill(run).join(' / ');
+
+function paperDocument(size, margin, text = paragraph) {
+  const mm = (value) => ({ $type: 'length', value, unit: 0 });
+  const element = (handle, role, children, details = {}) => ({
+    handle,
+    role,
+    style: {},
+    children,
+    ...details,
+  });
+  const heading = element('heading', 'Heading', [], {
+    text: printFixture.pages[0][0],
+    style: { HeadingFont: serif, HeadingWeight: { $type: 'number', value: 600 } },
+  });
+  const body = element('body', 'Text', [], { text, style: { BodyFont: serif } });
+  const aside = element('aside', 'Text', [], { text: printFixture.pages[1][0] });
+  const columns = element(
+    'columns',
+    'Columns',
+    [
+      element('main', 'Column', [heading, body], { weight: 2 }),
+      element('sidebar', 'Sidebar', [aside]),
+    ],
+    { style: { ColumnGap: mm(6) } },
+  );
+  return {
+    root: element('root', 'Document', [element('page', 'Page', [columns])]),
+    page: {
+      Paper: { $type: 'paper', size },
+      MarginLeft: mm(margin),
+      MarginRight: mm(margin),
+      HeaderReserve: mm(6),
+      FooterReserve: mm(6),
+    },
+    destinations: [],
+  };
+}
+
+async function measurePaper(page) {
+  await page.emulateMedia({ media: 'print' });
+  await page.locator('button.measure').evaluate((button) => button.click());
+  await page.waitForFunction(() => document.querySelector('output').textContent.trim());
+  return JSON.parse(await page.locator('output').textContent());
+}
+
+function fragment(measurement, handle) {
+  return measurement.fragments.find((item) => item.handle === handle);
+}
+
+test('measures A4 and Letter paper, preserves columns and rewraps shaped text at a new width', async () => {
+  let heightAtA4;
+  await render(
+    [],
+    async (page) => {
+      const measured = await measurePaper(page);
+      assert.deepEqual(measured.geometry, {
+        width: 210,
+        height: 297,
+        top: 21,
+        right: 15,
+        bottom: 21,
+        left: 15,
+      });
+      const main = fragment(measured, 'main');
+      const sidebar = fragment(measured, 'sidebar');
+      const pixels = (mm) => mm * (96 / 25.4);
+      assert.ok(Math.abs(main.box.width - pixels(116)) < 0.05);
+      assert.ok(Math.abs(main.box.x - pixels(15)) < 0.05);
+      assert.ok(Math.abs(main.box.y - pixels(21)) < 0.05);
+      assert.ok(sidebar.box.x > main.box.x + main.box.width);
+      heightAtA4 = fragment(measured, 'body').box.height;
+      const findings = await printFontFindings(page, measured.fragments);
+      assert.equal(findings.length, 1, JSON.stringify(findings));
+      assert.equal(findings[0].handle, 'body');
+      assert.equal(findings[0].code, 'FONT_SUBSTITUTION');
+      assert.deepEqual(findings[0].fallbacks.sort(), ['Noto Sans Devanagari', 'Noto Sans Telugu']);
+      const { width, height } = measured.geometry;
+      const pdf = await page.pdf({ width: width + 'mm', height: height + 'mm', tagged: true });
+      const pages = inspectPdf(pdf, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']).split('\f');
+      assert.equal(pages.pop(), '');
+      assert.equal(pages.length, 1);
+      assert.equal(
+        pages[0].replace(/\s+/g, ' ').trim(),
+        [printFixture.pages[0][0], paragraph, printFixture.pages[1][0]].join(' '),
+      );
+      const faces = inspectPdf(pdf, 'pdffonts', ['-']);
+      assert.match(faces, /NotoSerif/);
+      assert.match(faces, /NotoSansDevanagari/);
+      assert.match(faces, /NotoSansTelugu/);
+      assert.ok(
+        faces
+          .trim()
+          .split('\n')
+          .slice(2)
+          .every((row) => /\byes\s+yes\s+yes\s+\d+\s+\d+\s*$/.test(row)),
+      );
+    },
+    { width: 360, printDocument: paperDocument(0, 15) },
+  );
+
+  await render(
+    [],
+    async (page) => {
+      const measured = await measurePaper(page);
+      assert.equal(measured.geometry.width, 215.9);
+      assert.equal(measured.geometry.height, 279.4);
+      const narrow = fragment(measured, 'body');
+      assert.ok(narrow.box.height > heightAtA4, 'The narrower column should wrap to more lines');
+    },
+    { printDocument: paperDocument(1, 48) },
+  );
+});
+
+test('flags the fragment when text needs a font outside the approved stack', async () => {
+  await render(
+    [],
+    async (page) => {
+      const measured = await measurePaper(page);
+      assert.deepEqual(await printFontFindings(page, measured.fragments), [
+        { code: 'TEXT_UNRENDERABLE', handle: 'body' },
+      ]);
+    },
+    { printDocument: paperDocument(0, 15, 'Unsupported glyph: \u6f22') },
+  );
 });
 
 test('long text and destinations reflow on phone and desktop in both renderers', async () => {

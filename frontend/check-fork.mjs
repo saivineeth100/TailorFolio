@@ -51,7 +51,9 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       const request = route.request();
       const { pathname } = new URL(request.url());
       if (pathname.startsWith('/admin/')) {
-        const asset = request.isNavigationRequest() ? 'index.html' : pathname.split('/').pop();
+        const asset = request.isNavigationRequest()
+          ? 'index.html'
+          : pathname.slice('/admin/'.length);
         return route.fulfill({ path: 'dist/editor/browser/' + asset });
       }
       if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });
@@ -165,6 +167,28 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     );
     assert.equal(draft.version, 2);
     await page.getByText('Selected content is unplaced. Review it in the design studio.').waitFor();
+
+    const paperLayout = button('Paper layout');
+    await paperLayout.tap();
+    const paper = canvas.locator('[data-print-surface]');
+    await paper.waitFor();
+    assert.equal(await paperLayout.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(
+      (await paper.locator('p').allTextContents()).map((text) => text.trim()),
+      ['Closing text', 'Opening text'],
+    );
+    assert.equal(await paper.getByRole('button').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.ok(
+      await page.evaluate(() =>
+        Array.from(document.fonts).some(
+          (face) => face.family === 'Noto Sans Variable' && face.status === 'loaded',
+        ),
+      ),
+    );
+    await paperLayout.tap();
+    await paper.waitFor({ state: 'detached' });
 
     // 200% effective viewport for a 640 by 800 CSS-pixel window.
     await page.setViewportSize({ width: 320, height: 400 });

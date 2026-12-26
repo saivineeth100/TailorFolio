@@ -407,6 +407,16 @@ The gate uses the synthetic Mira, F1 and F2 journey from `fixtures/evidence-v1.j
 
 Provider proposals, restoration of issued revisions and end-to-end publication evidence are covered by their later roadmap tasks. This gate runs before a provider connection is required.
 
+### Paper layout and measurement (E07)
+
+In the saved draft's **Preview**, select **Paper layout**. The private preview uses the document's A4 or US Letter geometry, orientation, margins and reserved space. It keeps the configured column widths on narrow screens and shows text without field inspection controls. The draft's responsive preview is available from the same toggle.
+
+The paper surface loads the self-hosted Noto Sans and Noto Serif variable faces, with Noto Sans Devanagari and Noto Sans Telugu in the fallback stacks. All four `@fontsource-variable` packages are pinned to `6.0.0` with OFL 1.1 license notices in the editor build. The CLI install used `npm install --save-dev --save-exact --no-audit --ignore-scripts` with the four explicit versions.
+
+The shared renderer's `measure()` method waits for shaped fonts and decoded images. It returns paper geometry in millimeters and fresh fragment and text rectangles in CSS pixels, keyed by opaque handles. The Chromium check uses `printFontFindings` to inspect the faces that supplied glyphs. An approved fallback produces `FONT_SUBSTITUTION`. A font outside the approved set produces `TEXT_UNRENDERABLE` at the affected fragment.
+
+Run `scripts/verify.sh frontend-tests` to exercise the private paper toggle and the responsive editor. Run `scripts/verify.sh print` and `scripts/verify.sh components` for the pinned Chromium checks. The component fixture reuses the mixed-script `print-v1` text with a serif primary face, a weighted column layout, margins and header and footer reserves. It checks actual fallback fonts, embedded Unicode-mapped faces, extracted text, exact A4 and Letter dimensions and rewrapping at a narrower column width. A separate fixture keeps an unsupported character visible for diagnosis and identifies its fragment. E08 owns page breaks and E09 owns approved PDF generation.
+
 ### Document previews (E06)
 
 Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.

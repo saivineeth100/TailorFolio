@@ -33,9 +33,35 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/noto-sans",
+                "output": "licenses/noto-sans"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/noto-serif",
+                "output": "licenses/noto-serif"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/noto-sans-devanagari",
+                "output": "licenses/noto-sans-devanagari"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/noto-sans-telugu",
+                "output": "licenses/noto-sans-telugu"
               }
             ],
-            "styles": ["projects/editor/src/styles.scss"]
+            "styles": [
+              "node_modules/@fontsource-variable/noto-sans/index.css",
+              "node_modules/@fontsource-variable/noto-serif/index.css",
+              "node_modules/@fontsource-variable/noto-sans-devanagari/index.css",
+              "node_modules/@fontsource-variable/noto-sans-telugu/index.css",
+              "projects/editor/src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {

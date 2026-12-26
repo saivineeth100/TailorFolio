@@ -16,9 +16,9 @@ Checks workspace access before showing administration or the saved profile and p
     - `checks/component-corpus/`
       - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.
       - [`tsconfig.json`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/tsconfig.json) - Compiles the corpus entry point and its dependencies for the isolated check.
-      - [`component-corpus.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.ts) - Passes approved profile fields to the normal resume renderer and the fixture's pinned custom recipe leaves.
-      - [`component-corpus.html`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.html) - Places built-in and custom blocks under independent heading colors.
-      - [`component-corpus.scss`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.scss) - Supplies the fixture surfaces and allows long text to wrap.
+      - [`component-corpus.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.ts) - Passes eligible fields to the normal resume renderer, composes the custom recipe leaves and exposes shared measurement for the synthetic print document.
+      - [`component-corpus.html`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.html) - Renders either the built-in and custom blocks under scoped colors or the print document with a measurement control.
+      - [`component-corpus.scss`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.scss) - Supplies fixture surfaces, wraps long text and excludes the measurement control from PDF output.
       - [`component-corpus.spec.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.spec.ts) - Checks that only eligible values reach the custom renderer.
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
@@ -46,8 +46,8 @@ Checks workspace access before showing administration or the saved profile and p
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and resolves preview selections to the exact field inspector.
-      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the resolved layout or provisional content, and actionable private diagnostics.
+      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and stores the private paper preview toggle.
+      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the interactive and paper layouts, provisional content and actionable private diagnostics.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks views on narrow screens and keeps focused headings and preview recovery actions accessible.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`
