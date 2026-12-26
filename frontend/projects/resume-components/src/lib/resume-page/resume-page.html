@@ -8,8 +8,8 @@
   @for (section of page().sections; track $index) {
     @if (section.text.trim()) {
       <section>
-        <tf-heading [text]="section.heading" />
-        <p>{{ section.text }}</p>
+        <tf-catalog-block [block]="{ id: 'heading', version: 1, text: section.heading }" />
+        <tf-catalog-block [block]="{ id: 'text', version: 1, text: section.text }" />
       </section>
     }
   }

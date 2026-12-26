@@ -3,11 +3,13 @@
 Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 
 - `Catalog/`
-  - [`CatalogContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/CatalogContext.cs) - Maps the composite ID and version key to `built_in_components`, limits IDs to 100 characters and seeds `heading` version 1.
+  - [`CatalogContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/CatalogContext.cs) - Maps the composite ID and version key to `built_in_components`, limits IDs to 100 characters and seeds the seven version 1 registrations.
   - [`ComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/ComponentCatalog.cs) - Implements `IComponentCatalog` with a no-tracking EF query ordered by ID and version. Passes cancellation to PostgreSQL.
   - `Migrations/`
     - [`20261220004007_InitialCatalog.Designer.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261220004007_InitialCatalog.Designer.cs) - Stores EF's generated target model and migration ID for the initial catalog schema.
     - [`20261220004007_InitialCatalog.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261220004007_InitialCatalog.cs) - Creates and seeds `built_in_components` in `Up`. Rolling back with `Down` drops the table.
+    - [`20261226034328_BuiltInCatalog.Designer.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261226034328_BuiltInCatalog.Designer.cs) - Stores EF's target model for the expanded catalog.
+    - [`20261226034328_BuiltInCatalog.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261226034328_BuiltInCatalog.cs) - Adds six version 1 registrations and removes those six on downgrade.
     - [`CatalogContextModelSnapshot.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/CatalogContextModelSnapshot.cs) - Captures the latest catalog model that EF compares against when generating the next migration.
 - [`GlobalUsings.cs`](../../../../../../backend/src/TailorFolio.Persistence/GlobalUsings.cs) - Makes the EF Core namespace available throughout this project.
 - `Identity/`

@@ -83,19 +83,21 @@ public sealed class CatalogTests
         var before = await db.BuiltIns.AsNoTracking().ToArrayAsync(token);
         var result = await client.GetFromJsonAsync<ComponentList>("/v1/designs?kind=component", token);
         Assert.NotNull(result);
-        Assert.Equal(new ComponentVersion("heading", 1), Assert.Single(result.Items));
+        Assert.Equal(["bullet-list", "contact-item", "date-range", "heading", "link", "spacer", "text"],
+            result.Items.Select(item => item.Id));
+        Assert.All(result.Items, item => Assert.Equal(1, item.Version));
         Assert.Equal(before, await db.BuiltIns.AsNoTracking().ToArrayAsync(token));
     }
 
     [Fact]
-    public async Task EmptyDatabaseDoesNotReturnTheDefaultHeading()
+    public async Task EmptyDatabaseDoesNotReturnRegisteredComponents()
     {
         var token = TestContext.Current.CancellationToken;
         using var client = await CreateClient("catalog.read");
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogContext>();
-        var heading = await db.BuiltIns.SingleAsync(token);
-        db.BuiltIns.Remove(heading);
+        var entries = await db.BuiltIns.ToArrayAsync(token);
+        db.BuiltIns.RemoveRange(entries);
         await db.SaveChangesAsync(token);
         try
         {
@@ -105,7 +107,7 @@ public sealed class CatalogTests
         }
         finally
         {
-            db.BuiltIns.Add(heading);
+            db.BuiltIns.AddRange(entries);
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }

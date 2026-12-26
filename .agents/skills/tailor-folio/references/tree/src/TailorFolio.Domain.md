@@ -11,6 +11,6 @@ Defines approved vocabulary, versioned component keys and immutable resume ident
 - [`TailorFolio.Domain.csproj`](../../../../../../backend/src/TailorFolio.Domain/TailorFolio.Domain.csproj) - Builds the domain library without project or package dependencies.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Domain/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Domain`.
 - `Profiles/`
-  - [ProfileRules.cs](../../../../../../backend/src/TailorFolio.Domain/Profiles/ProfileRules.cs) - Defines professional record families, field policy, draft wording eligibility, parent eligibility and partial date rules.
+  - [ProfileRules.cs](../../../../../../backend/src/TailorFolio.Domain/Profiles/ProfileRules.cs) - Defines professional record families, standard fields for record checks and component bindings, draft wording eligibility, parent eligibility and partial date rules.
 - `Matching/`
   - [Vocabulary.cs](../../../../../../backend/src/TailorFolio.Domain/Matching/Vocabulary.cs) - Validates approved record tags and unambiguous aliases. Compares associations and counts affected records once.
