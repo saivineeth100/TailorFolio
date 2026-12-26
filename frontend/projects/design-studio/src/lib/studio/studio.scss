@@ -53,8 +53,42 @@ summary {
   border: 1px solid #dce1d9;
   margin-block: 0.55rem;
 }
-@media (max-width: 48rem) {
+
+:host {
+  display: block;
+}
+.preview-toggle {
+  display: none;
+}
+#studio-properties {
+  scroll-margin-top: 7rem;
+}
+@media (width > 64rem) and (min-height: 36rem) {
+  .preview {
+    position: sticky;
+    top: 6rem;
+    max-height: calc(100dvh - 8rem);
+    overflow: auto;
+  }
+}
+@media (max-width: 64rem) {
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 0.4rem;
+    background: #f1f4f0;
+  }
   .studio {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .preview,
+  :host(.mobile-preview) .tools,
+  :host(.mobile-preview) .design-tool {
+    display: none;
+  }
+  .preview-toggle,
+  :host(.mobile-preview) .preview {
+    display: block;
   }
 }

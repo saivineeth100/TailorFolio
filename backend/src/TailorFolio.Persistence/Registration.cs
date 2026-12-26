@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
@@ -8,6 +9,7 @@ using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Persistence.Catalog;
 using TailorFolio.Persistence.Designs;
+using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Matching;
@@ -39,6 +41,7 @@ public static class Registration
         services.AddScoped<IDrafts>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDesigns>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDesignStudio>(provider => provider.GetRequiredService<DraftStore>());
+        services.AddScoped<IPublishedResume, PublishedResumeStore>();
         services.AddScoped<IDraftRevisions>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDocuments>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<ICustomComponents, CustomComponentStore>();

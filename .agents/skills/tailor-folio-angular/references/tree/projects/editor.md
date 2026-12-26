@@ -29,7 +29,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks, sign-out warnings and same-account focus and edit recovery.
     - `users/`
       - [`users.ts`](../../../../../../frontend/projects/editor/src/app/users/users.ts) - Confirms role changes and refreshes the list after server approval.
-      - [`users.html`](../../../../../../frontend/projects/editor/src/app/users/users.html) - Shows verification, lock status and role controls by account ID.
+      - [`users.html`](../../../../../../frontend/projects/editor/src/app/users/users.html) - Shows email, account ID and verification status and identifies the target again at role confirmation.
       - [`users.scss`](../../../../../../frontend/projects/editor/src/app/users/users.scss) - Wraps long identifiers and action groups on small screens.
       - [`users.spec.ts`](../../../../../../frontend/projects/editor/src/app/users/users.spec.ts) - Verifies grant confirmation, refresh and last-admin conflict handling.
     - `print-settings/`
@@ -40,7 +40,7 @@ Checks workspace access before showing administration or the saved profile and p
     - `draft-design/`
       - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Resolves candidate designs as they change, cancels superseded previews and retries versioned saves.
       - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
-      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Wraps studio actions and keeps the toolbar in normal flow in short viewports.
+      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Provides a wide Studio canvas and keeps the toolbar in normal flow on narrow or short viewports.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
       - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings, print break hints and reusable library versions.
     - `fork-editor/`

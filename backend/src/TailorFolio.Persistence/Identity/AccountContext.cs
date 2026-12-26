@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using TailorFolio.Persistence.Designs;
+using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
@@ -30,6 +31,10 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.ConfigureDrafts();
         builder.ConfigureDesigns();
         builder.ConfigureRevisions();
+        var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
+            table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
+        published.Property(row => row.Id).ValueGeneratedNever();
+        published.Property(row => row.Bundle).HasColumnType("jsonb");
         builder.ConfigureMatching();
         var grants = builder.Entity<ClientGrant>().ToTable("ClientGrants");
         grants.HasKey(g => new { g.WorkspaceId, g.Id });

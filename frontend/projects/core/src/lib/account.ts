@@ -20,6 +20,7 @@ export type AuthAction =
 export type Role = 'User' | 'Admin';
 export interface Member {
   id: string;
+  email?: string | null;
   roles: Role[];
   emailConfirmed: boolean;
   locked: boolean;
@@ -51,6 +52,7 @@ function member(value: unknown): value is Member {
   return (
     object(value) &&
     id(value['id']) &&
+    (value['email'] == null || typeof value['email'] === 'string') &&
     roles(value['roles']) &&
     typeof value['emailConfirmed'] === 'boolean' &&
     typeof value['locked'] === 'boolean'

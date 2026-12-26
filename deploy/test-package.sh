@@ -106,3 +106,28 @@ revision=$(request "$revisions" -H "X-CSRF-TOKEN: $token" --json "$freeze" | jq 
 request "$revisions/$revision/recipient" |
   jq -e '.formatVersion == 1 and ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
 echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
+
+public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
+public_resume | jq -e '.formatVersion == 1 and any(.document.root | .. | objects; .text? == "Sai Vineeth Tallapudi")' >/dev/null
+owner=$(request auth/session | jq -er .userId)
+if sql postgres -v owner_id="$owner" -v revision_id="$revision" < deploy/publish-homepage.sql >publication.log 2>&1; then
+  echo 'The shared demo account must never publish to the site root.' >&2
+  exit 1
+fi
+grep -Fq 'Homepage publication failed' publication.log
+
+# Transfer this synthetic fixture to a distinct test owner to exercise the operator workflow.
+publisher='d8c692db-1678-4b70-8a9e-99ce98481651'
+sql postgres -v publisher="$publisher" -v workspace="$workspace" <<'SQL'
+INSERT INTO "AspNetUsers" ("Id", "Email", "EmailConfirmed", "PhoneNumberConfirmed",
+    "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount")
+VALUES (:'publisher', 'publisher@example.test', true, false, false, false, 0);
+UPDATE "Workspaces" SET "OwnerId" = :'publisher' WHERE "Id" = :'workspace'::uuid;
+SQL
+sql postgres -v owner_id="$publisher" -v revision_id="$revision" < deploy/publish-homepage.sql
+public_resume | jq -e '
+  ([keys[]] == ["document", "formatVersion"]) and
+  ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
+sql postgres <<< 'DELETE FROM "PublishedResume" WHERE "Id" = 1;'
+[[ $(curl -q -4 -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$url/v1/public/resume") == 404 ]]
+echo 'Verified seeded publication, explicit replacement, demo exclusion and withdrawal.'

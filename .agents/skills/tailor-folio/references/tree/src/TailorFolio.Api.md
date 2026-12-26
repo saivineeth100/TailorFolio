@@ -16,7 +16,7 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - [`appsettings.json`](../../../../../../backend/src/TailorFolio.Api/appsettings.json) - Sets the owner API's default logging levels and allowed host filter.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Api/packages.lock.json) - Locks the API's OpenAPI, EF design-time and transitive runtime dependencies.
 - [AccountController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AccountController.cs) - Handles account creation, verification, sessions and workspace reads. Suppresses recovery mail and password resets for the shared editor.
-- [AdminController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AdminController.cs) - Lists account metadata and serializes audited role changes.
+- [AdminController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AdminController.cs) - Lists account metadata including email for administrators and serializes audited role changes.
 - [OwnerSessions.cs](../../../../../../backend/src/TailorFolio.Api/OwnerSessions.cs) - Validates the session, stamp and live roles on each cookie request.
 - [OperationsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/OperationsController.cs) - Derives the owner and web client, maps print default changes to HTTP results and recovers authorized receipts.
 - [DraftsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/DraftsController.cs) - Exposes owner-only sample creation, create, fork, list, reopen, compare, edit, option and scoped evidence search routes for private resumes.

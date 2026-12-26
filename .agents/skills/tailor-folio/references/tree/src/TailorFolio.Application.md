@@ -2,6 +2,8 @@
 
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
+- `Distribution/`
+  - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage.
 - `Catalog/`
   - [`CustomComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/CustomComponents.cs) - Defines the expected version, operation key and declarative payload for immutable workspace components.
   - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in keys and scoped custom definitions. Persistence implements it in `ComponentCatalog.cs`.

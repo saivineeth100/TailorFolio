@@ -1,4 +1,15 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DocumentPreview, type StyleMap } from 'resume-components';
 import {
   ComponentAuthoring,
@@ -35,6 +46,7 @@ export interface ThemeWrite extends NamedWrite {
   imports: [ComponentAuthoring, StyleFields, DocumentPreview],
   templateUrl: './studio.html',
   styleUrl: './studio.scss',
+  host: { '[class.mobile-preview]': 'mobilePreview()' },
 })
 export class Studio {
   readonly design = input.required<DraftDesign>();
@@ -53,6 +65,10 @@ export class Studio {
   readonly saveTheme = output<ThemeWrite>();
   readonly saveComponent = output<ComponentWrite>();
 
+  private readonly injector = inject(Injector);
+  private readonly properties = viewChild<ElementRef<HTMLHeadingElement>>('properties');
+  private toolsScroll = 0;
+  protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
   protected readonly pickedTemplate = signal('');
@@ -68,6 +84,32 @@ export class Studio {
   protected readonly diagnostics = computed(() => [
     ...new Set(this.preview()?.diagnostics.map(({ code }) => previewDiagnostic(code))),
   ]);
+
+  protected inspect(id: string) {
+    this.active.set(id);
+    afterNextRender(
+      () => {
+        const heading = this.properties()?.nativeElement;
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected togglePreview(navigation: HTMLElement) {
+    const view = navigation.ownerDocument.defaultView;
+    const opening = !this.mobilePreview();
+    if (opening) this.toolsScroll = view?.scrollY ?? 0;
+    this.mobilePreview.set(opening);
+    afterNextRender(
+      () => {
+        if (opening) navigation.parentElement?.scrollIntoView({ block: 'start' });
+        else view?.scrollTo({ top: this.toolsScroll });
+      },
+      { injector: this.injector },
+    );
+  }
 
   protected readonly rows = computed(() => designRows(this.design(), this.design().root));
   protected readonly selected = computed(() =>

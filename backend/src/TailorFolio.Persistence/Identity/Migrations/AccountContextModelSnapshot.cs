@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226214850_ResumeRevisions";
+    public override string LastMigrationId => "20261226230913_PublishedHomepage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -347,6 +347,23 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("WorkspaceId", "Kind", "Id", "Version");
 
                 b.ToTable("DesignLibraryVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.PublishedResume", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Bundle")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.ToTable("PublishedResume", t =>
+                    {
+                        t.HasCheckConstraint("published_resume_site_root", "\"Id\" = 1");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftFieldRow", b =>

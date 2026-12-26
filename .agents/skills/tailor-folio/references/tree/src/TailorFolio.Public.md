@@ -6,3 +6,4 @@ Supplies recipient-facing controllers to the API host. The only current endpoint
   - [`HealthController.cs`](../../../../../../backend/src/TailorFolio.Public/Controllers/HealthController.cs) - Allows anonymous `GET /health/live` with HTTP 204 and an empty body.
 - [`TailorFolio.Public.csproj`](../../../../../../backend/src/TailorFolio.Public/TailorFolio.Public.csproj) - Builds the recipient controller library with Application and Contracts references and no owner API or database adapter.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Public/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Public`.
+  - [PublishedResumeController.cs](../../../../../../backend/src/TailorFolio.Public/Controllers/PublishedResumeController.cs) - Serves the published recipient bundle without authentication or a private revision lookup.
