@@ -101,7 +101,7 @@ public sealed partial class DraftStore : IDraftDesigns
     }
 
     private async Task<(DesignInputs Inputs, HashSet<(DraftItemId Item, string Field)> Wording)> DesignInputsAsync(
-        Owner owner, Guid id, DesignTree tree, CancellationToken token)
+        Owner owner, Guid id, DesignTree tree, CancellationToken token, bool includePreviouslySelected = false)
     {
         var fields = await Fields(owner, id).Select(row => new { row.Item, row.Key, row.SourceRecord }).ToArrayAsync(token);
         var sources = fields.Where(row => row.SourceRecord.HasValue).Select(row => row.SourceRecord.GetValueOrDefault())
@@ -128,9 +128,11 @@ public sealed partial class DraftStore : IDraftDesigns
                     fieldsForItem.Add(new(field.Key));
                     continue;
                 }
-                if (!authorized.TryGetValue((record.Id, field.Key), out var descriptive)) continue;
+                var eligible = authorized.TryGetValue((record.Id, field.Key), out var descriptive);
+                if (!eligible && !includePreviouslySelected) continue;
                 fieldsForItem.Add(new(field.Key));
-                if (ProfileRules.AllowsDraftWording(record.Kind, field.Key, descriptive)) wording.Add((item, field.Key));
+                if (eligible && ProfileRules.AllowsDraftWording(record.Kind, field.Key, descriptive))
+                    wording.Add((item, field.Key));
                 if (field.Key is "website" or "social" or "verificationUrl" or "links") links.Add(field.Key);
             }
             items.Add(item, new(record?.Kind, fieldsForItem.ToImmutable())

@@ -1,0 +1,218 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using TailorFolio.Domain.Catalog;
+using TailorFolio.Domain.Profiles;
+using TailorFolio.Domain.Resumes;
+using TailorFolio.ResumeEngine.Catalog;
+using TailorFolio.ResumeEngine.Designs;
+using TailorFolio.ResumeEngine.Documents;
+using static TailorFolio.ResumeEngine.UnitTests.Designs.DesignFixture;
+
+namespace TailorFolio.ResumeEngine.UnitTests.Documents;
+
+public sealed class DocumentResolverTests
+{
+    [Fact]
+    public void BuildsSeparatePreviewsInTreeOrderWithOnlyOneSourcePerFragment()
+    {
+        var tree = Tree(("about", Record("about-record", About, "identity", "summary")),
+            ("summary", Record("summary-block", About, "summary-placement")),
+            ("columns", Node("columns", "main", "aside")),
+            ("main", Node("column", "work") with { ColumnWeight = 2 }),
+            ("work", Node("section", "employer", "project") with { LabelKey = "experience" }),
+            ("employer", Record("employment-record", Employment, "experience", "achievement")),
+            ("achievement", Record("achievement-record", Achievement, "bullet")),
+            ("project", Record("project-record", Project, "project-placement")),
+            ("aside", Node("sidebar", "skill-section")),
+            ("skill-section", Node("section", "spacer", "certificate") with { LabelKey = "credentials" }),
+            ("spacer", Node("spacer")),
+            ("certificate", Record("certification-record", Certificate, "certificate-placement")))
+            .Change("body", _ => Node("stack", "about", "columns"));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.SetItem(About, Selection(RecordKind.About, "displayName", "summary"))
+        };
+        var source = new DocumentSnapshot(tree, inputs,
+        [
+            Field(Certificate, "credential", "Manual credential") with { ManualOnly = true },
+            Field(Certificate, "description", "Private hidden canary") with { Hidden = true },
+            Field(Project, "name", "Visible project"),
+            Field(Project, "overview", "Shared wording") with { AllowsCaption = true, Locked = true, SourceChanged = true },
+            Field(Project, "start", "2024"),
+            Field(Achievement, "text", "One achievement"),
+            Field(Employment, "title", "Engineering"),
+            Field(About, "displayName", "Sample applicant"),
+            Field(About, "summary", "One summary")
+        ])
+        {
+            Captions = [new(Placement("project-placement"), new("overview"), "Placement wording", false, true)]
+        };
+
+        var preview = Preview(source);
+        Assert.Equal(["Sample applicant", "One summary", "Experience", "Engineering", "One achievement",
+            "Visible project", "Placement wording", "2024"], Text(preview.Recipient));
+        Assert.Equal(Text(preview.Recipient).Concat(["Certifications", "Manual credential"]), Text(preview.Owner));
+        var rendered = JsonSerializer.Serialize(preview.Recipient);
+        Assert.DoesNotContain("Private hidden canary", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("certificate-placement", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Shared wording", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("master-P1", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("Certifications", rendered, StringComparison.Ordinal);
+        Assert.DoesNotContain("sidebar", rendered, StringComparison.OrdinalIgnoreCase);
+
+        var paragraph = Assert.Single(Flatten(preview.Recipient.Root), item => item.Text == "Placement wording");
+        var reference = Assert.Single(preview.RecipientOrigins, item => item.Handle == paragraph.Handle);
+        Assert.Equal("overview", reference.Source?.Field.Key.Value);
+        Assert.Equal("master-P1", reference.Source?.Field.Record.Value);
+        Assert.Equal(1, reference.Source?.Version);
+        Assert.True(reference.Locked);
+        Assert.Contains(preview.Diagnostics, issue => issue.Code == "SOURCE_CHANGED" && issue.Field == reference.Field);
+        Assert.Contains(preview.Diagnostics, issue => issue.Code == "RECIPIENT_APPROVAL_REQUIRED");
+
+        var approved = Assert.IsType<DocumentContent>(DocumentResolver.ResolveRecipient(source,
+            [new(Certificate, new("credential"))]));
+        Assert.Contains("Manual credential", Text(approved));
+        Assert.DoesNotContain("Private hidden canary", Text(approved));
+        var assistant = Assert.IsType<AssistantDocument>(DocumentResolver.ResolveAssistant(source,
+            [new(Certificate, new("credential")), new(Project, new("name"))]));
+        Assert.True(assistant.Partial);
+        Assert.Equal(["Experience", "Visible project"], Text(assistant.Content));
+        Assert.Equal(rendered, JsonSerializer.Serialize(Preview(source).Recipient));
+    }
+
+    [Fact]
+    public void OmitsUnplacedSelectionsAndKeepsRepeatedDestinationsInDistinctSlots()
+    {
+        var tree = Tree(("project", Record("project-record", Project, "main", "main-link")),
+            ("main-link", Node("link") with { LinkKey = "links", Fields = Fields(("label", "caption")) }),
+            ("repeat", Record("project-record", Project, "repeat", "repeat-link")),
+            ("repeat-link", Node("link") with { LinkKey = "links", Fields = Fields(("label", "caption")) }),
+            ("hidden", Record("project-record", Project, "hidden", "hidden-link")),
+            ("hidden-link", Node("link") with { LinkKey = "links", Fields = Fields(("label", "caption")) }),
+            ("unplaced", Record("certification-record", Certificate, "unplaced-placement")))
+            .Change("body", _ => Node("stack", "project", "repeat", "hidden")) with
+        { Unplaced = [Id("unplaced")] };
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.SetItem(Project, Selection(RecordKind.Project, "name", "links", "caption") with { Links = ["links"] })
+        };
+        var snapshot = new DocumentSnapshot(tree, inputs,
+            [Field(Project, "name", "Project"), Field(Project, "links", "https://example.invalid/demo"),
+             Field(Project, "caption", "Demo") with { AllowsCaption = true }, Field(Certificate, "credential", "Needs placement")])
+        {
+            Captions = [new(Placement("hidden"), new("caption"), "Hidden link label", true, false)]
+        };
+        var preview = Preview(snapshot);
+        Assert.Equal(["Project", "Demo", "Project", "Demo", "Project"], Text(preview.Recipient));
+        Assert.Equal(2, preview.Recipient.Destinations.Length);
+        Assert.All(preview.Recipient.Destinations, item => Assert.Equal("https://example.invalid/demo", item.Destination));
+        Assert.NotEqual(preview.Recipient.Destinations[0].Handle, preview.Recipient.Destinations[1].Handle);
+        Assert.Equal([new LinkSlotId(Placement("main"), "links"), new LinkSlotId(Placement("repeat"), "links")],
+            preview.RecipientOrigins.Where(origin => origin.LinkSlot is not null).Select(origin => origin.LinkSlot));
+        Assert.All(preview.RecipientOrigins.Where(origin => origin.LinkSlot is not null),
+            origin => Assert.Equal("links", origin.Source?.Field.Key.Value));
+        Assert.Contains(preview.Diagnostics, issue => issue.Code == "SLOT_UNPLACED" && issue.Node == Id("unplaced"));
+        Assert.DoesNotContain("Needs placement", Text(preview.Owner));
+    }
+
+    [Theory]
+    [InlineData("javascript:fixture")]
+    [InlineData("data:text/plain,fixture")]
+    [InlineData("//example.invalid/demo")]
+    [InlineData("https://user:password@example.invalid/")]
+    [InlineData("https://@example.invalid/")]
+    [InlineData("https://example.invalid\\demo")]
+    public void RejectsDestinationsOutsideTheWebAllowlist(string address)
+    {
+        var tree = Tree(("project", Record("project-record", Project, "project-placement")));
+        var inputs = Inputs with { Items = Inputs.Items.SetItem(Project, Selection(RecordKind.Project, "name", "links")) };
+        var preview = Preview(new(tree, inputs, [Field(Project, "name", "Project"), Field(Project, "links", address)]));
+        Assert.Empty(preview.Recipient.Destinations);
+        Assert.Equal(["Project"], Text(preview.Recipient));
+        Assert.Contains(preview.Diagnostics, issue => issue.Code == "INVALID_DESTINATION");
+    }
+
+    [Fact]
+    public void ExpandsPinnedCustomSlotsAndLeavesWithheldValuesAndMetadataOut()
+    {
+        var key = new ComponentKey("draft-custom", 2);
+        var recipe = Assert.IsType<CustomComponentDefinition>(CustomComponentDefinition.Read("""
+            {"schemaVersion":1,"name":"Private recipe name","recordKind":"project","blocks":[
+                {"id":"heading","version":1,"slots":{"text":{"field":"name"}}},
+                {"id":"text","version":1,"slots":{"text":{"field":"overview"}}},
+                {"id":"date-range","version":1,"slots":{"start":{"field":"start"}}}]}
+            """));
+        var tree = Tree(("project", Record("project-record", Project, "project") with
+        {
+            Component = key,
+            Overrides = Tokens((StyleToken.HeadingColor, new StyleColor("#165A54")))
+        }));
+        var preview = Preview(new(tree, Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) },
+            [Field(Project, "name", "Approved heading"), Field(Project, "overview", null), Field(Project, "start", "2024-02")]));
+        Assert.Equal(["Approved heading", "2024-02"], Text(preview.Recipient));
+        var heading = Assert.Single(Flatten(preview.Recipient.Root), element => element.Role == SemanticRole.Heading);
+        Assert.Equal(new StyleColor("#165A54"), heading.Style[StyleToken.HeadingColor]);
+        Assert.DoesNotContain("Private recipe name", JsonSerializer.Serialize(preview.Recipient), StringComparison.Ordinal);
+        Assert.Contains(preview.Diagnostics, issue => issue.Code == "SOURCE_UNAVAILABLE" && issue.Field?.Key == new FieldKey("overview"));
+
+        var wrong = Field(Project, "name", "Another field") with { Binding = Field(Project, "overview", null).Binding };
+        var rejected = DocumentResolver.Preview(new(tree, Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) }, [wrong]));
+        Assert.Equal("SOURCE_KEY_MISMATCH", rejected.Issue?.Code);
+        Assert.Null(rejected.Preview);
+    }
+
+    [Fact]
+    public void KeepsOriginalDraftTextDistinctAndContactActionsDirect()
+    {
+        var original = new DraftItemId(Draft, "original");
+        var tree = Tree(("about", Record("about-record", About, "about")),
+            ("opening", Record("text", original, "opening") with { Fields = Fields(("text", "text")) }));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items
+                .SetItem(About, Selection(RecordKind.About, "email", "phone"))
+                .Add(original, Selection(null, "text"))
+        };
+        var preview = Preview(new(tree, inputs, [Field(About, "email", "person@example.invalid"),
+            Field(About, "phone", "+1 (555) 123-4567"), new(new(original, new("text")), "Original draft wording")]));
+        Assert.Equal(["mailto:person@example.invalid", "tel:+15551234567"],
+            preview.Recipient.Destinations.Select(link => link.Destination));
+        var opening = Assert.Single(Flatten(preview.Recipient.Root), element => element.Text == "Original draft wording");
+        Assert.Null(Assert.Single(preview.RecipientOrigins, reference => reference.Handle == opening.Handle).Source);
+    }
+
+    [Fact]
+    public void KeepsPartialRecordsAndDiagnosesMissingRequiredFieldsWithoutPublishingNotes()
+    {
+        var tree = Tree(("project", Record("project-record", Project, "project")));
+        var inputs = Inputs with { Items = Inputs.Items.SetItem(Project, Selection(RecordKind.Project, "overview", "notes")) };
+        var preview = Preview(new(tree, inputs,
+            [Field(Project, "overview", "The work is still visible"), Field(Project, "notes", "Restricted notes fixture")]));
+        Assert.Equal(["The work is still visible"], Text(preview.Recipient));
+        Assert.Equal(["The work is still visible"], Text(preview.Owner));
+        Assert.Contains(preview.Diagnostics,
+            issue => issue.Code == "REQUIRED_FIELD_MISSING" && issue.Field == new DraftFieldId(Project, new("name")));
+    }
+
+    private static DocumentField Field(DraftItemId item, string key, string? text)
+    {
+        var target = new DraftFieldId(item, new(key));
+        return new(target, text) { Binding = new(target, new(Draft.Workspace, $"master-{item.Value}"), 1) };
+    }
+
+    private static DocumentPreview Preview(DocumentSnapshot snapshot)
+    {
+        var result = DocumentResolver.Preview(snapshot);
+        Assert.Null(result.Issue);
+        return Assert.IsType<DocumentPreview>(result.Preview);
+    }
+
+    private static IEnumerable<string> Text(DocumentContent content) =>
+        Flatten(content.Root).Select(element => element.Text).OfType<string>();
+
+    private static IEnumerable<SemanticElement> Flatten(SemanticElement root) =>
+        new[] { root }.Concat(root.Children.SelectMany(Flatten));
+
+    private static ImmutableDictionary<string, FieldKey> Fields(params (string Slot, string Field)[] slots) =>
+        slots.ToImmutableDictionary(slot => slot.Slot, slot => new FieldKey(slot.Field));
+}

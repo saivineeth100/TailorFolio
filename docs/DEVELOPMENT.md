@@ -359,6 +359,12 @@ Use an owner session and the antiforgery header on writes. POST to `/v1/workspac
 
 GET `/v1/workspaces/{workspace}/resumes/{id}/design` for the active design and current draft version, or add `?version=1` to load a historical snapshot. POST a request ID, the expected draft version, and the ordered draft-local design document to save it. The server validates the tree and its field and component references, then commits the design, placement lookup, draft version and retry receipt together. Wording edits reuse the current design. Forking copies the design and remaps node, item and placement IDs, including unplaced nodes and captions.
 
+### Document previews (E06)
+
+Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.
+
+The server uses each field's accepted version and rechecks current eligibility. Hidden or revoked text, matching context and private notes stay out of previews. Manual-only content stays in the owner view unless a trusted delivery caller separately authorizes specific fields. The recipient projection exposes output handles and eligible destinations. The owner keeps the mapping to source fields and placement slots.
+
 ### Component catalog (E02)
 
 `GET /v1/designs?kind=component` and MCP's `list_components` share one catalog. E02 introduced seven primitive and small combination keys at version 1. `BuiltInCatalog` adds six rows alongside the existing heading. Downgrading this migration removes the six new rows.

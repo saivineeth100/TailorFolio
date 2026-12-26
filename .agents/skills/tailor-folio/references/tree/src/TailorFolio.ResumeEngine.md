@@ -22,5 +22,11 @@ Validates versioned component recipes and design trees, resolves styles, compile
   - [`TemplateExporter.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateExporter.cs) - Builds a portable recipe from allowlisted layout, styles and approved dependency versions.
   - [`TemplateRemapping.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateRemapping.cs) - Moves selected record subtrees by kind and purpose, retains caption keys and keeps unmatched placements recoverable.
   - [`TemplateStructure.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Designs/TemplateStructure.cs) - Locates the page and body slots through theme wrappers in a validated design.
+- `Documents/`
+  - [`DocumentModel.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Documents/DocumentModel.cs) - Defines the versioned input shape, recipient-safe semantic content, separate link inventory and private provenance.
+  - [`DocumentResolver.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Documents/DocumentResolver.cs) - Validates bindings, caption targets and the saved layout, then produces separate owner, recipient and delegated projections.
+  - [`DocumentProjection.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Documents/DocumentProjection.cs) - Walks saved child order and resolves field and placement visibility, effective styles, private diagnostics and output handles.
+  - [`DocumentBlocks.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Documents/DocumentBlocks.cs) - Expands records and pinned recipes into headings, text, dates, lists, contact actions and logical link slots.
+  - [`DocumentDestinations.cs`](../../../../../../backend/src/TailorFolio.ResumeEngine/Documents/DocumentDestinations.cs) - Validates web destinations and builds direct email and phone actions from contact fields.
 - [`TailorFolio.ResumeEngine.csproj`](../../../../../../backend/src/TailorFolio.ResumeEngine/TailorFolio.ResumeEngine.csproj) - Limits the rendering library to a single project dependency on Domain.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.ResumeEngine/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.ResumeEngine`.

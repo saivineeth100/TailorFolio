@@ -574,6 +574,8 @@ resolve(request)
 
 Generate the published view through a fresh recipient allowlist. Avoid passing a rich editor object to the browser and visually hiding private content. Owner diagnostics can refer to source IDs. Use unrelated, opaque handles for output fragments. Keep any reverse mapping needed for the editor in a separate private structure.
 
+The saved-draft preview reads the active design and current field policy under the owner lock. `DocumentResolver` validates the existing structure, then builds fresh projections for each purpose. An earlier selection can remain in the design after its visibility changes, so the layout can reopen while the projection omits that value. The recipient endpoint returns the semantic elements and logical destination inventory. Source bindings, lock state, and repair details stay with the owner preview.
+
 ### 9.2 A resolved project
 
 The following shows a fragment of the recipient-safe semantic model before distribution URLs are assigned. Link destinations are in an approved delivery inventory. The two link tokens identify slots with distinct purposes. Each of the four strings has its own backing value.
