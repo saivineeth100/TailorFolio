@@ -49,7 +49,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and resolves preview selections to the exact field inspector.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the resolved layout or provisional content, and actionable private diagnostics.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks views on narrow screens and keeps focused headings and preview recovery actions accessible.
-      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording and rejection of newer previews.
+      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`
       - [`source-picker.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.ts) - Loads private context, filters records, saves jobs, evidence and private resumes, and checks preview versions before applying bulk edits.
       - [`source-picker.html`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.html) - Presents the job form, search filters, counts, evidence links, independent selections and tag review.

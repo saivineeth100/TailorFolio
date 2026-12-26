@@ -10,11 +10,13 @@ const workspace = '7ee17515-81a0-4ab6-a0eb-93e23ef28afb';
 const id = '837d8d74-f6ab-4115-baf9-c39685ab3dcf';
 const first = '46b37af6-936e-49f2-b5a5-5cb805c3a8db';
 const second = 'd898d34a-19c2-4290-ae77-8f50911b5e1c';
+const about = '4ece2f52-e954-473b-a486-ae175ab1c2ee';
 const project = '77343c09-a1b0-4412-83a8-4a72e791de4a';
 const credential = '501c802e-baa5-4586-9e6f-ca184dfaa0e2';
 const path = '/v1/workspaces/' + workspace + '/resumes/' + id;
 const designPath = '/v1/workspaces/' + workspace + '/design-studio/drafts/' + id;
 const entries: Entry[] = [
+  { id: about, kind: 'About', fields: { displayName: 'Mira Rao' } },
   { id: project, kind: 'Project', fields: { name: 'Dashboard' } },
   { id: credential, kind: 'Certification', fields: { credential: 'Certification' } },
 ];
@@ -207,22 +209,23 @@ it('retains distinct edits and asks before replacing overlapping edits from anot
   expect(root.querySelector('tf-resume-page')?.textContent).toContain('My credential wording');
 });
 
-it('compares the accepted source, current source and local wording before recording a review', () => {
+it('reviews summary v5, keeps local wording, and resets only the locked summary', () => {
+  const summary = field(first, about, 'summary', 'Accepted summary v4');
+  const lockedSummary = {
+    ...summary,
+    source: { ...summary.source, version: 4 },
+    replacement: 'Builds tools',
+    review: { version: 5, text: 'Corrected summary v5' },
+    locked: true,
+  };
+  const localDescription = { ...description, replacement: 'Studied access management' };
   const { click, root, http, request, update, offlinePreview } = editor(
-    version(2, [
-      {
-        ...overview,
-        replacement: 'Tailored previously',
-        review: { version: 2, text: 'Updated fact' },
-      },
-      name,
-      description,
-      title,
-    ]),
+    version(2, [lockedSummary, localDescription, title]),
   );
-  expect(root.querySelector('details')?.textContent).toContain('Built a dashboard');
-  expect(root.querySelector('details')?.textContent).toContain('Updated fact');
-  expect(root.querySelector('details')?.textContent).toContain('Tailored previously');
+  expect(root.querySelector('details')?.textContent).toContain('Accepted summary v4');
+  expect(root.querySelector('details')?.textContent).toContain('Corrected summary v5');
+  expect(root.querySelector('details')?.textContent).toContain('Builds tools');
+  expect(root.querySelector('textarea')?.value).toBe('Builds tools');
   click('Keep this wording');
   click('Save this resume');
   const save = request();
@@ -230,15 +233,42 @@ it('compares the accepted source, current source and local wording before record
     {
       action: 'keep-local',
       item: first,
-      key: 'overview',
-      text: 'Tailored previously',
-      sourceVersion: 2,
+      key: 'summary',
+      text: 'Builds tools',
+      sourceVersion: 5,
     },
   ]);
   save.flush({ id, version: 3 });
-  http.expectOne(path).flush(version(3, [overview, name, description, title]));
+  const adoptedSummary = {
+    ...lockedSummary,
+    source: { ...summary.source, version: 5 },
+    baseText: 'Corrected summary v5',
+    review: null,
+  };
+  http.expectOne(path).flush(version(3, [adoptedSummary, localDescription, title]));
   update();
   offlinePreview();
+  expect(root.querySelector('textarea')?.value).toBe('Builds tools');
+  expect(root.querySelector('.inspector')?.textContent).toContain(
+    'Locked against automated changes.',
+  );
+  root.querySelector<HTMLElement>('.inspector summary')?.click();
+  click('Reset this field to saved wording');
+  expect(root.querySelector('textarea')?.value).toBe('Corrected summary v5');
+  click('Save this resume');
+  const reset = request();
+  expect(reset.request.body.commands).toEqual([{ action: 'reset', item: first, key: 'summary' }]);
+  reset.flush({ id, version: 4 });
+  http
+    .expectOne(path)
+    .flush(version(4, [{ ...adoptedSummary, replacement: null }, localDescription, title]));
+  update();
+  offlinePreview();
+  expect(root.querySelector('.inspector')?.textContent).toContain(
+    'Locked against automated changes.',
+  );
+  click('Description');
+  expect(root.querySelector('textarea')?.value).toBe('Studied access management');
 });
 
 function openPreview(http: HttpTestingController, draftVersion: number) {

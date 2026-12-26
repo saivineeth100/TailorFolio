@@ -8,6 +8,7 @@ using TailorFolio.Application.Matching;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
+using ResolvedPreview = TailorFolio.ResumeEngine.Documents.DocumentPreview;
 
 namespace TailorFolio.Api.IntegrationTests;
 
@@ -22,6 +23,227 @@ public sealed class Drafts(IntegrationHost host)
             new JsonStringEnumConverter<EvidenceStatus>() }
     };
     private readonly Operations accounts = new(host);
+
+    [Fact]
+    public async Task ManualIsolationKeepsForksBoundToTheirAcceptedSourcesThroughCorrectionAndRetry()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var workspace = $"/v1/workspaces/{owner.Workspace}";
+        var profile = workspace + "/profile";
+        var resumes = workspace + "/resumes";
+        var about = Guid.NewGuid();
+        var project = Guid.NewGuid();
+        var credential = Guid.NewGuid();
+        var achievement = Guid.NewGuid();
+
+        Task<SavedProfile> Save(Guid record, int expected, RecordKind kind, params ProfileField[] fields) =>
+            PostAsync<SavedProfile>(client, profile, new ProfileEdit(Guid.NewGuid(), record, expected, kind, fields));
+        Task<SavedProfile> Summary(int expected, string value) => Save(about, expected, RecordKind.About,
+            new("displayName", "Mira Rao", Visibility.Eligible), new("summary", value, Visibility.Eligible));
+        Task<SavedProfile> Achievement(int expected, string result) => Save(achievement, expected, RecordKind.Achievement,
+            new("text", $"Reduced review time by {result} percent", Visibility.Eligible),
+            new("result", result, Visibility.Eligible), new("unit", "%", Visibility.Eligible));
+
+        for (var version = 1; version <= 4; version++)
+            Assert.Equal(version, (await Summary(version - 1, $"Accepted summary v{version}")).Version);
+        await Save(project, 0, RecordKind.Project, new("name", "Deployment status", Visibility.Eligible),
+            new("overview", "Published deployment status", Visibility.Eligible, ManualOnly: true));
+        await Save(credential, 0, RecordKind.Certification, new("credential", "Monitoring certificate", Visibility.Eligible),
+            new("description", "Covered access management", Visibility.Eligible));
+        await Achievement(0, "28");
+
+        var create = new CreateDraft(Guid.NewGuid(), "F1", null,
+            [new(about, 4, ["displayName", "summary"]), new(project, 1, ["name", "overview"]),
+                new(credential, 1, ["credential", "description"]), new(achievement, 1, ["text", "result", "unit"])], []);
+        var first = await PostAsync<DraftReference>(client, resumes, create);
+        var second = await PostAsync<DraftReference>(client, $"{resumes}/{first.Id}/fork", new ForkDraft(Guid.NewGuid(), "F2", 1));
+        var firstPath = $"{resumes}/{first.Id}";
+        var secondPath = $"{resumes}/{second.Id}";
+        Task<DraftSnapshot> Read(string path) => GetAsync<DraftSnapshot>(client, path);
+        static DraftField Field(DraftSnapshot draft, string key) => Assert.Single(draft.Fields, f => f.Target.Key.Value == key);
+        static Guid Item(DraftSnapshot draft, string key) => Guid.Parse(Field(draft, key).Target.Item.Value);
+        async Task<ResolvedPreview> Preview(Guid draft)
+        {
+            var path = $"{workspace}/design-studio/drafts/{draft}";
+            var design = await GetAsync<StudioDraft>(client, path);
+            return await PostAsync<ResolvedPreview>(client, path + "/preview", new StudioCandidate(design.Reference.DraftVersion, design.Design));
+        }
+
+        var initialFirst = await Read(firstPath);
+        var initialSecond = await Read(secondPath);
+        var summary = Item(initialFirst, "summary");
+        var description = Item(initialFirst, "description");
+        var achievementItem = Item(initialFirst, "text");
+        var summaryOption = Guid.NewGuid();
+        var achievementOption = Guid.NewGuid();
+        var edit = new EditDraft(Guid.NewGuid(), 1,
+            [new("replace", summary, "summary", "Builds tools"), new("lock", summary, "summary"),
+                new("save-option", summary, "summary", "Technical summary", summaryOption),
+                new("replace", description, "description", "Studied access management"), new("hide", description, "description"),
+                new("replace", achievementItem, "text", "Cut review time by 28 percent"),
+                new("save-option", achievementItem, "text", "Review time", achievementOption)]);
+        var firstEdited = await PostAsync<DraftReference>(client, firstPath + "/commands", edit);
+        Assert.Equal(firstEdited, await PostAsync<DraftReference>(client, firstPath + "/commands", edit));
+        Assert.Equal(first, await PostAsync<DraftReference>(client, resumes, create));
+        var secondSummary = Item(initialSecond, "summary");
+        await PostAsync<DraftReference>(client, secondPath + "/commands",
+            new EditDraft(Guid.NewGuid(), 1, [new("replace", secondSummary, "summary", "Designs dashboards")]));
+
+        var hidden = await Read(firstPath);
+        Assert.Equal(firstEdited.Version, hidden.Draft.Version);
+        Assert.True(Field(hidden, "description").Hidden);
+        Assert.Equal("Studied access management", Field(hidden, "description").Replacement);
+        var hiddenPreview = await Preview(first.Id);
+        Assert.DoesNotContain("Studied access management", JsonSerializer.Serialize(hiddenPreview.Owner), StringComparison.Ordinal);
+        Assert.Contains("Builds tools", JsonSerializer.Serialize(hiddenPreview.Owner), StringComparison.Ordinal);
+        Assert.Contains(hiddenPreview.OwnerReferences, reference => reference.Source == Field(hidden, "summary").Source &&
+            reference.Field == Field(hidden, "summary").Target && reference.Locked);
+        Assert.Contains("Published deployment status", JsonSerializer.Serialize(hiddenPreview.Owner), StringComparison.Ordinal);
+        Assert.DoesNotContain("Published deployment status", JsonSerializer.Serialize(hiddenPreview.Recipient), StringComparison.Ordinal);
+
+        var shown = await PostAsync<DraftReference>(client, firstPath + "/commands",
+            new EditDraft(Guid.NewGuid(), firstEdited.Version, [new("show", description, "description")]));
+        Assert.Contains("Studied access management", JsonSerializer.Serialize((await Preview(first.Id)).Owner), StringComparison.Ordinal);
+        Assert.Equal("Covered access management", Field(await Read(secondPath), "description").Text);
+        var copy = await PostAsync<DraftReference>(client, firstPath + "/fork", new ForkDraft(Guid.NewGuid(), "F1 copy", shown.Version));
+        var copied = Field(await Read($"{resumes}/{copy.Id}"), "summary");
+        Assert.NotEqual(summary, Guid.Parse(copied.Target.Item.Value));
+        Assert.Equal(Field(initialFirst, "summary").Source, copied.Source);
+        Assert.Equal(Field(initialSecond, "summary").Source, copied.Source);
+        Assert.Equal(about.ToString(), copied.Source?.Field.Record.Value);
+        Assert.Equal("summary", copied.Source?.Field.Key.Value);
+        Assert.Equal(4, copied.Source?.Version);
+        Assert.Equal("Builds tools", copied.Text);
+        Assert.True(copied.Locked);
+
+        await Achievement(1, "26");
+        var corrected = await Read(firstPath);
+        Assert.Equal(new SourceReview(2, "26"), Field(corrected, "result").Review);
+        Assert.Equal("28", Field(corrected, "result").Text);
+        Assert.Equal("Cut review time by 28 percent", Field(corrected, "text").Text);
+        foreach (var key in new[] { "summary", "overview", "description" })
+            Assert.Null(Field(corrected, key).Review);
+        await StatusAsync(client, firstPath + "/commands",
+            new EditDraft(Guid.NewGuid(), shown.Version, [new("apply-option", achievementItem, "text", Option: achievementOption)]),
+            HttpStatusCode.Conflict);
+
+        Assert.Equal(5, (await Summary(4, "Corrected summary v5")).Version);
+        var beforeAdoption = await Read(firstPath);
+        var sibling = await Read(secondPath);
+        Assert.Equal(shown.Version, beforeAdoption.Draft.Version);
+        Assert.Equal("Builds tools", Field(beforeAdoption, "summary").Text);
+        Assert.Equal("Designs dashboards", Field(sibling, "summary").Text);
+        Assert.Equal(new SourceReview(5, "Corrected summary v5"), Field(beforeAdoption, "summary").Review);
+        Assert.Equal(Field(beforeAdoption, "summary").Review, Field(sibling, "summary").Review);
+        Assert.Equal(4, Field(sibling, "summary").Source?.Version);
+        Assert.Contains((await Preview(first.Id)).Diagnostics,
+            diagnostic => diagnostic.Code == "SOURCE_CHANGED" && diagnostic.Field?.Key.Value == "summary");
+        var options = await GetAsync<Api.Controllers.DraftsController.OptionPage>(client, $"{firstPath}/items/{summary}/options?key=summary");
+        Assert.True(Assert.Single(options.Options).Stale);
+        await StatusAsync(client, firstPath + "/commands",
+            new EditDraft(Guid.NewGuid(), shown.Version, [new("apply-option", summary, "summary", Option: summaryOption)]), HttpStatusCode.Conflict);
+
+        var kept = await PostAsync<DraftReference>(client, firstPath + "/commands",
+            new EditDraft(Guid.NewGuid(), shown.Version, [new("keep-local", summary, "summary", "Builds tools", SourceVersion: 5)]));
+        var master = await client.GetStringAsync(profile, Token);
+        var reset = new EditDraft(Guid.NewGuid(), kept.Version, [new("reset", summary, "summary")]);
+        var saved = await PostAsync<DraftReference>(client, firstPath + "/commands", reset);
+        Assert.Equal(saved, await PostAsync<DraftReference>(client, firstPath + "/commands", reset));
+        var adopted = await Read(firstPath);
+        Assert.Equal(5, Field(adopted, "summary").Source?.Version);
+        Assert.Null(Field(adopted, "summary").Replacement);
+        Assert.Null(Field(adopted, "summary").Review);
+        Assert.True(Field(adopted, "summary").Locked);
+        Assert.Equal("Corrected summary v5", Field(adopted, "summary").Text);
+        Assert.Equal(Field(beforeAdoption, "description"), Field(adopted, "description"));
+        Assert.Equal(Field(beforeAdoption, "text"), Field(adopted, "text"));
+        Assert.Equal(sibling.Fields, (await Read(secondPath)).Fields);
+        Assert.Equal(master, await client.GetStringAsync(profile, Token));
+        Assert.Equal(3, (await GetAsync<Api.Controllers.DraftsController.Page>(client, resumes)).Drafts.Count);
+    }
+
+    [Theory]
+    [InlineData(RecordKind.About, "headline", "displayName")]
+    [InlineData(RecordKind.Contact, "label", "email")]
+    [InlineData(RecordKind.Employment, "overview", "employer")]
+    [InlineData(RecordKind.Project, "overview", "name")]
+    [InlineData(RecordKind.Certification, "description", "issuer")]
+    [InlineData(RecordKind.License, "description", "credential")]
+    [InlineData(RecordKind.Education, "coursework", "institution")]
+    [InlineData(RecordKind.Course, "outcomes", "title")]
+    [InlineData(RecordKind.Skill, "example", "proficiency")]
+    [InlineData(RecordKind.Language, "example", "label")]
+    [InlineData(RecordKind.Award, "significance", "body")]
+    [InlineData(RecordKind.Publication, "abstract", "authors")]
+    [InlineData(RecordKind.Volunteering, "impact", "organization")]
+    [InlineData(RecordKind.Custom, "custom.description", "custom.fact")]
+    public async Task ManualWordingIsIsolatedAndMixedFactChangesAreAtomic(RecordKind kind, string wordingKey, string factKey)
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var workspace = $"/v1/workspaces/{owner.Workspace}";
+        var profile = workspace + "/profile";
+        var resumes = workspace + "/resumes";
+        var record = Guid.NewGuid();
+        const string accepted = "Accepted wording";
+        const string localFirst = "First resume wording";
+        const string localSecond = "Second resume wording";
+        var fact = kind == RecordKind.Contact ? "contact@example.invalid" : "Recorded fact";
+        var custom = kind == RecordKind.Custom;
+        await PostAsync<SavedProfile>(client, profile, new ProfileEdit(Guid.NewGuid(), record, 0, kind,
+            [new(wordingKey, accepted, Visibility.Eligible, Label: custom ? "Description" : null, Descriptive: custom),
+                new(factKey, fact, Visibility.Eligible, Label: custom ? "Fact" : null)]));
+        var master = await client.GetStringAsync(profile, Token);
+        var first = await PostAsync<DraftReference>(client, resumes,
+            new CreateDraft(Guid.NewGuid(), "F1", null, [new(record, 1, [wordingKey, factKey])], []));
+        var firstPath = $"{resumes}/{first.Id}";
+        var second = await PostAsync<DraftReference>(client, firstPath + "/fork", new ForkDraft(Guid.NewGuid(), "F2", 1));
+        var secondPath = $"{resumes}/{second.Id}";
+        Task<DraftSnapshot> Read(string path) => GetAsync<DraftSnapshot>(client, path);
+        DraftField Wording(DraftSnapshot snapshot) => Assert.Single(snapshot.Fields, f => f.Target.Key.Value == wordingKey);
+        DraftField Fact(DraftSnapshot snapshot) => Assert.Single(snapshot.Fields, f => f.Target.Key.Value == factKey);
+        var originalFirst = await Read(firstPath);
+        var originalSecond = await Read(secondPath);
+        Assert.True(Wording(originalFirst).AllowsWording);
+        Assert.False(Fact(originalFirst).AllowsWording);
+        var item = Guid.Parse(Wording(originalFirst).Target.Item.Value);
+        var otherItem = Guid.Parse(Wording(originalSecond).Target.Item.Value);
+        await StatusAsync(client, firstPath + "/commands", new EditDraft(Guid.NewGuid(), 1,
+            [new("replace", item, wordingKey, localFirst), new("replace", item, factKey, "Invented fact")]),
+            HttpStatusCode.UnprocessableEntity);
+        var rejected = await Read(firstPath);
+        Assert.Equal(1, rejected.Draft.Version);
+        Assert.Equal(originalFirst.Fields, rejected.Fields);
+
+        await PostAsync<DraftReference>(client, secondPath + "/commands",
+            new EditDraft(Guid.NewGuid(), 1, [new("replace", otherItem, wordingKey, localSecond)]));
+        var sibling = await Read(secondPath);
+        Assert.Equal(localSecond, Wording(sibling).Text);
+
+        async Task<DraftField> EditFirst(int version, params DraftCommand[] commands)
+        {
+            await PostAsync<DraftReference>(client, firstPath + "/commands", new EditDraft(Guid.NewGuid(), version, commands));
+            var saved = await Read(firstPath);
+            Assert.Equal(Fact(originalFirst), Fact(saved));
+            Assert.Equal(sibling.Fields, (await Read(secondPath)).Fields);
+            Assert.Equal(master, await client.GetStringAsync(profile, Token));
+            var current = Wording(saved);
+            Assert.Equal(Wording(originalFirst).Source, current.Source);
+            return current;
+        }
+
+        Assert.Equal(localFirst, (await EditFirst(1, new DraftCommand("replace", item, wordingKey, localFirst))).Text);
+        var hidden = await EditFirst(2, new DraftCommand("hide", item, wordingKey));
+        Assert.True(hidden.Hidden);
+        Assert.Equal(localFirst, hidden.Replacement);
+        var restored = await EditFirst(3, new DraftCommand("show", item, wordingKey));
+        Assert.False(restored.Hidden);
+        Assert.Equal(localFirst, restored.Text);
+        var reset = await EditFirst(4, new DraftCommand("reset", item, wordingKey));
+        Assert.Equal(accepted, reset.Text);
+        Assert.Null(reset.Replacement);
+    }
 
     [Fact]
     public async Task ForkKeepsAcceptedSourcesAndOriginalTextAcrossMasterCorrections()
@@ -397,6 +619,17 @@ public sealed class Drafts(IntegrationHost host)
             new Edit<Job>(Guid.NewGuid(), 1, job with { ExcludedRecords = [pinned] }));
         var changed = await PostAsync<SearchResult>(client, Draft(parent) + "/evidence/search", query with { DescriptionVersion = 2 });
         Assert.Equal(preferred, Assert.Single(changed.Assessments[0].Matches).Record);
+
+        await PostAsync<WriteResult>(client, path + "/context/jobs", new Edit<Job>(Guid.NewGuid(), 2, job));
+        await PostAsync<SavedProfile>(client, path + "/profile", new ProfileEdit(Guid.NewGuid(), pinned, 1, RecordKind.Project,
+            [new("overview", "Built dashboard", Visibility.Eligible)], ManualOnly: true));
+        var latest = query with { DescriptionVersion = 3 };
+        foreach (var draft in new[] { parent, sibling })
+        {
+            var filtered = await PostAsync<SearchResult>(client, Draft(draft) + "/evidence/search", latest);
+            Assert.Equal(preferred, Assert.Single(filtered.Assessments[0].Matches).Record);
+            Assert.Equal("Built dashboard", Assert.Single((await GetAsync<DraftSnapshot>(client, Draft(draft))).Fields).Text);
+        }
     }
 
     private static async Task<T> PostAsync<T>(HttpClient client, string path, object request)

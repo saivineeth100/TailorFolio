@@ -96,7 +96,8 @@ public sealed partial class DraftStore : IDesignStudio
             {
                 var summary = NewDesignId();
                 nested = [new(summary, DesignSlot.Summary)];
-                nodes.Add(new(summary, "summary-block", 1, []));
+                // The summary has its own placement on the same About item.
+                nodes.Add(new(summary, "summary-block", 1, []) { Item = item, Placement = NewDesignId() });
             }
             nodes.Add(new(id, key.Id, key.Version, nested)
             {
