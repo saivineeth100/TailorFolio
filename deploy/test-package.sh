@@ -69,7 +69,7 @@ url=${url/127.0.0.1/localhost}
 request() { curl -q -4 -fsS --noproxy '*' --max-time 10 -b cookies -c cookies "$url/v1/$1" "${@:2}"; }
 token=$(request auth/csrf | jq -er .token)
 request auth/login -H "X-CSRF-TOKEN: $token" \
-  --json '{"email":"editor@tailorfolio.invalid","password":"TailorFolio!User26"}' >/dev/null
+  --json '{"email":"demo@user.com","password":"Demo@12356"}' >/dev/null
 workspace=$(request workspaces/current | jq -er .id)
 request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
 echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch and authenticated profile load.'

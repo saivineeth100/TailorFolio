@@ -69,11 +69,32 @@ public sealed class Accounts(IntegrationHost host)
         using var client = Client(host);
         await Csrf(client);
         await Post(client, "login", new { email = "editor@tailorfolio.invalid", password = "TailorFolio!User26" },
+            HttpStatusCode.Unauthorized);
+        await Post(client, "login", new { email = "demo@user.com", password = "TailorFolio!User26" },
+            HttpStatusCode.Unauthorized);
+        await Post(client, "login", new { email = "demo@user.com", password = "Demo@12356" },
             HttpStatusCode.NoContent);
         Assert.Equal(AccountContext.SharedEditorId, await Read(client, "/v1/auth/session", "userId"));
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/v1/access/editor", Token)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/workspaces/current", Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/admin/users", Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedEditorCannotReceiveOrUseRecoveryCodes()
+    {
+        using var client = Client(host);
+        await Csrf(client);
+        const string email = "demo@user.com";
+        await Post(client, "forgot-password", new { email }, HttpStatusCode.Accepted);
+        Assert.False(host.Inbox.HasMessage(email));
+
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var account = await users.FindByIdAsync(AccountContext.SharedEditorId);
+        Assert.NotNull(account);
+        var code = await users.GeneratePasswordResetTokenAsync(account);
+        await Post(client, "reset-password", new { email, code, Password }, HttpStatusCode.BadRequest);
     }
 
     [Fact]

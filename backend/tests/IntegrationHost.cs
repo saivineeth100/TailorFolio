@@ -72,8 +72,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             VALUES ('migration-test',false,false,false,false,0);
             INSERT INTO "Workspaces" VALUES (gen_random_uuid(),'migration-test',1);
             """, token);
+        await CheckDemoLoginMigrationAsync(identity, migrator, token);
         await identity.Database.MigrateAsync(token);
-        Assert.True(await identity.Workspaces.AnyAsync(w => w.OwnerId == AccountContext.SharedEditorId, token));
         Assert.Empty(await identity.Receipts.ToListAsync(token));
         await identity.Database.ExecuteSqlRawAsync("""
             INSERT INTO "Defaults" ("WorkspaceId", "Version", "Paper", "Orientation")
@@ -109,6 +109,40 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             Options = "-c role=account_runtime",
             MaxPoolSize = 1
         }.ConnectionString;
+    }
+
+    private static async Task CheckDemoLoginMigrationAsync(AccountContext db, IMigrator migrator, CancellationToken token)
+    {
+        const string previous = "20261226031023_DraftEditing";
+        const string rotation = "20261226090634_DemoLogin";
+        await migrator.MigrateAsync(previous, token);
+        var editor = db.Users.AsNoTracking().Where(u => u.Id == AccountContext.SharedEditorId);
+        var workspace = db.Workspaces.AsNoTracking().Where(w => w.OwnerId == AccountContext.SharedEditorId);
+        var original = await editor.SingleAsync(token);
+        var workspaceId = await workspace.Select(w => w.Id).SingleAsync(token);
+
+        // Identity permits duplicate emails at the database level even when usernames differ.
+        var other = db.Users.Where(u => u.Id == "migration-test");
+        await other.ExecuteUpdateAsync(change => change.SetProperty(u => u.NormalizedEmail, "DEMO@USER.COM"), token);
+        var conflict = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(rotation, token));
+        Assert.Equal("Shared editor login conflicts with another account", conflict.MessageText);
+        Assert.Equal(original.SecurityStamp, (await editor.SingleAsync(token)).SecurityStamp);
+        Assert.Equal("DEMO@USER.COM", await other.Select(u => u.NormalizedEmail).SingleAsync(token));
+        await other.ExecuteUpdateAsync(change => change.SetProperty(u => u.NormalizedEmail, (string?)null), token);
+
+        await migrator.MigrateAsync(rotation, token);
+        var updated = await editor.SingleAsync(token);
+        Assert.Equal("demo@user.com", updated.Email);
+        Assert.Equal(updated.Email, updated.UserName);
+        Assert.NotEqual(original.SecurityStamp, updated.SecurityStamp);
+        Assert.Equal(workspaceId, await workspace.Select(w => w.Id).SingleAsync(token));
+
+        await migrator.MigrateAsync(previous, token);
+        var restored = await editor.SingleAsync(token);
+        Assert.Equal(original.Email, restored.Email);
+        Assert.Equal(original.PasswordHash, restored.PasswordHash);
+        Assert.NotEqual(updated.SecurityStamp, restored.SecurityStamp);
+        Assert.Equal(workspaceId, await workspace.Select(w => w.Id).SingleAsync(token));
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
@@ -150,6 +184,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
 public sealed class TestInbox : IAccountMail
 {
     private readonly ConcurrentDictionary<string, string> messages = new();
+    public bool HasMessage(string email) => messages.ContainsKey(email);
     public string Code(string email) => messages[email];
 
     public Task SendAsync(string email, string action, string token, CancellationToken cancellation)

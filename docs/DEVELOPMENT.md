@@ -49,7 +49,7 @@ The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace
 
 The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The guarded shell checks the page decision and session identity before opening the requested route. After sign-out it clears local drafts and rechecks access. A signed-in user without the requested role sees an access notice.
 
-Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only.
+Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply the DemoLogin migration before using the README credentials. The shared account cannot request or redeem password recovery codes.
 
 - Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
