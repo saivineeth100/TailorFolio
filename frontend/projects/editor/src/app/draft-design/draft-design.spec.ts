@@ -33,6 +33,7 @@ it('opens the private saved design, previews current content and retries with th
   http
     .expectOne(studio + '/library')
     .flush({ templates: [], themes: [], components: [], records: [], fonts: [] });
+  change();
   function csrf() {
     http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });
   }
@@ -43,6 +44,7 @@ it('opens the private saved design, previews current content and retries with th
       destinations: [],
       page: {},
     },
+    ownerReferences: [],
     diagnostics: [],
   });
   change();
@@ -69,5 +71,26 @@ it('opens the private saved design, previews current content and retries with th
   retry.flush({ draft: id, draftVersion: 2, version: 1 });
   change();
   expect(root.querySelector('[role=status]')?.textContent).toContain('Design saved');
+  csrf();
+  const updated = http.expectOne(path + '/preview');
+  expect(updated.request.body.expectedVersion).toBe(2);
+  updated.flush(null, { status: 503, statusText: 'Offline' });
+  change();
+  expect(root.querySelector('.preview [role=status]')?.textContent).toContain(
+    'could not be loaded',
+  );
+
+  click('Refresh preview');
+  csrf();
+  http.expectOne(path + '/preview').flush(null, { status: 412, statusText: 'Version mismatch' });
+  change();
+  expect(root.querySelector('.preview [role=status]')?.textContent).toContain(
+    'Reload the saved design',
+  );
+  expect(
+    [...root.querySelectorAll('button')].some(
+      (button) => button.textContent?.trim() === 'Reload saved design' && !button.disabled,
+    ),
+  ).toBe(true);
   http.verify();
 });

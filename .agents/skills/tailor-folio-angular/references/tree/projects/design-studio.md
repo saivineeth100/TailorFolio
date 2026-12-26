@@ -5,10 +5,10 @@ Authors draft layouts, themes and custom components and presents shared previews
 - [`package.json`](../../../../../../frontend/projects/design-studio/package.json) - Declares the `design-studio` package, Angular peer dependencies and public entry point for library consumers.
 - `src/`
   - `lib/`
-    - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types the declarative design and library, walks layout nodes and applies ordered changes.
+    - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs and private previews, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Manages layout selection, template and theme inputs, unplaced items and scoped property changes.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows the layout tree, template library, theme controls, component library and preview.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Manages layout and style controls and summarizes candidate preview diagnostics.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows design controls, candidate preview status and diagnostics.
       - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Lays out the tools and preview for wide and narrow screens.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`

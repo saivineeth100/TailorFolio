@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 export type StyleValue =
   | { readonly $type: 'color'; readonly hex: string }
@@ -103,6 +103,9 @@ function destination(value: string) {
 })
 export class DocumentPreview {
   readonly document = input.required<ResumeDocument>();
+  /** Optional editor affordances keyed by opaque document fragment handles. */
+  readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
+  readonly inspected = output<string>();
   protected readonly destinations = computed(
     () =>
       new Map(

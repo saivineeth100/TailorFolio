@@ -13,6 +13,7 @@ const second = 'd898d34a-19c2-4290-ae77-8f50911b5e1c';
 const project = '77343c09-a1b0-4412-83a8-4a72e791de4a';
 const credential = '501c802e-baa5-4586-9e6f-ca184dfaa0e2';
 const path = '/v1/workspaces/' + workspace + '/resumes/' + id;
+const designPath = '/v1/workspaces/' + workspace + '/design-studio/drafts/' + id;
 const entries: Entry[] = [
   { id: project, kind: 'Project', fields: { name: 'Dashboard' } },
   { id: credential, kind: 'Certification', fields: { credential: 'Certification' } },
@@ -43,7 +44,7 @@ function version(version: number, fields: unknown[] = [overview, name, descripti
   };
 }
 
-function editor(initial = version(1)) {
+function editor(initial = version(1), loadPreview = false) {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const http = TestBed.inject(HttpTestingController);
   onTestFinished(() => http.verify());
@@ -59,6 +60,9 @@ function editor(initial = version(1)) {
   update();
   http.expectOne(path).flush(initial);
   update();
+  const offlinePreview = () =>
+    http.expectOne(designPath).flush(null, { status: 503, statusText: 'Offline' });
+  if (!loadPreview) offlinePreview();
   function click(label: string, parent = root) {
     const button = [...parent.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === label,
@@ -79,11 +83,11 @@ function editor(initial = version(1)) {
     http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
     return http.expectOne({ method: 'POST', url: path + '/commands' });
   }
-  return { click, write, root, update, http, request };
+  return { click, write, root, update, http, request, offlinePreview };
 }
 
 it('stages per-field edits, reset, hide, lock, preferences and accessible reorder, then retries the same save', () => {
-  const { click, write, root, update, http, request } = editor();
+  const { click, write, root, update, http, request, offlinePreview } = editor();
   const preview = () => root.querySelector('tf-resume-page')?.textContent ?? '';
   write('My project overview');
   click('Hide field');
@@ -143,6 +147,7 @@ it('stages per-field edits, reset, hide, lock, preferences and accessible reorde
     preferences: { ...preferences, pinned: [project] },
   });
   update();
+  offlinePreview();
   expect(root.querySelector('[role=status]')?.textContent).toContain('Saved.');
   expect(preview().indexOf('Certification')).toBeLessThan(preview().indexOf('Dashboard'));
   click('Undo');
@@ -152,7 +157,7 @@ it('stages per-field edits, reset, hide, lock, preferences and accessible reorde
 });
 
 it('retains distinct edits and asks before replacing overlapping edits from another tab', () => {
-  const { click, write, root, update, http, request } = editor();
+  const { click, write, root, update, http, request, offlinePreview } = editor();
   write('My project wording');
   click('Description');
   write('My credential wording');
@@ -171,6 +176,7 @@ it('retains distinct edits and asks before replacing overlapping edits from anot
       ]),
     );
   update();
+  offlinePreview();
   const conflicts = root.querySelector('.conflicts')?.textContent;
   expect(conflicts).toContain('My project wording');
   expect(conflicts).toContain('Other tab wording');
@@ -196,12 +202,13 @@ it('retains distinct edits and asks before replacing overlapping edits from anot
       ]),
     );
   update();
+  offlinePreview();
   expect(root.querySelector('tf-resume-page')?.textContent).toContain('Other tab wording');
   expect(root.querySelector('tf-resume-page')?.textContent).toContain('My credential wording');
 });
 
 it('compares the accepted source, current source and local wording before recording a review', () => {
-  const { click, root, http, request } = editor(
+  const { click, root, http, request, update, offlinePreview } = editor(
     version(2, [
       {
         ...overview,
@@ -230,4 +237,76 @@ it('compares the accepted source, current source and local wording before record
   ]);
   save.flush({ id, version: 3 });
   http.expectOne(path).flush(version(3, [overview, name, description, title]));
+  update();
+  offlinePreview();
+});
+
+function openPreview(http: HttpTestingController, draftVersion: number) {
+  http.expectOne(designPath).flush({
+    reference: { draft: id, draftVersion, version: 1 },
+    design: { schema: 1, root: 'root', nodes: [], unplaced: [] },
+    items: [],
+  });
+}
+
+it('inspects the exact mapped field and labels local wording as provisional', () => {
+  const { click, http, root, update, write } = editor(version(1), true);
+  openPreview(http, 1);
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
+  const request = http.expectOne(designPath + '/preview');
+  expect(request.request.body.expectedVersion).toBe(1);
+  request.flush({
+    owner: {
+      root: {
+        handle: 'root',
+        role: 'Document',
+        style: {},
+        children: [
+          { handle: 'overview', role: 'Text', text: 'Repeated wording', style: {}, children: [] },
+          {
+            handle: 'description',
+            role: 'Text',
+            text: 'Repeated wording',
+            style: {},
+            children: [],
+          },
+        ],
+      },
+      page: {},
+      destinations: [],
+    },
+    ownerReferences: [
+      { handle: 'overview', field: overview.target },
+      { handle: 'description', field: description.target },
+    ],
+    diagnostics: [{ code: 'SOURCE_CHANGED', field: overview.target }],
+  });
+  update();
+  const fragment = root.querySelector<HTMLButtonElement>(
+    'button[aria-label$="Inspect Description"]',
+  );
+  expect(fragment?.textContent?.trim()).toBe('Repeated wording');
+  fragment?.click();
+  update();
+  expect(root.querySelector('[data-inspector]')?.textContent?.trim()).toBe('Description');
+  expect(root.querySelector('textarea')?.value).toBe('Credential description');
+  expect(root.querySelector('.diagnostics')?.textContent).toContain('A profile value changed.');
+  const control = root.querySelector('textarea');
+  control?.focus();
+  write('Unsaved credential wording');
+  expect(root.querySelector('textarea')).toBe(control);
+  expect(root.querySelector('.preview [role=status]')?.textContent).toContain('Provisional');
+  expect(root.querySelector('tf-resume-page')?.textContent).toContain('Unsaved credential wording');
+  expect(root.querySelector('.diagnostics')).toBeNull();
+  click('Undo');
+  expect(root.querySelector('tf-document-preview')?.textContent).toContain('Repeated wording');
+});
+
+it('rejects a preview prepared for a different draft version', () => {
+  const { http, root, update } = editor(version(1), true);
+  openPreview(http, 2);
+  update();
+  expect(root.querySelector('.preview [role=status]')?.textContent).toContain('newer version');
+  expect(root.querySelector('tf-document-preview')).toBeNull();
+  http.expectNone(designPath + '/preview');
 });

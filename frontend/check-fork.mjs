@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
 
-test('mobile fork keeps focus during keyboard and touch movement and reopens the saved order', async () => {
+test('mobile fork previews the saved order and connects keyboard inspection to the exact field', async () => {
   const browser = await chromium.launch({
     executablePath: await packagedChromium.executablePath(),
   });
@@ -21,6 +21,7 @@ test('mobile fork keeps focus during keyboard and touch movement and reopens the
     const second = '9a038b69-cd3f-41e0-b7a9-e3a67ba8af40';
     const collection = '/v1/workspaces/w/resumes';
     const resource = collection + '/' + draft.id;
+    const studio = '/v1/workspaces/w/design-studio/drafts/' + draft.id;
     const original = (item, baseText) => ({
       target: {
         item: { draft: { workspace: 'w', value: draft.id }, value: item },
@@ -63,6 +64,42 @@ test('mobile fork keeps focus during keyboard and touch movement and reopens the
             preferences: { pinned: [], preferred: [], excluded: [] },
           },
         });
+      if (pathname === studio)
+        return route.fulfill({
+          json: {
+            reference: { draft: draft.id, draftVersion: draft.version, version: 1 },
+            design: { schema: 1, root: 'root', nodes: [], unplaced: [] },
+            items: [],
+          },
+        });
+      if (pathname === studio + '/preview') {
+        assert.equal(request.postDataJSON().expectedVersion, draft.version);
+        return route.fulfill({
+          json: {
+            owner: {
+              root: {
+                handle: 'root',
+                role: 'Document',
+                style: {},
+                children: order.map((item) => ({
+                  handle: item,
+                  role: 'Text',
+                  text: fields.get(item).baseText,
+                  style: {},
+                  children: [],
+                })),
+              },
+              page: {},
+              destinations: [],
+            },
+            ownerReferences: order.map((item) => ({
+              handle: item,
+              field: fields.get(item).target,
+            })),
+            diagnostics: [{ code: 'SLOT_UNPLACED' }],
+          },
+        });
+      }
       if (pathname === resource + '/commands') {
         const body = request.postDataJSON();
         assert.equal(body.expectedVersion, 1);
@@ -112,6 +149,7 @@ test('mobile fork keeps focus during keyboard and touch movement and reopens the
     await button('Preview').tap();
     const paragraphs = page.locator('tf-resume-page p');
     assert.deepEqual(await paragraphs.allTextContents(), ['Closing text', 'Opening text']);
+    await page.getByText(/Provisional content preview. Save/).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await button('Save this resume').tap();
     await page.getByText('Saved.', { exact: true }).waitFor();
@@ -119,8 +157,32 @@ test('mobile fork keeps focus during keyboard and touch movement and reopens the
     await page.reload();
     await page.getByRole('button', { name: /Test resume/ }).tap();
     await button('Preview').tap();
-    assert.deepEqual(await paragraphs.allTextContents(), ['Closing text', 'Opening text']);
+    const canvas = page.locator('tf-document-preview');
+    await canvas.waitFor();
+    assert.deepEqual(
+      (await canvas.getByRole('button').allTextContents()).map((text) => text.trim()),
+      ['Closing text', 'Opening text'],
+    );
     assert.equal(draft.version, 2);
+    await page.getByText('Selected content is unplaced. Review it in the design studio.').waitFor();
+
+    // 200% effective viewport for a 640 by 800 CSS-pixel window.
+    await page.setViewportSize({ width: 320, height: 400 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await button('Opening text / Inspect Resume-only text').press('Enter');
+    assert.equal(
+      await page.locator('[data-inspector]').evaluate((node) => document.activeElement === node),
+      true,
+    );
+    const wording = page.getByLabel('Edit wording in this resume');
+    assert.equal(await wording.inputValue(), 'Opening text');
+    await wording.focus();
+    const scroll = await page.evaluate(() => scrollY);
+    await wording.press('End');
+    await wording.press('!');
+    assert.equal(await wording.inputValue(), 'Opening text!');
+    assert.equal(await wording.evaluate((node) => document.activeElement === node), true);
+    assert.equal(await page.evaluate(() => scrollY), scroll);
   } finally {
     await browser.close();
   }

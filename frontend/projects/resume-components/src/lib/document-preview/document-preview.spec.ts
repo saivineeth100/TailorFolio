@@ -45,4 +45,14 @@ it('renders ordered fragments as text and permits only supported link destinatio
   expect(root.textContent?.indexOf('First content')).toBeLessThan(
     root.textContent?.indexOf('Safe label') ?? 0,
   );
+
+  const handles: string[] = [];
+  fixture.componentInstance.inspected.subscribe((handle) => handles.push(handle));
+  fixture.componentRef.setInput('inspectionLabels', new Map([['safe', 'Project links']]));
+  fixture.detectChanges();
+  const inspect = root.querySelector('button');
+  expect(inspect?.getAttribute('aria-label')).toBe('Safe label / Inspect Project links');
+  expect(root.querySelector('a')).toBeNull();
+  inspect?.click();
+  expect(handles).toEqual(['safe']);
 });

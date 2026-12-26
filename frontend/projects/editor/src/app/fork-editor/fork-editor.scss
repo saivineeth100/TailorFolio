@@ -181,6 +181,14 @@ fieldset input {
 .preview {
   overflow-x: auto;
 }
+.diagnostics {
+  margin-block-start: 1rem;
+}
+.diagnostics button {
+  display: block;
+  width: auto;
+  margin-block: 0.3rem;
+}
 
 @media (max-width: 820px) {
   .views {
@@ -197,6 +205,18 @@ fieldset input {
   }
   .preview-active .preview {
     display: block;
+  }
+}
+
+@media (max-height: 32rem) {
+  .toolbar {
+    position: static;
+  }
+  [data-content],
+  [data-inspector],
+  [data-conflicts],
+  [data-preview] {
+    scroll-margin-top: 1rem;
   }
 }
 

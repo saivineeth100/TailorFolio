@@ -38,18 +38,18 @@ Checks workspace access before showing administration or the saved profile and p
       - [`print-settings.scss`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.scss) - Wraps setting controls at narrow widths.
       - [`print-settings.spec.ts`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.spec.ts) - Simulates offline changes, retry, success and a version conflict.
     - `draft-design/`
-      - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Loads private studio state, runs candidate previews and retries versioned saves.
-      - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows the save state, recovery actions and design studio.
-      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps studio actions visible on narrow screens.
-      - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies initial preview and reuse of an unconfirmed save request.
-      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, ordered semantic previews and reusable library versions.
+      - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Resolves candidate designs as they change, cancels superseded previews and retries versioned saves.
+      - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
+      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Wraps studio actions and keeps the toolbar in normal flow in short viewports.
+      - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
+      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings and reusable library versions.
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft pages, direct field bindings, snapshot scope and version receipts.
-      - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for content preview.
-      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks edit history, saves and retries, source review, two-tab conflicts, selection and focus.
-      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows field scope, content order, source comparison, preferences, conflict choices and preview.
-      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Keeps save controls visible and stacks content and preview views for touch.
-      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Exercises wording isolation, undo and redo, lock, ordering, offline retry and conflict recovery.
+      - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
+      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits, validates preview versions and resolves preview selections to the exact field inspector.
+      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the resolved layout or provisional content, and actionable private diagnostics.
+      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Stacks views on narrow screens and keeps focused headings and preview recovery actions accessible.
+      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording and rejection of newer previews.
     - `source-picker/`
       - [`source-picker.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.ts) - Loads private context, filters records, saves jobs, evidence and private resumes, and checks preview versions before applying bulk edits.
       - [`source-picker.html`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.html) - Presents the job form, search filters, counts, evidence links, independent selections and tag review.

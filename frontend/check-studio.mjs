@@ -87,6 +87,7 @@ test('a design saved on a phone reopens at the same version on desktop', async (
                 page: {},
                 destinations: [],
               },
+              ownerReferences: [],
               diagnostics: [],
             },
           });
@@ -120,8 +121,7 @@ test('a design saved on a phone reopens at the same version on desktop', async (
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
     await phone.getByLabel('Choose a theme').selectOption(theme.id);
     await phone.getByRole('button', { name: 'Apply to this resume' }).tap();
-    await phone.getByRole('button', { name: 'Refresh preview' }).tap();
-    await phone.getByRole('heading', { name: 'Selected content' }).waitFor();
+    await phone.getByText('Provisional preview of the unsaved design.').waitFor();
     assert.equal(
       await phone
         .getByRole('heading', { name: 'Selected content' })
