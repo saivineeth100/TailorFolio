@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
+using TailorFolio.ResumeEngine.Documents;
 
 namespace TailorFolio.Api.Controllers;
 
@@ -18,6 +19,24 @@ public sealed class DraftDesignsController(IDraftDesigns designs) : ControllerBa
     {
         var result = await designs.ReadDesignAsync(Current(workspace), id, version, token);
         return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("preview")]
+    public async Task<ActionResult<DraftDocumentPreview>> Preview(Guid workspace, Guid id,
+        [FromServices] IDraftDocuments documents, CancellationToken token)
+    {
+        var result = await documents.PreviewAsync(Current(workspace), id, token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("preview/recipient")]
+    public async Task<ActionResult<DocumentContent>> RecipientPreview(Guid workspace, Guid id,
+        [FromServices] IDraftDocuments documents, CancellationToken token)
+    {
+        var result = await documents.PreviewAsync(Current(workspace), id, token);
+        if (result is null) return NotFound();
+        return result.Resolution.Preview is { } preview ? Ok(preview.Recipient) :
+            Problem(statusCode: 422, extensions: new Dictionary<string, object?> { ["code"] = result.Resolution.Issue?.Code });
     }
 
     [HttpPost]
