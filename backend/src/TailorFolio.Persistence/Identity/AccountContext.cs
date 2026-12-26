@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
@@ -25,6 +26,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     {
         base.OnModelCreating(builder);
         builder.ConfigureProfiles();
+        builder.ConfigureDrafts();
         builder.ConfigureMatching();
         var grants = builder.Entity<ClientGrant>().ToTable("ClientGrants");
         grants.HasKey(g => new { g.WorkspaceId, g.Id });

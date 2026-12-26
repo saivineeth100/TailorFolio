@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222171057_ClientGrants";
+    public override string LastMigrationId => "20261226025311_IndependentDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -240,6 +240,96 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftFieldRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("DraftId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Item")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Origin")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("OriginalText")
+                    .HasColumnType("text");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("SourceRecord")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("SourceVersion")
+                    .HasColumnType("integer");
+
+                b.HasKey("WorkspaceId", "DraftId", "Item", "Key");
+
+                b.HasIndex("WorkspaceId", "DraftId", "Position")
+                    .IsUnique();
+
+                b.HasIndex("WorkspaceId", "SourceRecord", "SourceVersion", "Key");
+
+                b.ToTable("DraftFields", t =>
+                    {
+                        t.HasCheckConstraint("draft_field_content", "(\"SourceRecord\" IS NOT NULL AND \"SourceVersion\" IS NOT NULL AND \"OriginalText\" IS NULL)\nOR (\"SourceRecord\" IS NULL AND \"SourceVersion\" IS NULL AND \"OriginalText\" IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Application")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("ApplicationVersion")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("Parent")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("ParentVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("RequestFingerprint")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "Parent");
+
+                b.HasIndex("WorkspaceId", "Application", "ApplicationVersion");
+
+                b.ToTable("Drafts", t =>
+                    {
+                        t.HasCheckConstraint("draft_application_pair", "(\"Application\" IS NULL) = (\"ApplicationVersion\" IS NULL)");
+
+                        t.HasCheckConstraint("draft_parent_pair", "(\"Parent\" IS NULL) = (\"ParentVersion\" IS NULL)");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
@@ -813,6 +903,39 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftFieldRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Drafts.DraftRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "DraftId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Profiles.FieldRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "SourceRecord", "SourceVersion", "Key")
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Drafts.DraftRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Parent")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("TailorFolio.Persistence.Matching.JobVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Application", "ApplicationVersion")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>

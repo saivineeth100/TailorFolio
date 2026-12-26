@@ -6,6 +6,7 @@ Open the [backend tree](../.agents/skills/tailor-folio/SKILL.md#directory-tree) 
 
 | Task | Start here | Follow the behavior | Check the result |
 |---|---|---|---|
+| Create, fork or compare private drafts | [Owner draft API](../backend/src/TailorFolio.Api/Controllers/DraftsController.cs) | [Draft store](../backend/src/TailorFolio.Persistence/Drafts/DraftStore.cs) and [field bindings](../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) | [PostgreSQL integration tests](../backend/tests/TailorFolio.Api.IntegrationTests/Drafts.cs) and [usage](DEVELOPMENT.md#independent-drafts-b06) |
 | Search authorized evidence | [Owner search](../backend/src/TailorFolio.Api/Controllers/ContextController.cs) | [Current permissions and data](../backend/src/TailorFolio.Persistence/Identity/EvidenceSearch.cs) and [ranking](../backend/src/TailorFolio.Application/Matching/Ranking.cs) | [Ranking tests](../backend/tests/TailorFolio.Application.UnitTests/Matching/RankingTests.cs) and [database isolation](../backend/tests/TailorFolio.Api.IntegrationTests/Grants.cs) |
 | Interpret job requirements | [Owner context API](../backend/src/TailorFolio.Api/Controllers/ContextController.cs) | [Manual and parsed criteria](../backend/src/TailorFolio.Application/Matching/InterpretRequirements.cs) and [local parser](../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) | [Fixture checks](../backend/tests/TailorFolio.Mcp.IntegrationTests/OfflineFixtures.cs) and [usage](DEVELOPMENT.md#offline-integration-fixtures) |
 | Save a job or preview a tag merge | [Matching operations](../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) | [Vocabulary](../backend/src/TailorFolio.Domain/Matching/Vocabulary.cs) and [version store](../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) | [Owner isolation, competing changes and undo](../backend/tests/TailorFolio.Api.IntegrationTests/Matching.cs) |
@@ -49,7 +50,7 @@ The recipient app serves the public resume at `/` without account services. The 
   - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages and separate setup and worker flags over SSH on port 222.
   - [`setup.sh`](../deploy/setup.sh) - Provisions the native database, systemd unit and HTTPS virtual host on explicit setup.
   - [`api-grants.sql`](../deploy/api-grants.sql) - Applies the API permissions including column-level revocation rights on every deployment.
-  - [`readiness.sql`](../deploy/readiness.sql) - Checks profile, matching and client grant tables, permissions and forced isolation before release activation.
+  - [`readiness.sql`](../deploy/readiness.sql) - Checks profile, matching, draft and client grant tables, permissions and forced isolation before release activation.
   - [`test-package.sh`](../deploy/test-package.sh) - Tests migration rollback, catalog upgrade, grant repair, schema rejection, a worker batch and authenticated profile loading in a disposable database.
   - [`worker.sh`](../deploy/worker.sh) - Reports worker readiness. Explicit installation applies [worker.sql](../deploy/worker.sql) and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
