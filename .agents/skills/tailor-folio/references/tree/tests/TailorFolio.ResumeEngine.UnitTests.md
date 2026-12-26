@@ -6,7 +6,7 @@ Tests component support and resume field behavior.
   - [`BoundFieldTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Resumes/BoundFieldTests.cs) - Exercises editing a hidden copy without changing its source draft, direct master bindings, local text, locks and rejection of mismatched or multiple sources.
 
 - `Catalog/`
-  - [`BuiltInsTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Catalog/BuiltInsTests.cs) - Checks all seven registrations plus an unsupported version and an unknown component.
+  - [`BuiltInsTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Catalog/BuiltInsTests.cs) - Checks exact primitive versions, a registration for every record kind and rejection of record keys as primitive recipe slots.
   - [`CustomComponentDefinitionTests.cs`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/Catalog/CustomComponentDefinitionTests.cs) - Checks ordered recipes and typed slots, and rejects invalid fields, editable facts, executable properties, duplicate mappings and excessive expansion.
 - [`TailorFolio.ResumeEngine.UnitTests.csproj`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/TailorFolio.ResumeEngine.UnitTests.csproj) - Builds the ResumeEngine unit tests with xUnit and the Visual Studio test adapter.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.ResumeEngine.UnitTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the ResumeEngine unit tests.

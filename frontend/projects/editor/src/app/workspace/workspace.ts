@@ -9,10 +9,18 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { ResumePage } from 'resume-components';
+import { presentRecord, ResumePage } from 'resume-components';
 import { Preview } from 'design-studio';
 import { Action } from 'ui-kit';
-import { headings, project, sections, type Draft, type Profile, type Section } from '../workflow';
+import {
+  currentSource,
+  headings,
+  project,
+  sections,
+  type Draft,
+  type Profile,
+  type Section,
+} from '../workflow';
 
 @Component({
   selector: 'app-workspace',
@@ -31,8 +39,27 @@ export class Workspace {
   protected readonly headings = headings;
   protected readonly sections = sections;
   protected readonly page = computed(() => project(this.profile(), this.draft()));
+  protected readonly repairs = computed(() => [
+    ...new Set(
+      this.page().recordSections?.flatMap((section) =>
+        section.records.flatMap((record) => {
+          const repair = presentRecord(record)?.repair;
+          return repair ? [section.heading + ' - Add a visible ' + repair + '.'] : [];
+        }),
+      ),
+    ),
+  ]);
+  protected readonly current = computed(() =>
+    currentSource(this.profile(), this.draft(), this.selected()),
+  );
+  protected readonly editable = computed(() => {
+    const binding = this.draft().bindings[this.selected()];
+    return !binding || (binding.editable && this.current() !== undefined);
+  });
   protected readonly text = computed(
-    () => this.draft().edits[this.selected()] ?? this.draft().source[this.selected()],
+    () =>
+      (this.editable() ? this.draft().edits[this.selected()] : undefined) ??
+      this.draft().source[this.selected()],
   );
   protected readonly tailored = computed(() => this.draft().edits[this.selected()] !== undefined);
 
@@ -47,6 +74,7 @@ export class Workspace {
     );
   }
   protected edit(value: string) {
+    if (!this.editable()) return;
     const draft = this.draft();
     this.changed.emit({ ...draft, edits: { ...draft.edits, [this.selected()]: value } });
   }

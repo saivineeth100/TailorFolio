@@ -2,7 +2,7 @@
 
 Checks SDK discovery, authorization and invocation over Streamable HTTP plus offline job and rewrite contracts.
 
-- [`CatalogTests.cs`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/CatalogTests.cs) - Uses signed local access tokens and live database grants, verifies denied grant and token cases, negotiates `2026-07-28` and checks the seven `list_components` results against the read-only tool schema discovered through the SDK.
+- [`CatalogTests.cs`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/CatalogTests.cs) - Uses signed local access tokens and live database grants, verifies denied grant and token cases, negotiates `2026-07-28` and checks primitive and record registrations against the read-only tool schema discovered through the SDK.
 - [`TailorFolio.Mcp.IntegrationTests.csproj`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/TailorFolio.Mcp.IntegrationTests.csproj) - Builds the MCP integration tests with xUnit and the Visual Studio test adapter. Hosts TailorFolio.Api with an Aspire.Hosting.Testing database from the AppHost and uses the official MCP client and JsonSchema.Net. Links the versioned job fixture and rewrite schema.
 - [`packages.lock.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/packages.lock.json) - Pins the test runner, adapter and dependencies pulled in by the MCP integration tests.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Mcp.IntegrationTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the MCP integration tests. No runner defaults are overridden.

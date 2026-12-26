@@ -121,14 +121,12 @@ export class App {
   protected picked({ job, content }: Selection) {
     const draft = {
       ...fork(
-        { ...this.profile(), values: content.values },
+        { ...this.profile(), selection: content },
         this.drafts().length + 1,
         job.role,
         job.company ?? '',
         job.description ?? '',
       ),
-      extra: content.extra,
-      recordIds: content.recordIds,
       label: job.label,
       jobId: job.id,
     };

@@ -1,0 +1,16 @@
+@let item = record();
+<div class="record" [class.compact]="item.compact">
+  @if (item.title) {
+    <h3>{{ item.title }}</h3>
+  }
+  @if (item.details.length) {
+    <div class="details">
+      @for (detail of item.details; track $index) {
+        <tf-catalog-block [block]="detail" />
+      }
+    </div>
+  }
+  @for (block of item.content; track $index) {
+    <tf-catalog-block [block]="block" />
+  }
+</div>

@@ -1,11 +1,17 @@
 import { Component, computed, input } from '@angular/core';
 import { Heading } from '../../primitives/heading/heading';
+import { webDestination } from '../block-values';
 
 /** Values already resolved for the current audience and placement. */
 export type ResolvedCatalogBlock = { readonly version: number } & (
   | { readonly id: 'heading' | 'text'; readonly text: string }
   | { readonly id: 'spacer' }
-  | { readonly id: 'date-range'; readonly start?: string; readonly end?: string }
+  | {
+      readonly id: 'date-range';
+      readonly start?: string;
+      readonly end?: string;
+      readonly label?: string;
+    }
   | { readonly id: 'contact-item'; readonly value: string; readonly label?: string }
   | { readonly id: 'link'; readonly destination: string; readonly label?: string }
   | { readonly id: 'bullet-list'; readonly items: readonly string[] }
@@ -22,10 +28,7 @@ export class CatalogBlock {
 
   protected readonly destination = computed(() => {
     const block = this.block();
-    if (block.id !== 'link' || !/^https?:\/\//i.test(block.destination)) return;
-    const url = URL.parse(block.destination);
-    if (url && !url.username && !url.password) return url.href;
-    return undefined;
+    return block.id === 'link' ? webDestination(block.destination) : undefined;
   });
 
   protected readonly bullets = computed(() => {

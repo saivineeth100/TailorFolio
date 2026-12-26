@@ -8,6 +8,7 @@ Defines approved vocabulary, versioned component keys and immutable resume ident
   - [`FieldBinding.cs`](../../../../../../backend/src/TailorFolio.Domain/Resumes/FieldBinding.cs) - Derives one matching master key from the selected record and draft field. Copies keep the accepted source version within the same workspace.
 - `Catalog/`
   - [`ComponentKey.cs`](../../../../../../backend/src/TailorFolio.Domain/Catalog/ComponentKey.cs) - Pairs an ID with a positive version for value equality. Rejects blank IDs and nonpositive versions at construction.
+  - [`RecordComponents.cs`](../../../../../../backend/src/TailorFolio.Domain/Catalog/RecordComponents.cs) - Maps the exact version 1 component keys to the 16 profile record kinds. EF seeding and render support use the same registrations.
 - [`TailorFolio.Domain.csproj`](../../../../../../backend/src/TailorFolio.Domain/TailorFolio.Domain.csproj) - Builds the domain library without project or package dependencies.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Domain/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Domain`.
 - `Profiles/`

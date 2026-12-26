@@ -24,17 +24,25 @@
   </aside>
   <div class="settings">
     <section class="content" tabindex="-1" aria-label="Content">
-      <small>{{ tailored() ? 'Tailored here' : 'From profile' }}</small>
+      <small>{{
+        !editable() ? 'Profile field' : tailored() ? 'Tailored here' : 'From profile'
+      }}</small>
       <label
         >{{ headings[key]
-        }}<textarea #field rows="5" [value]="text()" (input)="edit(field.value)"></textarea>
+        }}<textarea
+          #field
+          rows="5"
+          [readOnly]="!editable()"
+          [value]="text()"
+          (input)="edit(field.value)"
+        ></textarea>
       </label>
 
       <details>
         <summary>Compare with profile</summary>
         <p>Original - {{ item.source[key] || 'Empty' }}</p>
-        @if (item.source[key] !== profile().values[key]) {
-          <p>Current - {{ profile().values[key] || 'Empty' }}</p>
+        @if (current() !== undefined && item.source[key] !== current()) {
+          <p>Current - {{ current() || 'Empty' }}</p>
         }
         <tf-action [disabled]="!tailored()" (activated)="reset(item)">Reset to original</tf-action>
       </details>
@@ -52,6 +60,13 @@
   </div>
   <div class="preview" tabindex="-1" role="region" aria-label="Preview">
     <small>Live preview</small>
+    @if (repairs().length) {
+      <ul aria-label="Profile fields to review">
+        @for (repair of repairs(); track repair) {
+          <li>{{ repair }}</li>
+        }
+      </ul>
+    }
     <tf-resume-page [page]="page()" />
   </div>
 </main>

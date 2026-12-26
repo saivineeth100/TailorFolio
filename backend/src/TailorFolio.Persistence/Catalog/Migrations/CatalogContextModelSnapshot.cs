@@ -15,7 +15,7 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226034328_BuiltInCatalog";
+    public override string LastMigrationId => "20261226040820_RecordComponentCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -73,6 +73,86 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = "bullet-list",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "license-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "custom-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "employment-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "publication-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contribution-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "achievement-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "education-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "language-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "course-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "about-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "award-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "volunteering-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contact-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "project-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "certification-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "skill-record",
                         Version = 1
                     });
             });

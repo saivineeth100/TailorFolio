@@ -31,9 +31,13 @@ it('matches approved aliases and untagged descriptions while keeping bullets ind
   expect(match(rows[1], 'bullet')).toBe('Profile text');
   expect(match(rows[0], 'secret')).toBe('');
   expect(rows[0].manual).toBe(true);
-  expect(snapshot(rows).extra[0].text).toBe('Bullet 1');
+  expect(snapshot(rows).records.map((record) => record.fields['text'])).toEqual([
+    'Bullet 0',
+    'Bullet 1',
+  ]);
   const selected = snapshot(rows.slice(1));
   expect(selected.values.achievement).toBe('Bullet 1');
+  expect(selected.bindings.achievement).toEqual({ recordId: second, key: 'text', editable: true });
   expect(JSON.stringify(selected)).not.toMatch(/secret|hidden|PostgreSQL|Bullet 0/);
   expect(() => readEvidence([{ version: 1, value: { record: first } }])).toThrow();
 });
@@ -137,6 +141,6 @@ it('previews before applying, preserves job retry identity and honors both exclu
   const output: Selection[] = [];
   fixture.componentInstance.create.subscribe((value) => output.push(value));
   click('Create draft');
-  expect(output[0].content.recordIds).toEqual([]);
+  expect(output[0].content.records).toEqual([]);
   http.verify();
 });

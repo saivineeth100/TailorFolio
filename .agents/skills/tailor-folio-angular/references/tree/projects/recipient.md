@@ -9,7 +9,7 @@ Displays the public resume at the site root and adapts the page for printing.
     - [`app.routes.ts`](../../../../../../frontend/projects/recipient/src/app/app.routes.ts) - Defines the recipient's currently empty route list. The sample renders directly in the root component.
     - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Adjusts page spacing and hides the application header when printing.
     - [`app.spec.ts`](../../../../../../frontend/projects/recipient/src/app/app.spec.ts) - Asserts that the shared heading displays `Summary` and the page contains no owner inputs or buttons.
-    - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Supplies a fixed synthetic resume to ResumePage. It holds no editing state.
+    - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Supplies fixed synthetic records to the shared ResumePage renderer.
   - [`index.html`](../../../../../../frontend/projects/recipient/src/index.html) - Sets the sample resume title, viewport, base URL and favicon, and provides the `app-root` mount point.
   - [`main.ts`](../../../../../../frontend/projects/recipient/src/main.ts) - Bootstraps the recipient root with its Angular providers and reports startup errors to the console.
   - [`styles.scss`](../../../../../../frontend/projects/recipient/src/styles.scss) - Imports the workspace stylesheet into the recipient build so shared layout and print rules apply.

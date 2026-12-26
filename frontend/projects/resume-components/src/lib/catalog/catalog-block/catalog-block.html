@@ -17,6 +17,9 @@
     @case ('date-range') {
       @if (item.start || item.end) {
         <span>
+          @if (item.label) {
+            <span>{{ item.label }}: </span>
+          }
           @if (item.start) {
             <time [attr.datetime]="item.start">{{ item.start }}</time>
           }

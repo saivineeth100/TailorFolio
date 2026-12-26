@@ -1,6 +1,6 @@
-import { catalog, eligible, privateField, type Entry } from '../profile-forms/records';
+import { catalog, type Entry } from '../profile-forms/records';
 import type { Evidence, Revision, Vocabulary, Term, Tag } from './context';
-import type { Field } from '../workflow';
+import { capture, selectRecord } from '../record-selection';
 
 export function sources(
   entries: readonly Entry[],
@@ -22,10 +22,9 @@ export function sources(
     }
   }
   return entries.flatMap((entry) => {
-    const fields = Object.entries(entry.fields).filter(
-      ([key, value]) => eligible(entry, key) && !privateField(key) && value.trim(),
-    );
-    if (!fields.length) return [];
+    const selected = selectRecord(entry);
+    const fields = Object.entries(selected.fields);
+    if (!fields.length && !selected.custom.length) return [];
     const context = evidence.get(entry.id) ?? {
       version: 0,
       value: {
@@ -44,13 +43,17 @@ export function sources(
         kind: entry.kind,
         parent: entry.parentId,
         fields,
+        selected,
         context,
         labels,
         manual:
           !!entry.manualOnly ||
           (!!entry.parentId && manualParents.has(entry.parentId)) ||
-          fields.some(([key]) => entry.policies?.[key]?.manualOnly),
-        text: fields.map(([, value]) => value).join(' - '),
+          fields.some(([key]) => entry.policies?.[key]?.manualOnly) ||
+          selected.custom.some(({ key }) => entry.policies?.[key]?.manualOnly),
+        text: [...fields.map(([, value]) => value), ...selected.custom.map((f) => f.value)].join(
+          ' - ',
+        ),
         dates: fields
           .filter(([key]) =>
             catalog[entry.kind].fields.some((f) => f.key === key && f.editor === 'date'),
@@ -74,51 +77,6 @@ export function match(row: Source, query: string) {
   return includes(row.text) ? 'Profile text' : '';
 }
 
-// The editor has one editable slot per legacy section. Keep every other
-// selected record as a separate snapshot so bullets never overwrite siblings.
 export function snapshot(rows: Source[]) {
-  const values: Record<Field, string> = {
-    name: '',
-    email: '',
-    summary: '',
-    education: '',
-    project: '',
-    achievement: '',
-  };
-  const extra: { id: string; heading: string; text: string }[] = [];
-  for (const row of rows) {
-    const fields = new Map(row.fields);
-    function take(slot: Field, key: string) {
-      const text = fields.get(key);
-      if (text && !values[slot]) {
-        values[slot] = text;
-        fields.delete(key);
-      }
-    }
-    switch (row.kind) {
-      case 'About':
-        take('name', 'displayName');
-        take('summary', 'summary');
-        break;
-      case 'Contact':
-        take('email', 'email');
-        break;
-      case 'Education':
-        take('education', 'credential');
-        break;
-      case 'Project':
-        take('project', fields.has('overview') ? 'overview' : 'name');
-        break;
-      case 'Achievement':
-        take('achievement', 'text');
-        break;
-    }
-    if (fields.size)
-      extra.push({
-        id: row.id,
-        heading: catalog[row.kind].title,
-        text: [...fields.values()].join(' - '),
-      });
-  }
-  return { values, extra, recordIds: rows.map((r) => r.id) };
+  return capture(rows.map((row) => row.selected));
 }
