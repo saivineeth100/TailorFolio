@@ -8,11 +8,11 @@ The resume covers Sai's work at Accounting Companion, his open-source .NET SDK T
 
 ## Sign in to the editor
 
-Open the [resume editor](https://tailorfolio.saivineeth.com/admin/editor/) and sign in with this shared User account.
+Open the [hosted resume editor](https://tailorfolio.saivineeth.com/admin/editor/) and sign in with the shared demo account.
 
 | Email | Password |
 |---|---|
-| `editor@tailorfolio.invalid` | `TailorFolio!User26` |
+| `demo@user.com` | `Demo@12356` |
 
 Anyone can use this account. Use fictional information only. Everyone who signs in shares the same workspace. Draft edits in the current editor are lost when you reload or sign out. The account cannot manage users or roles.
 
