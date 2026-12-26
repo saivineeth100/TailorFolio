@@ -393,6 +393,20 @@ Type in the inspector to update the provisional content preview. Save to see the
 
 Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window.
 
+### Manual isolation gate (Q06)
+
+The gate uses the synthetic Mira, F1 and F2 journey from `fixtures/evidence-v1.json` and the real owner API over disposable PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests`, `scripts/verify.sh frontend-quality`, `scripts/verify.sh frontend-tests` and `scripts/verify.sh components`.
+
+| Check | Evidence |
+|---|---|
+| One source per field (R01, T02, T13) | `Drafts.ManualIsolationKeepsForksBoundToTheirAcceptedSourcesThroughCorrectionAndRetry` checks the F1 copy's direct summary v4 binding, independent F2 wording, certificate hide and show, the achievement correction from 28 to 26 percent, stale options and adoption of summary v5. Retrying a save returns the same result and keeps the summary lock. `BoundFieldTests` rejects combined and mismatched source fields. |
+| Wording and protected facts (T12) | `Drafts.ManualWordingIsIsolatedAndMixedFactChangesAreAtomic` pairs an allowed wording change with a forbidden fact change across the PR-19 groups, including declared custom fields. It compares the master and sibling after replacing, hiding, showing and resetting the first fork. |
+| Manual editor (W06, W08) | `fork-editor.spec.ts` exercises comparison, keeping local wording at v5 and resetting only the summary through the inspector. `check-fork.mjs` checks keyboard inspection, saved order and reopening in Chromium. |
+| Durable design (R03, T04) | `ThemeTests` checks local override inheritance and reset. `TemplateCompilerTests` and `DesignPersistence` verify portable templates, unplaced items and saved captions across forks. |
+| Evidence scope (R04, T11) | `Drafts.SearchUsesPreferencesFromOnlyTheRequestedForkAfterEligibility` checks different preferences in two forks, job exclusions, and a source switching to manual-only. An existing manual placement remains visible to its owner. The document preview check verifies that the manual-only field is absent from the recipient projection. |
+
+Provider proposals, restoration of issued revisions and end-to-end publication evidence are covered by their later roadmap tasks. This gate runs before a provider connection is required.
+
 ### Document previews (E06)
 
 Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.
