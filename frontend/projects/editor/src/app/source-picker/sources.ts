@@ -1,6 +1,7 @@
-import { catalog, type Entry } from '../profile-forms/records';
+import { catalog, kinds, type Entry } from '../profile-forms/records';
 import type { Evidence, Revision, Vocabulary, Term, Tag } from './context';
-import { capture, selectRecord } from '../record-selection';
+import { selectRecord } from '../record-selection';
+import type { DraftSelection } from '../fork-editor/draft-api';
 
 export function sources(
   entries: readonly Entry[],
@@ -40,6 +41,7 @@ export function sources(
       {
         id: entry.id,
         saved: !!entry.version,
+        version: entry.requestId ? undefined : entry.version,
         kind: entry.kind,
         parent: entry.parentId,
         fields,
@@ -77,6 +79,20 @@ export function match(row: Source, query: string) {
   return includes(row.text) ? 'Profile text' : '';
 }
 
-export function snapshot(rows: Source[]) {
-  return capture(rows.map((row) => row.selected));
+export function draftSelections(rows: readonly Source[]): DraftSelection[] {
+  const ordered = [...rows].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
+  return ordered.flatMap((row) =>
+    row.version
+      ? [
+          {
+            record: row.id,
+            version: row.version,
+            fields: [
+              ...row.fields.map(([key]) => key),
+              ...row.selected.custom.map(({ key }) => key),
+            ],
+          },
+        ]
+      : [],
+  );
 }

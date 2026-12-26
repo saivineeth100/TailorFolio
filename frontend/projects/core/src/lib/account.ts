@@ -249,6 +249,31 @@ export class Account {
     });
   }
 
+  drafts(workspace: string, draft?: string, after?: string) {
+    return this.protect('editor', () =>
+      this.http.get<unknown>(this.draftPath(workspace, draft), { params: after ? { after } : {} }),
+    );
+  }
+
+  changeDraft(
+    workspace: string,
+    body: unknown,
+    target?: { draft: string; action: 'fork' | 'commands' },
+  ) {
+    return this.protect('editor', () => {
+      const path = this.draftPath(workspace, target?.draft);
+      return this.write('POST', target ? path + '/' + target.action : path, body).pipe(
+        map((response) => response.body),
+      );
+    });
+  }
+
+  private draftPath(workspace: string, draft?: string) {
+    if (!id(workspace) || (draft !== undefined && !id(draft)))
+      throw new Error('Invalid draft path');
+    return '/v1/workspaces/' + workspace + '/resumes' + (draft ? '/' + draft : '');
+  }
+
   profilePage(workspace: string, after?: string) {
     return this.protect('editor', () => {
       const session = this.session();

@@ -29,7 +29,8 @@ public sealed partial class DraftStore
     {
         if (request.RequestId == Guid.Empty || request.ExpectedVersion is <= 0 or int.MaxValue ||
             request.Commands is not { Length: <= MaxCommands } ||
-            (request.Commands.Length == 0 && request.Preferences is null) || request.Commands.Any(c => !Valid(c)))
+            (request.Commands.Length == 0 && request.Preferences is null && request.ItemOrder is null) ||
+            request.Commands.Any(c => !Valid(c)) || request.ItemOrder is { Length: > MaxFields })
             return new(null, "INVALID_DRAFT");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -52,7 +53,7 @@ public sealed partial class DraftStore
             next = next with { Pinned = preferences.Pinned.ToArray(), Preferred = preferences.Preferred.ToArray(), Excluded = preferences.Excluded.ToArray() };
         }
 
-        var error = await EditFieldsAsync(owner, id, request.Commands, token);
+        var error = await EditFieldsAsync(owner, id, request.Commands, request.ItemOrder, token);
         if (error != null) return new(null, error);
         db.Entry(draft).CurrentValues.SetValues(next);
         db.Receipts.Add(new(owner.Workspace, Guid.NewGuid(), owner.Actor, owner.Client, EditOperation,
@@ -84,6 +85,7 @@ public sealed partial class DraftStore
         {
             { Action: "replace", Option: null, SourceVersion: null } => Text(command.Text, MaxTextLength),
             { Action: "adopt-source", Option: null, Text: null, SourceVersion: > 0 } => true,
+            { Action: "keep-local", Option: null, SourceVersion: > 0 } => Text(command.Text, MaxTextLength),
             { Action: "save-option", Option: Guid option, SourceVersion: null } =>
                 option != Guid.Empty && Text(command.Text, MaxTitleLength),
             { Action: "apply-option", Option: Guid option, Text: null, SourceVersion: null } => option != Guid.Empty,
@@ -102,14 +104,19 @@ public sealed partial class DraftStore
             r.WorkspaceId == owner.Workspace && ids.Contains(r.Id), token) == ids.Length;
     }
 
-    private async Task<string?> EditFieldsAsync(Owner owner, Guid draft, DraftCommand[] commands, CancellationToken token)
+    private async Task<string?> EditFieldsAsync(Owner owner, Guid draft, DraftCommand[] commands, Guid[]? order, CancellationToken token)
     {
-        if (commands.Length == 0) return null;
+        if (commands.Length == 0 && order is null) return null;
         var items = commands.Select(c => c.Item).Distinct().ToArray();
-        var fields = await Fields(owner, draft).AsTracking().Where(f => items.Contains(f.Item))
-            .ToDictionaryAsync(f => (f.Item, f.Key), token);
+        var selected = Fields(owner, draft);
+        var fields = await (order is null ? selected.Where(f => items.Contains(f.Item)) : selected)
+            .AsTracking().ToDictionaryAsync(f => (f.Item, f.Key), token);
+        if (order != null && (order.Distinct().Count() != order.Length || !order.ToHashSet().SetEquals(fields.Keys.Select(key => key.Item))))
+            return "INVALID_DRAFT";
         var pending = new Dictionary<(Guid, string), DraftFieldRow>(fields);
-        var records = fields.Values.Where(f => f.SourceRecord.HasValue).Select(f => f.SourceRecord!.Value).Distinct().ToArray();
+        var commanded = items.ToHashSet();
+        var records = fields.Values.Where(f => commanded.Contains(f.Item) && f.SourceRecord.HasValue)
+            .Select(f => f.SourceRecord!.Value).Distinct().ToArray();
         var latest = await LatestFieldsAsync(owner, records, token);
         var optionIds = commands.Where(c => c.Option.HasValue).Select(c => c.Option!.Value).Distinct().ToArray();
         var options = optionIds.Length == 0 ? [] : await db.Set<WordingOptionRow>().AsNoTracking()
@@ -127,8 +134,23 @@ public sealed partial class DraftStore
             pending[key] = updated;
         }
 
+        if (order != null)
+        {
+            var byItem = pending.Values.OrderBy(field => field.Position).ToLookup(field => field.Item);
+            var position = 0;
+            // Vacate the unique position range before assigning its permutation. Both writes roll back together.
+            await selected.ExecuteUpdateAsync(setters => setters.SetProperty(f => f.Position, f => -f.Position - 1), token);
+            foreach (var field in order.SelectMany(item => byItem[item]))
+                pending[(field.Item, field.Key)] = field with { Position = position++ };
+        }
+
         foreach (var (key, field) in fields)
-            db.Entry(field).CurrentValues.SetValues(pending[key]);
+        {
+            var tracked = db.Entry(field);
+            // EF sorts updates using original unique-index values. The set-based write moved those values.
+            if (order != null) tracked.Property(f => f.Position).OriginalValue = -field.Position - 1;
+            tracked.CurrentValues.SetValues(pending[key]);
+        }
         db.AddRange(added);
         return null;
     }
@@ -146,10 +168,13 @@ public sealed partial class DraftStore
         }
 
         if (field.SourceRecord.HasValue && source is null) return (field, "SOURCE_UNAVAILABLE");
-        if (command.Action == "adopt-source")
+        if (command.Action is "adopt-source" or "keep-local")
+        {
+            if (command.Action == "keep-local" && source is { AllowsWording: false }) return (field, "PROTECTED_FIELD");
             return source != null && source.Version == command.SourceVersion
-                ? (field with { SourceVersion = source.Version, Replacement = null }, null)
+                ? (field with { SourceVersion = source.Version, Replacement = command.Text }, null)
                 : (field, "VERSION_MISMATCH");
+        }
 
         if (source is { AllowsWording: false }) return (field, "PROTECTED_FIELD");
         if (command.Action == "replace") return (field with { Replacement = command.Text }, null);

@@ -15,5 +15,5 @@ GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO tailorfolio
 REVOKE UPDATE, DELETE ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements" FROM tailorfolio_api;
 GRANT SELECT, INSERT ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements" TO tailorfolio_api;
 GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded", "DesignVersion") ON "Drafts" TO tailorfolio_api;
-GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked") ON "DraftFields" TO tailorfolio_api;
+GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked", "Position") ON "DraftFields" TO tailorfolio_api;
 GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;

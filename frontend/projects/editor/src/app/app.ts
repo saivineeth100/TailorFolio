@@ -6,15 +6,22 @@ import { loadProfile, editFor } from './profile-forms/storage';
 import { type Entry } from './profile-forms/records';
 import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed, inject, DestroyRef, output, effect } from '@angular/core';
-import { SourcePicker, type Selection } from './source-picker/source-picker';
+import { SourcePicker } from './source-picker/source-picker';
 import { Workspace } from './workspace/workspace';
+import { ForkEditor } from './fork-editor/fork-editor';
+import {
+  forkDraft,
+  listDrafts,
+  type DraftReference,
+  type DraftSummary,
+} from './fork-editor/draft-api';
 import { examples, sampleProfile } from './sample-profile';
 import { empty, fork, master, type Draft } from './workflow';
-type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty';
+type Screen = 'home' | 'create' | 'profile' | 'draft' | 'empty' | 'fork';
 @Component({
   selector: 'app-editor',
   host: { '(window:beforeunload)': 'warn($event)' },
-  imports: [Workspace, ProfileForms, SourcePicker],
+  imports: [Workspace, ForkEditor, ProfileForms, SourcePicker],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -28,21 +35,42 @@ export class App {
   protected readonly message = signal('');
   protected readonly sample = signal(false);
   protected readonly drafts = signal<readonly Draft[]>([]);
+  protected readonly savedDrafts = signal<readonly DraftSummary[]>([]);
+  protected readonly savedDraft = signal('');
+  protected readonly listBusy = signal(false);
+  protected readonly listError = signal(false);
+  protected readonly forkBase = signal('');
+  protected readonly forkTitle = signal('');
+  protected readonly copyBusy = signal(false);
+  protected readonly copyMessage = signal('');
+  protected readonly copyAttempt = signal<{
+    draft: string;
+    title: string;
+    expectedVersion: number;
+    requestId: string;
+  } | null>(null);
   protected readonly profile = signal(empty);
   protected readonly changes = computed(() => this.profile().entries.filter((e) => e.requestId));
 
   protected readonly picking = signal(false);
   protected readonly pickerDirty = signal(false);
+  protected readonly draftDirty = signal(false);
+  private readonly pending = computed(
+    () =>
+      !this.sample() &&
+      (this.changes().length > 0 ||
+        this.pickerDirty() ||
+        this.draftDirty() ||
+        !!this.copyAttempt()),
+  );
   readonly unsaved = output<boolean>();
   constructor() {
-    effect(() =>
-      this.unsaved.emit(!this.sample() && (this.changes().length > 0 || this.pickerDirty())),
-    );
+    effect(() => this.unsaved.emit(this.pending()));
     this.load();
   }
 
   protected warn(event: BeforeUnloadEvent) {
-    if (!this.sample() && (this.changes().length || this.pickerDirty())) event.preventDefault();
+    if (this.pending()) event.preventDefault();
   }
 
   protected load() {
@@ -57,8 +85,24 @@ export class App {
           this.workspace = workspace;
           this.profile.set(master(entries, 1));
           this.ready.set(true);
+          this.loadDrafts();
         },
         error: () => this.ready.set(false),
+      });
+  }
+
+  protected loadDrafts() {
+    if (this.listBusy()) return;
+    this.listBusy.set(true);
+    this.listError.set(false);
+    listDrafts(this.account, this.workspace)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.listBusy.set(false)),
+      )
+      .subscribe({
+        next: (drafts) => this.savedDrafts.set(drafts),
+        error: () => this.listError.set(true),
       });
   }
 
@@ -112,6 +156,8 @@ export class App {
   protected readonly active = computed(() => this.drafts().find((d) => d.id === this.current()));
 
   protected navigate(screen: Screen, id?: number) {
+    this.savedDraft.set('');
+    this.draftDirty.set(false);
     this.current.set(id);
     this.screen.set(screen);
   }
@@ -119,21 +165,87 @@ export class App {
     this.pickerDirty.set(false);
     this.picking.set(false);
   }
-  protected picked({ job, content }: Selection) {
-    const draft = {
-      ...fork(
-        { ...this.profile(), selection: content },
-        this.drafts().length + 1,
-        job.role,
-        job.company ?? '',
-        job.description ?? '',
-      ),
-      label: job.label,
-      jobId: job.id,
-    };
+  protected picked(draft: DraftReference) {
     this.closePicker();
-    this.drafts.update((list) => [...list, draft]);
-    this.navigate('draft', draft.id);
+    this.openSaved(draft.id);
+  }
+
+  protected openSaved(id: string) {
+    this.savedDraft.set(id);
+  }
+
+  protected remember(draft: DraftSummary) {
+    this.savedDrafts.update((items) => {
+      const current = items.find((item) => item.id === draft.id);
+      if (current && current.version >= draft.version) return items;
+      return [...items.filter((item) => item.id !== draft.id), draft].sort((a, b) =>
+        b.created.localeCompare(a.created),
+      );
+    });
+  }
+
+  protected chooseBase(id: string) {
+    this.forkBase.set(id);
+    const title = this.savedDrafts().find((draft) => draft.id === id)?.title;
+    this.forkTitle.set(title ? title.slice(0, 155) + ' copy' : '');
+  }
+
+  protected beginCopy() {
+    this.copyMessage.set('');
+    this.chooseBase(this.savedDrafts()[0]?.id ?? '');
+    this.navigate('fork');
+  }
+
+  protected copyDraft() {
+    const base = this.savedDrafts().find((draft) => draft.id === this.forkBase());
+    const title = this.forkTitle().trim();
+    if (this.copyBusy() || this.listBusy() || !base || !title) return;
+    const attempt = this.copyAttempt() ?? {
+      draft: base.id,
+      title,
+      expectedVersion: base.version,
+      requestId: crypto.randomUUID(),
+    };
+    this.copyAttempt.set(attempt);
+    this.copyBusy.set(true);
+    this.copyMessage.set('');
+    const { draft, ...request } = attempt;
+    forkDraft(this.account, this.workspace, draft, request)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.copyBusy.set(false)),
+      )
+      .subscribe({
+        next: (saved) => {
+          this.copyAttempt.set(null);
+          this.openSaved(saved.id);
+        },
+        error: (error: unknown) => {
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          if ([404, 409, 412, 422].includes(status)) {
+            this.copyAttempt.set(null);
+            this.loadDrafts();
+            this.copyMessage.set(
+              'The source resume changed or is unavailable. Check the source and try again.',
+            );
+          } else {
+            this.copyMessage.set(
+              'The copy could not be confirmed. Retry to recover the same copy.',
+            );
+          }
+        },
+      });
+  }
+
+  protected cancelCopy() {
+    if (
+      this.copyAttempt() &&
+      !window.confirm('Leave without confirming whether the copy was saved?')
+    )
+      return;
+    if (this.copyAttempt()) this.loadDrafts();
+    this.copyAttempt.set(null);
+    this.navigate('home');
   }
   protected create(base: string, role: string, company: string, job: string) {
     const source = this.drafts().find((d) => d.id === Number(base)) ?? this.profile();

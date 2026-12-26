@@ -41,6 +41,7 @@ public sealed class Drafts(IntegrationHost host)
         var profile = $"/v1/workspaces/{owner.Workspace}/profile";
         await PostAsync<SavedProfile>(client, profile, Project(0, "Built version one"));
         var request = new CreateDraft(Guid.NewGuid(), "Platform draft", job.Id, [new(project, 1, ["overview", "name"])], ["Original opening"]);
+        await StatusAsync(client, path, request with { ExpectedApplicationVersion = 2 }, HttpStatusCode.PreconditionFailed);
         var first = await PostAsync<DraftReference>(client, path, request);
 
         await PostAsync<SavedProfile>(client, profile, Project(1, "Built version two"));
@@ -207,6 +208,64 @@ public sealed class Drafts(IntegrationHost host)
             secondEditor.EditAsync(owner, first.Id, new(Guid.NewGuid(), 4, [new("unlock", item, "overview")]), Token));
         Assert.Equal(5, Assert.Single(concurrent, result => result.Saved != null).Saved?.Version);
         Assert.Equal("VERSION_MISMATCH", Assert.Single(concurrent, result => result.Error != null).Error);
+    }
+
+    [Fact]
+    public async Task ReorderAndSourceReviewCommitAtomicallyAndForkIndependently()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}/resumes";
+        var profile = $"/v1/workspaces/{owner.Workspace}/profile";
+        var project = Guid.NewGuid();
+        ProfileEdit Project(int expected, string overview) => new(Guid.NewGuid(), project, expected, RecordKind.Project,
+            [new("overview", overview, Visibility.Eligible), new("name", "Project", Visibility.Eligible)]);
+        await PostAsync<SavedProfile>(client, profile, Project(0, "First description"));
+        var first = await PostAsync<DraftReference>(client, path,
+            new CreateDraft(Guid.NewGuid(), "Draft", null, [new(project, 1, ["overview", "name"])], ["Opening", "Closing"]));
+        var resume = $"{path}/{first.Id}";
+        var sibling = await PostAsync<DraftReference>(client, resume + "/fork", new ForkDraft(Guid.NewGuid(), "Sibling", 1));
+        var original = await GetAsync<DraftSnapshot>(client, resume);
+        var order = original.Fields.Select(field => Guid.Parse(field.Target.Item.Value)).Distinct().ToArray();
+        Assert.True(original.Fields[0].AllowsWording);
+        Assert.False(original.Fields[1].AllowsWording);
+        await PostAsync<SavedProfile>(client, profile, Project(1, "Corrected description"));
+        var request = new EditDraft(Guid.NewGuid(), 1,
+            [new("keep-local", order[0], "overview", "Reviewed wording", SourceVersion: 2), new("lock", order[0], "overview")],
+            new([project], [], []))
+        { ItemOrder = [order[2], order[0], order[1]] };
+        await StatusAsync(client, resume + "/commands", request with { ItemOrder = [order[2], order[0], order[0]] },
+            HttpStatusCode.UnprocessableEntity);
+        await StatusAsync(client, resume + "/commands", request with
+        {
+            Commands = [new("keep-local", order[0], "overview", "Unreviewed wording", SourceVersion: 1)]
+        }, HttpStatusCode.PreconditionFailed);
+        var unchanged = await GetAsync<DraftSnapshot>(client, resume);
+        Assert.Equal(1, unchanged.Draft.Version);
+        Assert.Empty(unchanged.Preferences!.Pinned);
+        Assert.Equal(original.Fields.Select(field => field.Target), unchanged.Fields.Select(field => field.Target));
+
+        var saved = await PostAsync<DraftReference>(client, resume + "/commands", request);
+        Assert.Equal(2, saved.Version);
+        Assert.Equal(saved, await PostAsync<DraftReference>(client, resume + "/commands", request));
+        var reopened = await GetAsync<DraftSnapshot>(client, resume);
+        Assert.Equal(new[] { "Closing", "Reviewed wording", "Project", "Opening" }, reopened.Fields.Select(field => field.Text));
+        var wording = reopened.Fields[1];
+        Assert.Equal(2, wording.Source?.Version);
+        Assert.Equal("Corrected description", wording.BaseText);
+        Assert.True(wording.Locked);
+        Assert.Null(wording.Review);
+        Assert.Equal(project, Assert.Single(reopened.Preferences!.Pinned));
+
+        var independent = await GetAsync<DraftSnapshot>(client, $"{path}/{sibling.Id}");
+        Assert.Equal(original.Fields.Select(field => field.Text), independent.Fields.Select(field => field.Text));
+        Assert.Empty(independent.Preferences!.Pinned);
+        Assert.NotNull(independent.Fields[0].Review);
+        var copy = await PostAsync<DraftReference>(client, resume + "/fork", new ForkDraft(Guid.NewGuid(), "Copy", 2));
+        var copied = await GetAsync<DraftSnapshot>(client, $"{path}/{copy.Id}");
+        Assert.Equal(reopened.Fields.Select(field => field.Text), copied.Fields.Select(field => field.Text));
+        Assert.NotEqual(reopened.Fields[1].Target.Item, copied.Fields[1].Target.Item);
+        Assert.Equal(project, Assert.Single(copied.Preferences!.Pinned));
     }
 
     [Fact]

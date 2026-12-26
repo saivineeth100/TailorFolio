@@ -24,6 +24,15 @@
     (save)="save()"
     (leave)="navigate('home')"
   />
+} @else if (savedDraft(); as id) {
+  <app-fork-editor
+    [workspace]="workspace"
+    [id]="id"
+    [entries]="profile().entries"
+    (dirty)="draftDirty.set($event)"
+    (saved)="remember($event)"
+    (leave)="navigate('home')"
+  />
 } @else if (active(); as draft) {
   <app-workspace
     [profile]="profile()"
@@ -57,7 +66,7 @@
           @if (sample()) {
             Sample workspace - Changes stay in this tab until reload.
           } @else {
-            Drafts stay in this tab. Save profile changes in Master profile.
+            Your saved resumes are private to this workspace.
             @if (changes().length) {
               <strong
                 >{{ changes().length }} unsaved entries. Save to enable tags and evidence
@@ -66,10 +75,31 @@
             }
           }
         </p>
-        @if (!sample() && drafts().length) {
-          <button (click)="navigate('create')">Copy a draft</button>
+        @if (!sample() && savedDrafts().length) {
+          <button (click)="beginCopy()">Copy a draft</button>
+        }
+        @if (!sample() && listBusy()) {
+          <p role="status">Loading saved resumes...</p>
+        }
+        @if (!sample() && listError()) {
+          <p role="status">
+            Could not load saved resumes. <button (click)="loadDrafts()">Retry</button>
+          </p>
         }
         <div class="cards">
+          @if (!sample()) {
+            @for (item of savedDrafts(); track item.id) {
+              <button class="card" (click)="openSaved(item.id)">
+                <span class="cover" aria-hidden="true"
+                  ><span class="paper"><i></i><b></b><i></i><i></i></span
+                ></span>
+                <span class="caption"
+                  ><strong>{{ item.title }}</strong
+                  ><span>Private resume</span></span
+                >
+              </button>
+            }
+          }
           @for (item of drafts(); track item.id) {
             <button class="card" (click)="navigate('draft', item.id)">
               <span class="cover" aria-hidden="true">
@@ -93,12 +123,64 @@
             >
           </button>
         </div>
-        @if (!sample() && !profile().entries.length && !drafts().length) {
+        @if (
+          !sample() &&
+          !profile().entries.length &&
+          !savedDrafts().length &&
+          !listBusy() &&
+          !listError()
+        ) {
           <button class="link" (click)="trySample()">Try sample workspace</button>
         }
         @if (sample()) {
           <button class="link" (click)="navigate('empty')">Start empty</button>
         }
+      }
+      @case ('fork') {
+        <form class="sheet" (submit)="$event.preventDefault(); copyDraft()">
+          <small class="destination">New private resume</small>
+          <h1>Copy a draft</h1>
+          <label
+            >Source resume
+            <select
+              #base
+              [value]="forkBase()"
+              [disabled]="copyBusy() || !!copyAttempt()"
+              (change)="chooseBase(base.value)"
+            >
+              @for (item of savedDrafts(); track item.id) {
+                <option [value]="item.id" [selected]="item.id === forkBase()">
+                  {{ item.title }}
+                </option>
+              }
+            </select>
+          </label>
+          <label
+            >New resume title
+            <input
+              required
+              maxlength="160"
+              #title
+              [value]="forkTitle()"
+              [readOnly]="copyBusy() || !!copyAttempt()"
+              (input)="forkTitle.set(title.value)"
+            />
+          </label>
+          @if (copyMessage()) {
+            <p role="status">{{ copyMessage() }}</p>
+          }
+          @if (listError()) {
+            <button type="button" (click)="loadDrafts()">Reload source resumes</button>
+          }
+          <button
+            class="primary"
+            type="submit"
+            [disabled]="copyBusy() || listBusy() || !forkTitle().trim() || !forkBase()"
+          >
+            {{ copyAttempt() ? 'Retry copy' : 'Create copy' }}
+          </button>
+          <button type="button" [disabled]="copyBusy()" (click)="cancelCopy()">Cancel</button>
+        </form>
       }
       @case ('create') {
         <form

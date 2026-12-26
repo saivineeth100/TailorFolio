@@ -45,6 +45,11 @@ expect_failure ProfileFields
 sql postgres <<< 'ALTER TABLE "ProfileFields" FORCE ROW LEVEL SECURITY;'
 check_schema
 
+sql postgres <<< 'REVOKE UPDATE ("Position") ON "DraftFields" FROM tailorfolio_api;'
+expect_failure 'Missing draft editing privileges'
+apply_migrations sql postgres
+check_schema
+
 sql postgres <<< 'GRANT UPDATE ON "CustomComponentVersions" TO tailorfolio_api;'
 expect_failure 'append-only design privileges'
 apply_migrations sql postgres
@@ -77,4 +82,14 @@ request auth/login -H "X-CSRF-TOKEN: $token" \
   --json '{"email":"demo@user.com","password":"Demo@12356"}' >/dev/null
 workspace=$(request workspaces/current | jq -er .id)
 request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
-echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch and authenticated profile load.'
+token=$(request auth/csrf | jq -er .token)
+resumes="workspaces/$workspace/resumes"
+draft=$(request "$resumes" -H "X-CSRF-TOKEN: $token" --json \
+  '{"requestId":"7304ebb2-5524-4c2f-a058-e2e24408c3ae","title":"Test draft","selections":[],"originalText":["Opening","Middle","Closing"]}' | jq -er .id)
+commands=$(request "$resumes/$draft" | jq -ce \
+  '{requestId:"fbb022e2-bbee-4f1e-b0cb-88451a27a4a3",expectedVersion:1,commands:[],itemOrder:(.fields | map(.target.item.value) | reverse)}')
+for attempt in 1 2; do
+  request "$resumes/$draft/commands" -H "X-CSRF-TOKEN: $token" --json "$commands" | jq -e '.version == 2' >/dev/null
+done
+request "$resumes/$draft" | jq -e '.draft.version == 2 and ([.fields[].baseText] == ["Closing", "Middle", "Opening"])' >/dev/null
+echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch and authenticated profile and draft writes.'

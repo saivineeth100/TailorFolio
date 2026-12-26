@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import packagedChromium from '@sparticuz/chromium';
+import { chromium } from 'playwright-core';
+
+test('mobile fork keeps focus during keyboard and touch movement and reopens the saved order', async () => {
+  const browser = await chromium.launch({
+    executablePath: await packagedChromium.executablePath(),
+  });
+  try {
+    const viewport = { width: 360, height: 800 };
+    const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+    page.setDefaultTimeout(5000);
+    const draft = {
+      id: '08360b71-32f6-4eb1-9f85-a95813a46fbb',
+      version: 1,
+      title: 'Test resume',
+      created: '2026-12-26T00:00:00Z',
+    };
+    const first = '22fe7b95-77e2-4d95-93f7-fe5c8a4a1149';
+    const second = '9a038b69-cd3f-41e0-b7a9-e3a67ba8af40';
+    const collection = '/v1/workspaces/w/resumes';
+    const resource = collection + '/' + draft.id;
+    const original = (item, baseText) => ({
+      target: {
+        item: { draft: { workspace: 'w', value: draft.id }, value: item },
+        key: { value: 'text' },
+      },
+      source: null,
+      baseText,
+      replacement: null,
+      hidden: false,
+      locked: false,
+      sourceUnavailable: false,
+      allowsWording: true,
+      review: null,
+    });
+    const fields = new Map([
+      [first, original(first, 'Opening text')],
+      [second, original(second, 'Closing text')],
+    ]);
+    let order = [first, second];
+    const responses = new Map([
+      ['/v1/auth/session', { userId: 'owner', roles: ['User'] }],
+      ['/v1/auth/csrf', { token: 'fixture' }],
+      ['/v1/workspaces/current', { id: 'w' }],
+      ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
+    ]);
+    await page.route('**/*', (route) => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/admin/')) {
+        const asset = request.isNavigationRequest() ? 'index.html' : pathname.split('/').pop();
+        return route.fulfill({ path: 'dist/editor/browser/' + asset });
+      }
+      if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });
+      if (pathname === collection) return route.fulfill({ json: { drafts: [draft], next: null } });
+      if (pathname === resource)
+        return route.fulfill({
+          json: {
+            draft,
+            fields: order.map((item) => fields.get(item)),
+            preferences: { pinned: [], preferred: [], excluded: [] },
+          },
+        });
+      if (pathname === resource + '/commands') {
+        const body = request.postDataJSON();
+        assert.equal(body.expectedVersion, 1);
+        assert.deepEqual(body.commands, []);
+        assert.deepEqual(body.itemOrder, [second, first]);
+        order = body.itemOrder;
+        draft.version++;
+        return route.fulfill({ json: { id: draft.id, version: draft.version } });
+      }
+      return responses.has(pathname)
+        ? route.fulfill({ json: responses.get(pathname) })
+        : route.abort();
+    });
+
+    await page.goto('http://localhost/admin/editor/');
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const moveDown = page
+      .locator('.content-list ol > li')
+      .first()
+      .getByRole('button', { name: 'Move down' });
+    await page.getByRole('button', { name: /Test resume/ }).tap();
+    await moveDown.press('Enter');
+    await page
+      .getByRole('status')
+      .getByText(/moved to position 2/)
+      .waitFor();
+    await page.waitForFunction(() =>
+      document.activeElement?.matches(
+        '.content-list ol > li:last-child button[aria-disabled=true]',
+      ),
+    );
+    assert.equal(
+      await page
+        .locator('.content-list ol > li')
+        .last()
+        .getByRole('button', { name: 'Move down' })
+        .evaluate((node) => document.activeElement === node),
+      true,
+    );
+    await button('Undo').tap();
+    await page.getByRole('status').getByText('Change undone.', { exact: true }).waitFor();
+    await moveDown.tap();
+    await page
+      .getByRole('status')
+      .getByText(/moved to position 2/)
+      .waitFor();
+    await button('Preview').tap();
+    const paragraphs = page.locator('tf-resume-page p');
+    assert.deepEqual(await paragraphs.allTextContents(), ['Closing text', 'Opening text']);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await button('Save this resume').tap();
+    await page.getByText('Saved.', { exact: true }).waitFor();
+
+    await page.reload();
+    await page.getByRole('button', { name: /Test resume/ }).tap();
+    await button('Preview').tap();
+    assert.deepEqual(await paragraphs.allTextContents(), ['Closing text', 'Opening text']);
+    assert.equal(draft.version, 2);
+  } finally {
+    await browser.close();
+  }
+});

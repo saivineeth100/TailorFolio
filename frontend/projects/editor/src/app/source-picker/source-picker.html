@@ -4,7 +4,7 @@
     <strong>Private job &amp; sources</strong><br />{{
       busy()
         ? 'Working...'
-        : message() || (pending() ? 'Unsaved changes' : 'Draft stays in this tab')
+        : message() || (pending() ? 'Unsaved changes' : 'Saves a private resume')
     }}
   </div>
   <button
@@ -12,7 +12,7 @@
     [disabled]="busy() || !ready() || form.invalid || !!editing() || !!preview() || tagDirty()"
     (click)="start()"
   >
-    Create draft
+    {{ creation() ? 'Retry creation' : 'Create draft' }}
   </button>
 </header>
 @if (!ready()) {
@@ -20,13 +20,10 @@
     <button (click)="load()">Retry loading sources</button>
   }
 } @else {
-  <main [inert]="busy()">
+  <main [inert]="busy() || !!creation()">
     <aside>
       <h1>Create a resume</h1>
-      <p>
-        Save a job to reuse it later. Creating a draft keeps a copy in this tab only. Use sample
-        details on shared accounts.
-      </p>
+      <p>Drafts and job details are saved to your private workspace.</p>
       @if (jobs().length) {
         <label
           >Saved job<select #saved [disabled]="form.dirty" (change)="openJob(saved)">
@@ -69,6 +66,15 @@
           <button (click)="resetJob(job())">Discard job edits</button>
         }
       </div>
+      <label
+        >Resume-only text (optional)<textarea
+          rows="3"
+          maxlength="16000"
+          #original
+          [value]="originalText()"
+          (input)="originalText.set(original.value)"
+        ></textarea>
+      </label>
     </aside>
     <section>
       <small>Master profile / {{ included().length }} of {{ rows().length }} selected</small>
