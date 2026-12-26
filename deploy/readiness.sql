@@ -31,6 +31,13 @@ BEGIN
             RAISE EXCEPTION 'Check append-only resume privileges on %', target;
         END IF;
     END LOOP;
+    target := 'public."PublishedResume"'::regclass;
+    IF NOT has_table_privilege(target, 'SELECT')
+        OR has_any_column_privilege(target, 'INSERT')
+        OR has_any_column_privilege(target, 'UPDATE')
+        OR has_table_privilege(target, 'DELETE') THEN
+        RAISE EXCEPTION 'Check read-only homepage publication privileges';
+    END IF;
     IF NOT has_column_privilege('public."ClientGrants"', 'Revoked', 'UPDATE')
         OR NOT has_column_privilege('public."ClientGrants"', 'Version', 'UPDATE') THEN
         RAISE EXCEPTION 'Missing grant revocation privileges';

@@ -1,4 +1,8 @@
 <main>
-  <header>TailorFolio <span>Sample resume</span></header>
-  <tf-resume-page [page]="sample" />
+  <header>TailorFolio</header>
+  @if (resume(); as document) {
+    <tf-document-preview [document]="document" />
+  } @else {
+    <p role="status">{{ status() }}</p>
+  }
 </main>

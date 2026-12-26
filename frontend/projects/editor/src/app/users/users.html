@@ -13,9 +13,12 @@
   @for (user of members(); track user.id) {
     <section [attr.aria-label]="'Account ' + user.id">
       <div>
-        <strong>{{ user.id }}</strong>
+        <strong>{{ user.email || user.id }}</strong>
         @if (self(user)) {
           (You)
+        }
+        @if (user.email) {
+          <p>Account ID: {{ user.id }}</p>
         }
         <p>
           {{ user.locked ? 'Locked' : user.emailConfirmed ? 'Verified' : 'Awaiting verification' }}
@@ -39,9 +42,12 @@
         @if (change.user.id === user.id) {
           <div class="confirm" role="group" aria-label="Confirm role change">
             <p role="status">
-              {{ user.roles.includes(change.role) ? 'Remove' : 'Grant' }} {{ change.role }} for this
-              account?
+              {{ user.roles.includes(change.role) ? 'Remove' : 'Grant' }} {{ change.role }} for
+              <strong>{{ user.email || user.id }}</strong>?
             </p>
+            @if (user.email) {
+              <p>Account ID: {{ user.id }}</p>
+            }
             <button class="primary" (click)="load()">Confirm</button
             ><button (click)="confirm.set(null)">Cancel</button>
           </div>

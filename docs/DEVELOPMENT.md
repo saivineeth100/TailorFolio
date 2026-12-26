@@ -21,7 +21,7 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 
 | Local service | What to expect |
 |---|---|
-| [Public resume](http://localhost:4200/) | The recipient app displays the sample without calling the API. |
+| [Public resume](http://localhost:4200/) | The recipient app reads the published recipient bundle from the API. |
 | [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
 | PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog and account migrations before starting the API. It supplies the connection string to the migration and API processes. |
@@ -30,20 +30,22 @@ The AppHost builds the four shared Angular libraries at startup. Restart it afte
 
 Only PostgreSQL runs in Docker. Integration tests start Aspire automatically and need no running development stack. Production uses native PostgreSQL, systemd and Nginx. The AppHost is excluded from publishing.
 
-## Run the public sample without Aspire
+## Run the public resume without Aspire
 
-Use Node.js 26.15.1 and npm 11.21.3. From the repository root, run the following commands.
+Build the shared libraries using the locked frontend setup, then serve `recipient` with the
+existing development proxy configured for a migrated local API:
 
-```bash
+```sh
 cd frontend
 npm ci
 for library in core ui-kit resume-components design-studio; do
   npx ng build "$library"
 done
-npx ng serve recipient
+TAILORFOLIO_API=http://127.0.0.1:5101 npx ng serve recipient --proxy-config aspire.proxy.cjs
 ```
 
-The public resume runs at `http://localhost:4200/`. Use Aspire for the workspace routes and API. Run `npx ng test editor --watch=false` to exercise allowed and denied navigation and the profile and draft workflows without signing in.
+The recipient app runs at `http://localhost:4200/`. Use Aspire for the workspace routes and
+API, or the manual backend setup below. Follow the [deployment guide](../deploy/README.md#publish-the-homepage-resume) to replace the public homepage with a frozen revision.
 
 ## Test the editor prototype
 
@@ -68,7 +70,7 @@ Use a fresh test account with editor access and synthetic details. Anyone with t
 
 New drafts use explicitly selected fields from saved profile records. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
-The public app uses a separate [public profile](../frontend/projects/resume-components/src/lib/sample-resume.ts). The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a fictional master profile and two drafts in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
+The public app reads the separately published database snapshot. The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a fictional master profile and two drafts in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
 
 ## Run the backend
 

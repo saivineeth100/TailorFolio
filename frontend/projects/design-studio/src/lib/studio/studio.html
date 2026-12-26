@@ -1,7 +1,8 @@
-<nav aria-label="Design tools">
+<nav #toolNavigation aria-label="Design tools">
   @for (view of ['Layout', 'Themes', 'Components']; track view) {
     <button
       type="button"
+      class="design-tool"
       [attr.aria-pressed]="tab() === view"
       (click)="
         tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout')
@@ -10,6 +11,15 @@
       {{ view }}
     </button>
   }
+  <button
+    class="preview-toggle"
+    type="button"
+    [attr.aria-expanded]="mobilePreview()"
+    aria-controls="studio-preview-panel"
+    (click)="togglePreview(toolNavigation)"
+  >
+    {{ mobilePreview() ? 'Back to design tools' : 'Show preview' }}
+  </button>
 </nav>
 <div class="studio">
   <div class="tools">
@@ -36,7 +46,7 @@
             Use the template's theme</label
           >
           <button type="button" [disabled]="!pickedTemplate()" (click)="apply()">
-            Preview layout change
+            Apply template to draft
           </button>
           <label
             >Template name
@@ -66,7 +76,7 @@
                 <button
                   type="button"
                   [attr.aria-pressed]="active() === entry.node.id"
-                  (click)="active.set(entry.node.id)"
+                  (click)="inspect(entry.node.id)"
                 >
                   {{ nodeTitle(entry.node) }}
                 </button>
@@ -108,7 +118,7 @@
             <h2 id="studio-unplaced">Unplaced items</h2>
             @for (node of unplaced(); track node.id) {
               <div class="unplaced">
-                <button type="button" (click)="active.set(node.id)">{{ nodeTitle(node) }}</button>
+                <button type="button" (click)="inspect(node.id)">{{ nodeTitle(node) }}</button>
                 <p>{{ describeReview(node) }}</p>
                 <label
                   >Destination
@@ -223,7 +233,9 @@
     }
     @if (tab() === 'Layout' && selected(); as node) {
       <section aria-labelledby="studio-properties">
-        <h2 id="studio-properties">Properties for {{ nodeTitle(node) }}</h2>
+        <h2 #properties id="studio-properties" tabindex="-1">
+          Properties for {{ nodeTitle(node) }}
+        </h2>
         @if (selectedItem(); as item) {
           @if (item.kind) {
             <label
@@ -312,7 +324,7 @@
       </section>
     }
   </div>
-  <section class="preview" aria-labelledby="studio-preview">
+  <section id="studio-preview-panel" class="preview" tabindex="0" aria-labelledby="studio-preview">
     <h2 id="studio-preview">Design preview</h2>
     <p role="status">{{ previewMessage() }}</p>
     @if (preview(); as current) {

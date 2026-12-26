@@ -102,3 +102,15 @@ Prefer rolling back the application while keeping the new tables. Back up the da
 Review AccountContext through `20261222171057_ClientGrants`. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access. The DesignPersistence migration adds forced workspace policies for component versions, draft design versions and placement rows. Readiness checks that the API can read and append those rows and update the draft design pointer.
 
 For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.
+
+## Publish the homepage resume
+
+The account migration carries forward the previously public resume as the initial site publication. The root page reads the stored recipient bundle at `GET /v1/public/resume`. The runtime database role can only read this publication.
+
+Review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). As the deployment database operator, use the verified owner account ID and the frozen revision ID returned by the API:
+
+```sh
+psql -d tailorfolio -v owner_id=OWNER_UUID -v revision_id=REVISION_UUID -f deploy/publish-homepage.sql
+```
+
+The script replaces the current publication in one transaction. A missing revision, a mismatched owner or a revision from the shared demo account leaves the current publication in place. To withdraw the homepage, delete row 1 from `"PublishedResume"` as the operator. The public API then returns HTTP 404 and the page displays its unpublished state.

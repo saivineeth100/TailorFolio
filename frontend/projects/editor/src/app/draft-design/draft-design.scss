@@ -22,6 +22,8 @@ p {
   margin: 0.3rem 0;
 }
 main {
+  max-width: 100rem;
+  margin: 0 auto;
   padding: 1rem;
 }
 fieldset {
@@ -37,7 +39,7 @@ legend {
   clip-path: inset(50%);
   overflow: hidden;
 }
-@media (max-height: 32rem) {
+@media (max-width: 64rem), (max-height: 32rem) {
   .toolbar {
     position: static;
   }

@@ -1,17 +1,63 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 
-it('renders the public career profile and project links without owner controls', () => {
+function openResume() {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const view = TestBed.createComponent(App);
   view.detectChanges();
-  const page: HTMLElement = view.nativeElement;
-  expect(page.querySelector('h1')?.textContent).toBe('Sai Vineeth Tallapudi');
-  expect(page.querySelector('tf-heading h2')?.textContent).toBe('Summary');
-  expect(page.textContent).toContain('Accounting Companion');
-  expect(page.textContent).toContain('CA IPCC');
-  expect(
-    page.querySelector('a[href="https://github.com/Accounting-Companion/TallyConnector"]'),
-  ).toBeTruthy();
-  expect(page.textContent).not.toMatch(/Mira Rao|@|Phone:|BSc Computer Science/);
+  return {
+    view,
+    page: view.nativeElement as HTMLElement,
+    request: TestBed.inject(HttpTestingController).expectOne('/v1/public/resume'),
+  };
+}
+
+it('renders the published recipient bundle without owner controls', () => {
+  const { view, page, request } = openResume();
+  request.flush({
+    formatVersion: 1,
+    document: {
+      root: {
+        handle: 'page',
+        role: 'Document',
+        style: {},
+        children: [
+          {
+            handle: 'name',
+            role: 'Heading',
+            level: 1,
+            text: 'Published name',
+            style: {},
+            children: [],
+          },
+          {
+            handle: 'link',
+            role: 'Link',
+            link: 'project',
+            text: 'Project',
+            style: {},
+            children: [],
+          },
+        ],
+      },
+      page: {},
+      destinations: [{ handle: 'project', destination: 'https://example.com/' }],
+    },
+  });
+  view.detectChanges();
+  expect(page.querySelector('[aria-level="1"]')?.textContent?.trim()).toBe('Published name');
+  expect(page.querySelector('a[href="https://example.com/"]')).toBeTruthy();
   expect(page.querySelector('input,button,textarea,select')).toBeNull();
+});
+
+it('shows no publication after withdrawal', () => {
+  const { view, page, request } = openResume();
+  request.flush(null, { status: 404, statusText: 'Not Found' });
+  view.detectChanges();
+  expect(page.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    'No resume has been published.',
+  );
+  expect(page.querySelector('tf-document-preview')).toBeNull();
 });

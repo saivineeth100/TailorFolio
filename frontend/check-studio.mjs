@@ -124,7 +124,7 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
       if (needsSamples) await page.getByRole('button', { name: 'Add sample resumes' }).click();
       await page.getByRole('button', { name: /Studio check/ }).click();
       await page.getByRole('button', { name: 'Design studio', exact: true }).click();
-      await page.getByRole('heading', { name: 'Selected content' }).waitFor();
+      await page.getByText('Selected content', { exact: true }).waitFor({ state: 'attached' });
       return page;
     }
 
@@ -136,6 +136,9 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
     await phone.getByLabel('Choose a theme').selectOption(theme.id);
     await phone.getByRole('button', { name: 'Apply to this resume' }).tap();
+    const showPreview = phone.getByRole('button', { name: 'Show preview', exact: true });
+    assert.equal(await phone.getByRole('heading', { name: 'Selected content' }).count(), 0);
+    await showPreview.tap();
     await phone.getByText('Provisional preview of the unsaved design.').waitFor();
     assert.equal(
       await phone
@@ -144,10 +147,19 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
       'rgb(22, 78, 112)',
     );
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await phone.getByRole('button', { name: 'Back to design tools' }).tap();
+    await phone.getByRole('heading', { name: 'Company themes' }).waitFor();
     await phone.getByRole('button', { name: 'Save design to resume' }).tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
 
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
+    await desktop.getByRole('button', { name: 'Stack', exact: true }).click();
+    const selected = desktop.getByRole('heading', { name: 'Properties for Stack' });
+    await selected.waitFor();
+    assert.ok(await selected.evaluate((node) => node === document.activeElement));
+    assert.ok((await desktop.locator('tf-studio .studio').boundingBox()).width > 900);
+    const preview = await desktop.getByRole('region', { name: 'Design preview' }).boundingBox();
+    assert.ok(preview.y >= 0 && preview.y + preview.height <= 850);
     await desktop.getByRole('button', { name: 'Themes', exact: true }).click();
     await desktop.getByText(/Applied to this resume.*Company colors/).waitFor();
     assert.equal(reference.version, 1);

@@ -16,7 +16,13 @@ it('requires confirmation and handles a last-admin conflict without optimistic r
   const fixture = TestBed.createComponent(Users);
   const root: HTMLElement = fixture.nativeElement;
   const list = '/v1/admin/users';
-  const user = { id: 'target', emailConfirmed: true, locked: false, roles: ['User'] };
+  const user = {
+    id: 'target',
+    email: 'target@example.test',
+    emailConfirmed: true,
+    locked: false,
+    roles: ['User'],
+  };
   http.expectOne(list).flush([user, { ...user, id: 'self', roles: ['Admin'] }]);
   fixture.detectChanges();
   expect(root.querySelector('section:last-child button')).toBeNull();
@@ -27,6 +33,9 @@ it('requires confirmation and handles a last-admin conflict without optimistic r
     fixture.detectChanges();
   }
   click('Grant Admin');
+  const confirmation = root.querySelector('[aria-label="Confirm role change"]');
+  expect(confirmation?.textContent).toContain('target@example.test');
+  expect(confirmation?.textContent).toContain('Account ID: target');
   http.expectNone('/v1/auth/csrf');
   click('Confirm');
   http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });

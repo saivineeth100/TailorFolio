@@ -51,6 +51,8 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261226031023_DraftEditing.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226031023_DraftEditing.Designer.cs) - Captures the draft editing migration target model.
 - [20261226025311_IndependentDrafts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.cs) - Adds draft tables and forced owner policies. Downgrade drops drafts and their fields.
 - [20261226025311_IndependentDrafts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.Designer.cs) - Captures the draft migration target model.
+- `Distribution/`
+  - [PublishedResumeStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PublishedResumeStore.cs) - Maps and reads the isolated homepage publication without querying owner tables.
 - `Operations/`
   - [Records.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/Records.cs) - Maps a workspace change to a version, receipt, audit, event and leased work.
   - [OperationsStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/OperationsStore.cs) - Restricts print defaults and receipt recovery to web owners. Shares web owner authorization across profile and matching stores. Refreshes tracked defaults under the owner lock and saves changes, receipts, audits and events in one SaveChangesAsync call.
@@ -74,3 +76,5 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [GrantStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/GrantStore.cs) - Serializes consent and revocation with Identity checks, filters current evidence fields and gates transactional batches.
 - [20261222171057_ClientGrants.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222171057_ClientGrants.cs) - Creates the workspace grant table and forced owner policy. Downgrade drops grant history.
 - [20261222171057_ClientGrants.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222171057_ClientGrants.Designer.cs) - Captures the grant migration model.
+- [20261226230913_PublishedHomepage.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226230913_PublishedHomepage.cs) - Creates the isolated homepage publication table and migrates the previously public sample into it.
+- [20261226230913_PublishedHomepage.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226230913_PublishedHomepage.Designer.cs) - Captures the account model after adding homepage publication.

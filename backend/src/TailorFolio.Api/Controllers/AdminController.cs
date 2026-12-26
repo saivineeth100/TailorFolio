@@ -18,6 +18,7 @@ public sealed class AdminController(AccountContext db, UserManager<IdentityUser>
         return Ok(await db.Users.OrderBy(u => u.Id).Select(u => new
         {
             u.Id,
+            u.Email,
             u.EmailConfirmed,
             locked = u.LockoutEnd > now,
             roles = db.UserRoles.Where(r => r.UserId == u.Id).Select(r => r.RoleId).ToArray()
