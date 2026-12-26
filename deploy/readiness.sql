@@ -9,7 +9,7 @@ BEGIN
         'public."ProfileFields"'::regclass, 'public."JobVersions"'::regclass,
         'public."EvidenceVersions"'::regclass, 'public."VocabularyVersions"'::regclass,
         'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass, 'public."ClientGrants"'::regclass,
-        'public."Drafts"'::regclass, 'public."DraftFields"'::regclass
+        'public."Drafts"'::regclass, 'public."DraftFields"'::regclass, 'public."WordingOptions"'::regclass
     ] LOOP
         IF NOT has_table_privilege(target, 'SELECT')
             OR NOT has_table_privilege(target, 'INSERT')
@@ -22,6 +22,17 @@ BEGIN
     IF NOT has_column_privilege('public."ClientGrants"', 'Revoked', 'UPDATE')
         OR NOT has_column_privilege('public."ClientGrants"', 'Version', 'UPDATE') THEN
         RAISE EXCEPTION 'Missing grant revocation privileges';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM (VALUES
+            ('public."Drafts"', 'Version'), ('public."Drafts"', 'Pinned'),
+            ('public."Drafts"', 'Preferred'), ('public."Drafts"', 'Excluded'),
+            ('public."DraftFields"', 'SourceVersion'), ('public."DraftFields"', 'Replacement'),
+            ('public."DraftFields"', 'Hidden'), ('public."DraftFields"', 'Locked')
+        ) AS draft_permissions(table_name, column_name)
+        WHERE NOT has_column_privilege(table_name, column_name, 'UPDATE')
+    ) THEN
+        RAISE EXCEPTION 'Missing draft editing privileges';
     END IF;
 END $$;
 ROLLBACK;

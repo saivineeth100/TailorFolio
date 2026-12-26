@@ -17,7 +17,9 @@ public sealed class Drafts(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>() }
+        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(),
+            new JsonStringEnumConverter<Priority>(), new JsonStringEnumConverter<RequirementSetting>(),
+            new JsonStringEnumConverter<EvidenceStatus>() }
     };
     private readonly Operations accounts = new(host);
 
@@ -124,15 +126,135 @@ public sealed class Drafts(IntegrationHost host)
             """).SingleAsync(Token));
     }
 
+    [Fact]
+    public async Task CommandsPreserveSiblingWordingAndRequireReviewOfCorrectedSources()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}/resumes";
+        var profile = $"/v1/workspaces/{owner.Workspace}/profile";
+        var project = Guid.NewGuid();
+        ProfileEdit Project(int expected, string overview, string title) => new(Guid.NewGuid(), project, expected, RecordKind.Project,
+            [new("overview", overview, Visibility.Eligible), new("name", title, Visibility.Eligible)]);
+        await PostAsync<SavedProfile>(client, profile, Project(0, "Built dashboard", "Dashboards"));
+        var request = new CreateDraft(Guid.NewGuid(), "Draft", null, [new(project, 1, ["overview", "name"])], ["Opening"]);
+        var first = await PostAsync<DraftReference>(client, path, request);
+        var other = await PostAsync<DraftReference>(client, $"{path}/{first.Id}/fork", new ForkDraft(Guid.NewGuid(), "Sibling", 1));
+        var firstPath = $"{path}/{first.Id}";
+        var otherPath = $"{path}/{other.Id}";
+        var original = await GetAsync<DraftSnapshot>(client, firstPath);
+        var item = Guid.Parse(original.Fields[0].Target.Item.Value);
+        var option = Guid.NewGuid();
+        var edit = new EditDraft(Guid.NewGuid(), 1,
+            [new("replace", item, "overview", "Built an internal dashboard"), new("lock", item, "overview"),
+             new("hide", item, "overview"), new("save-option", item, "overview", "Short version", option)]);
+        Assert.Equal(2, (await PostAsync<DraftReference>(client, firstPath + "/commands", edit)).Version);
+        var hidden = (await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0];
+        Assert.True(hidden.Hidden);
+        Assert.True(hidden.Locked);
+        Assert.Equal("Built an internal dashboard", hidden.Replacement);
+        var copy = await PostAsync<DraftReference>(client, firstPath + "/fork", new ForkDraft(Guid.NewGuid(), "Copy", 2));
+        var copied = (await GetAsync<DraftSnapshot>(client, $"{path}/{copy.Id}")).Fields[0];
+        Assert.True(copied.Hidden);
+        Assert.True(copied.Locked);
+        Assert.Equal(hidden.Text, copied.Text);
+
+        var otherItem = Guid.Parse((await GetAsync<DraftSnapshot>(client, otherPath)).Fields[0].Target.Item.Value);
+        var optionsPath = $"{otherPath}/items/{otherItem}/options?key=overview";
+        var choices = await GetAsync<Api.Controllers.DraftsController.OptionPage>(client, optionsPath);
+        Assert.False(Assert.Single(choices.Options).Stale);
+        await PostAsync<DraftReference>(client, otherPath + "/commands",
+            new EditDraft(Guid.NewGuid(), 1, [new("apply-option", otherItem, "overview", Option: option)]));
+
+        var rejected = new EditDraft(Guid.NewGuid(), 2, [new("show", item, "overview"), new("replace", item, "name", "Other")]);
+        await StatusAsync(client, firstPath + "/commands", rejected, HttpStatusCode.UnprocessableEntity);
+        Assert.True((await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0].Hidden);
+        Assert.Equal(3, (await PostAsync<DraftReference>(client, firstPath + "/commands", rejected with
+        {
+            Commands = [new("show", item, "overview")]
+        })).Version);
+        Assert.Equal(2, (await PostAsync<DraftReference>(client, firstPath + "/commands", edit)).Version);
+        Assert.Equal(1, (await PostAsync<DraftReference>(client, path, request)).Version);
+        Assert.Equal(hidden.Text, (await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0].Text);
+
+        await PostAsync<SavedProfile>(client, profile, Project(1, "Built dashboard", "Deployment"));
+        Assert.Null((await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0].Review);
+        await PostAsync<SavedProfile>(client, profile, Project(2, "Maintained dashboard", "Deployment"));
+        var changed = (await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0];
+        Assert.Equal(new SourceReview(3, "Maintained dashboard"), changed.Review);
+        Assert.Equal(hidden.Text, changed.Text);
+        Assert.Equal("Built dashboard", changed.BaseText);
+        Assert.True(Assert.Single((await GetAsync<Api.Controllers.DraftsController.OptionPage>(client, optionsPath)).Options).Stale);
+        await StatusAsync(client, otherPath + "/commands",
+            new EditDraft(Guid.NewGuid(), 2, [new("apply-option", otherItem, "overview", Option: option)]), HttpStatusCode.Conflict);
+
+        await PostAsync<DraftReference>(client, firstPath + "/commands",
+            new EditDraft(Guid.NewGuid(), 3, [new("adopt-source", item, "overview", SourceVersion: 3)]));
+        var adopted = (await GetAsync<DraftSnapshot>(client, firstPath)).Fields[0];
+        Assert.Equal(3, adopted.Source?.Version);
+        Assert.Equal("Maintained dashboard", adopted.Text);
+        Assert.True(adopted.Locked);
+        Assert.Null(adopted.Replacement);
+        Assert.Equal(hidden.Text, (await GetAsync<DraftSnapshot>(client, otherPath)).Fields[0].Text);
+        Assert.Equal("Opening", (await GetAsync<DraftSnapshot>(client, firstPath)).Fields[2].Text);
+
+        await using var firstDb = accounts.Independent();
+        await using var secondDb = accounts.Independent();
+        var firstEditor = new DraftStore(firstDb, TimeProvider.System);
+        var secondEditor = new DraftStore(secondDb, TimeProvider.System);
+        var concurrent = await Task.WhenAll(
+            firstEditor.EditAsync(owner, first.Id, new(Guid.NewGuid(), 4, [new("hide", item, "overview")]), Token),
+            secondEditor.EditAsync(owner, first.Id, new(Guid.NewGuid(), 4, [new("unlock", item, "overview")]), Token));
+        Assert.Equal(5, Assert.Single(concurrent, result => result.Saved != null).Saved?.Version);
+        Assert.Equal("VERSION_MISMATCH", Assert.Single(concurrent, result => result.Error != null).Error);
+    }
+
+    [Fact]
+    public async Task SearchUsesPreferencesFromOnlyTheRequestedForkAfterEligibility()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var job = new Job(Guid.NewGuid(), "Platform", "Engineer", new(2026, 12, 19), null, null, []);
+        await PostAsync<WriteResult>(client, path + "/context/jobs", new Edit<Job>(Guid.NewGuid(), 0, job));
+        var pinned = Guid.NewGuid();
+        var preferred = Guid.NewGuid();
+        var manual = Guid.NewGuid();
+        foreach (var id in new[] { pinned, preferred, manual })
+            await PostAsync<SavedProfile>(client, path + "/profile", new ProfileEdit(Guid.NewGuid(), id, 0, RecordKind.Project,
+                [new("overview", "Built dashboard", Visibility.Eligible)], ManualOnly: id == manual));
+
+        var parent = await PostAsync<DraftReference>(client, path + "/resumes",
+            new CreateDraft(Guid.NewGuid(), "Draft", job.Id, [new(pinned, 1, ["overview"])], []));
+        var sibling = await PostAsync<DraftReference>(client, $"{path}/resumes/{parent.Id}/fork",
+            new ForkDraft(Guid.NewGuid(), "Sibling", 1));
+        string Draft(DraftReference reference) => $"{path}/resumes/{reference.Id}";
+        await PostAsync<DraftReference>(client, Draft(parent) + "/commands",
+            new EditDraft(Guid.NewGuid(), 1, [], new([pinned, manual], [], [])));
+        await PostAsync<DraftReference>(client, Draft(sibling) + "/commands",
+            new EditDraft(Guid.NewGuid(), 1, [], new([], [preferred], [pinned])));
+        var query = new SearchRequest(1, [new("dashboard", Priority.Required, RequirementSetting.HandsOn)]);
+        var first = await PostAsync<SearchResult>(client, Draft(parent) + "/evidence/search", query);
+        Assert.Equal(new[] { pinned, preferred }, first.Assessments[0].Matches.Select(m => m.Record));
+        var second = await PostAsync<SearchResult>(client, Draft(sibling) + "/evidence/search", query);
+        Assert.Equal(preferred, Assert.Single(second.Assessments[0].Matches).Record);
+        Assert.Single((await GetAsync<DraftSnapshot>(client, Draft(sibling))).Fields);
+
+        await PostAsync<WriteResult>(client, path + "/context/jobs",
+            new Edit<Job>(Guid.NewGuid(), 1, job with { ExcludedRecords = [pinned] }));
+        var changed = await PostAsync<SearchResult>(client, Draft(parent) + "/evidence/search", query with { DescriptionVersion = 2 });
+        Assert.Equal(preferred, Assert.Single(changed.Assessments[0].Matches).Record);
+    }
+
     private static async Task<T> PostAsync<T>(HttpClient client, string path, object request)
     {
         using var response = await client.PostAsJsonAsync(path, request, Web, Token);
         response.EnsureSuccessStatusCode();
-        return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Token));
+        return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Web, Token));
     }
 
     private static async Task<T> GetAsync<T>(HttpClient client, string path) =>
-        Assert.IsType<T>(await client.GetFromJsonAsync<T>(path, Token));
+        Assert.IsType<T>(await client.GetFromJsonAsync<T>(path, Web, Token));
 
     private static async Task StatusAsync(HttpClient client, string path, object request, HttpStatusCode status)
     {

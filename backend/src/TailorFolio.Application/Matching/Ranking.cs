@@ -1,4 +1,5 @@
 using System.Globalization;
+using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Matching;
@@ -23,6 +24,7 @@ public sealed record Match(Guid Record, string? Field, EvidenceStatus Status, st
 
 public interface IEvidenceSearch
 {
+    Task<SearchResult?> SearchDraftAsync(Owner owner, Guid draft, SearchRequest request, CancellationToken token);
     Task<SearchResult?> SearchAsync(Owner owner, Guid application, SearchRequest request, CancellationToken token);
     Task<SearchResult?> SearchAsync(Delegation caller, Guid application, SearchRequest request, CancellationToken token);
 }
@@ -32,16 +34,18 @@ public sealed record SearchRecord(Guid Id, RecordKind Kind, EvidenceSetting Sett
 
 public static class Ranking
 {
-    private sealed record Candidate(SearchRecord Record, int Preference, HashSet<Guid> Tags, DateOnly? Recent);
+    private sealed record Candidate(SearchRecord Record, bool Pinned, bool Preferred, int Preference, HashSet<Guid> Tags, DateOnly? Recent);
     private sealed record Ranked(Candidate Candidate, Match Match, bool Direct);
 
     /// <summary>Use an authorized snapshot. Relationship paths never count as separate contributions.</summary>
     public static Assessment[] Evaluate(RequirementReview review, IEnumerable<SearchRecord> records,
-        Vocabulary vocabulary, SearchFilters filters, CancellationToken token)
+        Vocabulary vocabulary, SearchFilters filters, CancellationToken token, DraftPreferences? preferences = null)
     {
         var tags = vocabulary.Tags.ToLookup(t => t.Record, t => t.Term);
         var preferred = (filters.Any ?? []).Union(filters.All ?? []).ToHashSet();
         var excluded = (filters.Excluded ?? []).ToHashSet();
+        var pins = preferences?.Pinned.ToHashSet();
+        var recordPreferences = preferences?.Preferred.ToHashSet();
         var candidates = new List<Candidate>();
         foreach (var record in records.DistinctBy(r => r.Id))
         {
@@ -51,7 +55,8 @@ public static class Ranking
             var links = tags[record.Id].ToHashSet();
             if (links.Overlaps(excluded) || filters.Strict &&
                 (filters.Any is { Length: > 0 } any && !links.Overlaps(any) || !links.IsSupersetOf(filters.All ?? []))) continue;
-            candidates.Add(new(record, links.Count(preferred.Contains), links, Recent(record, review.AsOf)));
+            candidates.Add(new(record, pins?.Contains(record.Id) == true, recordPreferences?.Contains(record.Id) == true,
+                links.Count(preferred.Contains), links, Recent(record, review.AsOf)));
         }
 
         var names = vocabulary.Terms.SelectMany(t => t.Aliases.Prepend(t.Name).Select(name => (name, t)))
@@ -71,8 +76,10 @@ public static class Ranking
             var assessed = criterion.Assess(ranked.Select(x => x.Match.Status));
             var matches = ranked.Where(x => filters.IncludeRelated || x.Match.Status != EvidenceStatus.Related)
                 .OrderBy(x => StatusOrder(x.Match.Status))
+                .ThenByDescending(x => x.Candidate.Pinned)
                 .ThenByDescending(x => x.Candidate.Record.Kind is RecordKind.Contribution or RecordKind.Achievement)
-                .ThenByDescending(x => x.Direct).ThenByDescending(x => x.Candidate.Preference)
+                .ThenByDescending(x => x.Direct)
+                .ThenByDescending(x => x.Candidate.Preferred).ThenByDescending(x => x.Candidate.Preference)
                 .ThenByDescending(x => x.Candidate.Recent).ThenBy(x => x.Match.Record)
                 .Select(x => x.Match).ToArray();
             return new(assessed, matches);
@@ -134,7 +141,8 @@ public static class Ranking
                 (last != null && Bound(last, true) > date && (start == null || Bound(start, true) > date)))
                 (status, explanation) = (EvidenceStatus.NeedsConfirmation, "Time window needs confirmation");
         }
-        var reason = $"{source}. {explanation}." + (candidate.Preference > 0 ? " Preferred tag." : "");
+        var reason = $"{source}. {explanation}." + (candidate.Pinned ? " Pinned in draft." : "") +
+            (candidate.Preferred ? " Preferred in draft." : "") + (candidate.Preference > 0 ? " Preferred tag." : "");
         return new(candidate, new(record.Id, field, status, reason, validity), direct);
     }
 

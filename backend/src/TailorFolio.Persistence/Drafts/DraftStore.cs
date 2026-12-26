@@ -12,7 +12,7 @@ using TailorFolio.Persistence.Profiles;
 namespace TailorFolio.Persistence.Drafts;
 
 /// <summary>Draft creation and its retry receipt commit together under the owner lock.</summary>
-public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
+public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
 {
     private const int MaxTitleLength = 160;
     private const int MaxFields = 500;
@@ -107,7 +107,12 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
             if (source is null) return new(null, "NOT_FOUND");
             if (source.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
             var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, source.Application,
-                source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint);
+                source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint)
+            {
+                Pinned = source.Pinned,
+                Preferred = source.Preferred,
+                Excluded = source.Excluded
+            };
             var fields = await Fields(owner, source.Id).ToListAsync(ct);
             var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
             db.Add(draft);
@@ -121,15 +126,18 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
-        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
+        var fingerprint = Fingerprint(request);
         var prior = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == id, token);
-        if (prior != null) return prior.RequestFingerprint == fingerprint ? Saved(prior) : new(null, "KEY_REUSED");
+        if (prior != null) return prior.RequestFingerprint == fingerprint ? new(new(prior.Id, 1), null) : new(null, "KEY_REUSED");
         var result = await write(fingerprint, token);
         if (result.Error != null) return result;
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return result;
     }
+
+    private static string Fingerprint<T>(T request) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 
     private static DraftResult Saved(DraftRow row) => new(new(row.Id, row.Version), null);
     private static DraftSummary Summary(DraftRow row) => new(row.Id, row.Version, row.Title, row.Application,
@@ -157,9 +165,14 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
                 f.Origin,
                 f.SourceRecord,
                 f.SourceVersion,
+                f.Replacement,
+                f.Hidden,
+                f.Locked,
                 Value = f.OriginalText ?? master.Where(m => m.WorkspaceId == f.WorkspaceId && m.Id == f.SourceRecord &&
                     m.Version == f.SourceVersion && m.Key == f.Key).Select(m => m.Value).FirstOrDefault()
             }).ToArrayAsync(token);
+        var latest = await LatestFieldsAsync(owner, rows.Where(f => f.SourceRecord.HasValue)
+            .Select(f => f.SourceRecord!.Value).Distinct().ToArray(), token);
         var draft = new DraftId(owner.Workspace.ToString(), id.ToString());
         return rows.Select(row =>
         {
@@ -168,7 +181,10 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
             var source = row.SourceRecord is { } record && row.SourceVersion is { } version
                 ? new FieldBinding(target, new(draft.Workspace, record.ToString()), version).Source
                 : null;
-            return (new DraftField(target, source, text), row.Origin, row.SourceRecord);
+            var current = row.SourceRecord is Guid id && latest.TryGetValue((id, row.Key), out var field) ? field : null;
+            var review = current != null && current.Value != text ? new SourceReview(current.Version, current.Value) : null;
+            return (new DraftField(target, source, row.Replacement ?? text, row.Replacement, row.Hidden, row.Locked,
+                review, source != null && current is null, text), row.Origin, row.SourceRecord);
         }).ToArray();
     }
 
@@ -179,8 +195,10 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
         var draft = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == id, token);
         if (draft is null) return null;
         var fields = await ReadFieldsAsync(owner, id, token);
-        return new(Summary(draft), fields.Select(row => row.Field).ToArray());
+        return new(Summary(draft), fields.Select(row => row.Field).ToArray(), Preferences(draft));
     }
+
+    private static DraftPreferences Preferences(DraftRow draft) => new(draft.Pinned, draft.Preferred, draft.Excluded);
 
     public async Task<DraftComparison?> CompareAsync(Owner owner, Guid left, Guid right, CancellationToken token)
     {
@@ -188,7 +206,7 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
         var drafts = await Drafts(owner).Where(d => d.Id == left || d.Id == right).ToDictionaryAsync(d => d.Id, token);
         if (!drafts.TryGetValue(left, out var first) || !drafts.TryGetValue(right, out var second)) return null;
-        if (left == right) return new(Summary(first), Summary(second), []);
+        if (left == right) return new(Summary(first), Summary(second), [], Preferences(first), Preferences(second));
         var before = await ReadFieldsAsync(owner, left, token);
         var after = await ReadFieldsAsync(owner, right, token);
 
@@ -202,9 +220,11 @@ public sealed class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
         {
             var oldField = previous.GetValueOrDefault(key);
             var newField = current.GetValueOrDefault(key);
-            if (oldField?.Source != newField?.Source || oldField?.Text != newField?.Text)
+            if (oldField?.Source != newField?.Source || oldField?.Text != newField?.Text ||
+                oldField?.Replacement != newField?.Replacement || oldField?.Hidden != newField?.Hidden ||
+                oldField?.Locked != newField?.Locked)
                 differences.Add(new(oldField, newField));
         }
-        return new(Summary(first), Summary(second), differences.ToArray());
+        return new(Summary(first), Summary(second), differences.ToArray(), Preferences(first), Preferences(second));
     }
 }

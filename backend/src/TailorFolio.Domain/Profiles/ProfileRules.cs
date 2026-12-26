@@ -39,6 +39,25 @@ public static class ProfileRules
         (RecordKind.Achievement, RecordKind.Employment or RecordKind.Project or RecordKind.Volunteering) or
         (RecordKind.Contribution, RecordKind.Project) or (RecordKind.Course, RecordKind.Education);
 
+    public static bool AllowsDraftWording(RecordKind kind, string key, bool descriptive) => kind switch
+    {
+        _ when key.StartsWith("custom.", StringComparison.Ordinal) => descriptive,
+        RecordKind.About => key is "headline" or "summary" or "objective",
+        RecordKind.Contact => key == "label",
+        RecordKind.Employment => key is "overview" or "responsibilities",
+        RecordKind.Achievement or RecordKind.Contribution => key is "text" or "alternative",
+        RecordKind.Education => key is "coursework" or "thesis",
+        RecordKind.Course => key is "description" or "outcomes" or "modules",
+        RecordKind.Project => key is "subtitle" or "purpose" or "overview" or "problem" or "approach" or "outcome" or "caption",
+        RecordKind.Skill or RecordKind.Language => key is "category" or "alias" or "example",
+        RecordKind.Certification or RecordKind.License => key is "description" or "topics" or "assessment" or "relevance",
+        RecordKind.Award => key is "body" or "significance",
+        RecordKind.Publication => key is "abstract" or "contribution",
+        RecordKind.Volunteering => key is "summary" or "duties" or "impact",
+        RecordKind.Custom => key is "heading" or "text",
+        _ => false
+    };
+
     public static bool Valid(RecordKind kind, IReadOnlyList<ProfileField> fields)
     {
         if (kind == RecordKind.License) kind = RecordKind.Certification;

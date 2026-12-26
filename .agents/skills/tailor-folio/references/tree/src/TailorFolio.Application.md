@@ -13,11 +13,12 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [IWorkQueue.cs](../../../../../../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) - Describes scoped dispatch, claim, failure and completion using a lease token.
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
-  - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot and comparison contracts.
+  - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot, comparison and edit contracts.
+  - [DraftEdits.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftEdits.cs) - Defines ordered commands, source reviews, wording options and fork preferences.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.
 - `Matching/`
-  - [Ranking.cs](../../../../../../backend/src/TailorFolio.Application/Matching/Ranking.cs) - Defines the search contract, tag filters, evidence strength before literal or alias tie-breaking, interval overlap, credential states and deterministic ordering.
+  - [Ranking.cs](../../../../../../backend/src/TailorFolio.Application/Matching/Ranking.cs) - Defines the search contract, tag filters, evidence strength before literal or alias tie-breaking, interval overlap, credential states, draft ranking preferences and deterministic ordering.
   - [InterpretRequirements.cs](../../../../../../backend/src/TailorFolio.Application/Matching/InterpretRequirements.cs) - Validates manual or provider criteria, preserves the job revision and distinguishes unassessed criteria from evidence gaps.
   - [LocalJobParser.cs](../../../../../../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) - Extracts English clauses locally and marks ambiguous priorities for review.
   - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, current and individual evidence settings, exclusions, versioned edits, vocabulary previews and undo.
