@@ -22,7 +22,10 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261222025941_Operations.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222025941_Operations.Designer.cs) - Captures the operations target model.
 - `Drafts/`
   - [DraftRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftRows.cs) - Maps private drafts and ordered fields with workspace foreign keys and exclusive original or bound content.
-  - [DraftStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftStore.cs) - Validates selected versions, preserves exact source keys and original wording, copies fields on fork and compares independent snapshots.
+  - [DraftStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftStore.cs) - Validates selected versions, preserves exact source keys and original wording, copies fields on fork and compares independent snapshots with source review.
+  - [DraftEditing.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftEditing.cs) - Commits versioned edit commands and retry receipts atomically. Checks field class, saved options and fork preferences against current owner data.
+- [20261226031023_DraftEditing.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226031023_DraftEditing.cs) - Adds draft edit state, preference arrays and owner-isolated wording options.
+- [20261226031023_DraftEditing.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226031023_DraftEditing.Designer.cs) - Captures the draft editing migration target model.
 - [20261226025311_IndependentDrafts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.cs) - Adds draft tables and forced owner policies. Downgrade drops drafts and their fields.
 - [20261226025311_IndependentDrafts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.Designer.cs) - Captures the draft migration target model.
 - `Operations/`
@@ -44,7 +47,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [MatchingRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingRows.cs) - Maps job, evidence and vocabulary versions, terms and tag associations with workspace keys.
   - [MatchingStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) - Validates owner references under lock, loads the latest evidence per record for the picker, combines exclusions and appends revisions for saves and undo.
 - [ClientGrant.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/ClientGrant.cs) - Stores workspace consent, issuer, client, expiry, version and revocation time.
-- [EvidenceSearch.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/EvidenceSearch.cs) - Projects authorized current fields, matching settings and vocabulary under the owner lock and rechecks delegated access.
+- [EvidenceSearch.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/EvidenceSearch.cs) - Projects authorized current fields, matching settings, fork preferences and vocabulary under the owner lock and rechecks delegated access.
 - [GrantStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/GrantStore.cs) - Serializes consent and revocation with Identity checks, filters current evidence fields and gates transactional batches.
 - [20261222171057_ClientGrants.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222171057_ClientGrants.cs) - Creates the workspace grant table and forced owner policy. Downgrade drops grant history.
 - [20261222171057_ClientGrants.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222171057_ClientGrants.Designer.cs) - Captures the grant migration model.

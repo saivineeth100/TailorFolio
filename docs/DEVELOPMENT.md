@@ -337,3 +337,16 @@ The private owner API uses `/v1/workspaces/{workspace}/resumes`. Sign in with th
 An accepted field resolves directly to its exact master key and revision. Only eligible fields may enter a draft from the profile. Original text has no master reference. A stale source or fork version returns 412. Reusing a request ID with different input returns 409. SQL workspace keys and forced row policies protect both draft tables. The API role can select and insert draft rows. These routes are private and require an owner session. Editor integration follows in W06, and scoped wording edits follow in B07.
 
 Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `bash deploy/test-package.sh` after publishing the backend package. An application rollback can retain the additive schema. Downgrading past the IndependentDrafts migration deletes saved drafts and their fields.
+
+### Draft edits and source review (B07)
+
+POST to `/v1/workspaces/{workspace}/resumes/{id}/commands` with `requestId`, `expectedVersion` and an ordered `commands` array. Each command has an `action`, the draft-local `item` ID and the field `key`. The batch either commits one new draft version and its retry receipt or leaves the draft untouched.
+
+- `replace` takes owner-authored `text` for a descriptive field or an original draft field. `reset` removes only its replacement. Protected values such as official titles and credential dates stay bound to the profile.
+- `hide`, `show`, `lock` and `unlock` change one field. The owner can deliberately edit locked wording. Forks copy all four field states.
+- `save-option` takes a new `option` ID and a name in `text`. It copies the current replacement for the exact accepted master field and version. GET `/{id}/items/{item}/options?key={key}` to list options for that field. `apply-option` takes the option ID and copies its text. A source version change prevents reuse until the owner reviews the source and saves a fresh option.
+- When the bound text changes in the profile, the draft read includes the latest eligible text and version in `review`, alongside the accepted `baseText` and effective `text`. If the source is no longer eligible, the read marks it unavailable. `adopt-source` takes the reviewed `sourceVersion`. It adopts that version and clears the replacement while keeping visibility and lock state. To keep revised wording after review, include a separate `replace` command in the same batch.
+
+An optional `preferences` object replaces the draft's `pinned`, `preferred` and `excluded` record ID lists. Use an empty command array for a preferences-only batch. POST to `/{id}/evidence/search` with reviewed criteria and the current application description version to apply those preferences. Job and draft exclusions, field eligibility and evidence status take precedence over ranking preferences. Changing a search preference does not remove existing draft content.
+
+Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the deployment package checks. Rolling back the application can retain the B07 schema. Downgrading past DraftEditing removes replacements, hidden flags, locks, saved options and fork preferences. Previously adopted source versions remain on draft fields.

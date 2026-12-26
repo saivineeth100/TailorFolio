@@ -1,7 +1,9 @@
+using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Matching;
+using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 
@@ -9,13 +11,16 @@ namespace TailorFolio.Persistence.Identity;
 
 public sealed partial class GrantStore : IEvidenceSearch
 {
+    public Task<SearchResult?> SearchDraftAsync(Owner owner, Guid draft, SearchRequest request, CancellationToken token) =>
+        SearchAsync(owner, null, null, draft, request, token);
+
     public Task<SearchResult?> SearchAsync(Owner owner, Guid application, SearchRequest request, CancellationToken token) =>
-        SearchAsync(owner, null, application, request, token);
+        SearchAsync(owner, null, application, null, request, token);
 
     public Task<SearchResult?> SearchAsync(Delegation caller, Guid application, SearchRequest request, CancellationToken token) =>
-        SearchAsync(caller.Owner, caller, application, request, token);
+        SearchAsync(caller.Owner, caller, application, null, request, token);
 
-    private async Task<SearchResult?> SearchAsync(Owner owner, Delegation? caller, Guid application,
+    private async Task<SearchResult?> SearchAsync(Owner owner, Delegation? caller, Guid? application, Guid? draft,
         SearchRequest request, CancellationToken token)
     {
         var filters = request.Filters ?? new();
@@ -36,14 +41,27 @@ public sealed partial class GrantStore : IEvidenceSearch
         }
 
         var workspace = owner.Workspace;
+        DraftPreferences? preferences = null;
+        if (draft is { } resume)
+        {
+            var target = await db.Set<DraftRow>().Where(d => d.WorkspaceId == workspace && d.Id == resume)
+                .Select(d => new { d.Application, d.Pinned, d.Preferred, d.Excluded }).SingleOrDefaultAsync(token);
+            if (target?.Application is not Guid jobId) return null;
+            application = jobId;
+            preferences = new(target.Pinned, target.Preferred, target.Excluded);
+        }
+
+        if (application is not Guid applicationId) return null;
         var job = await db.Set<JobVersion>().Where(j => j.WorkspaceId == workspace && j.Id == application)
             .OrderByDescending(j => j.Version).Select(j => new { j.Date, j.Version, j.ExcludedRecords }).FirstOrDefaultAsync(token);
         if (job == null || job.Version != request.DescriptionVersion) return null;
         var criteria = InterpretRequirements.Manual(request.Criteria);
         if (criteria is null) return null;
-        var review = new RequirementReview(application, job.Version, job.Date, criteria);
+        var review = new RequirementReview(applicationId, job.Version, job.Date, criteria);
 
         var fields = Eligible(workspace).Where(x => !job.ExcludedRecords.Contains(x.Record.Id));
+        if (preferences is { Excluded.Length: > 0 })
+            fields = fields.Where(x => !preferences.Excluded.Contains(x.Record.Id));
         if (permissions != null)
         {
             // Match exact pairs in SQL. Independent record and key lists would widen consent.
@@ -65,9 +83,9 @@ public sealed partial class GrantStore : IEvidenceSearch
         var records = rows.GroupBy(f => f.Id).Select(group => new SearchRecord(group.Key, group.First().Kind,
             current.GetValueOrDefault(group.Key), group.ToDictionary(f => f.Key, f => f.Value), tagged.Contains(group.Key)));
         var vocabulary = await SearchVocabularyAsync(workspace, tagIds, token);
-        var assessments = Ranking.Evaluate(review, records, vocabulary, filters, token);
+        var assessments = Ranking.Evaluate(review, records, vocabulary, filters, token, preferences);
         if (caller != null && await LiveAsync(caller, token) is null) return null;
-        return new(application, job.Version, job.Date, assessments);
+        return new(applicationId, job.Version, job.Date, assessments);
     }
 
     private async Task<Vocabulary> SearchVocabularyAsync(Guid workspace, Guid[] ids, CancellationToken token)

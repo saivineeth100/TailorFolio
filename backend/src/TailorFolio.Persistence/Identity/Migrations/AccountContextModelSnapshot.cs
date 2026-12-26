@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226025311_IndependentDrafts";
+    public override string LastMigrationId => "20261226031023_DraftEditing";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -256,6 +256,16 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Key")
                     .HasColumnType("text");
 
+                b.Property<bool>("Hidden")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<bool>("Locked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
                 b.Property<Guid>("Origin")
                     .HasColumnType("uuid");
 
@@ -264,6 +274,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("Position")
                     .HasColumnType("integer");
+
+                b.Property<string>("Replacement")
+                    .HasColumnType("text");
 
                 b.Property<Guid?>("SourceRecord")
                     .HasColumnType("uuid");
@@ -301,11 +314,29 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("Created")
                     .HasColumnType("timestamp with time zone");
 
+                b.PrimitiveCollection<Guid[]>("Excluded")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid[]")
+                    .HasDefaultValueSql("'{}'::uuid[]");
+
                 b.Property<Guid?>("Parent")
                     .HasColumnType("uuid");
 
                 b.Property<int?>("ParentVersion")
                     .HasColumnType("integer");
+
+                b.PrimitiveCollection<Guid[]>("Pinned")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid[]")
+                    .HasDefaultValueSql("'{}'::uuid[]");
+
+                b.PrimitiveCollection<Guid[]>("Preferred")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid[]")
+                    .HasDefaultValueSql("'{}'::uuid[]");
 
                 b.Property<string>("RequestFingerprint")
                     .IsRequired()
@@ -330,6 +361,41 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("draft_parent_pair", "(\"Parent\" IS NULL) = (\"ParentVersion\" IS NULL)");
                     });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.WordingOptionRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Record")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SourceVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "Record", "Key", "Id");
+
+                b.HasIndex("WorkspaceId", "Record", "SourceVersion", "Key");
+
+                b.ToTable("WordingOptions");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
@@ -936,6 +1002,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Application", "ApplicationVersion")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.WordingOptionRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Profiles.FieldRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Record", "SourceVersion", "Key")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>

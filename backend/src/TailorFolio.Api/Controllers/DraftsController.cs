@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TailorFolio.Application.Drafts;
+using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 
 namespace TailorFolio.Api.Controllers;
@@ -38,6 +39,28 @@ public sealed class DraftsController(IDrafts drafts) : ControllerBase
         return draft is null ? NotFound() : Ok(draft);
     }
 
+    [HttpPost("{id:guid}/commands")]
+    public async Task<ActionResult<DraftReference>> Edit(Guid workspace, Guid id, EditDraft request, CancellationToken token) =>
+        Saved(await drafts.EditAsync(Current(workspace), id, request, token));
+
+    public sealed record OptionPage(IReadOnlyList<WordingOption> Options, Guid? Next);
+
+    [HttpGet("{id:guid}/items/{item:guid}/options")]
+    public async Task<ActionResult<OptionPage>> Options(Guid workspace, Guid id, Guid item, [FromQuery] string key,
+        Guid? after, CancellationToken token)
+    {
+        var page = await drafts.OptionsAsync(Current(workspace), id, item, key, after, token);
+        return page is null ? NotFound() : new OptionPage(page, page.Count == IDrafts.PageSize ? page[^1].Id : null);
+    }
+
+    [HttpPost("{id:guid}/evidence/search")]
+    public async Task<ActionResult<SearchResult>> Search(Guid workspace, Guid id, SearchRequest request,
+        [FromServices] IEvidenceSearch search, CancellationToken token)
+    {
+        var result = await search.SearchDraftAsync(Current(workspace), id, request, token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpGet("{id:guid}/compare/{other:guid}")]
     public async Task<ActionResult<DraftComparison>> Compare(Guid workspace, Guid id, Guid other, CancellationToken token)
     {
@@ -50,9 +73,9 @@ public sealed class DraftsController(IDrafts drafts) : ControllerBase
         : Problem(statusCode: result.Error switch
         {
             "NOT_FOUND" or "SOURCE_UNAVAILABLE" => 404,
-            "KEY_REUSED" => 409,
+            "KEY_REUSED" or "STALE_OPTION" => 409,
             "VERSION_MISMATCH" => 412,
-            "INVALID_DRAFT" => 422,
+            "INVALID_DRAFT" or "INVALID_PREFERENCES" or "PROTECTED_FIELD" => 422,
             _ => 500
         }, extensions: new Dictionary<string, object?> { ["code"] = result.Error });
 }

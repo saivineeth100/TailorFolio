@@ -11,5 +11,7 @@ GRANT SELECT, INSERT ON "Receipts" TO tailorfolio_api;
 GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO tailorfolio_api;
 GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO tailorfolio_api;
 GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO tailorfolio_api;
-GRANT SELECT, INSERT ON "Drafts", "DraftFields" TO tailorfolio_api;
+GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO tailorfolio_api;
+GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded") ON "Drafts" TO tailorfolio_api;
+GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked") ON "DraftFields" TO tailorfolio_api;
 GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;

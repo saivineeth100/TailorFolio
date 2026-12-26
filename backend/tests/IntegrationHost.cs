@@ -97,7 +97,9 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO account_runtime;
             GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
             GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO account_runtime;
-            GRANT SELECT, INSERT ON "Drafts", "DraftFields" TO account_runtime;
+            GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO account_runtime;
+            GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded") ON "Drafts" TO account_runtime;
+            GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked") ON "DraftFields" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;
             """, token);
         var workerSql = Path.GetFullPath("../../../../../../deploy/worker.sql", AppContext.BaseDirectory);
