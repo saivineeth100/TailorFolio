@@ -41,50 +41,6 @@ export function master(entries: readonly Entry[], version: number): Profile {
   return { entries, version, selection };
 }
 export const empty = master([], 1);
-export const mira = master(
-  [
-    {
-      id: 'about',
-      kind: 'About',
-      policies: {
-        displayName: { visibility: 'Eligible', manualOnly: false },
-        summary: { visibility: 'Eligible', manualOnly: false },
-      },
-      fields: {
-        displayName: 'Mira Rao',
-        summary: 'Engineer building tools for product teams.',
-        notes: 'Client contact and budget',
-      },
-    },
-    {
-      id: 'contact',
-      kind: 'Contact',
-      policies: { email: { visibility: 'Eligible', manualOnly: false } },
-      fields: { email: 'mira@example.org' },
-    },
-    {
-      id: 'project',
-      kind: 'Project',
-      policies: { overview: { visibility: 'Eligible', manualOnly: false } },
-      fields: {
-        overview: 'Built an internal dashboard that showed deployment status to two teams.',
-      },
-    },
-    {
-      id: 'achievement',
-      kind: 'Achievement',
-      policies: { text: { visibility: 'Eligible', manualOnly: false } },
-      fields: { text: 'Reduced checkout API latency by 28%.' },
-    },
-    {
-      id: 'education',
-      kind: 'Education',
-      policies: { credential: { visibility: 'Eligible', manualOnly: false } },
-      fields: { credential: 'BSc Computer Science' },
-    },
-  ],
-  1,
-);
 
 export function fork(
   from: Profile | Draft,
@@ -118,25 +74,6 @@ export function fork(
     titles: base.titles,
   };
 }
-
-export const examples: readonly Draft[] = [
-  {
-    ...fork(mira, 1, 'Platform engineer', 'Northwind Studio'),
-    edits: {
-      summary: 'Platform engineer building tools for deployment teams.',
-      project: 'Built a dashboard to track deployment status.',
-      achievement: 'Reduced checkout API latency by 28%.',
-    },
-  },
-  {
-    ...fork(mira, 2, 'Team lead', 'Atlas Labs'),
-    edits: {
-      summary: 'Engineering lead focused on mentoring and collaboration.',
-      project: 'Built a dashboard that gave two teams a shared view of deployments.',
-      achievement: 'Cut checkout API latency by 28%.',
-    },
-  },
-];
 
 export function project(profile: Profile, draft?: Draft): ResumeContent {
   const source = draft?.source ?? profile.selection.values;

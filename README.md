@@ -1,10 +1,10 @@
 # TailorFolio
 
-TailorFolio is a resume editor in development. You can [view Mira Rao's sample resume](https://tailorfolio.saivineeth.com/) without an account.
+TailorFolio is a resume editor in development. You can [view Sai Vineeth Tallapudi's sample resume](https://tailorfolio.saivineeth.com/) without an account.
 
 ## Explore the sample
 
-The sample shows how a platform engineer presents her projects, achievements and education. Open it on a phone or desktop to see how the layout adapts. Use your browser's print preview to see the resume without the site header.
+The resume covers Sai's work at Accounting Companion, his open-source .NET SDK TallyConnector and his background in audit and taxation. Open it on a phone or desktop to see how the layout adapts. Use your browser's print preview to see the resume without the site header.
 
 ## Sign in to the editor
 

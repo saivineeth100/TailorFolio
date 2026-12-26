@@ -5,6 +5,7 @@ Renders semantic pages from permitted text in both applications.
 - [`package.json`](../../../../../../frontend/projects/resume-components/package.json) - Declares the `resume-components` package, Angular peer dependencies and public entry point for library consumers.
 - `src/`
   - `lib/`
+    - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies only the public career records shared by the recipient page and sample workspace.
     - [`catalog/block-values.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/block-values.ts) - Validates partial ISO dates and normalizes safe web destinations for shared renderers and profile validation.
     - `catalog/catalog-block/`
       - [`catalog-block.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/catalog-block/catalog-block.ts) - Declares the shared resolved block inputs and derives safe web destinations and visible list items.
@@ -30,6 +31,6 @@ Renders semantic pages from permitted text in both applications.
         - [`heading.scss`](../../../../../../frontend/projects/resume-components/src/lib/primitives/heading/heading.scss) - Sets the heading's serif type, line height, `--resume-ink` fallback and wrapping for long unbroken words.
         - [`heading.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/primitives/heading/heading.spec.ts) - Passes markup-like text and verifies that the `h2` contains the original text and no injected elements.
         - [`heading.ts`](../../../../../../frontend/projects/resume-components/src/lib/primitives/heading/heading.ts) - Defines `tf-heading` with a required string input. It has no session, HTTP or editor dependency.
-  - [`public-api.ts`](../../../../../../frontend/projects/resume-components/src/public-api.ts) - Exports shared page, record presentation, catalog and date validation contracts.
+  - [`public-api.ts`](../../../../../../frontend/projects/resume-components/src/public-api.ts) - Exports the public sample, shared page, record presentation, catalog and date validation contracts.
 - [`tsconfig.lib.json`](../../../../../../frontend/projects/resume-components/tsconfig.lib.json) - Enables declaration output for `resume-components` and excludes its specs from the library build.
 - [`tsconfig.spec.json`](../../../../../../frontend/projects/resume-components/tsconfig.spec.json) - Includes `resume-components` test sources and Vitest globals in a separate compilation.

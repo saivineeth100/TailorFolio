@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Workspace } from './workspace';
-import { mira, examples } from '../workflow';
+import { sampleProfile, examples } from '../sample-profile';
 it('resets the draft heading in the preview without changing the wording', () => {
   const view = TestBed.createComponent(Workspace);
-  view.componentRef.setInput('profile', mira);
+  view.componentRef.setInput('profile', sampleProfile);
   view.componentRef.setInput('draft', examples[0]);
   view.componentInstance.changed.subscribe((value) => view.componentRef.setInput('draft', value));
   view.detectChanges();

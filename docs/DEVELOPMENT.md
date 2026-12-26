@@ -57,7 +57,7 @@ Use **Create account** with a private address and enter the single-use verificat
 
 Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. The editor saves master profiles, job context and print settings on the server. Sample edits and drafts created in the editor stay in the tab until reload. The [private draft API](#independent-drafts-b06) saves drafts across sessions.
 
-1. Choose **Try sample workspace** on the empty home screen. Open **Platform engineer**, select **Projects** and change the wording. Compare it with the original. Check **Team lead** and **Master profile** to verify they are unchanged.
+1. Choose **Try sample workspace** on the empty home screen. Open **.NET SDK Developer**, select **Projects** and change the wording. Compare it with the original. Check **FinTech Systems Architect** and **Master profile** to verify they are unchanged.
 2. Choose **Create a resume** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
 3. Choose **Start empty** and confirm to try an incomplete profile. In **Master profile**, add education without employment. Switch sections and return to confirm the values remain.
 4. Enter two roles with the same employer, title and dates. Choose **Keep both**. Add two achievements to one role and edit each separately. Check that private notes and evidence stay out of the entry preview.
@@ -68,7 +68,7 @@ Use a fresh test account with editor access and synthetic details. Anyone with t
 
 New drafts take the first eligible display name, summary, contact email, project overview or name, achievement text and education credential. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
-The public app renders a fixed synthetic sample with the same presentation model. It has no access to edits in the demo.
+The public app and sample workspace start from the same [public profile](../frontend/projects/resume-components/src/lib/sample-resume.ts). Both bundles include every field in that file. Keep private contact details, hidden records, source files and tailoring notes out of it. Edits made in the sample workspace never change the public page.
 
 ## Run the backend
 
