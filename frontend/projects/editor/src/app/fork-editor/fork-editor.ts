@@ -12,12 +12,15 @@ import {
   type OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
-import { ResumePage } from 'resume-components';
-import { finalize, switchMap, tap } from 'rxjs';
+import { previewDiagnostic, type PreviewField, type StudioPreview } from 'design-studio';
+import { DocumentPreview, ResumePage } from 'resume-components';
+import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { DraftDesignEditor } from '../draft-design/draft-design';
+import { studioApi } from '../draft-design/studio-api';
 import { caption, catalog, type Entry } from '../profile-forms/records';
 import {
   editDraft,
@@ -46,9 +49,13 @@ import {
 const maxCommands = 100;
 const historyLimit = 100;
 
+type PreviewState =
+  | { readonly phase: 'loading' | 'failed' | 'stale' | 'unavailable' }
+  | { readonly phase: 'ready'; readonly value: StudioPreview };
+
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage, DraftDesignEditor],
+  imports: [ResumePage, DocumentPreview, DraftDesignEditor],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -114,6 +121,36 @@ export class ForkEditor implements OnInit {
     const content = this.content();
     return content ? draftPreview(content, this.byRecord()) : undefined;
   });
+  protected readonly previewState = signal<PreviewState>({ phase: 'loading' });
+  private readonly previewRequest = signal(0);
+  protected readonly resolvedPreview = computed(() => {
+    const preview = this.previewState();
+    return !this.changed() && preview.phase === 'ready' ? preview.value : null;
+  });
+  private readonly fields = computed(
+    () => new Map(this.content()?.fields.map((field) => [fieldId(field), field])),
+  );
+  private readonly inspectionTargets = computed(() => {
+    const targets = new Map<string, DraftField>();
+    for (const reference of this.resolvedPreview()?.ownerReferences ?? []) {
+      const field = this.previewField(reference.field);
+      if (field && !field.hidden && !field.unavailable) targets.set(reference.handle, field);
+    }
+    return targets;
+  });
+  protected readonly inspectionLabels = computed(
+    () =>
+      new Map([...this.inspectionTargets()].map(([handle, field]) => [handle, this.label(field)])),
+  );
+  protected readonly diagnostics = computed(() => {
+    const messages = new Map<string, { id: string; message: string; field?: DraftField }>();
+    for (const diagnostic of this.resolvedPreview()?.diagnostics ?? []) {
+      const field = this.previewField(diagnostic.field);
+      const id = JSON.stringify([diagnostic.code, field ? fieldId(field) : null]);
+      messages.set(id, { id, message: previewDiagnostic(diagnostic.code), field });
+    }
+    return [...messages.values()];
+  });
   protected readonly changes = computed(() => {
     const base = this.snapshot()?.content;
     const current = this.content();
@@ -142,6 +179,38 @@ export class ForkEditor implements OnInit {
 
   constructor() {
     effect(() => this.dirty.emit(this.unsaved()));
+    effect((onCleanup) => {
+      const version = this.snapshot()?.draft.version;
+      this.previewRequest();
+      if (!version || this.designOpen()) return;
+      const api = studioApi(this.account, this.workspace(), this.id());
+      const request = untracked(() =>
+        api
+          .open()
+          .pipe(
+            switchMap(({ reference, design }) =>
+              reference.draftVersion === version
+                ? api.preview({ design, expectedVersion: version })
+                : throwError(() => new HttpErrorResponse({ status: 412 })),
+            ),
+          )
+          .subscribe({
+            next: (value) => this.previewState.set({ phase: 'ready', value }),
+            error: (error: unknown) => {
+              const status = error instanceof HttpErrorResponse ? error.status : 0;
+              this.previewState.set({
+                phase:
+                  status === 412
+                    ? 'stale'
+                    : [401, 403, 404].includes(status)
+                      ? 'unavailable'
+                      : 'failed',
+              });
+            },
+          }),
+      );
+      onCleanup(() => request.unsubscribe());
+    });
   }
 
   ngOnInit() {
@@ -152,7 +221,7 @@ export class ForkEditor implements OnInit {
     this.designOpen.set(false);
     this.designDirty.set(false);
     this.refresh();
-    this.focus('[data-open-design]');
+    this.focus('[data-title]');
   }
 
   protected leaveEditor() {
@@ -200,6 +269,7 @@ export class ForkEditor implements OnInit {
 
   private load(snapshot: DraftSnapshot, content = snapshot.content) {
     this.snapshot.set(snapshot);
+    this.retryPreview();
     this.content.set(content);
     if (!this.selected()) {
       const first = this.items()[0]?.fields[0];
@@ -303,15 +373,32 @@ export class ForkEditor implements OnInit {
     return entry ? catalog[entry.kind].singular + ' / ' + caption(entry) : 'Profile record';
   }
 
-  private itemTitle(id: string) {
+  protected itemTitle(id: string) {
     const field = this.byItem().get(id)?.[0];
     return field?.source ? this.recordTitle(field.source.record) : 'Resume-only text';
   }
 
   protected select(field: DraftField) {
     this.endTyping();
+    this.mode.set('Content');
     this.active.set(fieldId(field));
     this.focus('[data-inspector]');
+  }
+
+  protected inspect(handle: string) {
+    const field = this.inspectionTargets().get(handle);
+    if (field) this.select(field);
+  }
+
+  protected retryPreview() {
+    this.previewState.set({ phase: 'loading' });
+    this.previewRequest.update((request) => request + 1);
+  }
+
+  private previewField(target: PreviewField | null | undefined) {
+    return target
+      ? this.fields().get(fieldId({ item: target.item.value, key: target.key.value }))
+      : undefined;
   }
 
   protected type(field: DraftField, value: string) {

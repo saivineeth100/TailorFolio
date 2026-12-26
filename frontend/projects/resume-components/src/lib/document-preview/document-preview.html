@@ -8,11 +8,15 @@
   @switch (node.role) {
     @case ('Heading') {
       <div class="heading" role="heading" [attr.aria-level]="node.level || 2" [style]="style">
-        {{ node.text }}
+        <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
       </div>
     }
     @case ('Link') {
-      @if (destinations().get(node.link); as href) {
+      @if (inspectionLabels().has(node.handle)) {
+        <span [style]="style">
+          <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
+        </span>
+      } @else if (destinations().get(node.link); as href) {
         <a [href]="href" [style]="style">{{ node.text }}</a>
       } @else {
         <span>{{ node.text }}</span>
@@ -22,7 +26,10 @@
       <ul [style]="style">
         @for (item of node.children; track item.handle) {
           <li [style]="styles(item)">
-            {{ item.text }}
+            <ng-container
+              [ngTemplateOutlet]="text"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
             <ng-container
               [ngTemplateOutlet]="children"
               [ngTemplateOutletContext]="{ $implicit: item }"
@@ -32,7 +39,9 @@
       </ul>
     }
     @case ('Text') {
-      <p [style]="style">{{ node.text }}</p>
+      <p [style]="style">
+        <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
+      </p>
     }
     @case ('Space') {
       <div class="space" [style]="style" aria-hidden="true"></div>
@@ -60,7 +69,12 @@
         [style]="style"
       >
         @if (node.text) {
-          <span>{{ node.text }}</span>
+          <span>
+            <ng-container
+              [ngTemplateOutlet]="text"
+              [ngTemplateOutletContext]="{ $implicit: node }"
+            />
+          </span>
         }
         <ng-container
           [ngTemplateOutlet]="children"
@@ -68,6 +82,21 @@
         />
       </div>
     }
+  }
+</ng-template>
+
+<ng-template #text let-node>
+  @if (inspectionLabels().get(node.handle); as label) {
+    <button
+      class="inspect"
+      type="button"
+      [attr.aria-label]="node.text + ' / Inspect ' + label"
+      (click)="inspected.emit(node.handle)"
+    >
+      {{ node.text }}
+    </button>
+  } @else {
+    {{ node.text }}
   }
 </ng-template>
 

@@ -9,6 +9,7 @@ import {
   type OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
@@ -23,8 +24,10 @@ import {
   type ThemeWrite,
   type VersionKey,
 } from 'design-studio';
-import { forkJoin, type Observable } from 'rxjs';
+import { forkJoin, switchMap, timer, type Observable } from 'rxjs';
 import { studioApi } from './studio-api';
+
+const previewDelayMs = 200;
 
 @Component({
   selector: 'app-draft-design',
@@ -50,6 +53,9 @@ export class DraftDesignEditor implements OnInit {
   protected readonly comparison = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly review = signal<readonly PlacementReview[]>([]);
   protected readonly preview = signal<StudioPreview | null>(null);
+  protected readonly previewPending = signal(false);
+  protected readonly previewError = signal('');
+  private readonly previewRequest = signal(0);
   protected readonly busy = signal(false);
   protected readonly status = signal('');
   protected readonly retry = signal<(() => void) | null>(null);
@@ -61,10 +67,50 @@ export class DraftDesignEditor implements OnInit {
   protected readonly canSave = computed(
     () => this.edited() || this.snapshot()?.reference.version === 0,
   );
+  protected readonly previewMessage = computed(() => {
+    if (this.stale()) return 'Reload the saved design to preview the current resume.';
+    if (this.previewError()) return this.previewError();
+    if (this.previewPending())
+      return this.preview()
+        ? 'Provisional preview. Updating the design.'
+        : 'Loading design preview.';
+    return this.edited() ? 'Provisional preview of the unsaved design.' : 'Private design preview.';
+  });
   private readonly unsaved = computed(() => this.edited() || !!this.retry());
 
   constructor() {
     effect(() => this.dirtyChange.emit(this.unsaved()));
+    effect((onCleanup) => {
+      const candidate = this.candidate();
+      const delay = this.edited();
+      const api = this.api();
+      this.previewRequest();
+      if (!candidate || this.stale()) return;
+      this.previewPending.set(true);
+      this.previewError.set('');
+      const request = api.preview(candidate);
+      const work = delay ? timer(previewDelayMs).pipe(switchMap(() => request)) : request;
+      const subscription = untracked(() =>
+        work.subscribe({
+          next: (value) => {
+            this.previewPending.set(false);
+            this.preview.set(value);
+          },
+          error: (error: unknown) => {
+            this.previewPending.set(false);
+            this.preview.set(null);
+            const status = error instanceof HttpErrorResponse ? error.status : 0;
+            if (status === 412) this.stale.set(true);
+            this.previewError.set(
+              status === 422
+                ? 'This layout cannot be previewed. Review the design changes or undo the last change.'
+                : 'The design preview could not be loaded. Try refreshing it.',
+            );
+          },
+        }),
+      );
+      onCleanup(() => subscription.unsubscribe());
+    });
   }
 
   ngOnInit() {
@@ -86,7 +132,6 @@ export class DraftDesignEditor implements OnInit {
       this.stale.set(false);
       this.retry.set(null);
       this.preview.set(null);
-      this.showPreview();
     });
   }
 
@@ -94,7 +139,6 @@ export class DraftDesignEditor implements OnInit {
     const previous = this.design();
     if (previous) this.history.update((items) => [...items.slice(-49), previous]);
     this.design.set(design);
-    this.preview.set(null);
   }
 
   protected undo() {
@@ -103,13 +147,10 @@ export class DraftDesignEditor implements OnInit {
     this.design.set(previous);
     this.history.update((items) => items.slice(0, -1));
     this.review.set([]);
-    this.preview.set(null);
   }
 
   protected showPreview() {
-    const candidate = this.candidate();
-    if (!candidate) return;
-    this.read(this.api().preview(candidate), (preview) => this.preview.set(preview));
+    this.previewRequest.update((request) => request + 1);
   }
 
   protected applyLayout({ template, applyTheme }: { template: VersionKey; applyTheme: boolean }) {
@@ -118,7 +159,6 @@ export class DraftDesignEditor implements OnInit {
     this.read(this.api().layout({ ...candidate, template, applyTheme }), ({ design, review }) => {
       this.change(design);
       this.review.set(review);
-      this.showPreview();
     });
   }
 
@@ -140,6 +180,7 @@ export class DraftDesignEditor implements OnInit {
           return;
         }
         this.snapshot.set({ ...previous, reference, design: candidate.design });
+        this.stale.set(false);
         this.history.set([]);
         this.status.set('Design saved to this resume.');
       },

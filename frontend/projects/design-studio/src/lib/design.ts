@@ -118,7 +118,32 @@ export interface PlacementReview {
 
 export interface StudioPreview {
   readonly owner: ResumeDocument;
-  readonly diagnostics: readonly { code: string }[];
+  readonly ownerReferences: readonly { handle: string; field?: PreviewField | null }[];
+  readonly diagnostics: readonly { code: string; field?: PreviewField | null }[];
+}
+
+export interface PreviewField {
+  readonly item: { readonly value: string };
+  readonly key: { readonly value: string };
+}
+
+export function previewDiagnostic(code: string) {
+  switch (code) {
+    case 'SOURCE_CHANGED':
+      return 'A profile value changed. Review the accepted wording and the current source.';
+    case 'SOURCE_UNAVAILABLE':
+      return 'A selected source is unavailable. Review the field in the resume content.';
+    case 'SLOT_UNPLACED':
+      return 'Selected content is unplaced. Review it in the design studio.';
+    case 'RECIPIENT_APPROVAL_REQUIRED':
+      return 'A manual-only field needs approval before it can appear in recipient output.';
+    case 'REQUIRED_FIELD_MISSING':
+      return 'A component is missing a required field. Review its content and layout.';
+    case 'INVALID_DESTINATION':
+      return 'A link or contact detail has an invalid destination. Review the source field.';
+    default:
+      return 'Review this item before preparing the resume for sharing.';
+  }
 }
 
 export function nameFor(key: string) {

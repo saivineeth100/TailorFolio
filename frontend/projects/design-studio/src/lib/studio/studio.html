@@ -314,10 +314,17 @@
   </div>
   <section class="preview" aria-labelledby="studio-preview">
     <h2 id="studio-preview">Design preview</h2>
+    <p role="status">{{ previewMessage() }}</p>
     @if (preview(); as current) {
       <tf-document-preview [document]="current.owner" />
-    } @else {
-      <p>Refresh the preview to see this design with the resume's selected content.</p>
+      @if (diagnostics().length) {
+        <h3>Preview diagnostics</h3>
+        <ul>
+          @for (message of diagnostics(); track message) {
+            <li>{{ message }}</li>
+          }
+        </ul>
+      }
     }
   </section>
 </div>

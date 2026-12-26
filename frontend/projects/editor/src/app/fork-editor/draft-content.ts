@@ -9,7 +9,7 @@ import {
   type Preference,
 } from './draft-api';
 
-export function fieldId(field: DraftField) {
+export function fieldId(field: Pick<DraftField, 'item' | 'key'>) {
   return JSON.stringify([field.item, field.key]);
 }
 

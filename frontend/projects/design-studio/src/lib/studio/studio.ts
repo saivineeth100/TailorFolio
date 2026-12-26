@@ -10,6 +10,7 @@ import {
   moveDesignNode,
   nameFor,
   placeDesignNode,
+  previewDiagnostic,
   updateNode,
   type DesignItem,
   type DesignNode,
@@ -42,6 +43,7 @@ export class Studio {
   readonly library = input.required<StudioLibrary>();
   readonly review = input<readonly PlacementReview[]>([]);
   readonly preview = input<StudioPreview | null>(null);
+  readonly previewMessage = input('');
   readonly savedComponent = input<StudioLibrary['components'][number] | null>(null);
   readonly comparison = input<StudioLibrary['components'][number] | null>(null);
   readonly readComponent = output<VersionKey>();
@@ -63,6 +65,9 @@ export class Studio {
     () => !!this.themeName().trim() && Object.keys(this.themeTokens()).length > 0,
   );
   protected readonly nameFor = nameFor;
+  protected readonly diagnostics = computed(() => [
+    ...new Set(this.preview()?.diagnostics.map(({ code }) => previewDiagnostic(code))),
+  ]);
 
   protected readonly rows = computed(() => designRows(this.design(), this.design().root));
   protected readonly selected = computed(() =>

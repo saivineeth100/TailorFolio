@@ -8,6 +8,7 @@ import type {
   DesignSnapshot,
   DraftDesign,
   PlacementReview,
+  PreviewField,
   StudioComponent,
   StudioLibrary,
   StudioPreview,
@@ -241,13 +242,30 @@ function document(value: unknown): value is ResumeDocument {
     )
   );
 }
-function preview(value: unknown): value is StudioPreview {
-  return (
+function preview(workspace: string, draft: string) {
+  function field(value: unknown): value is PreviewField {
+    return (
+      object(value) &&
+      object(value['item']) &&
+      guid(value['item']['value']) &&
+      object(value['item']['draft']) &&
+      value['item']['draft']['workspace'] === workspace &&
+      value['item']['draft']['value'] === draft &&
+      object(value['key']) &&
+      text(value['key']['value'])
+    );
+  }
+  return (value: unknown): value is StudioPreview =>
     object(value) &&
     document(value['owner']) &&
+    Array.isArray(value['ownerReferences']) &&
+    value['ownerReferences'].every(
+      (item: unknown) => object(item) && text(item['handle']) && missing(item['field'], field),
+    ) &&
     Array.isArray(value['diagnostics']) &&
-    value['diagnostics'].every((item: unknown) => object(item) && text(item['code']))
-  );
+    value['diagnostics'].every(
+      (item: unknown) => object(item) && text(item['code']) && missing(item['field'], field),
+    );
 }
 
 function read<T>(predicate: (value: unknown) => value is T) {
@@ -269,7 +287,7 @@ export function studioApi(account: Account, workspace: string, draft: string) {
       ),
     library: () => account.studio(workspace, 'library').pipe(read(library)),
     preview: (body: unknown) =>
-      account.studio(workspace, 'preview', { draft }, body).pipe(read(preview)),
+      account.studio(workspace, 'preview', { draft }, body).pipe(read(preview(workspace, draft))),
     layout: (body: unknown) =>
       account.studio(workspace, 'layout', { draft }, body).pipe(read(layout)),
     writeDesign: (body: unknown) =>

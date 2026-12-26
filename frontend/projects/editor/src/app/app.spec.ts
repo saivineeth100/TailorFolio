@@ -165,6 +165,10 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   view.detectChanges();
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
+    status: 503,
+    statusText: 'Offline',
+  });
   const page = root.querySelector('.preview tf-resume-page');
   expect(page?.querySelector('h1')?.textContent).toBe('Student');
   expect(page?.querySelector('h2')).toBeNull();
@@ -329,6 +333,10 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   view.detectChanges();
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
+    status: 503,
+    statusText: 'Offline',
+  });
   expect(root.querySelector('.preview tf-resume-page')?.textContent).toContain('Selected');
   expect(root.querySelector('.preview tf-resume-page')?.textContent).not.toContain('Private');
   view.destroy();
@@ -353,6 +361,10 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   reopened.detectChanges();
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   reopened.detectChanges();
+  http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
+    status: 503,
+    statusText: 'Offline',
+  });
   expect((reopened.nativeElement as HTMLElement).querySelector('.preview')?.textContent).toContain(
     'Selected',
   );

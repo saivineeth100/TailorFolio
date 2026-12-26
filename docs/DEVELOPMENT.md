@@ -359,7 +359,7 @@ Sign in with a synthetic account. In **My resumes**, create a draft from saved p
 
 In one resume, tailor two descriptive fields. Hide and show one, then reset only that field from **Compare wording and reset**. Compare the saved source, current source and draft wording after editing the master in another tab. Use **Keep this wording** to retain reviewed local wording while accepting the current source version. A lock protects a field from automated changes, and the owner can still make deliberate edits.
 
-On a narrow viewport, move a content item with **Move up** or **Move down** using the keyboard or touch. Undo and redo the move, open **Preview**, save and reload. The editor shows a provisional content preview in the saved item order. Authored design trees define the layout and reading order of their resolved documents.
+On a narrow viewport, move a content item with **Move up** or **Move down** using the keyboard or touch. Undo and redo the move, open **Preview**, save and reload. The provisional content preview follows the current item order. Authored design trees define the layout and reading order of their resolved documents.
 
 Open the same resume in two tabs. Change the same field and a different field in the second tab, then save the first tab. On the second tab, attempt to save and choose **Load latest version**. Review the overlapping wording before choosing a version. Check that the independent edit survives, save and reopen the resume. To exercise recovery from an unconfirmed save, interrupt the response and retry the same request.
 
@@ -384,6 +384,14 @@ Use **Save as new template** to capture the candidate layout. The server exports
 The studio uses the owner-scoped `/v1/workspaces/{workspace}/design-studio` routes. Preview and layout planning validate the candidate against the expected draft version and the selected sources. The draft design save uses the B08 endpoint and its retry receipt. The DesignStudioLibrary migration adds immutable template and theme versions and a component archive flag. The release seeds insert and read permissions on the design library. An application rollback can retain this schema. Earlier applications do not interpret component archive flags. Reverting the migration removes library versions and archive state.
 
 Run `scripts/verify.sh frontend-tests` for the mobile and desktop Chromium scenario. Run `scripts/verify.sh backend-tests` for workspace ownership, private template reuse, exact theme and component versions, stale saves and archive behavior. Run `deploy/publish.sh` and `deploy/test-package.sh` to check upgrades and the API role grants.
+
+### Live preview (W08)
+
+Open a saved resume and select underlined text in **Preview** with a click, tap or Enter. The editor focuses the inspector for that draft field. A diagnostic with a field target can open the inspector even when the resolver omits the field from the document. Diagnostics without a field target explain what needs review in the design studio.
+
+Type in the inspector to update the provisional content preview. Save to see the edits in the resolved layout. In the design studio, a layout or theme change refreshes the candidate preview automatically. While it refreshes, the preview labels the previous result as provisional and keeps the design controls active.
+
+Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window.
 
 ### Document previews (E06)
 

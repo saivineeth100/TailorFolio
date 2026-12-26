@@ -274,9 +274,57 @@
       </details>
     </section>
     <section class="preview" aria-labelledby="preview-title">
-      <h2 id="preview-title" tabindex="-1" data-preview>Content preview</h2>
-      @if (page(); as preview) {
-        <tf-resume-page [page]="preview" />
+      <h2 id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
+      @let phase = previewState().phase;
+      <p role="status">
+        @if (phase === 'unavailable') {
+          This resume preview is unavailable.
+        } @else if (changed()) {
+          Provisional content preview. Save to see your changes in the resume layout.
+        } @else if (phase === 'ready') {
+          Private preview. Select underlined text to inspect the field.
+        } @else if (phase === 'stale') {
+          Provisional content preview. A newer version is available.
+        } @else if (phase === 'failed') {
+          Provisional content preview. The resume layout could not be loaded.
+        } @else {
+          Provisional content preview. Loading the resume layout.
+        }
+      </p>
+      @if (phase === 'stale') {
+        <button type="button" [disabled]="busy() || !!attempt()" (click)="refresh()">
+          Load latest resume for preview
+        </button>
+      } @else if (phase === 'failed' && !changed()) {
+        <button type="button" (click)="retryPreview()">Retry preview</button>
+      }
+      @if (resolvedPreview(); as preview) {
+        <tf-document-preview
+          [document]="preview.owner"
+          [inspectionLabels]="inspectionLabels()"
+          (inspected)="inspect($event)"
+        />
+        @if (diagnostics().length) {
+          <section class="diagnostics" aria-labelledby="preview-diagnostics">
+            <h3 id="preview-diagnostics">Preview diagnostics</h3>
+            <ul>
+              @for (diagnostic of diagnostics(); track diagnostic.id) {
+                <li>
+                  {{ diagnostic.message }}
+                  @if (diagnostic.field; as field) {
+                    <button type="button" (click)="select(field)">
+                      Inspect {{ label(field) }} / {{ itemTitle(field.item) }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      } @else if (phase !== 'unavailable') {
+        @if (page(); as preview) {
+          <tf-resume-page [page]="preview" />
+        }
       }
     </section>
   </main>

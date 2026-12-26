@@ -11,8 +11,8 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
 - [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component reading order, link focus, styles, visual differences and extracted PDF text. Runs positive cases and negative controls in the isolated Chromium stage.
 - [`check-output.mjs`](../../../../../frontend/check-output.mjs) - Launches the pinned browser from an isolated directory and invokes Poppler on the PDF bytes supplied by a check.
-- [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises touch and keyboard reorder, focus recovery, preview order and reopening in Chromium.
-- [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises applying a theme and reopening the saved design in a separate Chromium context.
+- [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises reorder, provisional and saved preview order, keyboard inspection, focus and scroll in a narrow Chromium viewport.
+- [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and reopening the saved design in a separate Chromium context.
 - [`check-profile.mjs`](../../../../../frontend/check-profile.mjs) - Checks the compiled mobile editor in Chromium with synthetic save failure and retry responses.
 - [`check-print.mjs`](../../../../../frontend/check-print.mjs) - Prints the Q02 fixture once in isolated Chromium and inspects the text order and embedded Unicode font subsets in the same PDF.
 - [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) - Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.
