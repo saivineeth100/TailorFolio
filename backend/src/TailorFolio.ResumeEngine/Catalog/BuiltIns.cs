@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using TailorFolio.Domain.Catalog;
+using TailorFolio.Domain.Profiles;
 
 namespace TailorFolio.ResumeEngine.Catalog;
 
@@ -31,6 +32,21 @@ public static class BuiltIns
 
     /// <summary>Record components require typed selections. A primitive recipe can only use these slots.</summary>
     public static IReadOnlyList<ComponentSlot>? FindSlots(ComponentKey key) => Registrations.GetValueOrDefault(key);
+
+    internal static bool AcceptsField(RecordKind? record, ComponentSlotKind slot, string field)
+    {
+        if (record is null) return slot == ComponentSlotKind.Text && field == "text";
+        if (field == "context" || !ProfileRules.IsStandardField(record.Value, field)) return false;
+        return slot switch
+        {
+            ComponentSlotKind.Text => field is not ("ongoing" or "nonExpiring" or "links"),
+            ComponentSlotKind.StartDate => field is "start" or "issued",
+            ComponentSlotKind.EndDate => field is "end" or "expiry",
+            ComponentSlotKind.Link => field is "website" or "social" or "verificationUrl" or "links",
+            ComponentSlotKind.Lines => field is "responsibilities" or "duties" or "modules" or "topics" or "coursework",
+            _ => false
+        };
+    }
 
     private static IReadOnlyList<ComponentSlot> Slots(params ComponentSlot[] slots) => Array.AsReadOnly(slots);
 }
