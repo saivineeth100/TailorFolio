@@ -122,6 +122,7 @@ export class ForkEditor implements OnInit {
     return content ? draftPreview(content, this.byRecord()) : undefined;
   });
   protected readonly previewState = signal<PreviewState>({ phase: 'loading' });
+  protected readonly paperLayout = signal(false);
   private readonly previewRequest = signal(0);
   protected readonly resolvedPreview = computed(() => {
     const preview = this.previewState();

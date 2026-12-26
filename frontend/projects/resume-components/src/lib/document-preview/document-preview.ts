@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, ElementRef, input, output, viewChild } from '@angular/core';
+import { measurePrintLayout, printGeometry } from './print-layout';
 
 export type StyleValue =
   | { readonly $type: 'color'; readonly hex: string }
@@ -73,7 +74,15 @@ function number(value: StyleValue | undefined) {
   return value?.$type === 'number' && Number.isFinite(value.value) ? value.value : null;
 }
 
-function font(value: StyleValue | undefined) {
+const printFallbacks = '"Noto Sans Devanagari Variable", "Noto Sans Telugu Variable"';
+
+function font(value: StyleValue | undefined, paper: boolean) {
+  if (paper) {
+    const serif = value?.$type === 'font' && value.face.version === 1 && value.face.id === 'serif';
+    return serif
+      ? '"Noto Serif Variable", ' + printFallbacks + ', "Noto Sans Variable"'
+      : '"Noto Sans Variable", ' + printFallbacks;
+  }
   if (value?.$type !== 'font' || value.face.version !== 1) return null;
   return value.face.id === 'serif'
     ? 'Georgia, serif'
@@ -98,14 +107,17 @@ function destination(value: string) {
 @Component({
   selector: 'tf-document-preview',
   imports: [NgTemplateOutlet],
+  host: { '[class.paper-layout]': 'paperLayout()' },
   templateUrl: './document-preview.html',
   styleUrl: './document-preview.scss',
 })
 export class DocumentPreview {
   readonly document = input.required<ResumeDocument>();
+  readonly paperLayout = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
   readonly inspected = output<string>();
+  private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
   protected readonly destinations = computed(
     () =>
       new Map(
@@ -121,6 +133,30 @@ export class DocumentPreview {
       .map((key) => length(page[key]) ?? '0')
       .join(' ');
   });
+  protected readonly paperStyle = computed(() => {
+    const { width, height, top, right, bottom, left } = printGeometry(this.document().page);
+    return {
+      width: `${width}mm`,
+      minHeight: `${height}mm`,
+      padding: `${top}mm ${right}mm ${bottom}mm ${left}mm`,
+    };
+  });
+
+  protected canInspect(handle: string) {
+    return !this.paperLayout() && this.inspectionLabels().has(handle);
+  }
+
+  /** Reads one measured snapshot from the current, laid-out paper preview. */
+  async measure() {
+    const document = this.document();
+    const paper = this.paper()?.nativeElement;
+    if (!paper) throw new Error('Open the paper layout before measuring it.');
+    const fragments = await measurePrintLayout(paper);
+    if (document !== this.document() || paper !== this.paper()?.nativeElement) {
+      throw new Error('The print preview changed during measurement.');
+    }
+    return { geometry: printGeometry(document.page), fragments };
+  }
 
   protected styles(node: DocumentElement) {
     const values = node.style;
@@ -132,7 +168,7 @@ export class DocumentPreview {
         values[heading ? 'HeadingColor' : node.role === 'Link' ? 'LinkColor' : 'BodyColor'],
       ),
       backgroundColor: node.role === 'Page' ? color(values['Surface']) : null,
-      fontFamily: font(values[heading ? 'HeadingFont' : 'BodyFont']),
+      fontFamily: font(values[heading ? 'HeadingFont' : 'BodyFont'], this.paperLayout()),
       fontSize: length(values[heading ? 'HeadingSize' : 'BodySize']),
       fontWeight: number(values[heading ? 'HeadingWeight' : 'BodyWeight']),
       lineHeight: number(values['LineHeight']),
@@ -143,7 +179,7 @@ export class DocumentPreview {
       ),
       borderRadius: node.role === 'Article' ? length(values['BorderRadius']) : null,
       padding:
-        node.role === 'Page'
+        node.role === 'Page' && !this.paperLayout()
           ? this.margins()
           : node.role === 'Article'
             ? length(values['BlockInset'])

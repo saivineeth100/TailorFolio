@@ -6,10 +6,11 @@ Renders semantic pages from permitted text in both applications.
 - `src/`
   - `lib/`
     - `document-preview/`
-      - [`document-preview.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.ts) - Renders semantic documents and accepts opt-in inspection labels keyed by opaque fragment handles.
-      - [`document-preview.html`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.html) - Recursively projects resume elements and renders keyboard-operable inspection buttons for mapped text.
-      - [`document-preview.scss`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.scss) - Reflows columns and highlights keyboard focus on inspected text.
-      - [`document-preview.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.spec.ts) - Checks text escaping, ordering, safe links and selection through an opaque handle.
+      - [`document-preview.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.ts) - Resolves semantic document styles, supplies pinned font stacks on paper and guards async measurement against changes to the current preview.
+      - [`document-preview.html`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.html) - Projects semantic elements, keyboard inspection buttons for the interactive view and opaque measurement handles for paper.
+      - [`document-preview.scss`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.scss) - Reflows interactive columns and preserves their widths and measured insets on the physical paper surface.
+      - [`document-preview.spec.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/document-preview.spec.ts) - Checks text escaping, order, safe links, inspection and fractional landscape geometry.
+      - [`print-layout.ts`](../../../../../../frontend/projects/resume-components/src/lib/document-preview/print-layout.ts) - Resolves physical dimensions and records paper-relative fragment and text bounds after resources load.
     - [`sample-resume.ts`](../../../../../../frontend/projects/resume-components/src/lib/sample-resume.ts) - Supplies only the public career records shared by the recipient page and sample workspace.
     - [`catalog/block-values.ts`](../../../../../../frontend/projects/resume-components/src/lib/catalog/block-values.ts) - Validates partial ISO dates and normalizes safe web destinations for shared renderers and profile validation.
     - `catalog/catalog-block/`

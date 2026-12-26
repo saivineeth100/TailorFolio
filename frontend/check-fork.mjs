@@ -51,7 +51,9 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       const request = route.request();
       const { pathname } = new URL(request.url());
       if (pathname.startsWith('/admin/')) {
-        const asset = request.isNavigationRequest() ? 'index.html' : pathname.split('/').pop();
+        const asset = request.isNavigationRequest()
+          ? 'index.html'
+          : pathname.slice('/admin/'.length);
         return route.fulfill({ path: 'dist/editor/browser/' + asset });
       }
       if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });
@@ -166,8 +168,32 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.equal(draft.version, 2);
     await page.getByText('Selected content is unplaced. Review it in the design studio.').waitFor();
 
+    const paperLayout = button('Paper layout');
+    await paperLayout.tap();
+    const paper = canvas.locator('[data-print-surface]');
+    await paper.waitFor();
+    assert.equal(await paperLayout.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(
+      (await paper.locator('p').allTextContents()).map((text) => text.trim()),
+      ['Closing text', 'Opening text'],
+    );
+    assert.equal(await paper.getByRole('button').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.ok(
+      await page.evaluate(() =>
+        Array.from(document.fonts).some(
+          (face) => face.family === 'Noto Sans Variable' && face.status === 'loaded',
+        ),
+      ),
+    );
+    await paperLayout.tap();
+    await paper.waitFor({ state: 'detached' });
+
     // 200% effective viewport for a 640 by 800 CSS-pixel window.
     await page.setViewportSize({ width: 320, height: 400 });
+    // Exercise a save label that wraps when the user applies wider text spacing.
+    await page.addStyleTag({ content: '.toolbar [role=status] { letter-spacing: 0.12em; }' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-inspector]').waitFor({ state: 'hidden' });
     await button('Opening text / Inspect Resume-only text').press('Enter');
@@ -176,12 +202,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const wording = page.getByLabel('Edit wording in this resume');
     assert.equal(await wording.inputValue(), 'Opening text');
     await wording.focus();
-    const scroll = await page.evaluate(() => scrollY);
     await wording.press('End');
+    const position = () => wording.evaluate((node) => [scrollY, node.getBoundingClientRect().top]);
+    const beforeTyping = await position();
     await wording.press('!');
+    await page
+      .getByRole('status')
+      .getByText('Unsaved changes in this resume', { exact: true })
+      .waitFor();
+    await page.getByText('This resume only / Tailored here', { exact: true }).waitFor();
     assert.equal(await wording.inputValue(), 'Opening text!');
     assert.equal(await wording.evaluate((node) => document.activeElement === node), true);
-    assert.equal(await page.evaluate(() => scrollY), scroll);
+    assert.deepEqual(await position(), beforeTyping);
   } finally {
     await browser.close();
   }

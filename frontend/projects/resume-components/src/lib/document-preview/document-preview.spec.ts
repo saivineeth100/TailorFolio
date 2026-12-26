@@ -1,5 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { DocumentPreview, type ResumeDocument } from './document-preview';
+import { printGeometry } from './print-layout';
+
+it('swaps the paper dimensions without rounding fractional margins and reserves', () => {
+  const mm = (value: number) => ({ $type: 'length' as const, value, unit: 0 });
+  expect(
+    printGeometry({
+      Paper: { $type: 'paper', size: 1 },
+      Orientation: { $type: 'orientation', orientation: 1 },
+      MarginTop: mm(14.25),
+      MarginRight: mm(17.75),
+      MarginBottom: mm(16),
+      MarginLeft: mm(18.125),
+      HeaderReserve: mm(6.5),
+      FooterReserve: mm(7.25),
+    }),
+  ).toEqual({ width: 279.4, height: 215.9, top: 20.75, right: 17.75, bottom: 23.25, left: 18.125 });
+  expect(() => printGeometry({ MarginLeft: mm(209), MarginRight: mm(1) })).toThrow(RangeError);
+});
 
 it('renders ordered fragments as text and permits only supported link destinations', () => {
   const fixture = TestBed.createComponent(DocumentPreview);

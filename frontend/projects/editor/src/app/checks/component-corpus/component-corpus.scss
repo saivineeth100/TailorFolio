@@ -7,3 +7,8 @@ main {
 .custom {
   padding: 1.3rem;
 }
+@media print {
+  .measure {
+    display: none;
+  }
+}

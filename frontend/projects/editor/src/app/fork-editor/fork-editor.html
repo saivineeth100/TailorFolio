@@ -299,8 +299,19 @@
         <button type="button" (click)="retryPreview()">Retry preview</button>
       }
       @if (resolvedPreview(); as preview) {
+        <button
+          type="button"
+          [attr.aria-pressed]="paperLayout()"
+          (click)="paperLayout.set(!paperLayout())"
+        >
+          Paper layout
+        </button>
+        @if (paperLayout()) {
+          <p>Private paper preview. Final page breaks are pending.</p>
+        }
         <tf-document-preview
           [document]="preview.owner"
+          [paperLayout]="paperLayout()"
           [inspectionLabels]="inspectionLabels()"
           (inspected)="inspect($event)"
         />

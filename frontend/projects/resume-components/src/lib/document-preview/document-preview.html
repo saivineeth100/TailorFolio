@@ -1,31 +1,59 @@
-<ng-container
-  [ngTemplateOutlet]="element"
-  [ngTemplateOutletContext]="{ $implicit: document().root }"
-/>
+@if (paperLayout()) {
+  <div #paper class="paper" data-print-surface [style]="paperStyle()">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+} @else {
+  <ng-container [ngTemplateOutlet]="content" />
+}
+
+<ng-template #content>
+  <ng-container
+    [ngTemplateOutlet]="element"
+    [ngTemplateOutletContext]="{ $implicit: document().root }"
+  />
+</ng-template>
 
 <ng-template #element let-node>
   @let style = styles(node);
   @switch (node.role) {
     @case ('Heading') {
-      <div class="heading" role="heading" [attr.aria-level]="node.level || 2" [style]="style">
+      <div
+        class="heading"
+        role="heading"
+        [attr.aria-level]="node.level || 2"
+        [style]="style"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+      >
         <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
       </div>
     }
     @case ('Link') {
-      @if (inspectionLabels().has(node.handle)) {
+      @if (canInspect(node.handle)) {
         <span [style]="style">
           <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
         </span>
       } @else if (destinations().get(node.link); as href) {
-        <a [href]="href" [style]="style">{{ node.text }}</a>
+        <a
+          [href]="href"
+          [style]="style"
+          [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+          >{{ node.text }}</a
+        >
       } @else {
-        <span>{{ node.text }}</span>
+        <span
+          [style]="paperLayout() ? style : null"
+          [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+          >{{ node.text }}</span
+        >
       }
     }
     @case ('List') {
-      <ul [style]="style">
+      <ul [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
         @for (item of node.children; track item.handle) {
-          <li [style]="styles(item)">
+          <li
+            [style]="styles(item)"
+            [attr.data-print-fragment]="paperLayout() ? item.handle : null"
+          >
             <ng-container
               [ngTemplateOutlet]="text"
               [ngTemplateOutletContext]="{ $implicit: item }"
@@ -39,15 +67,20 @@
       </ul>
     }
     @case ('Text') {
-      <p [style]="style">
+      <p [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
         <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
       </p>
     }
     @case ('Space') {
-      <div class="space" [style]="style" aria-hidden="true"></div>
+      <div
+        class="space"
+        [style]="style"
+        aria-hidden="true"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+      ></div>
     }
     @case ('Section') {
-      <section [style]="style">
+      <section [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -55,7 +88,7 @@
       </section>
     }
     @case ('Article') {
-      <article [style]="style">
+      <article [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -67,9 +100,10 @@
         [class.columns]="node.role === 'Columns'"
         [class.page]="node.role === 'Page'"
         [style]="style"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
       >
         @if (node.text) {
-          <span>
+          <span [attr.data-print-text]="paperLayout() ? '' : null">
             <ng-container
               [ngTemplateOutlet]="text"
               [ngTemplateOutletContext]="{ $implicit: node }"
@@ -86,11 +120,11 @@
 </ng-template>
 
 <ng-template #text let-node>
-  @if (inspectionLabels().get(node.handle); as label) {
+  @if (canInspect(node.handle)) {
     <button
       class="inspect"
       type="button"
-      [attr.aria-label]="node.text + ' / Inspect ' + label"
+      [attr.aria-label]="node.text + ' / Inspect ' + inspectionLabels().get(node.handle)"
       (click)="inspected.emit(node.handle)"
     >
       {{ node.text }}
