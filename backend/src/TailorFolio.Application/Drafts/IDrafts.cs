@@ -11,6 +11,12 @@ public sealed record DraftReference(Guid Id, int Version);
 public sealed record DraftResult(DraftReference? Saved, string? Error);
 public sealed record DraftSummary(Guid Id, int Version, string Title, Guid? Application, int? ApplicationVersion,
     Guid? Parent, int? ParentVersion, DateTimeOffset Created);
+
+/// <summary>
+/// Private owner snapshot. Text is the effective wording. Replacement retains the owner's edit
+/// for comparison even when current field policy requires the accepted BaseText.
+/// Check Hidden and SourceUnavailable before using the field outside the editor.
+/// </summary>
 public sealed record DraftField(DraftFieldId Target, SourceVersion? Source, string Text,
     string? Replacement = null, bool Hidden = false, bool Locked = false, SourceReview? Review = null,
     bool SourceUnavailable = false, string? BaseText = null);
@@ -28,6 +34,10 @@ public interface IDrafts
     Task<DraftResult> CreateAsync(Owner owner, CreateDraft request, CancellationToken token);
     Task<DraftResult> ForkAsync(Owner owner, Guid parent, ForkDraft request, CancellationToken token);
     Task<DraftSnapshot?> ReadAsync(Owner owner, Guid id, CancellationToken token);
+    /// <summary>
+    /// Applies the ordered commands and preferences atomically at the expected draft version.
+    /// A retry with the identical request returns the version saved by the first successful attempt.
+    /// </summary>
     Task<DraftResult> EditAsync(Owner owner, Guid id, EditDraft request, CancellationToken token);
     Task<IReadOnlyList<WordingOption>?> OptionsAsync(Owner owner, Guid id, Guid item, string key, Guid? after,
         CancellationToken token);

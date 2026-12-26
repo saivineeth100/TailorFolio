@@ -46,6 +46,10 @@ public static class ProfileRules
     private static bool IsStandardField(string[] allowed, string key) =>
         key is "start" or "end" or "ongoing" or "context" or "lastUsed" || allowed.Contains(key);
 
+    /// <summary>
+    /// Shared by draft edits, wording options and editable component slots.
+    /// Only custom fields use the owner's descriptive flag. Standard fields follow PR-19.
+    /// </summary>
     public static bool AllowsDraftWording(RecordKind kind, string key, bool descriptive) => kind switch
     {
         _ when key.StartsWith("custom.", StringComparison.Ordinal) => descriptive,
@@ -58,8 +62,8 @@ public static class ProfileRules
         RecordKind.Project => key is "subtitle" or "purpose" or "overview" or "problem" or "approach" or "outcome" or "caption",
         RecordKind.Skill or RecordKind.Language => key is "category" or "alias" or "example",
         RecordKind.Certification or RecordKind.License => key is "description" or "topics" or "assessment" or "relevance",
-        RecordKind.Award => key is "body" or "significance",
-        RecordKind.Publication => key is "abstract" or "contribution",
+        RecordKind.Award => key == "significance",
+        RecordKind.Publication => key is "abstract" or "contribution" or "citation",
         RecordKind.Volunteering => key is "summary" or "duties" or "impact",
         RecordKind.Custom => key is "heading" or "text",
         _ => false

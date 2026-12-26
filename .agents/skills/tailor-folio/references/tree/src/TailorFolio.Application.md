@@ -13,7 +13,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [IWorkQueue.cs](../../../../../../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) - Describes scoped dispatch, claim, failure and completion using a lease token.
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
-  - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot, comparison and edit contracts.
+  - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot, comparison and edit contracts. Explains how effective text, retained replacements and retries relate to the accepted version.
   - [DraftEdits.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftEdits.cs) - Defines ordered commands, source reviews, wording options and fork preferences.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.

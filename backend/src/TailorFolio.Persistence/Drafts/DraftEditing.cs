@@ -11,23 +11,18 @@ public sealed partial class DraftStore
     private const int MaxCommands = 100;
     private const string EditOperation = "edit-draft";
 
-    private sealed record CurrentField(int Version, string Value, RecordKind Kind, bool Descriptive);
+    private sealed record CurrentField(int Version, string Value, bool AllowsWording);
 
     private async Task<Dictionary<(Guid Record, string Key), CurrentField>> LatestFieldsAsync(
         Owner owner, Guid[] ids, CancellationToken token)
     {
         if (ids.Length == 0) return [];
-        var versions = db.Set<ProfileVersion>().Where(v => v.WorkspaceId == owner.Workspace && ids.Contains(v.Id));
-        var latest = versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
-        var fields = from version in latest
-                     join field in db.Set<FieldRow>() on new { version.WorkspaceId, version.Id, version.Version }
-                         equals new { field.WorkspaceId, field.Id, field.Version }
-                     join record in db.Set<ProfileRecord>() on new { version.WorkspaceId, version.Id }
+        var fields = from field in EligibleFields(LatestVersions(owner, ids))
+                     join record in db.Set<ProfileRecord>() on new { field.WorkspaceId, field.Id }
                          equals new { record.WorkspaceId, record.Id }
-                     where field.Visibility == Visibility.Eligible && field.Key != "notes" && field.Key != "evidence"
                      select new { field.Id, field.Key, field.Version, field.Value, record.Kind, field.Descriptive };
         return await fields.ToDictionaryAsync(f => (f.Id, f.Key),
-            f => new CurrentField(f.Version, f.Value, f.Kind, f.Descriptive), token);
+            f => new CurrentField(f.Version, f.Value, ProfileRules.AllowsDraftWording(f.Kind, f.Key, f.Descriptive)), token);
     }
 
     public async Task<DraftResult> EditAsync(Owner owner, Guid id, EditDraft request, CancellationToken token)
@@ -46,6 +41,7 @@ public sealed partial class DraftStore
             ? new(new(id, checked((int)prior.Version)), null)
             : new(null, "KEY_REUSED");
 
+        DetachSavedDraft(owner.Workspace, id);
         var draft = await Drafts(owner).AsTracking().SingleOrDefaultAsync(d => d.Id == id, token);
         if (draft is null) return new(null, "NOT_FOUND");
         if (draft.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
@@ -64,6 +60,21 @@ public sealed partial class DraftStore
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return Saved(next);
+    }
+
+    private void DetachSavedDraft(Guid workspace, Guid id)
+    {
+        // A tracking query reuses cached objects even after another connection commits.
+        // Refresh the draft and its fields together under the owner lock, leaving unrelated state alone.
+        var cached = db.ChangeTracker.Entries()
+            .Where(entry => entry.State == EntityState.Unchanged)
+            .Where(entry => entry.Entity switch
+            {
+                DraftRow draft => draft.WorkspaceId == workspace && draft.Id == id,
+                DraftFieldRow field => field.WorkspaceId == workspace && field.DraftId == id,
+                _ => false
+            }).ToArray();
+        foreach (var entry in cached) entry.State = EntityState.Detached;
     }
 
     private static bool Valid(DraftCommand? command)
@@ -140,8 +151,7 @@ public sealed partial class DraftStore
                 ? (field with { SourceVersion = source.Version, Replacement = null }, null)
                 : (field, "VERSION_MISMATCH");
 
-        if (source != null && !ProfileRules.AllowsDraftWording(source.Kind, field.Key, source.Descriptive))
-            return (field, "PROTECTED_FIELD");
+        if (source is { AllowsWording: false }) return (field, "PROTECTED_FIELD");
         if (command.Action == "replace") return (field with { Replacement = command.Text }, null);
         if (field.SourceRecord is not Guid record || source is null) return (field, "INVALID_DRAFT");
         var optionId = command.Option!.Value;
@@ -172,8 +182,7 @@ public sealed partial class DraftStore
         if (field is null) return null;
         if (field.SourceRecord is not Guid record) return [];
         var current = (await LatestFieldsAsync(owner, [record], token)).GetValueOrDefault((record, key));
-        var version = current != null && ProfileRules.AllowsDraftWording(current.Kind, key, current.Descriptive)
-            ? current.Version : (int?)null;
+        var version = current is { AllowsWording: true } ? current.Version : (int?)null;
         var options = db.Set<WordingOptionRow>().Where(o => o.WorkspaceId == owner.Workspace && o.Record == record && o.Key == key);
         if (after is { } cursor) options = options.Where(o => o.Id.CompareTo(cursor) > 0);
         return await options.OrderBy(o => o.Id).Take(IDrafts.PageSize)

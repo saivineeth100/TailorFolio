@@ -61,22 +61,30 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         }, token);
     }
 
+    private IQueryable<ProfileVersion> LatestVersions(Owner owner, Guid[] ids)
+    {
+        var versions = db.Set<ProfileVersion>().Where(v => v.WorkspaceId == owner.Workspace && ids.Contains(v.Id));
+        return versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
+    }
+
+    // Pick the latest revision before filtering so a hidden or removed field cannot fall back to an older value.
+    private IQueryable<FieldRow> EligibleFields(IQueryable<ProfileVersion> latest) =>
+        from version in latest
+        join field in db.Set<FieldRow>() on new { version.WorkspaceId, version.Id, version.Version }
+            equals new { field.WorkspaceId, field.Id, field.Version }
+        where field.Visibility == Visibility.Eligible && field.Key != "notes" && field.Key != "evidence"
+        select field;
+
     private async Task<string?> ValidateSourcesAsync(Owner owner, DraftSelection[] selections, CancellationToken token)
     {
         if (selections.Length == 0) return null;
         var ids = selections.Select(s => s.Record).ToArray();
-        var versions = db.Set<ProfileVersion>().Where(v => v.WorkspaceId == owner.Workspace && ids.Contains(v.Id));
-        var current = await versions.GroupBy(v => v.Id)
-            .Select(g => new { Id = g.Key, Version = g.Max(v => v.Version) }).ToDictionaryAsync(v => v.Id, v => v.Version, token);
+        var latest = LatestVersions(owner, ids);
+        var current = await latest.Select(v => new { v.Id, v.Version }).ToDictionaryAsync(v => v.Id, v => v.Version, token);
         if (current.Count != selections.Length) return "SOURCE_UNAVAILABLE";
         if (selections.Any(s => s.Version != current[s.Record])) return "VERSION_MISMATCH";
 
-        var eligible = await (from field in db.Set<FieldRow>()
-                              join version in versions on new { field.WorkspaceId, field.Id, field.Version }
-                                  equals new { version.WorkspaceId, version.Id, version.Version }
-                              where field.Visibility == Visibility.Eligible && field.Key != "notes" && field.Key != "evidence" &&
-                                  !versions.Any(v => v.Id == field.Id && v.Version > field.Version)
-                              select new { field.Id, field.Key }).ToArrayAsync(token);
+        var eligible = await EligibleFields(latest).Select(f => new { f.Id, f.Key }).ToArrayAsync(token);
         var keys = eligible.Select(f => (f.Id, f.Key)).ToHashSet();
         return selections.Any(s => s.Fields.Any(key => !keys.Contains((s.Record, key)))) ? "SOURCE_UNAVAILABLE" : null;
     }
@@ -183,7 +191,10 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
                 : null;
             var current = row.SourceRecord is Guid id && latest.TryGetValue((id, row.Key), out var field) ? field : null;
             var review = current != null && current.Value != text ? new SourceReview(current.Version, current.Value) : null;
-            return (new DraftField(target, source, row.Replacement ?? text, row.Replacement, row.Hidden, row.Locked,
+            // Retain earlier wording for owner review if a field has since become a protected fact.
+            var canUseWording = source is null || current is { AllowsWording: true };
+            var effective = canUseWording ? row.Replacement ?? text : text;
+            return (new DraftField(target, source, effective, row.Replacement, row.Hidden, row.Locked,
                 review, source != null && current is null, text), row.Origin, row.SourceRecord);
         }).ToArray();
     }
