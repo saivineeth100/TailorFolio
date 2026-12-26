@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
 
-test('a design saved on a phone reopens at the same version on desktop', async () => {
+test('a saved sample resume opens in Design Studio and reopens at the same version on desktop', async () => {
   const browser = await chromium.launch({
     executablePath: await packagedChromium.executablePath(),
   });
@@ -18,6 +18,11 @@ test('a design saved on a phone reopens at the same version on desktop', async (
     const resumes = '/v1/workspaces/w/resumes';
     const studio = '/v1/workspaces/w/design-studio';
     const draft = { id, version: 1, title: 'Studio check', created: '2026-12-26T00:00:00Z' };
+    const samples = [
+      draft,
+      { ...draft, id: '666c80ef-b31b-4a84-abcd-0c7c06b3681d', title: 'Second sample' },
+    ];
+    let samplesAdded = false;
     let design = {
       schema: 1,
       root: 'document',
@@ -42,6 +47,7 @@ test('a design saved on a phone reopens at the same version on desktop', async (
     const reference = { draft: id, draftVersion: 1, version: 0 };
 
     async function open(options) {
+      const needsSamples = !samplesAdded;
       const page = await browser.newPage(options);
       page.setDefaultTimeout(10000);
       const responses = new Map([
@@ -62,7 +68,15 @@ test('a design saved on a phone reopens at the same version on desktop', async (
           return route.fulfill({ path: 'dist/editor/browser/' + asset });
         }
         if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });
-        if (pathname === resumes) return route.fulfill({ json: { drafts: [draft], next: null } });
+        if (pathname === resumes)
+          return route.fulfill({ json: { drafts: samplesAdded ? samples : [], next: null } });
+        if (pathname === resumes + '/sample') {
+          assert.equal(request.method(), 'POST');
+          assert.equal(request.headers()['x-csrf-token'], 'fixture');
+          assert.equal(samplesAdded, false);
+          samplesAdded = true;
+          return route.fulfill({ json: { drafts: samples, next: null } });
+        }
         if (pathname === resumes + '/' + id)
           return route.fulfill({
             json: { draft, fields: [], preferences: { pinned: [], preferred: [], excluded: [] } },
@@ -107,6 +121,7 @@ test('a design saved on a phone reopens at the same version on desktop', async (
           : route.abort();
       });
       await page.goto('http://localhost/admin/editor/');
+      if (needsSamples) await page.getByRole('button', { name: 'Add sample resumes' }).click();
       await page.getByRole('button', { name: /Studio check/ }).click();
       await page.getByRole('button', { name: 'Design studio', exact: true }).click();
       await page.getByRole('heading', { name: 'Selected content' }).waitFor();

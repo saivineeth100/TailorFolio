@@ -54,14 +54,21 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
         }
 
         if (record is null) db.Add(identity);
-        db.Add(new ProfileVersion(owner.Workspace, edit.Id, next, edit.RequestId, owner.Actor,
-            owner.Client, clock.GetUtcNow(), SchemaVersion, edit.ManualOnly));
-        foreach (var field in fields)
-            db.Add(new FieldRow(owner.Workspace, edit.Id, next, field.Key, field.Value,
-                field.Visibility, field.ManualOnly, field.Label, field.Descriptive));
+        AddRevision(db, owner, edit with { Fields = fields }, clock.GetUtcNow());
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return new(new(edit.Id, next), null);
+    }
+
+    // The caller validates the fields and owns the transaction and version check.
+    internal static void AddRevision(AccountContext db, Owner owner, ProfileEdit edit, DateTimeOffset at)
+    {
+        var version = edit.ExpectedVersion + 1;
+        db.Add(new ProfileVersion(owner.Workspace, edit.Id, version, edit.RequestId, owner.Actor,
+            owner.Client, at, SchemaVersion, edit.ManualOnly));
+        foreach (var field in edit.Fields)
+            db.Add(new FieldRow(owner.Workspace, edit.Id, version, field.Key, field.Value,
+                field.Visibility, field.ManualOnly, field.Label, field.Descriptive));
     }
 
     private IQueryable<FieldRow> Fields(Owner owner, ProfileView view)

@@ -5,7 +5,7 @@ Validates account, session, role, print setting and owner catalog responses.
 - [`package.json`](../../../../../../frontend/projects/core/package.json) - Declares the `core` package, Angular peer dependencies and public entry point for library consumers.
 - `src/`
   - `lib/`
-    - [`account.ts`](../../../../../../frontend/projects/core/src/lib/account.ts) - Checks current roles and identity, loads and updates private matching context, drafts and studio resources, checks profile owners and save receipts, cancels private requests and sends antiforgery-protected commands.
+    - [`account.ts`](../../../../../../frontend/projects/core/src/lib/account.ts) - Checks roles and identity, loads private resources and sends antiforgery-protected commands, including sample resume creation.
     - [`account.spec.ts`](../../../../../../frontend/projects/core/src/lib/account.spec.ts) - Tests malformed tokens, profile ownership and receipt mismatches, expiry and cancellation of account reads.
     - [`catalog.spec.ts`](../../../../../../frontend/projects/core/src/lib/catalog.spec.ts) - Intercepts the HTTP request, checks the query string and verifies that extra fields are stripped. Accepts empty lists and rejects invalid versions, malformed responses and mixed valid and invalid items.
     - [`catalog.ts`](../../../../../../frontend/projects/core/src/lib/catalog.ts) - Requests `GET /v1/designs?kind=component`. Validates built-in and custom IDs, versions and origins, returning only those fields.

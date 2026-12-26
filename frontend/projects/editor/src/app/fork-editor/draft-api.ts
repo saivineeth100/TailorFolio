@@ -193,6 +193,21 @@ export function listDrafts(account: Account, workspace: string) {
   );
 }
 
+export function addSampleResumes(account: Account, workspace: string) {
+  return account.addSampleResumes(workspace).pipe(
+    map(page),
+    map(({ drafts, next }) => {
+      if (
+        next !== null ||
+        !drafts.length ||
+        new Set(drafts.map((draft) => draft.id)).size !== drafts.length
+      )
+        return invalid();
+      return drafts;
+    }),
+  );
+}
+
 export function readDraft(account: Account, workspace: string, id: string) {
   return account.drafts(workspace, id).pipe(
     map((value): DraftSnapshot => {

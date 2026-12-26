@@ -28,6 +28,15 @@ public sealed class DraftsController(IDrafts drafts) : ControllerBase
     public async Task<ActionResult<DraftReference>> Create(Guid workspace, CreateDraft request, CancellationToken token) =>
         Saved(await drafts.CreateAsync(Current(workspace), request, token));
 
+    [HttpPost("sample")]
+    public async Task<ActionResult<Page>> SeedSample(Guid workspace, CancellationToken token)
+    {
+        var result = await drafts.SeedSamplesAsync(Current(workspace), token);
+        if (result.Drafts is { } samples) return Ok(new Page(samples, null));
+        return Problem(statusCode: result.Error == "WORKSPACE_NOT_EMPTY" ? 409 : 404,
+            extensions: new Dictionary<string, object?> { ["code"] = result.Error });
+    }
+
     [HttpPost("{id:guid}/fork")]
     public async Task<ActionResult<DraftReference>> Fork(Guid workspace, Guid id, ForkDraft request, CancellationToken token) =>
         Saved(await drafts.ForkAsync(Current(workspace), id, request, token));

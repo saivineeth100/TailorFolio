@@ -15,7 +15,7 @@ function section(
   };
 }
 
-/** Public copy only. Both applications bundle these fields without an account check. */
+/** Curated copy for the public resume page. */
 export function sampleResume(): ResumeContent {
   return {
     name: 'Sai Vineeth Tallapudi',

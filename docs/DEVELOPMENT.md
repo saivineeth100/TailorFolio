@@ -55,20 +55,20 @@ Use **Create account** with a private address and enter the single-use verificat
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
 - From the admin dashboard, open **Manage users & roles** at `/admin/users/`. Review the account ID and confirm a grant or removal. The server enforces role restrictions. The UI reloads membership after a successful write.
 
-Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. The editor saves master profiles, job context and print settings on the server. Sample edits and drafts created in the editor stay in the tab until reload. The [private draft API](#independent-drafts-b06) saves drafts across sessions.
+Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. The editor saves master profiles, job context, print settings and [private drafts](#independent-drafts-b06) on the server.
 
-1. Choose **Try sample workspace** on the empty home screen. Open **.NET SDK Developer**, select **Projects** and change the wording. Compare it with the original. Check **FinTech Systems Architect** and **Master profile** to verify they are unchanged.
-2. Choose **Create a resume** and start from a draft or the profile. On phones, switch between Content, Preview and Design. Check the scope above each editor. Use **Recipient preview** to inspect the current draft without private notes or job text.
-3. Choose **Start empty** and confirm to try an incomplete profile. In **Master profile**, add education without employment. Switch sections and return to confirm the values remain.
+1. Choose **Add sample resumes** on the empty home screen. Open **.NET SDK Developer**, select a project overview and edit the wording. Save, reload and open **Design studio**. Check **FinTech Systems Architect** and **Master profile** for their independent wording.
+2. Choose **Create a resume** to select profile fields, or **Copy a draft** to fork a saved resume. On phones, switch between **Content** and **Preview**. Open **Design studio** from the saved resume toolbar.
+3. In a fresh workspace with an incomplete profile, open **Master profile** and add education without employment. Switch sections and return to confirm the values remain.
 4. Enter two roles with the same employer, title and dates. Choose **Keep both**. Add two achievements to one role and edit each separately. Check that private notes and evidence stay out of the entry preview.
 5. Enter an end date before the start date, then correct it. Try a year or year and month when the exact day is unknown.
 
 6. At phone width, enter a display name, contact email, degree and project. Under **Visibility**, mark these fields eligible, set the degree to manual only and add a private note. Choose **Save profile**, wait for **Saved** and reload. Confirm the controls persisted. Create a draft and check its recipient preview for all four values and the absence of the note.
 7. At desktop width, save more than 50 roles and add an achievement to one. Reload and verify the count and parent link. Take the browser offline, edit a role and save. Restore the connection and retry. In a second tab, save another edit to that role. Verify a stale save keeps the local text visible.
 
-New drafts take the first eligible display name, summary, contact email, project overview or name, achievement text and education credential. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
+New drafts use explicitly selected fields from saved profile records. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
-The public app and sample workspace start from the same [public profile](../frontend/projects/resume-components/src/lib/sample-resume.ts). Both bundles include every field in that file. Keep private contact details, hidden records, source files and tailoring notes out of it. Edits made in the sample workspace never change the public page.
+The public app uses a separate [public profile](../frontend/projects/resume-components/src/lib/sample-resume.ts). The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a fictional master profile and two drafts in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
 
 ## Run the backend
 
@@ -291,7 +291,7 @@ For a bulk vocabulary edit, load the current vocabulary, preserve stable IDs and
 
 PreviewUndoAsync compares the current vocabulary with its immediate predecessor. UndoAsync restores that predecessor as a new version. A stale version cannot undo a later edit. Job descriptions, evidence settings and profile facts have independent histories. Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests` to exercise the PostgreSQL races, isolation and reversal.
 
-In the signed-in editor, open **Create a resume**. Use synthetic data on shared accounts. **Save private job** stores the label, application date, role, company, job description and job-specific exclusions. **Create draft** saves the job if needed, then records the selected versions and fields in a private resume. The sample workspace stays in this tab. Each selected record appears independently in the content preview.
+In the signed-in editor, open **Create a resume**. Use synthetic data on shared accounts. **Save private job** stores the label, application date, role, company, job description and job-specific exclusions. **Create draft** saves the job if needed, then records the selected versions and fields in a private resume. Each selected record appears independently in the content preview.
 
 Check two independent achievements, a project and a role. Set the fields to Eligible and save the profile before linking evidence. Link one achievement to both the project and role. Preview a tag across multiple records and verify the affected count before applying. Search by alias, untagged text and evidence setting. Change a private note and verify identical counts. Uncheck one bullet, create a draft and inspect the content preview for omitted text, notes, tags and job instructions. Reopen the saved job and undo the tag change. Run `scripts/verify.sh frontend-tests` for automated picker checks.
 

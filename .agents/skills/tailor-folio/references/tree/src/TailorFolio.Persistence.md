@@ -27,6 +27,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - `Drafts/`
   - [DraftRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftRows.cs) - Maps private drafts and ordered fields with workspace foreign keys and exclusive original or bound content.
   - [DraftStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftStore.cs) - Checks reviewed job and field versions on creation and shares current field eligibility across reads and edits. Preserves accepted sources, private wording and the saved design on fork, resolves effective text under current policy and compares drafts.
+  - [DraftSamples.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftSamples.cs) - Seeds a fictional profile and two independent drafts in one empty-workspace transaction. Returns the existing samples on retry.
   - [DraftEditing.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftEditing.cs) - Refreshes tracked drafts and fields under the owner lock before checking versions. Validates wording, reviewed sources, options, preferences and item order and commits each batch with its retry receipt.
   - [DraftDesignStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftDesignStore.cs) - Resolves draft selections and exact owner component versions, then saves the validated document, lookup, active pointer and receipt together. Rewrites nodes, placements and captions during a fork.
   - [DraftStudio.cs](../../../../../../backend/src/TailorFolio.Persistence/Drafts/DraftStudio.cs) - Creates the initial composition with a distinct summary placement on its About item, loads draft-bound design candidates and remaps them through the template compiler.
@@ -60,7 +61,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261222105831_MatchingContext.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261222105831_MatchingContext.Designer.cs) - Captures the account model after adding matching context.
 - `Profiles/`
   - [ProfileRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileRows.cs) - Maps immutable record identities, parent links, revisions, request keys and field values.
-  - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Uses shared web owner authorization, appends a version or recovers a retry and filters fields in PostgreSQL before pagination at the application page size.
+  - [ProfileStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Profiles/ProfileStore.cs) - Checks owner access and appends revisions for normal and sample profile creation. Recovers save retries and filters profile fields before pagination.
 - `Matching/`
   - [MatchingRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingRows.cs) - Maps job, evidence and vocabulary versions, terms and tag associations with workspace keys.
   - [MatchingStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Matching/MatchingStore.cs) - Validates owner references under lock, loads the latest evidence per record for the picker, combines exclusions and appends revisions for saves and undo.

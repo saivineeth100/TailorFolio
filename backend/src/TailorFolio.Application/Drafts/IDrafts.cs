@@ -17,6 +17,7 @@ public sealed record DraftReference(Guid Id, int Version);
 public sealed record DraftResult(DraftReference? Saved, string? Error);
 public sealed record DraftSummary(Guid Id, int Version, string Title, Guid? Application, int? ApplicationVersion,
     Guid? Parent, int? ParentVersion, DateTimeOffset Created);
+public sealed record SampleResumesResult(IReadOnlyList<DraftSummary>? Drafts, string? Error);
 
 /// <summary>
 /// Private owner snapshot. Text is the effective wording. Replacement retains the owner's edit
@@ -37,6 +38,8 @@ public interface IDrafts
     const int PageSize = 50;
 
     Task<IReadOnlyList<DraftSummary>?> ListAsync(Owner owner, Guid? after, CancellationToken token);
+    /// <summary>Seeds a fictional profile and resumes in an empty workspace, or returns the existing sample resumes.</summary>
+    Task<SampleResumesResult> SeedSamplesAsync(Owner owner, CancellationToken token);
     Task<DraftResult> CreateAsync(Owner owner, CreateDraft request, CancellationToken token);
     Task<DraftResult> ForkAsync(Owner owner, Guid parent, ForkDraft request, CancellationToken token);
     Task<DraftSnapshot?> ReadAsync(Owner owner, Guid id, CancellationToken token);

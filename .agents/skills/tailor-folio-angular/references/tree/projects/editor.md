@@ -5,13 +5,13 @@ Checks workspace access before showing administration or the saved profile and p
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Displays profile loading and retry, the sample option, saved draft list, profile forms, fork editor and source picker. Explains how to open Design Studio from a saved resume.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Offers saved sample resumes in an empty workspace and opens all drafts in the same fork editor.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Wraps long names on responsive draft cards and styles the profile entry point and creation form.
-    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises profile reloads, date precision and prose spacing in save requests, retries, conflicts, draft edit isolation, protected facts and the shared record renderer. Checks the sample against the public records and verifies durable draft creation, reopening and preview privacy.
-    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, saves parents before children, tracks pending changes, lists and reopens private resumes and creates copies with versioned retries.
+    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
+    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, refreshes profile and resume cards after sample creation, saves profile parents before children and handles private resume copying and reopening.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
-    - [`sample-profile.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.ts) - Converts the public resume into tab-only sample entries and creates two independent role-specific drafts.
+    - [`sample-profile.fixture.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.fixture.ts) - Builds role-specific draft snapshots from public resume records for the projection tests.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
     - `checks/component-corpus/`
       - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.
@@ -44,7 +44,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
       - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings, print break hints and reusable library versions.
     - `fork-editor/`
-      - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft pages, direct field bindings, snapshot scope and version receipts.
+      - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
       - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Tracks private draft edits and preview versions. Stores the paper toggle and advisory one-page goal for the current session.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Shows draft controls, the interactive and paginated paper layouts, the one-page goal and private diagnostics.
@@ -66,11 +66,6 @@ Checks workspace access before showing administration or the saved profile and p
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
-    - `workspace/`
-      - [`workspace.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.ts) - Applies tab-only sample wording to editable bindings, compares the exact profile field and collects repair messages for missing required values.
-      - [`workspace.html`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.html) - Shows draft scope, read-only facts, owner repair messages and the recipient dialog.
-      - [`workspace.scss`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.scss) - Shows view navigation above desktop columns and narrow-screen panels.
-      - [`workspace.spec.ts`](../../../../../../frontend/projects/editor/src/app/workspace/workspace.spec.ts) - Checks the heading before and after reset in the rendered preview, the save destination and wording preservation.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.
   - [`main.ts`](../../../../../../frontend/projects/editor/src/main.ts) - Bootstraps the routing shell with its Angular providers and reports startup errors to the console.
   - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Adds editor-only form, focus and button styles to the shared defaults.

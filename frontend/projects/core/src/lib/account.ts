@@ -268,6 +268,14 @@ export class Account {
     });
   }
 
+  addSampleResumes(workspace: string) {
+    return this.protect('editor', () =>
+      this.write('POST', this.draftPath(workspace) + '/sample', {}).pipe(
+        map((response) => response.body),
+      ),
+    );
+  }
+
   studio(
     workspace: string,
     route:

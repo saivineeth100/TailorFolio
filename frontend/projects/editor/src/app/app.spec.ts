@@ -5,10 +5,10 @@ import { Account } from 'core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { fork, master, project } from './workflow';
-import { examples, sampleProfile } from './sample-profile';
+import { examples, sampleProfile } from './sample-profile.fixture';
 import { sampleResume } from 'resume-components';
 
-function demo(sample = true) {
+function demo() {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const http = TestBed.inject(HttpTestingController);
   onTestFinished(() => http.verify());
@@ -36,60 +36,104 @@ function demo(sample = true) {
     control.dispatchEvent(new Event('input'));
     view.detectChanges();
   }
-  function compare() {
-    root.querySelector('summary')?.click();
-    expect(root.querySelector('details')?.open).toBe(true);
-  }
-  if (sample) click('Try sample');
-  return { root, click, type, compare, http, view };
+  return { root, click, type, http, view };
 }
-it('shows the current edit scope and temporary destination throughout draft creation', () => {
-  const { root, click, type } = demo();
-  function checkScope(scope: string) {
-    const status = root.querySelector('[role=status]')?.textContent;
-    expect(status).toContain(scope);
-    expect(status).toContain('this tab until reload');
+
+it('adds saved sample resumes and can open their Design Studio after reloading', () => {
+  const { root, click, http, view } = demo();
+  const base = '/v1/workspaces/w';
+  const studio = base + '/design-studio';
+  const id = crypto.randomUUID();
+  const date = '2026-12-26T00:00:00Z';
+  const sample = { id, version: 1, title: '.NET SDK Developer', created: date };
+  const drafts = {
+    drafts: [sample, { ...sample, id: crypto.randomUUID(), title: 'FinTech Systems Architect' }],
+    next: null,
+  };
+  const profile = {
+    ownerId: 'owner',
+    next: null,
+    entries: [
+      {
+        workspace: 'w',
+        id: crypto.randomUUID(),
+        kind: 'About',
+        version: 1,
+        parentId: null,
+        manualOnly: false,
+        fields: [
+          {
+            key: 'displayName',
+            value: 'Mira Rao',
+            visibility: 'Eligible',
+            manualOnly: false,
+            descriptive: false,
+            label: null,
+          },
+        ],
+      },
+    ],
+  };
+  function addSamples() {
+    click('Add sample resumes');
+    http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+    return http.expectOne({ method: 'POST', url: base + '/resumes/sample' });
   }
-  click('Master profile');
-  checkScope('Master profile only');
-  click('My resumes');
-  click('Create a resume');
-  type('input', 'Architect');
-  expect(root.querySelector('.destination')?.textContent).toContain(
-    'New private draft - This tab only until reload',
-  );
-  click('Create draft');
-  checkScope('only - Architect');
-  click('Projects');
-  checkScope('only - Architect');
+  addSamples().flush(null, { status: 503, statusText: 'Offline' });
+  view.detectChanges();
+  expect(root.querySelector('[role=status]')?.textContent).toContain('Try adding them again');
+  addSamples().flush(drafts);
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  http.expectOne(base + '/profile').flush(profile);
+  view.detectChanges();
+  expect(root.querySelector('.cards')?.textContent).toContain('.NET SDK Developer');
+  expect(root.querySelector('.cards')?.textContent).toContain('FinTech Systems Architect');
+  expect(root.querySelector('.profile')?.textContent).toContain('Mira Rao');
+  view.destroy();
+
+  const reloaded = TestBed.createComponent(App);
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  http.expectOne(base + '/profile').flush(profile);
+  http.expectOne(base + '/resumes').flush(drafts);
+  reloaded.detectChanges();
+  const editor: HTMLElement = reloaded.nativeElement;
+  expect(editor.textContent).not.toContain('Add sample resumes');
+  editor.querySelector<HTMLButtonElement>('.cards .card')?.click();
+  reloaded.detectChanges();
+  http.expectOne(base + '/resumes/' + id).flush({
+    draft: sample,
+    fields: [],
+    preferences: { pinned: [], preferred: [], excluded: [] },
+  });
+  reloaded.detectChanges();
+  const designEndpoint = studio + '/drafts/' + id;
+  http.expectOne(designEndpoint).flush(null, { status: 503, statusText: 'Offline' });
+  reloaded.detectChanges();
+  editor.querySelector<HTMLButtonElement>('[data-open-design]')?.click();
+  reloaded.detectChanges();
+  const design = { schema: 1, root: 'root', nodes: [], unplaced: [] };
+  http
+    .expectOne(designEndpoint)
+    .flush({ design, items: [], reference: { draft: id, draftVersion: 1, version: 0 } });
+  http
+    .expectOne(studio + '/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
+  reloaded.detectChanges();
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  http.expectOne(designEndpoint + '/preview').flush({
+    owner: {
+      root: { handle: 'root', role: 'Text', text: 'Sample wording', style: {}, children: [] },
+      page: {},
+      destinations: [],
+    },
+    ownerReferences: [],
+    diagnostics: [],
+  });
+  reloaded.detectChanges();
+  expect(editor.querySelector('h1')?.textContent).toContain('Design for .NET SDK Developer');
+  expect(editor.querySelector('tf-document-preview')?.textContent).toContain('Sample wording');
 });
-it('keeps the master and sibling unchanged and resets only the chosen wording', () => {
-  const { root, click, type, compare } = demo();
-  click('.NET SDK Developer');
-  expect(root.querySelector('[role=status]')?.textContent).toContain('Draft #1 only');
-  type('textarea', 'Local wording');
-  click('Projects');
-  type('textarea', 'Local project');
-  expect(root.querySelector('.preview')?.textContent).toContain('Local project');
-  compare();
-  click('Reset to original');
-  expect(root.querySelector('textarea')?.value).toBe(sampleProfile.selection.values.project);
-  click('My resumes');
-  click('FinTech Systems Architect');
-  expect(root.querySelector('textarea')?.value).toBe(examples[1].edits.summary);
-  click('My resumes');
-  click('Master profile');
-  expect(root.querySelector('textarea')?.value).toBe(sampleProfile.selection.values.summary);
-  type('textarea', 'New source');
-  click('My resumes');
-  click('.NET SDK Developer');
-  expect(root.querySelector('textarea')?.value).toBe('Local wording');
-  compare();
-  expect(root.querySelector('details')?.textContent).toContain(
-    sampleProfile.selection.values.summary,
-  );
-  expect(root.querySelector('details')?.textContent).toContain('New source');
-});
+
 function loadContext(http: HttpTestingController, view: { detectChanges(): void }) {
   http.expectOne('/v1/workspaces/w/context/jobs').flush([]);
   http.expectOne('/v1/workspaces/w/context/evidence').flush([]);
@@ -142,9 +186,7 @@ function finishDraft(http: HttpTestingController, record: string, key: string, t
 }
 it('creates from incomplete data without exposing notes or job instructions', () => {
   const { root, click, type, http, view } = demo();
-  expect(root.querySelector('.notice')?.textContent).toContain('Choose Start empty');
-  click('Start empty');
-  click('Clear and start');
+  click('Master profile');
   type('input', 'Student');
   const access = root.querySelector<HTMLSelectElement>('.policy select')!;
   access.value = 'Eligible';
@@ -178,7 +220,7 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   expect(page?.querySelector('h2')).toBeNull();
   expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
 });
-it('seeds the editor with the public profile fields in order', () => {
+it('projects the public profile fixture in record order', () => {
   const resume = sampleResume();
   const initial = project(sampleProfile);
   expect(initial.name).toBe(resume.name);
@@ -239,21 +281,6 @@ it('keeps an accepted email in the header only until it becomes hidden', () => {
   expect(project(contact('next@example.invalid', 'Hidden'), draft).email).toBe('');
 });
 
-it('uses the record renderer in both previews and keeps credential wording read only', () => {
-  const { root, click } = demo();
-  click('.NET SDK Developer');
-  click('Education');
-  const field = root.querySelector('textarea')!;
-  expect(field.readOnly).toBe(true);
-  expect(field.value).toBe('CA IPCC & 3-Year Audit Articleship');
-  for (const preview of root.querySelectorAll('.preview, dialog')) {
-    expect(
-      Array.from(preview.querySelectorAll('tf-record-block h3'), (heading) => heading.textContent),
-    ).toContain(field.value);
-  }
-  expect(root.querySelector('dialog')?.textContent).not.toContain('Add a visible project name');
-});
-
 it('preserves separate accepted project fields and suppresses newly hidden wording', () => {
   const initial = master(
     ['first-private', 'second-private'].map((id) => ({
@@ -291,7 +318,7 @@ it('preserves separate accepted project fields and suppresses newly hidden wordi
 });
 
 it('keeps private fields out of drafts, retries the same revision and reopens manual settings', () => {
-  const { click, type, root, http, view } = demo(false);
+  const { click, type, root, http, view } = demo();
   click('Master profile');
   type('[name=displayName]', 'Private');
   type('[name=summary]', 'Selected');
@@ -385,7 +412,7 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
 });
 
 it('sends dates at the validated precision and preserves whitespace in prose', () => {
-  const { click, type, http } = demo(false);
+  const { click, type, http } = demo();
   click('Master profile');
   click('Employment');
   type('[name=start]', ' 2024-02 ');
@@ -403,7 +430,7 @@ it('sends dates at the validated precision and preserves whitespace in prose', (
 });
 
 it('commits the parent first and preserves unsaved children on a version conflict', () => {
-  const { click, type, root, http, view } = demo(false);
+  const { click, type, root, http, view } = demo();
   click('Master profile');
   click('Employment');
   type('[name=employer]', 'Company');

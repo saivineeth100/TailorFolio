@@ -142,14 +142,3 @@ function sectionHeading(kind: Kind, draft?: Draft): string {
   const slot = prototypeSection[kind];
   return slot && draft ? draft.titles[slot] : recordSectionTitle(kind);
 }
-
-export function currentSource(
-  profile: Profile,
-  draft: Draft,
-  section: Section,
-): string | undefined {
-  const binding = draft.bindings[section];
-  if (!binding) return;
-  const entry = profile.entries.find(({ id }) => id === binding.recordId);
-  return isSelectable(entry, binding.key) ? entry?.fields[binding.key] : undefined;
-}

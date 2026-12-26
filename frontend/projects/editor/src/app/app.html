@@ -18,7 +18,6 @@
   <app-profile-forms
     [profile]="profile()"
     (profileChange)="profile.set($event); message.set('')"
-    [sample]="sample()"
     [busy]="busy()"
     [message]="message()"
     (save)="save()"
@@ -33,15 +32,8 @@
     (saved)="remember($event)"
     (leave)="navigate('home')"
   />
-} @else if (active(); as draft) {
-  <app-workspace
-    [profile]="profile()"
-    [draft]="draft"
-    (changed)="update($event)"
-    (leave)="navigate('home')"
-  />
 } @else {
-  <nav aria-label="Main">
+  <nav aria-label="Main" [inert]="sampleBusy()">
     <button class="brand" (click)="navigate('home')">
       <span aria-hidden="true">T</span>TailorFolio
     </button>
@@ -58,66 +50,49 @@
             <small>Personal workspace</small>
             <h1>My resumes</h1>
           </div>
-          <button class="primary" (click)="sample() ? navigate('create') : picking.set(true)">
+          <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
             <span aria-hidden="true">+</span> Create a resume
           </button>
         </div>
         <p class="notice">
-          @if (sample()) {
-            Sample workspace. Changes stay in this tab until reload. Choose Start empty to create a
-            saved resume and use Design Studio.
-          } @else {
-            Your saved resumes are private to this workspace.
-            @if (!savedDrafts().length && !listBusy() && !listError()) {
-              Create a saved resume to open Design Studio.
-            }
-            @if (changes().length) {
-              <strong
-                >{{ changes().length }} unsaved entries. Save to enable tags and evidence
-                links.</strong
-              >
-            }
+          Your saved resumes are private to this workspace.
+          @if (!savedDrafts().length && !listBusy() && !listError()) {
+            Create a saved resume to open Design Studio.
+          }
+          @if (changes().length) {
+            <strong
+              >{{ changes().length }} unsaved entries. Save to enable tags and evidence
+              links.</strong
+            >
           }
         </p>
-        @if (!sample() && savedDrafts().length) {
+        @if (sampleMessage()) {
+          <p role="status">{{ sampleMessage() }}</p>
+        }
+        @if (savedDrafts().length) {
           <button (click)="beginCopy()">Copy a draft</button>
         }
-        @if (!sample() && listBusy()) {
+        @if (listBusy()) {
           <p role="status">Loading saved resumes...</p>
         }
-        @if (!sample() && listError()) {
+        @if (listError()) {
           <p role="status">
             Could not load saved resumes. <button (click)="loadDrafts()">Retry</button>
           </p>
         }
         <div class="cards">
-          @if (!sample()) {
-            @for (item of savedDrafts(); track item.id) {
-              <button class="card" (click)="openSaved(item.id)">
-                <span class="cover" aria-hidden="true"
-                  ><span class="paper"><i></i><b></b><i></i><i></i></span
-                ></span>
-                <span class="caption"
-                  ><strong>{{ item.title }}</strong
-                  ><span>Private resume</span></span
-                >
-              </button>
-            }
-          }
-          @for (item of drafts(); track item.id) {
-            <button class="card" (click)="navigate('draft', item.id)">
-              <span class="cover" aria-hidden="true">
-                <span class="paper"
-                  >{{ item.source.name || 'Resume' }}<i></i><b></b><i></i><i></i><b></b><i></i
-                ></span>
-              </span>
+          @for (item of savedDrafts(); track item.id) {
+            <button class="card" (click)="openSaved(item.id)">
+              <span class="cover" aria-hidden="true"
+                ><span class="paper"><i></i><b></b><i></i><i></i></span
+              ></span>
               <span class="caption"
-                ><strong>{{ item.label || item.role }}</strong
-                ><span>{{ item.company || 'Private draft' }} - #{{ item.id }}</span></span
+                ><strong>{{ item.title }}</strong
+                ><span>Private resume</span></span
               >
             </button>
           }
-          <button class="card profile" (click)="navigate('profile')">
+          <button class="card profile" [disabled]="sampleBusy()" (click)="navigate('profile')">
             <span class="cover" aria-hidden="true"><span class="folder"></span></span>
             <span class="caption"
               ><strong>Build my profile</strong
@@ -127,17 +102,11 @@
             >
           </button>
         </div>
-        @if (
-          !sample() &&
-          !profile().entries.length &&
-          !savedDrafts().length &&
-          !listBusy() &&
-          !listError()
-        ) {
-          <button class="link" (click)="trySample()">Try sample workspace</button>
-        }
-        @if (sample()) {
-          <button class="link" (click)="navigate('empty')">Start empty</button>
+        @if (!profile().entries.length && !savedDrafts().length && !listBusy() && !listError()) {
+          <p>Add a fictional profile and two saved resumes to try the editor and Design Studio.</p>
+          <button class="link" [disabled]="sampleBusy()" (click)="addSamples()">
+            Add sample resumes
+          </button>
         }
       }
       @case ('fork') {
@@ -185,50 +154,6 @@
           </button>
           <button type="button" [disabled]="copyBusy()" (click)="cancelCopy()">Cancel</button>
         </form>
-      }
-      @case ('create') {
-        <form
-          class="sheet"
-          (submit)="
-            $event.preventDefault(); create(base.value, role.value, company.value, job.value)
-          "
-        >
-          <small class="destination">New private draft - This tab only until reload</small>
-          <h1>Create a resume</h1>
-          <label
-            >Start from<select #base>
-              @if (sample()) {
-                <option value="0">Master profile</option>
-              }
-              @for (item of drafts(); track item.id) {
-                <option [value]="item.id">{{ item.role }} - #{{ item.id }}</option>
-              }
-            </select></label
-          >
-          <label
-            >Target role<input
-              required
-              pattern=".*\S.*"
-              maxlength="60"
-              #role
-              placeholder="Platform engineer"
-          /></label>
-          <label>Company (optional)<input #company /></label>
-          <label>Job description (private, optional)<textarea #job rows="4"></textarea></label>
-          <button class="primary" type="submit">Create draft</button>
-          <button type="button" (click)="navigate('home')">Cancel</button>
-        </form>
-      }
-      @case ('empty') {
-        <section class="sheet">
-          <h1>Start empty?</h1>
-          <p>
-            This clears all drafts and profile edits in this tab. Your saved workspace will stay
-            empty.
-          </p>
-          <button class="primary" (click)="clear()">Clear and start</button
-          ><button (click)="navigate('home')">Cancel</button>
-        </section>
       }
     }
   </main>

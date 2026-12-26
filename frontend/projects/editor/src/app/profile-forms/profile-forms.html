@@ -5,9 +5,7 @@
   <div role="status">
     <strong>Master profile only</strong
     ><span>
-      @if (sample()) {
-        Changes kept in this tab until reload
-      } @else if (busy()) {
+      @if (busy()) {
         Saving profile...
       } @else if (message()) {
         Couldn't save. {{ message() }}
@@ -18,16 +16,14 @@
       }
     </span>
   </div>
-  @if (!sample()) {
-    @if (invalid(); as bad) {
-      <button class="add" (click)="open(bad.kind, bad.id)">
-        Fix dates in {{ catalog[bad.kind].title }}
-      </button>
-    } @else {
-      <button class="primary" [disabled]="busy() || !dirty().length" (click)="save.emit()">
-        {{ message() ? 'Retry save' : 'Save profile' }}
-      </button>
-    }
+  @if (invalid(); as bad) {
+    <button class="add" (click)="open(bad.kind, bad.id)">
+      Fix dates in {{ catalog[bad.kind].title }}
+    </button>
+  } @else {
+    <button class="primary" [disabled]="busy() || !dirty().length" (click)="save.emit()">
+      {{ message() ? 'Retry save' : 'Save profile' }}
+    </button>
   }
 </header>
 <main [inert]="busy()">
@@ -45,9 +41,6 @@
     <p class="hint">
       Use sample details on shared accounts. All fields are optional. New fields are private. Choose
       what can appear in a resume under Visibility.
-      @if (sample()) {
-        Sample workspace only.
-      }
     </p>
     <section class="panel">
       <div class="line">
