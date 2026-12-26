@@ -385,3 +385,11 @@ The editor snapshots selected records and individual fields. Reopening a preview
 The shared renderer accepts resolved records at version 1 with `standard` or `compact` layout. Both variants use the same fields and reading order. Empty contact or credential records leave no section heading or spacing. Independently selected achievements, contributions and courses render in their own groups. E04 defines nested design slots, and W07 covers changing variants in the design studio.
 
 Run the backend and frontend verification stages above. The recipe and record tests cover exact versions, both variants, missing fields, long text, partial dates, unsafe links and visibility changes. Run `bash deploy/publish.sh` and `bash deploy/test-package.sh` to rehearse migration and rollback with disposable PostgreSQL.
+
+### Tree and theme resolver (E04)
+
+`DesignResolver.Resolve` takes a typed `DesignTree` and a snapshot of the draft item keys and exact component, theme and font versions the caller can use. It reconstructs ordered slots and placement and link indexes. Cycles, shared nodes, incompatible slots, unauthorized selections and excessive expansion return a repair diagnostic. Unplaced roots retain their settings and indexes outside the active order.
+
+Style values resolve from system defaults, the saved theme chain and resume adjustments. A nested provider wraps one child. A preset overlay uses the preset's own declarations, and a subtree replacement uses its full base chain. Component defaults fill missing authored styles. Node overrides affect only that node and its inheriting descendants. Page geometry stays at the root. Each effective token carries its declaration and reference origins. The reset preview resolves the value obtained by removing just that node's declaration.
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. The synthetic design cases cover repeated projects, approved links and unplaced credentials. The theme cases exercise the navy, purple and green example, reset, font and unit checks, and rejected cycles. E05 consumes the checked tree for template compilation, B08 covers saved design versions and W07 covers the authoring controls.

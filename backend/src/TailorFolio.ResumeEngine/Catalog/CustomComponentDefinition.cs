@@ -88,8 +88,7 @@ public sealed class CustomComponentDefinition
                 if (slot.Required) return null;
                 continue;
             }
-            if (binding?.Field is not { } field || field == "context" ||
-                !ProfileRules.IsStandardField(kind, field) || !MatchesSlot(slot.Kind, field) ||
+            if (binding?.Field is not { } field || !BuiltIns.AcceptsField(kind, slot.Kind, field) ||
                 (binding.Editable && (slot.Kind == ComponentSlotKind.Link || !ProfileRules.AllowsDraftWording(kind, field, false))))
                 return null;
 
@@ -98,16 +97,6 @@ public sealed class CustomComponentDefinition
         // Unknown slots must be rejected even if all required slots were valid.
         return validated.Count == mappings.Count ? new ComponentBlock(key, validated.ToFrozenDictionary()) : null;
     }
-
-    private static bool MatchesSlot(ComponentSlotKind slot, string field) => slot switch
-    {
-        ComponentSlotKind.Text => field is not ("ongoing" or "nonExpiring" or "links"),
-        ComponentSlotKind.StartDate => field is "start" or "issued",
-        ComponentSlotKind.EndDate => field is "end" or "expiry",
-        ComponentSlotKind.Link => field is "website" or "social" or "verificationUrl" or "links",
-        ComponentSlotKind.Lines => field is "responsibilities" or "duties" or "modules" or "topics" or "coursework",
-        _ => false
-    };
 
     private sealed record Recipe(int SchemaVersion, string? Name, string? RecordKind, Block?[]? Blocks);
     private sealed record Block(string? Id, int Version, Dictionary<string, Binding?>? Slots);
