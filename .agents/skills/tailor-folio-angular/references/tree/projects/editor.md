@@ -37,6 +37,14 @@ Checks workspace access before showing administration or the saved profile and p
       - [`print-settings.html`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.html) - Presents workspace paper, orientation and save status.
       - [`print-settings.scss`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.scss) - Wraps setting controls at narrow widths.
       - [`print-settings.spec.ts`](../../../../../../frontend/projects/editor/src/app/print-settings/print-settings.spec.ts) - Simulates offline changes, retry, success and a version conflict.
+    - `print-worker/`
+      - [main.ts](../../../../../../frontend/projects/editor/src/app/print-worker/main.ts) - Bootstraps the isolated print root with the approved document from the intercepted worker origin.
+      - [print-worker.ts](../../../../../../frontend/projects/editor/src/app/print-worker/print-worker.ts) - Receives only the injected recipient document and loads the shared renderer.
+      - [print-worker.html](../../../../../../frontend/projects/editor/src/app/print-worker/print-worker.html) - Enables paper layout and measured pagination outside the owner UI.
+      - [print-worker.scss](../../../../../../frontend/projects/editor/src/app/print-worker/print-worker.scss) - Provides a block root for the print surface.
+      - [print-worker.spec.ts](../../../../../../frontend/projects/editor/src/app/print-worker/print-worker.spec.ts) - Checks that the injected document uses pagination without owner controls.
+      - [index.html](../../../../../../frontend/projects/editor/src/app/print-worker/index.html) - Mounts the private Angular print root.
+      - [tsconfig.json](../../../../../../frontend/projects/editor/src/app/print-worker/tsconfig.json) - Compiles only the private renderer entry and its dependencies.
     - `draft-design/`
       - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Resolves candidate designs as they change, cancels superseded previews and retries versioned saves.
       - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
