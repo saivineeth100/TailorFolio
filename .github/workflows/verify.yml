@@ -141,6 +141,15 @@ jobs:
         run: npm ci --no-audit --ignore-scripts
       - name: Print and extract the two-page multilingual fixture
         run: scripts/verify.sh print
+      - name: Check component output, styles and accessibility
+        run: scripts/verify.sh components
+      - name: Save the checked synthetic component reference
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-reference
+          path: frontend/artifacts/component-check/ordinary.png
+          retention-days: 7
+          if-no-files-found: error
 
   security:
     name: Dependency and workflow checks

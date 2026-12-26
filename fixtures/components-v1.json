@@ -1,0 +1,46 @@
+{
+  "revision": "components-v1",
+  "project": {
+    "name": "Transit map",
+    "role": "Developer",
+    "start": "2023",
+    "end": "2024-02",
+    "overview": "Mapped 12 regional routes.",
+    "links": "https://example.invalid/routes",
+    "caption": "Open route catalog"
+  },
+  "recipe": {
+    "schemaVersion": 1,
+    "name": "Project highlight",
+    "recordKind": "project",
+    "blocks": [
+      {
+        "id": "heading",
+        "version": 1,
+        "slots": { "text": { "field": "name" } }
+      },
+      {
+        "id": "text",
+        "version": 1,
+        "slots": { "text": { "field": "overview" } }
+      },
+      {
+        "id": "link",
+        "version": 1,
+        "slots": {
+          "destination": { "field": "links" },
+          "label": { "field": "caption" }
+        }
+      }
+    ]
+  },
+  "colors": {
+    "saved": "#244A82",
+    "accent": "#613B85",
+    "local": "#165A54"
+  },
+  "restricted": {
+    "notes": "Q05_PRIVATE_NOTE",
+    "context": "Q05_HIDDEN_CONTEXT"
+  }
+}

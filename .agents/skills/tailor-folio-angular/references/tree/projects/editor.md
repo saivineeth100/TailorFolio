@@ -12,6 +12,13 @@ Checks workspace access before showing administration or the saved profile and t
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, saves parents before children, tracks pending changes and creates private drafts from selected sources.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
+    - `checks/component-corpus/`
+      - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.
+      - [`tsconfig.json`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/tsconfig.json) - Compiles the corpus entry point and its dependencies for the isolated check.
+      - [`component-corpus.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.ts) - Passes approved profile fields to the normal resume renderer and the fixture's pinned custom recipe leaves.
+      - [`component-corpus.html`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.html) - Places built-in and custom blocks under independent heading colors.
+      - [`component-corpus.scss`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.scss) - Supplies the fixture surfaces and allows long text to wrap.
+      - [`component-corpus.spec.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/component-corpus.spec.ts) - Checks that only eligible values reach the custom renderer.
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.

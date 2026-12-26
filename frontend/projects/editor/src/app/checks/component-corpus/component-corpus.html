@@ -1,0 +1,10 @@
+<main>
+  <tf-resume-page [page]="page" [style.--resume-ink]="fixture.accent" />
+  @if (blocks.length) {
+    <section class="custom" aria-label="Custom component" [style.--resume-ink]="fixture.local">
+      @for (block of blocks; track $index) {
+        <tf-catalog-block [block]="block" />
+      }
+    </section>
+  }
+</main>
