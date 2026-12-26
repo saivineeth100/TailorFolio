@@ -73,6 +73,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             INSERT INTO "Workspaces" VALUES (gen_random_uuid(),'migration-test',1);
             """, token);
         await CheckDemoLoginMigrationAsync(identity, migrator, token);
+        await CheckDesignMigrationAsync(identity, migrator, token);
         await identity.Database.MigrateAsync(token);
         Assert.Empty(await identity.Receipts.ToListAsync(token));
         await identity.Database.ExecuteSqlRawAsync("""
@@ -98,7 +99,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
             GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO account_runtime;
             GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO account_runtime;
-            GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded") ON "Drafts" TO account_runtime;
+            GRANT SELECT, INSERT ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements" TO account_runtime;
+            GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded", "DesignVersion") ON "Drafts" TO account_runtime;
             GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked") ON "DraftFields" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;
             """, token);
@@ -143,6 +145,29 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         Assert.Equal(original.PasswordHash, restored.PasswordHash);
         Assert.NotEqual(updated.SecurityStamp, restored.SecurityStamp);
         Assert.Equal(workspaceId, await workspace.Select(w => w.Id).SingleAsync(token));
+    }
+
+    private static async Task CheckDesignMigrationAsync(AccountContext db, IMigrator migrator, CancellationToken token)
+    {
+        const string previous = "20261226090634_DemoLogin";
+        var legacy = Guid.NewGuid();
+        await migrator.MigrateAsync(previous, token);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Drafts" ("WorkspaceId","Id","Version","Title","Created","RequestFingerprint")
+            SELECT "Id", {legacy}, 1, 'Before design persistence', now(), 'migration-test'
+            FROM "Workspaces" WHERE "OwnerId" = 'migration-test'
+            """, token);
+        await db.Database.MigrateAsync(token);
+        var design = await db.Database.SqlQuery<int?>($"""
+            SELECT "DesignVersion" AS "Value" FROM "Drafts" WHERE "Id" = {legacy}
+            """).ToArrayAsync(token);
+        Assert.Null(Assert.Single(design));
+
+        await migrator.MigrateAsync(previous, token);
+        Assert.Equal(1, await db.Database.SqlQuery<int>($"""
+            SELECT "Version" AS "Value" FROM "Drafts" WHERE "Id" = {legacy}
+            """).SingleAsync(token));
+        await db.Database.MigrateAsync(token);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>

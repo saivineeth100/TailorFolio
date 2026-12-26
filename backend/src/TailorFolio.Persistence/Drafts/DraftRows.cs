@@ -7,6 +7,7 @@ namespace TailorFolio.Persistence.Drafts;
 internal sealed record DraftRow(Guid WorkspaceId, Guid Id, int Version, string Title, Guid? Application,
     int? ApplicationVersion, Guid? Parent, int? ParentVersion, DateTimeOffset Created, string RequestFingerprint)
 {
+    public int? DesignVersion { get; init; }
     public Guid[] Pinned { get; init; } = [];
     public Guid[] Preferred { get; init; } = [];
     public Guid[] Excluded { get; init; } = [];

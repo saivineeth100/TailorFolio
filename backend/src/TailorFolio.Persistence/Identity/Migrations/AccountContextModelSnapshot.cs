@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226090634_DemoLogin";
+    public override string LastMigrationId => "20261226095024_DesignPersistence";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -242,6 +242,83 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.CustomComponentRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Definition")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("WorkspaceId", "Id", "Version");
+
+                b.ToTable("CustomComponentVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.DraftDesignRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("DraftId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Document")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<int>("SavedDraftVersion")
+                    .HasColumnType("integer");
+
+                b.HasKey("WorkspaceId", "DraftId", "Version");
+
+                b.HasIndex("WorkspaceId", "DraftId", "SavedDraftVersion")
+                    .IsUnique();
+
+                b.ToTable("DraftDesignVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.DraftPlacementRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("DraftId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DesignVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Placement")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Active")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid>("Item")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Node")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("WorkspaceId", "DraftId", "DesignVersion", "Placement");
+
+                b.HasIndex("WorkspaceId", "DraftId", "DesignVersion", "Item");
+
+                b.ToTable("DraftPlacements");
+            });
+
         modelBuilder.Entity("TailorFolio.Persistence.Drafts.DraftFieldRow", b =>
             {
                 b.Property<Guid>("WorkspaceId")
@@ -313,6 +390,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("Created")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("DesignVersion")
+                    .HasColumnType("integer");
 
                 b.PrimitiveCollection<Guid[]>("Excluded")
                     .IsRequired()
@@ -967,6 +1047,33 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.CustomComponentRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.DraftDesignRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Drafts.DraftRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "DraftId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Designs.DraftPlacementRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Designs.DraftDesignRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "DraftId", "DesignVersion")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

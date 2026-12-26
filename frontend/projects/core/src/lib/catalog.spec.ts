@@ -18,6 +18,13 @@ it('projects only public component fields', async () => {
   await expect(load({ items: [{ ...component, owner: 'private' }] })).resolves.toEqual([component]);
 });
 
+it('accepts an authorized custom component version', async () => {
+  const component = { id: 'custom-project', version: 2, origin: 'custom' };
+  await expect(
+    load({ items: [{ ...component, definition: { name: 'Project' } }] }),
+  ).resolves.toEqual([component]);
+});
+
 it.each([0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1])(
   'rejects invalid version %s',
   async (version) => {

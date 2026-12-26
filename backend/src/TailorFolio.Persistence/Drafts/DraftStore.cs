@@ -119,12 +119,14 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
             {
                 Pinned = source.Pinned,
                 Preferred = source.Preferred,
-                Excluded = source.Excluded
+                Excluded = source.Excluded,
+                DesignVersion = source.DesignVersion is null ? null : 1
             };
             var fields = await Fields(owner, source.Id).ToListAsync(ct);
             var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
             db.Add(draft);
             db.AddRange(fields.Select(f => f with { DraftId = draft.Id, Item = items[f.Item] }));
+            await CopyDesignAsync(owner, source, draft, items, ct);
             return Saved(draft);
         }, token);
     }
