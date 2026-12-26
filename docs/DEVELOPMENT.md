@@ -324,3 +324,16 @@ The three tag lists take term IDs. Exclusions always win. Strict mode requires e
 The delegated application operation requires live `evidence.search` scope and individual `search_evidence` permissions for the application, record and field. Grant `tags` for vocabulary matching and `setting` for the evidence setting separately on each permitted record. Grant credential date fields explicitly for validity checks. Changing permissions, profile visibility or application exclusions takes effect on the next search. Searches are uncached. This is application-level search. Fork preferences and the MCP adapter follow in B07 and I06.
 
 Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. Ranking tests use the P1, A3 and C1 examples from integration-v1 with reviewed aliases for deployment tooling and cross-team collaboration. PostgreSQL tests compare results before and after a private note edit and exercise permission changes.
+
+### Independent drafts (B06)
+
+The private owner API uses `/v1/workspaces/{workspace}/resumes`. Sign in with the User role and send the antiforgery header for writes.
+
+- POST to the collection with `requestId`, `title`, optional `application`, `selections` and `originalText`. Each selection supplies a master `record` ID, its current `version` and the exact `fields` to accept. Put draft-only paragraphs in the `originalText` array. An empty selection and original text array create a blank draft.
+- GET the collection to list drafts, with optional `after` and a returned `next` cursor. GET `/{id}` for the ordered snapshot and its accepted versions.
+- POST `/{id}/fork` with a new `requestId`, `title` and `expectedVersion`. A fork copies accepted master references and original text into new item IDs. Use the same request ID and identical input when retrying a write.
+- GET `/{id}/compare/{other}` for added, removed or changed fields and both draft summaries. A source correction creates a new profile version without changing existing drafts.
+
+An accepted field resolves directly to its exact master key and revision. Only eligible fields may enter a draft from the profile. Original text has no master reference. A stale source or fork version returns 412. Reusing a request ID with different input returns 409. SQL workspace keys and forced row policies protect both draft tables. The API role can select and insert draft rows. These routes are private and require an owner session. Editor integration follows in W06, and scoped wording edits follow in B07.
+
+Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `bash deploy/test-package.sh` after publishing the backend package. An application rollback can retain the additive schema. Downgrading past the IndependentDrafts migration deletes saved drafts and their fields.

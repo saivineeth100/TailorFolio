@@ -45,7 +45,7 @@ Leave both manual inputs unchecked for normal releases. Every deployment on main
 
 Under the deployment lock, [release.sh](release.sh) runs the packaged SQL as local `postgres` in one transaction. EF Core history skips completed catalog and account migrations. The [API permission seed](api-grants.sql) runs every time, even with no schema changes. Update it alongside new tables. Include explicit REVOKE statements to remove obsolete privileges. It does not seed user consent or worker permissions. A SQL error rolls back the batch and stops deployment.
 
-After commit, [readiness.sql](readiness.sql) checks table access, revocation permissions and forced row security as the API role without fetching owner data. A failed check keeps the current release active. Inspect migration history, grants and policies before retrying.
+After commit, [readiness.sql](readiness.sql) checks table access including drafts, revocation permissions and forced row security as the API role without fetching owner data. A failed check keeps the current release active. Inspect migration history, grants and policies before retrying.
 
 After a successful web activation the worker check reports timer, last batch and view access. A warning on a normal release means queue operation remains unverified.
 

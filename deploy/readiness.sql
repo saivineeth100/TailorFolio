@@ -8,7 +8,8 @@ BEGIN
         'public."ProfileRecords"'::regclass, 'public."ProfileVersions"'::regclass,
         'public."ProfileFields"'::regclass, 'public."JobVersions"'::regclass,
         'public."EvidenceVersions"'::regclass, 'public."VocabularyVersions"'::regclass,
-        'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass, 'public."ClientGrants"'::regclass
+        'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass, 'public."ClientGrants"'::regclass,
+        'public."Drafts"'::regclass, 'public."DraftFields"'::regclass
     ] LOOP
         IF NOT has_table_privilege(target, 'SELECT')
             OR NOT has_table_privilege(target, 'INSERT')

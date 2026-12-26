@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Persistence.Catalog;
+using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
@@ -32,6 +34,7 @@ public static class Registration
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();
+        services.AddScoped<IDrafts, DraftStore>();
         return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountContext>();

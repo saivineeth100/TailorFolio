@@ -12,6 +12,8 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [Commands.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Commands.cs) - Defines versioned requests, safe receipts, normalization, fingerprints and atomic print default changes.
   - [IWorkQueue.cs](../../../../../../backend/src/TailorFolio.Application/Operations/IWorkQueue.cs) - Describes scoped dispatch, claim, failure and completion using a lease token.
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
+- `Drafts/`
+  - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot and comparison contracts.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.
 - `Matching/`

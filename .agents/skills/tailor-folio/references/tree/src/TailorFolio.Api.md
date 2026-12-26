@@ -15,6 +15,7 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 - [AdminController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/AdminController.cs) - Lists account metadata and serializes audited role changes.
 - [OwnerSessions.cs](../../../../../../backend/src/TailorFolio.Api/OwnerSessions.cs) - Validates the session, stamp and live roles on each cookie request.
 - [OperationsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/OperationsController.cs) - Derives the owner and web client, maps print default changes to HTTP results and recovers authorized receipts.
+- [DraftsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/DraftsController.cs) - Exposes owner-only create, fork, list, reopen and comparison routes for private resumes.
 - [ContextController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/ContextController.cs) - Exposes owner-only evidence search, job and requirement review, evidence and vocabulary operations under the workspace with version conflict responses.
 - [ProfilesController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/ProfilesController.cs) - Reads paged owner profiles and maps versioned saves and conflicts to HTTP results.
 - [QueueBatch.cs](../../../../../../backend/src/TailorFolio.Api/QueueBatch.cs) - Runs one scheduled worker process with its own database credential, aggregate logging and cleanup.
