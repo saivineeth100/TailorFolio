@@ -51,7 +51,7 @@ apply_migrations sql postgres
 check_schema
 
 sql postgres <<< 'GRANT UPDATE ON "CustomComponentVersions" TO tailorfolio_api;'
-expect_failure 'append-only design privileges'
+expect_failure 'append-only resume privileges'
 apply_migrations sql postgres
 check_schema
 
@@ -97,4 +97,12 @@ request "$studio/library" | jq -e '.templates | length == 3' >/dev/null
 candidate=$(request "$studio/drafts/$draft" | jq -ce '{expectedVersion:.reference.draftVersion,design}')
 request "$studio/drafts/$draft/preview" -H "X-CSRF-TOKEN: $token" --json "$candidate" |
   jq -e '([.owner.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
-echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and design preview.'
+request "$resumes/$draft/design" -H "X-CSRF-TOKEN: $token" --json \
+  "$(jq -c '. + {requestId:"50902c25-1bfa-442e-950b-46d8603e36e2"}' <<< "$candidate")" >/dev/null
+revisions="$resumes/$draft/revisions"
+freeze=$(request "$revisions/review" -H "X-CSRF-TOKEN: $token" --json '{}' | jq -ce \
+  '{requestId:"c5089574-3373-4f09-b6db-c5e647734c0c",expectedDraftVersion:.reference.draftVersion,expectedDesignVersion:.reference.version,approval} | select(.approval != null)')
+revision=$(request "$revisions" -H "X-CSRF-TOKEN: $token" --json "$freeze" | jq -er .id)
+request "$revisions/$revision/recipient" |
+  jq -e '.formatVersion == 1 and ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
+echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'

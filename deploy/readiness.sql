@@ -11,7 +11,8 @@ BEGIN
         'public."TagTerms"'::regclass, 'public."TagLinks"'::regclass, 'public."ClientGrants"'::regclass,
         'public."Drafts"'::regclass, 'public."DraftFields"'::regclass, 'public."WordingOptions"'::regclass,
         'public."CustomComponentVersions"'::regclass, 'public."DraftDesignVersions"'::regclass,
-        'public."DraftPlacements"'::regclass, 'public."DesignLibraryVersions"'::regclass
+        'public."DraftPlacements"'::regclass, 'public."DesignLibraryVersions"'::regclass,
+        'public."ResumeRevisions"'::regclass, 'public."RevisionSources"'::regclass
     ] LOOP
         IF NOT has_table_privilege(target, 'SELECT')
             OR NOT has_table_privilege(target, 'INSERT')
@@ -23,10 +24,11 @@ BEGIN
     END LOOP;
     FOREACH target IN ARRAY ARRAY[
         'public."CustomComponentVersions"'::regclass, 'public."DraftDesignVersions"'::regclass,
-        'public."DraftPlacements"'::regclass, 'public."DesignLibraryVersions"'::regclass
+        'public."DraftPlacements"'::regclass, 'public."DesignLibraryVersions"'::regclass,
+        'public."ResumeRevisions"'::regclass, 'public."RevisionSources"'::regclass
     ] LOOP
         IF has_any_column_privilege(target, 'UPDATE') OR has_table_privilege(target, 'DELETE') THEN
-            RAISE EXCEPTION 'Check append-only design privileges on %', target;
+            RAISE EXCEPTION 'Check append-only resume privileges on %', target;
         END IF;
     END LOOP;
     IF NOT has_column_privilege('public."ClientGrants"', 'Revoked', 'UPDATE')

@@ -11,7 +11,7 @@ public sealed partial class DraftStore
     private const int MaxCommands = 100;
     private const string EditOperation = "edit-draft";
 
-    private sealed record CurrentField(int Version, string Value, bool AllowsWording);
+    private sealed record CurrentField(int Version, string Value, string? Label, bool AllowsWording);
 
     private async Task<Dictionary<(Guid Record, string Key), CurrentField>> LatestFieldsAsync(
         Owner owner, Guid[] ids, CancellationToken token)
@@ -20,9 +20,9 @@ public sealed partial class DraftStore
         var fields = from field in EligibleFields(LatestVersions(owner, ids))
                      join record in db.Set<ProfileRecord>() on new { field.WorkspaceId, field.Id }
                          equals new { record.WorkspaceId, record.Id }
-                     select new { field.Id, field.Key, field.Version, field.Value, record.Kind, field.Descriptive };
+                     select new { field.Id, field.Key, field.Version, field.Value, field.Label, record.Kind, field.Descriptive };
         return await fields.ToDictionaryAsync(f => (f.Id, f.Key),
-            f => new CurrentField(f.Version, f.Value, ProfileRules.AllowsDraftWording(f.Kind, f.Key, f.Descriptive)), token);
+            f => new CurrentField(f.Version, f.Value, f.Label, ProfileRules.AllowsDraftWording(f.Kind, f.Key, f.Descriptive)), token);
     }
 
     public async Task<DraftResult> EditAsync(Owner owner, Guid id, EditDraft request, CancellationToken token)

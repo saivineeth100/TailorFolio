@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226134911_DesignStudioLibrary";
+    public override string LastMigrationId => "20261226214850_ResumeRevisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -452,6 +452,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<Guid?>("StartingRevision")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasColumnType("text");
@@ -463,6 +466,8 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("WorkspaceId", "Parent");
 
+                b.HasIndex("WorkspaceId", "StartingRevision");
+
                 b.HasIndex("WorkspaceId", "Application", "ApplicationVersion");
 
                 b.ToTable("Drafts", t =>
@@ -471,6 +476,86 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("draft_parent_pair", "(\"Parent\" IS NULL) = (\"ParentVersion\" IS NULL)");
                     });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.RevisionRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Bundle")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DesignVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("DraftId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DraftVersion")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<string>("RequestFingerprint")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Restoration")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "RequestId")
+                    .IsUnique();
+
+                b.HasIndex("WorkspaceId", "DraftId", "DesignVersion");
+
+                b.HasIndex("WorkspaceId", "DraftId", "Number")
+                    .IsUnique();
+
+                b.ToTable("ResumeRevisions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.RevisionSourceRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Record")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SourceVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Field")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Recipient")
+                    .HasColumnType("boolean");
+
+                b.HasKey("WorkspaceId", "RevisionId", "Record", "SourceVersion", "Field");
+
+                b.HasIndex("WorkspaceId", "Record", "RevisionId");
+
+                b.HasIndex("WorkspaceId", "Record", "SourceVersion", "Field");
+
+                b.ToTable("RevisionSources");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Drafts.WordingOptionRow", b =>
@@ -1144,10 +1229,39 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("WorkspaceId", "Parent")
                     .OnDelete(DeleteBehavior.NoAction);
 
+                b.HasOne("TailorFolio.Persistence.Drafts.RevisionRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "StartingRevision")
+                    .OnDelete(DeleteBehavior.NoAction);
+
                 b.HasOne("TailorFolio.Persistence.Matching.JobVersion", null)
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Application", "ApplicationVersion")
                     .OnDelete(DeleteBehavior.NoAction);
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.RevisionRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Designs.DraftDesignRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "DraftId", "DesignVersion")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Drafts.RevisionSourceRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Drafts.RevisionRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "RevisionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Profiles.FieldRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Record", "SourceVersion", "Field")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Drafts.WordingOptionRow", b =>

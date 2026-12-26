@@ -1,0 +1,35 @@
+using TailorFolio.Application.Operations;
+using TailorFolio.ResumeEngine.Documents;
+
+namespace TailorFolio.Application.Drafts;
+
+public sealed record RevisionField(Guid Item, string Field);
+public sealed record ReviewRevision(RevisionField[]? ApprovedManual = null);
+public sealed record FreezeRevision(Guid RequestId, int ExpectedDraftVersion, int ExpectedDesignVersion, string Approval,
+    RevisionField[]? ApprovedManual = null);
+public sealed record RestoreRevision(Guid RequestId, string Title);
+public sealed record RevisionSummary(Guid Id, Guid Draft, int Number, int DraftVersion, int DesignVersion, DateTimeOffset Created);
+public sealed record RevisionResult(RevisionSummary? Saved, string? Error);
+
+/// <summary>Versioned input to controlled rendering. Logical link handles are scoped to this document.</summary>
+public sealed record RevisionBundle(int FormatVersion, DocumentContent Document);
+
+/// <summary>An owner review of exactly what will be frozen. Approval is absent while a blocking issue remains.</summary>
+public sealed record RevisionReview(DraftDesignVersion Reference, RevisionBundle? Recipient,
+    DocumentDiagnostic[] Diagnostics, string? Approval, string? Error);
+
+public sealed record RevisionSource(string Field, int Version, bool Recipient);
+public sealed record RevisionImpact(RevisionSummary Revision, RevisionSource[] Sources);
+
+/// <summary>Owner-only revision history. Freezing stores the approved recipient input and private restoration data atomically.</summary>
+public interface IDraftRevisions
+{
+    const int PageSize = 50;
+
+    Task<RevisionReview?> ReviewAsync(Owner owner, Guid draft, ReviewRevision request, CancellationToken token);
+    Task<RevisionResult> FreezeAsync(Owner owner, Guid draft, FreezeRevision request, CancellationToken token);
+    Task<IReadOnlyList<RevisionSummary>?> ListRevisionsAsync(Owner owner, Guid draft, int? before, CancellationToken token);
+    Task<RevisionBundle?> ReadBundleAsync(Owner owner, Guid draft, Guid revision, CancellationToken token);
+    Task<DraftResult> RestoreAsync(Owner owner, Guid draft, Guid revision, RestoreRevision request, CancellationToken token);
+    Task<IReadOnlyList<RevisionImpact>?> ImpactAsync(Owner owner, Guid record, Guid? after, CancellationToken token);
+}

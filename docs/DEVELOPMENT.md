@@ -425,6 +425,16 @@ The shared renderer fills physical pages using the available body space. It keep
 
 Run `scripts/verify.sh components` for the A4 and Letter page counts, meaningful starts, mixed-script bullet breaks, exact PDF text order across columns, explicit boundaries and the oversized-block negative case. Run `scripts/verify.sh frontend-tests` for the private preview and editor workflow. E09 owns approved PDF generation.
 
+### Private resume revisions (B09)
+
+Use `POST /v1/workspaces/{workspace}/resumes/{id}/revisions/review` with the owner session, anti-forgery token and an empty JSON object to review the saved design and recipient document. Supply `approvedManual` with draft item IDs and field keys to include specific eligible manual-only fields. The review returns diagnostics and an approval value when the document can be frozen. Fix changed or unavailable sources, invalid links and missing required data before requesting a fresh review.
+
+Post a request ID, the expected draft and design versions, the approval and the same manual-only selections to the revision collection. The server resolves the output under the same PostgreSQL owner lock used by corrections and draft edits. An identical retry returns the saved revision. Read history from the collection with the optional `before` revision number. Read the renderer input at `{revision}/recipient` under the owner session. The revision preserves semantic content, resolved page and font settings and logical destinations. Browser pagination and files are handled in E09.
+
+Post a request ID and title to `{revision}/restore` to copy the preserved bindings, wording, captions, locks, preferences and historical layout into a separate draft with new item and placement IDs. If a bound field has lost eligibility, restore reports the unavailable source. Corrected eligible values surface for review in the new draft. The owner can inspect the affected revisions at `GET /v1/workspaces/{workspace}/profile/{record}/revision-impact`, with optional `after` pagination by revision ID.
+
+Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the packaged deployment checks. The revision migration is additive. Rolling back the application can retain the schema. Downgrading the migration removes revision history, source impact data and the starting revision pointer on restored drafts.
+
 ### Document previews (E06)
 
 Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.

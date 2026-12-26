@@ -198,6 +198,12 @@ public sealed partial class DraftStore : IDraftDesigns
         if (source.DesignVersion is not { } version) return;
         var row = await Designs(owner, source.Id).SingleAsync(row => row.Version == version, token);
         var document = ReadDocument(row);
+        await CopyDesignVersionAsync(owner, row, target, items, document, token);
+    }
+
+    private async Task CopyDesignVersionAsync(Owner owner, DraftDesignRow row, DraftRow target,
+        Dictionary<Guid, Guid> items, DraftDesignDocument document, CancellationToken token)
+    {
         var nodes = document.Nodes.ToDictionary(entry => entry.Id, _ => NewDesignId(), StringComparer.Ordinal);
         var placements = document.Nodes.Where(entry => entry.Placement is not null)
             .ToDictionary(entry => entry.Placement!, _ => NewDesignId(), StringComparer.Ordinal);
@@ -214,7 +220,7 @@ public sealed partial class DraftStore : IDraftDesigns
                 Placement = entry.Placement is { } placement ? placements[placement] : null
             })]
         };
-        var index = await Placements(owner, source.Id, version).ToArrayAsync(token);
+        var index = await Placements(owner, row.DraftId, row.Version).ToArrayAsync(token);
         db.Add(new DraftDesignRow(owner.Workspace, target.Id, 1, target.Version, JsonSerializer.Serialize(copy, DesignJson)));
         db.AddRange(index.Select(entry => entry with
         {
