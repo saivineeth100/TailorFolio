@@ -3,8 +3,9 @@
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Catalog/`
-  - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in component keys. Persistence implements it in `ComponentCatalog.cs`.
-  - [`ListComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/ListComponents.cs) - Defines `catalog.read`, checks cancellation before storage access and filters keys through `BuiltIns.CanRender`.
+  - [`CustomComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/CustomComponents.cs) - Defines the expected version, operation key and declarative payload for immutable workspace components.
+  - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in keys and scoped custom definitions. Persistence implements it in `ComponentCatalog.cs`.
+  - [`ListComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/ListComponents.cs) - Defines `catalog.read`, checks cancellation before storage access and combines supported built-ins with the caller's latest authorized custom versions.
 - [`TailorFolio.Application.csproj`](../../../../../../backend/src/TailorFolio.Application/TailorFolio.Application.csproj) - References Domain and ResumeEngine so use cases can enforce version compatibility without depending on a database or host.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Application/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Application`.
 - [IAccountMail.cs](../../../../../../backend/src/TailorFolio.Application/IAccountMail.cs) - Defines account code delivery.
@@ -14,6 +15,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
   - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, fork, list, snapshot, comparison and edit contracts. Explains how effective text, retained replacements and retries relate to the accepted version.
+  - [DraftDesigns.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDesigns.cs) - Defines the draft-local document, placement captions, version commands and conversion to a draft-scoped engine tree.
   - [DraftEdits.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftEdits.cs) - Defines ordered commands, source reviews, wording options and fork preferences.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.

@@ -4,7 +4,9 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 
 - `Controllers/`
   - [GrantsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/GrantsController.cs) - Lists, approves and revokes client grants with the owner session and workspace identity.
-  - [`DesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) - Requires `catalog.read` and `kind=component`, forwards cancellation to `ListComponents` and returns public IDs and versions.
+  - [`CustomComponentsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/CustomComponentsController.cs) - Saves and reads exact custom component versions through the owner session and antiforgery policy.
+  - [`DraftDesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DraftDesignsController.cs) - Loads the active or a historical design and saves a candidate at the expected draft version.
+  - [`DesignsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/DesignsController.cs) - Requires `catalog.read` and `kind=component`, forwards cancellation to `ListComponents` and returns built-in and authorized workspace versions.
   - [`PageAccessController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/PageAccessController.cs) - Returns 204 for an application cookie with the requested workspace role. Checks current `User` for editing and `Admin` for management.
 - [`Program.cs`](../../../../../../backend/src/TailorFolio.Api/Program.cs) - Handles the isolated --queue-once entry point before web startup. Registers local requirement extraction, the catalog and account store, cookie and bearer policies, MCP tools, owner and public routes, profile, evidence and approval enum serialization, problem details and development OpenAPI endpoint. Logs denied API reads by route template and status.
 - [`TailorFolio.Api.csproj`](../../../../../../backend/src/TailorFolio.Api/TailorFolio.Api.csproj) - Builds the ASP.NET Core controller host with OpenAPI and EF design tooling. References the MCP and Public libraries, contracts, application and startup adapters.

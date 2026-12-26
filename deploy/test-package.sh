@@ -45,6 +45,11 @@ expect_failure ProfileFields
 sql postgres <<< 'ALTER TABLE "ProfileFields" FORCE ROW LEVEL SECURITY;'
 check_schema
 
+sql postgres <<< 'GRANT UPDATE ON "CustomComponentVersions" TO tailorfolio_api;'
+expect_failure 'append-only design privileges'
+apply_migrations sql postgres
+check_schema
+
 port=$(docker port "$database" 5432/tcp | cut -d: -f2)
 connection="Host=127.0.0.1;Port=$port;Database=postgres;Password=$password"
 sql postgres < deploy/worker.sql

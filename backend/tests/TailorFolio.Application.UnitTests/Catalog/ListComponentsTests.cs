@@ -9,6 +9,9 @@ public sealed class ListComponentsTests
     {
         public int Calls { get; private set; }
 
+        public Task<IReadOnlyList<CatalogComponent>> ListCustomAsync(string actor, Guid? workspace, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<CatalogComponent>>([]);
+
         public Task<IReadOnlyList<ComponentKey>> ListBuiltInsAsync(CancellationToken cancellationToken)
         {
             Calls++;

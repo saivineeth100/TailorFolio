@@ -99,6 +99,6 @@ Prefer rolling back the application while keeping the new tables. Back up the da
 
 ## I03 client grants
 
-Review AccountContext through `20261222171057_ClientGrants`. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access.
+Review AccountContext through `20261222171057_ClientGrants`. Normal releases stop before activation if the grant table, forced isolation or revocation permissions are missing. Only the API role gets SELECT, INSERT and column-level UPDATE for Version and Revoked. The worker receives no grant access. The DesignPersistence migration adds forced workspace policies for component versions, draft design versions and placement rows. Readiness checks that the API can read and append those rows and update the draft design pointer.
 
 For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.

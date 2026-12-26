@@ -353,6 +353,12 @@ An optional `preferences` object replaces the draft's `pinned`, `preferred` and 
 
 Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the deployment package checks. Rolling back the application can retain the B07 schema. Downgrading past DraftEditing removes replacements, hidden flags, locks, saved options and fork preferences. Previously adopted source versions remain on draft fields.
 
+### Design persistence (B08)
+
+Use an owner session and the antiforgery header on writes. POST to `/v1/workspaces/{workspace}/designs/{id}/versions` with a request ID, an expected version and a declarative component definition. Expected version zero creates the first version. GET the same route with the version appended to retrieve a pinned definition. HTTP catalog discovery and MCP list the latest supported custom version for each authorized workspace component.
+
+GET `/v1/workspaces/{workspace}/resumes/{id}/design` for the active design and current draft version, or add `?version=1` to load a historical snapshot. POST a request ID, the expected draft version, and the ordered draft-local design document to save it. The server validates the tree and its field and component references, then commits the design, placement lookup, draft version and retry receipt together. Wording edits reuse the current design. Forking copies the design and remaps node, item and placement IDs, including unplaced nodes and captions.
+
 ### Component catalog (E02)
 
 `GET /v1/designs?kind=component` and MCP's `list_components` share one catalog. E02 introduced seven primitive and small combination keys at version 1. `BuiltInCatalog` adds six rows alongside the existing heading. Downgrading this migration removes the six new rows.

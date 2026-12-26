@@ -9,6 +9,9 @@ public sealed class DesignsControllerTests : IComponentCatalog
 {
     private CancellationToken? receivedToken;
 
+    public Task<IReadOnlyList<CatalogComponent>> ListCustomAsync(string actor, Guid? workspace, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CatalogComponent>>([]);
+
     public Task<IReadOnlyList<ComponentKey>> ListBuiltInsAsync(CancellationToken cancellationToken)
     {
         receivedToken = cancellationToken;

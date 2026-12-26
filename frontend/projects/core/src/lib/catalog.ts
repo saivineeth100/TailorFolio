@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 export interface ComponentVersion {
   readonly id: string;
   readonly version: number;
-  readonly origin: 'built-in';
+  readonly origin: 'built-in' | 'custom';
 }
 
 function readVersion(value: unknown): ComponentVersion {
@@ -20,7 +20,7 @@ function readVersion(value: unknown): ComponentVersion {
     Number.isSafeInteger(value.version) &&
     value.version > 0 &&
     'origin' in value &&
-    value.origin === 'built-in'
+    (value.origin === 'built-in' || value.origin === 'custom')
   ) {
     return { id: value.id, version: value.version, origin: value.origin };
   }

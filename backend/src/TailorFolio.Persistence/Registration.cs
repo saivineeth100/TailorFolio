@@ -7,6 +7,7 @@ using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Persistence.Catalog;
+using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Matching;
@@ -34,7 +35,10 @@ public static class Registration
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();
-        services.AddScoped<IDrafts, DraftStore>();
+        services.AddScoped<DraftStore>();
+        services.AddScoped<IDrafts>(provider => provider.GetRequiredService<DraftStore>());
+        services.AddScoped<IDraftDesigns>(provider => provider.GetRequiredService<DraftStore>());
+        services.AddScoped<ICustomComponents, CustomComponentStore>();
         return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountContext>();
