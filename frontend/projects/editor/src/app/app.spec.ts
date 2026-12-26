@@ -142,6 +142,7 @@ function finishDraft(http: HttpTestingController, record: string, key: string, t
 }
 it('creates from incomplete data without exposing notes or job instructions', () => {
   const { root, click, type, http, view } = demo();
+  expect(root.querySelector('.notice')?.textContent).toContain('Choose Start empty');
   click('Start empty');
   click('Clear and start');
   type('input', 'Student');
@@ -169,6 +170,9 @@ it('creates from incomplete data without exposing notes or job instructions', ()
     status: 503,
     statusText: 'Offline',
   });
+  const design = root.querySelector<HTMLButtonElement>('[data-open-design]');
+  expect(design?.textContent?.trim()).toBe('Design studio');
+  expect(design?.disabled).toBe(false);
   const page = root.querySelector('.preview tf-resume-page');
   expect(page?.querySelector('h1')?.textContent).toBe('Student');
   expect(page?.querySelector('h2')).toBeNull();
