@@ -6,6 +6,9 @@ Checks catalog filtering, cancellation and job interpretation.
   - [RankingTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Matching/RankingTests.cs) - Checks P1, A3 and C1, strict tags, alias precedence, deduplication, partial interval boundaries and credential states.
   - [RequirementTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Matching/RequirementTests.cs) - Covers manual input isolation, malformed proposals, ambiguity and evidence status.
 
+- `Proposals/`
+  - [GenerateProposalTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Proposals/GenerateProposalTests.cs) - Checks single-field dispatch, stale or revoked snapshots, cancellation and provider output with a deterministic fixture.
+
 - `Catalog/`
   - [`ListComponentsTests.cs`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Catalog/ListComponentsTests.cs) - Offers two heading versions through a fake catalog. Checks that only supported components are returned, an unsupported catalog yields no substitutes and pre-cancelled calls make zero reads.
 - [`TailorFolio.Application.UnitTests.csproj`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/TailorFolio.Application.UnitTests.csproj) - Builds the Application unit tests with xUnit and the Visual Studio test adapter.
