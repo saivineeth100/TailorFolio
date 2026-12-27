@@ -10,13 +10,15 @@ namespace TailorFolio.Persistence.Distribution;
 internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision, string Reference, string Bundle,
     DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null, bool AllowPdfDownload = false, Guid? PdfJob = null, bool PdfReady = false, bool PrivateExport = false);
 
-internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles) : IDistributions, IRecipientDistributions
+internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin) : IDistributions, IRecipientDistributions
 {
     private const int SecretBytes = 32;
 
     public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
     {
-        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty || (request.PrivateExport && request.AllowPdfDownload))
+        var choices = LinkChoices(request.Links);
+        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty || choices is null ||
+            (request.PrivateExport && (request.AllowPdfDownload || choices.Values.Any(mode => mode != LinkDelivery.Direct))))
             return new(null, "INVALID_DISTRIBUTION");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -25,7 +27,8 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         var expires = DatabaseTime(request.ExpiresAt);
         var prior = await Owned(owner, request.RequestId).SingleOrDefaultAsync(token);
         if (prior is not null)
-            return prior.Revision == request.Revision && prior.ExpiresAt == expires && prior.AllowPdfDownload == request.AllowPdfDownload && prior.PrivateExport == request.PrivateExport
+            return prior.Revision == request.Revision && prior.ExpiresAt == expires && prior.AllowPdfDownload == request.AllowPdfDownload && prior.PrivateExport == request.PrivateExport &&
+                await SameChoicesAsync(owner, request.RequestId, choices, token)
                 ? new(Result(prior), null) : new(null, "KEY_REUSED");
         if (expires <= clock.GetUtcNow()) return new(null, "INVALID_EXPIRY");
 
@@ -35,9 +38,13 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
             .Select(row => row.Bundle).SingleOrDefaultAsync(token);
         if (bundle is null) return new(null, "NOT_FOUND");
 
+        if (PlanLinks(owner, request.RequestId, bundle, expires, choices) is not { } plan)
+            return new(null, "INVALID_LINK_PLAN");
+
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
-            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport);
+            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), plan.Bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport);
         db.Add(share);
+        db.AddRange(plan.Rows);
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return new(Result(share), null);

@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227073243_PrivatePdfExports";
+    public override string LastMigrationId => "20261227131217_DistributionLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -347,6 +347,55 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("WorkspaceId", "Kind", "Id", "Version");
 
                 b.ToTable("DesignLibraryVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionLinkRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Occurrence")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Destination")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("Disabled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("Slot")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.HasKey("WorkspaceId", "Distribution", "Occurrence");
+
+                b.HasIndex("Reference")
+                    .IsUnique();
+
+                b.HasIndex("WorkspaceId", "Distribution", "Slot")
+                    .IsUnique();
+
+                b.ToTable("DistributionLinks", t =>
+                    {
+                        t.HasCheckConstraint("distribution_link_reference_mode", "(\"Mode\" = 'Unmeasured') = (\"Reference\" IS NOT NULL)\nAND \"Mode\" IN ('Direct', 'Unmeasured', 'Disabled')");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionRow", b =>
@@ -1270,6 +1319,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId")
                     .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionLinkRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Distribution.DistributionRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution")
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
             });
 

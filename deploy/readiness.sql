@@ -42,6 +42,16 @@ BEGIN
     THEN
         RAISE EXCEPTION 'Check distribution grants and forced isolation';
     END IF;
+    target := 'public."DistributionLinks"'::regclass;
+    IF NOT has_table_privilege(target, 'SELECT') OR NOT has_table_privilege(target, 'INSERT')
+        OR NOT has_column_privilege(target, 'Disabled', 'UPDATE')
+        OR has_column_privilege(target, 'Destination', 'UPDATE')
+        OR has_table_privilege(target, 'UPDATE') OR has_table_privilege(target, 'DELETE')
+        OR NOT row_security_active(target)
+        OR NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid = target)
+    THEN
+        RAISE EXCEPTION 'Check distribution link grants and forced isolation';
+    END IF;
     target := 'public."PublishedResume"'::regclass;
     IF NOT has_table_privilege(target, 'SELECT')
         OR has_any_column_privilege(target, 'INSERT')

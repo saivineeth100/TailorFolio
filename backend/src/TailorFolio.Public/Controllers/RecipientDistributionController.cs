@@ -43,6 +43,14 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         return pdf is null ? NotFound() : File(pdf, "application/pdf", "resume.pdf");
     }
 
+    [HttpGet("/l/{reference}")]
+    public async Task<IActionResult> ResolveLink(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var destination = await distributions.ResolveLinkAsync(reference, token);
+        return destination is null ? NotFound() : Redirect(destination);
+    }
+
     private void PreventDisclosure()
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";

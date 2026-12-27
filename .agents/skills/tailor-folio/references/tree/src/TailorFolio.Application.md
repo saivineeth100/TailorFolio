@@ -3,6 +3,8 @@
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Distribution/`
+  - [DistributionLinks.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinks.cs) - Defines link occurrence choices and the owner-visible plan.
+  - [DistributionLinkOrigin.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinkOrigin.cs) - Validates the public origin used to embed links in portable PDFs.
   - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, private PDF export and anonymous bundle, PDF access and PDF delivery contracts.
   - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles and reopens private PDFs by assigned job.
   - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage.

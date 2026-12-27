@@ -29,7 +29,7 @@ public sealed class Revisions(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>() }
+        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(), new JsonStringEnumConverter<LinkDelivery>() }
     };
     private readonly Operations accounts = new(host);
 
@@ -481,6 +481,124 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(HttpStatusCode.NotFound, privateWeb.StatusCode);
     }
 
+    [Fact]
+    public async Task PlansDistinctFrozenSlotsAndStopsOnlyTheRequestedRedirects()
+    {
+        var files = new TestSharePdfFiles();
+        using var app = host.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<ISharePdfFiles>(files);
+                services.AddSingleton(new DistributionLinkOrigin("https://share.example.test"));
+            }));
+        using var owner = Accounts.Client(app);
+        using var recipient = Accounts.Client(app);
+        using var otherOwner = Accounts.Client(app);
+        await accounts.Register(otherOwner);
+        var fixture = await PrepareAsync(owner, repeatLinks: true);
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var slots = review.Recipient!.Document.Destinations;
+        Assert.Equal(2, slots.Length);
+        Assert.Equal(slots[0].Destination, slots[1].Destination);
+        Assert.NotEqual(slots[0].Handle, slots[1].Handle);
+
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1),
+            Links: slots.Select(slot => new DistributionLinkChoice(slot.Handle, LinkDelivery.Unmeasured)).ToArray());
+        var share = await PostAsync<DistributionReference>(owner, endpoint, request);
+        var planPath = $"{endpoint}/{share.Id}/links";
+        Assert.Equal(share, await PostAsync<DistributionReference>(owner, endpoint,
+            request with { Links = request.Links!.Reverse().ToArray() }));
+        await ExpectAsync(owner, endpoint, request with { Links = null }, HttpStatusCode.Conflict);
+        await ExpectAsync(owner, endpoint, request with { RequestId = Guid.NewGuid(), PrivateExport = true }, HttpStatusCode.UnprocessableEntity);
+        await ExpectAsync(owner, endpoint, request with
+        {
+            RequestId = Guid.NewGuid(),
+            Links = [new("unknown-slot", LinkDelivery.Unmeasured)]
+        }, HttpStatusCode.UnprocessableEntity);
+
+        var links = await GetAsync<DistributionLink[]>(owner, planPath);
+        Assert.Equal(2, links.Length);
+        Assert.Equal(2, links.Select(link => link.Occurrence).Distinct().Count());
+        Assert.Equal(2, links.Select(link => link.RedirectPath).Distinct().Count());
+        Assert.All(links, link => Assert.False(link.Disabled));
+        using var foreign = await otherOwner.GetAsync(planPath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var outsider = await recipient.GetAsync(planPath, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, outsider.StatusCode);
+        using var foreignDisable = await otherOwner.DeleteAsync(planPath + "/" + links[0].Occurrence, Token);
+        Assert.Equal(HttpStatusCode.NotFound, foreignDisable.StatusCode);
+
+        var paths = links.Select(link => Assert.IsType<string>(link.RedirectPath)).ToArray();
+        var bundle = await recipient.GetFromJsonAsync<JsonObject>(share.SharePath, Token);
+        var destinations = Assert.IsType<JsonArray>(bundle?["document"]?["destinations"]);
+        Assert.All(paths, path => Assert.Contains(destinations, entry =>
+            entry?["destination"]?.GetValue<string>() == "https://share.example.test" + path));
+        await PostAsync<DistributionPdf>(owner, $"{endpoint}/{share.Id}/pdf", new { });
+        Assert.All(paths, path => Assert.Contains("https://share.example.test" + path, files.LastBundle));
+        Assert.Equal(links, await GetAsync<DistributionLink[]>(owner, planPath));
+
+        using var redirect = await recipient.GetAsync(paths[0] + "?destination=https://other.example.test/", Token);
+        Assert.Equal(HttpStatusCode.Found, redirect.StatusCode);
+        Assert.Equal(slots[0].Destination, redirect.Headers.Location?.AbsoluteUri);
+        Assert.True(redirect.Headers.CacheControl?.NoStore);
+        Assert.Equal("no-referrer", Assert.Single(redirect.Headers.GetValues("Referrer-Policy")));
+        var copy = await PostAsync<DistributionReference>(owner, endpoint, request with { RequestId = Guid.NewGuid() });
+        var copyLinks = await GetAsync<DistributionLink[]>(owner, $"{endpoint}/{copy.Id}/links");
+        Assert.DoesNotContain(copyLinks, link => links.Any(original =>
+            original.Occurrence == link.Occurrence || original.RedirectPath == link.RedirectPath));
+
+        var filtered = await PostAsync<DistributionReference>(owner, endpoint, request with
+        {
+            RequestId = Guid.NewGuid(),
+            Links = [new(slots[0].Handle, LinkDelivery.Disabled)]
+        });
+        var filteredBundle = await recipient.GetFromJsonAsync<JsonObject>(filtered.SharePath, Token);
+        var remaining = Assert.Single(Assert.IsType<JsonArray>(filteredBundle?["document"]?["destinations"]));
+        Assert.Equal(slots[1].Handle, remaining?["handle"]?.GetValue<string>());
+        Assert.Equal(slots[1].Destination, remaining?["destination"]?.GetValue<string>());
+
+        using var disabled = await owner.DeleteAsync(planPath + "/" + links[0].Occurrence, Token);
+        Assert.Equal(HttpStatusCode.NoContent, disabled.StatusCode);
+        Assert.Equal(share with { PdfReady = true }, await PostAsync<DistributionReference>(owner, endpoint, request));
+        using var denied = await recipient.GetAsync(paths[0], Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Null(denied.Headers.Location);
+        using var sibling = await recipient.GetAsync(paths[1], Token);
+        Assert.Equal(HttpStatusCode.Found, sibling.StatusCode);
+        using var withdrawn = await owner.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        using var afterWithdrawal = await recipient.GetAsync(paths[1], Token);
+        Assert.Equal(HttpStatusCode.NotFound, afterWithdrawal.StatusCode);
+        using var activeCopy = await recipient.GetAsync(copyLinks[0].RedirectPath, Token);
+        Assert.Equal(HttpStatusCode.Found, activeCopy.StatusCode);
+
+        using var expiredApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<TimeProvider>(new FixedTime(request.ExpiresAt))));
+        using var expiredRecipient = Accounts.Client(expiredApp);
+        using var expired = await expiredRecipient.GetAsync(copyLinks[0].RedirectPath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
+
+        await using var db = accounts.Independent();
+        await using (var scoped = await db.Database.BeginTransactionAsync(Token))
+        {
+            var reference = copyLinks[0].RedirectPath!.Split('/')[^1];
+            await db.Database.ExecuteSqlAsync($"SELECT set_config('app.link_ref', {reference}, true)", Token);
+            Assert.Equal(1, await db.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM "DistributionLinks"
+                """).SingleAsync(Token));
+            Assert.Equal(0, await db.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM "ResumeDistributions"
+                """).SingleAsync(Token));
+        }
+        Assert.Equal(0, await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM "DistributionLinks"
+            """).SingleAsync(Token));
+    }
+
     private sealed class TestSharePdfFiles : ISharePdfFiles
     {
         internal static readonly byte[] Bytes = "%PDF-synthetic"u8.ToArray();
@@ -514,7 +632,7 @@ public sealed class Revisions(IntegrationHost host)
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private async Task<Fixture> PrepareAsync(HttpClient client, bool manualOnly = false)
+    private async Task<Fixture> PrepareAsync(HttpClient client, bool manualOnly = false, bool repeatLinks = false)
     {
         var owner = await accounts.Register(client);
         var path = $"/v1/workspaces/{owner.Workspace}";
@@ -531,9 +649,9 @@ public sealed class Revisions(IntegrationHost host)
                 new([record], [], [])));
         var design = new DraftDesignDocument(1, "root",
             [new("root", "document", 1, [new("page")]), new("page", "page-layout", 1, [new("body")]),
-             new("body", "stack", 1, [new("main")]),
+             new("body", "stack", 1, repeatLinks ? [new("main"), new("spare")] : [new("main")]),
              new("main", "project-record", 1, []) { Item = item, Placement = "main-project" },
-             new("spare", "project-record", 1, []) { Item = item, Placement = "spare-project" }], ["spare"])
+             new("spare", "project-record", 1, []) { Item = item, Placement = "spare-project" }], repeatLinks ? [] : ["spare"])
         {
             Captions = [new("spare-project", "overview", HiddenCaption, Hidden: true, Locked: true)],
             PageOverrides = ImmutableDictionary<StyleToken, StyleValue>.Empty.Add(StyleToken.Paper, new StylePaper(PaperSize.Letter))

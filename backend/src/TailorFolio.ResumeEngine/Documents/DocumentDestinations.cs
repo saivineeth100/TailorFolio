@@ -2,9 +2,9 @@ using System.Net.Mail;
 
 namespace TailorFolio.ResumeEngine.Documents;
 
-internal static class DocumentDestinations
+public static class DocumentDestinations
 {
-    internal static string? Web(string value)
+    public static string? Web(string value)
     {
         if (value.Length > 2048 || value.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c == '\\') ||
             !(value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
@@ -18,6 +18,10 @@ internal static class DocumentDestinations
         if ((end >= 0 ? authority[..end] : authority).Contains('@')) return null;
         return uri.AbsoluteUri;
     }
+
+    public static bool IsDirectContact(string value) =>
+        value.StartsWith("mailto:", StringComparison.Ordinal) && Email(Uri.UnescapeDataString(value[7..])) == value ||
+        value.StartsWith("tel:", StringComparison.Ordinal) && Phone(value[4..]) == value;
 
     internal static string? Email(string value)
     {
