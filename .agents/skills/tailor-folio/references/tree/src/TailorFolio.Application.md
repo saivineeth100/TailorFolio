@@ -3,6 +3,7 @@
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Distribution/`
+  - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance and withdrawal and the separate anonymous bundle reader.
   - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage.
 - `Catalog/`
   - [`CustomComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/CustomComponents.cs) - Defines the expected version, operation key and declarative payload for immutable workspace components.

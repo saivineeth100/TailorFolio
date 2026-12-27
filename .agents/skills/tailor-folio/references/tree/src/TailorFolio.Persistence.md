@@ -54,6 +54,8 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261226025311_IndependentDrafts.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.cs) - Adds draft tables and forced owner policies. Downgrade drops drafts and their fields.
 - [20261226025311_IndependentDrafts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.Designer.cs) - Captures the draft migration target model.
 - `Distribution/`
+  - [DistributionStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionStore.cs) - Copies frozen recipient bundles into capability-scoped rows and handles idempotent issuance, expiry and withdrawal.
+  - [ResumeDistributions migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261227052357_ResumeDistributions.cs) - Adds the share table, frozen revision relationship and separate owner and anonymous access policies.
   - [PublishedResumeStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PublishedResumeStore.cs) - Maps and reads the isolated homepage publication without querying owner tables.
 - `Operations/`
   - [Records.cs](../../../../../../backend/src/TailorFolio.Persistence/Operations/Records.cs) - Maps a workspace change to a version, receipt, audit, event and leased work.

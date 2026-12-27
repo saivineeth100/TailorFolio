@@ -7,3 +7,4 @@ Supplies recipient-facing controllers to the API host. The only current endpoint
 - [`TailorFolio.Public.csproj`](../../../../../../backend/src/TailorFolio.Public/TailorFolio.Public.csproj) - Builds the recipient controller library with Application and Contracts references and no owner API or database adapter.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Public/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Public`.
   - [PublishedResumeController.cs](../../../../../../backend/src/TailorFolio.Public/Controllers/PublishedResumeController.cs) - Serves the published recipient bundle without authentication or a private revision lookup.
+  - [RecipientDistributionController.cs](../../../../../../backend/src/TailorFolio.Public/Controllers/RecipientDistributionController.cs) - Returns one active share bundle with cache, referrer and indexing controls.

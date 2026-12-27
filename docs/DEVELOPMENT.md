@@ -437,6 +437,14 @@ Post a request ID and title to `{revision}/restore` to copy the preserved bindin
 
 Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the packaged deployment checks. The revision migration is additive. Rolling back the application can retain the schema. Downgrading the migration removes revision history, source impact data and the starting revision pointer on restored drafts.
 
+### Unmeasured web distributions (B10)
+
+Send an authenticated `POST /v1/workspaces/{workspace}/distributions` with `requestId`, `revision` and a future UTC `expiresAt`. Use the anti-forgery header for the owner request. Retrying the same request ID with the same revision and expiry returns the existing distribution. Use a new request ID to issue another link.
+
+The returned `sharePath` is a bearer capability. Anyone with the URL can read the approved recipient bundle until it expires or the owner withdraws it. The recipient endpoint returns JSON and disables caching, indexing and referrer disclosure. The approved bundle uses existing direct destinations. The hosted viewer, PDF artifacts and measurement have separate roadmap tasks.
+
+Withdraw one share with `DELETE /v1/workspaces/{workspace}/distributions/{id}`. A repeated withdrawal returns the original withdrawal timestamp. Other shares for the same revision retain their own access settings. The migration adds a share table. Rolling back the application can retain it, while downgrading the migration removes issued share references.
+
 ### Preview and restore a component upgrade (E10)
 
 Post `{}` to `{revision}/restore-preview` with the owner session and anti-forgery token. The response lists component versions and any added link node by historical node ID. For an unavailable dependency, `issue` identifies the affected node and its pinned version where available. To preview a supported version of the same component, send `repairs` with entries such as `{"node":"project","version":1}`. Use `upgradeComponents: false` to preview only the requested repairs.

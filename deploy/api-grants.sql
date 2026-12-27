@@ -19,5 +19,8 @@ GRANT SELECT, INSERT ON "ResumeRevisions", "RevisionSources" TO tailorfolio_api;
 GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded", "DesignVersion") ON "Drafts" TO tailorfolio_api;
 GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked", "Position") ON "DraftFields" TO tailorfolio_api;
 GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
+REVOKE UPDATE, DELETE ON "ResumeDistributions" FROM tailorfolio_api;
+GRANT SELECT, INSERT ON "ResumeDistributions" TO tailorfolio_api;
+GRANT UPDATE ("RevokedAt") ON "ResumeDistributions" TO tailorfolio_api;
 REVOKE INSERT, UPDATE, DELETE ON "PublishedResume" FROM tailorfolio_api;
 GRANT SELECT ON "PublishedResume" TO tailorfolio_api;
