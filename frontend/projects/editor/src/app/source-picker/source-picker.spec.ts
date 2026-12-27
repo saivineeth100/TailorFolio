@@ -91,7 +91,7 @@ it('previews before applying, preserves job retry identity and honors both exclu
   ]);
   change();
   expect(root.textContent).toContain('1 of 2');
-  const role = root.querySelector<HTMLInputElement>('input')!;
+  const role = root.querySelector<HTMLInputElement>('[formControlName=role]')!;
   role.value = 'Engineer';
   role.dispatchEvent(new Event('input'));
   change();
@@ -115,11 +115,13 @@ it('previews before applying, preserves job retry identity and honors both exclu
   post('undo').flush({ version: 2 });
   http.expectOne(path + 'vocabulary').flush({ version: 2, value: { tags: [], terms: [] } });
   change();
-  const name = root.querySelector<HTMLInputElement>('details input')!;
+  const name = root.querySelector<HTMLInputElement>('[data-source-tags] input')!;
   name.value = 'Database';
   name.dispatchEvent(new Event('input'));
   change();
-  for (const checkbox of root.querySelectorAll<HTMLInputElement>('details input[type=checkbox]'))
+  for (const checkbox of root.querySelectorAll<HTMLInputElement>(
+    '[data-source-tags] input[type=checkbox]',
+  ))
     checkbox.click();
   change();
   click('Preview tag changes');

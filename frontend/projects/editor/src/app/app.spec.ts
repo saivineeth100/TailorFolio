@@ -2,13 +2,16 @@ import { onTestFinished } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Account } from 'core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { fork, master, project } from './workflow';
 import { exampleDraft, sampleProfile } from './sample-profile.fixture';
 
 function demo() {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  TestBed.configureTestingModule({
+    deferBlockBehavior: DeferBlockBehavior.Manual,
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
   const http = TestBed.inject(HttpTestingController);
   onTestFinished(() => http.verify());
   TestBed.inject(Account).check('editor').subscribe();
@@ -87,7 +90,10 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   view.detectChanges();
   expect(root.querySelector('.cards')?.textContent).toContain('.NET SDK Developer');
   expect(root.querySelector('.cards')?.textContent).toContain('FinTech Systems Architect');
-  expect(root.querySelector('.profile')?.textContent).toContain('Name returned by API');
+  click('Master profile');
+  expect(root.querySelector<HTMLInputElement>('#profile-displayName')?.value).toBe(
+    'Name returned by API',
+  );
   view.destroy();
 
   const reloaded = TestBed.createComponent(App);
@@ -97,7 +103,7 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   reloaded.detectChanges();
   const editor: HTMLElement = reloaded.nativeElement;
   expect(editor.textContent).not.toContain('Add sample resumes');
-  editor.querySelector<HTMLButtonElement>('.cards .card')?.click();
+  editor.querySelector<HTMLButtonElement>('.cards .open-draft')?.click();
   reloaded.detectChanges();
   http.expectOne(base + '/resumes/' + id).flush({
     draft: sample,
@@ -202,7 +208,7 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   click('My resumes');
   click('Create a resume');
   loadContext(http, view);
-  type('input', 'Intern');
+  type('[formControlName=role]', 'Intern');
   type('[formControlName=description]', 'Private job');
   click('Create draft');
   const { id, snapshot } = finishDraft(http, record, 'displayName', 'Student');
@@ -358,7 +364,7 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   click('My resumes');
   click('Create a resume');
   loadContext(http, view);
-  type('input', 'Intern');
+  type('[formControlName=role]', 'Intern');
   click('Create draft');
   const { id, snapshot } = finishDraft(http, body.id, 'summary', 'Selected');
   view.detectChanges();
@@ -388,7 +394,9 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
     .flush({ ownerId: 'owner', entries: [], next: null });
   http.expectOne('/v1/workspaces/w/resumes').flush({ drafts: [snapshot.draft], next: null });
   reopened.detectChanges();
-  (reopened.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.cards .card')?.click();
+  (reopened.nativeElement as HTMLElement)
+    .querySelector<HTMLButtonElement>('.cards .open-draft')
+    ?.click();
   reopened.detectChanges();
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   reopened.detectChanges();
@@ -404,7 +412,9 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
     ?.click();
   reopened.detectChanges();
   const opened: HTMLElement = reopened.nativeElement;
-  opened.querySelector<HTMLButtonElement>('.profile')!.click();
+  Array.from(opened.querySelectorAll('button'))
+    .find((button) => button.textContent.trim() === 'Master profile')!
+    .click();
   reopened.detectChanges();
   expect(opened.querySelector<HTMLInputElement>('[name=displayName]')?.value).toBe('Private');
   expect(opened.querySelectorAll('.privacy input:checked')).toHaveLength(2);

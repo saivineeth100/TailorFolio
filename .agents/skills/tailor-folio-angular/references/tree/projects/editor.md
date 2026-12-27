@@ -45,6 +45,11 @@ Checks workspace access before showing administration or the saved profile and p
       - [print-worker.spec.ts](../../../../../../frontend/projects/editor/src/app/print-worker/print-worker.spec.ts) - Checks that the injected document uses pagination without owner controls.
       - [index.html](../../../../../../frontend/projects/editor/src/app/print-worker/index.html) - Mounts the private Angular print root.
       - [tsconfig.json](../../../../../../frontend/projects/editor/src/app/print-worker/tsconfig.json) - Compiles only the private renderer entry and its dependencies.
+    - `draft-cover/`
+      - [`draft-cover.ts`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.ts) - Loads and validates a private cover for the current workspace and draft version.
+      - [`draft-cover.html`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.html) - Shows the saved document and layout name with inert thumbnail content.
+      - [`draft-cover.scss`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.scss) - Fits the private paper thumbnail to its library card.
+      - [`draft-cover.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.spec.ts) - Checks rendering and cancellation when the workspace changes.
     - `draft-design/`
       - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Resolves and tracks private layout trials separately from edited designs. Reports busy state, pending edits and saved versions to the workspace.
       - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.

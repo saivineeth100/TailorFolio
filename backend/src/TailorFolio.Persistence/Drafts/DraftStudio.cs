@@ -25,8 +25,7 @@ public sealed partial class DraftStore : IDesignStudio
         var tree = current.ToTree(designId);
         if (tree is null) return new(null, "INVALID_DESIGN");
         var (inputs, _) = await DesignInputsAsync(owner, draft, tree, token, includePreviouslySelected: true);
-        var itemIds = await Fields(owner, draft).GroupBy(row => row.Item)
-            .OrderBy(group => group.Min(row => row.Position)).Select(group => group.Key).ToArrayAsync(token);
+        var itemIds = await OrderedDraftItemsAsync(owner, draft, token);
         if (stored.DesignVersion is null)
             current = InitialDesign(designId, itemIds, inputs);
         var items = itemIds.Select(item =>
@@ -86,6 +85,10 @@ public sealed partial class DraftStore : IDesignStudio
         if (draft is null) return (null, "NOT_FOUND");
         return draft.Version == version ? (tree, null) : (null, "VERSION_MISMATCH");
     }
+
+    private Task<Guid[]> OrderedDraftItemsAsync(Owner owner, Guid draft, CancellationToken token) =>
+        Fields(owner, draft).GroupBy(row => row.Item).OrderBy(group => group.Min(row => row.Position))
+            .Select(group => group.Key).ToArrayAsync(token);
 
     private static DraftDesignDocument InitialDesign(DraftId draft, Guid[] order, DesignInputs inputs)
     {

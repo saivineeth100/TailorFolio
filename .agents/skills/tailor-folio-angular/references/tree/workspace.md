@@ -14,7 +14,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises workspace widths, keyboard access to print settings, reorder, preview order, keyboard inspection, revision approval and delivery actions. Checks scroll and field position while the save label wraps at a narrow Chromium viewport.
 - [`check-hosted.mjs`](../../../../../frontend/check-hosted.mjs) - Checks hosted web and PDF pages, keyboard page navigation, explicit attachment requests and withdrawal in Chromium.
 - [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and comparing, canceling, undoing, placing content, saving and reopening a layout on phone and desktop.
-- [`check-profile.mjs`](../../../../../frontend/check-profile.mjs) - Checks the compiled mobile editor in Chromium with synthetic save failure and retry responses.
+- [`check-profile.mjs`](../../../../../frontend/check-profile.mjs) - Checks the compiled mobile editor in Chromium with synthetic save failure and retry responses. Verifies mobile creation, copy retries, private covers and account switching.
 - [`check-print.mjs`](../../../../../frontend/check-print.mjs) - Prints the Q02 fixture once in isolated Chromium and inspects the text order and embedded Unicode font subsets in the same PDF.
 - [`print-fonts.mjs`](../../../../../frontend/print-fonts.mjs) - Queries actual Chromium font usage for measured fragments and reports approved substitution or unsupported text by opaque handle.
 - [`eslint.config.mjs`](../../../../../frontend/eslint.config.mjs) - Applies the recommended JavaScript, TypeScript and Angular rules and checks inline and external templates for accessibility.

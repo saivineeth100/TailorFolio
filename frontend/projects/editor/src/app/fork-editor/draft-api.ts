@@ -49,8 +49,8 @@ export interface DraftSelection {
 
 export interface CreateDraft {
   readonly title: string;
-  readonly application: string;
-  readonly expectedApplicationVersion: number;
+  readonly application: string | null;
+  readonly expectedApplicationVersion?: number;
   readonly selections: readonly DraftSelection[];
   readonly originalText: readonly string[];
 }

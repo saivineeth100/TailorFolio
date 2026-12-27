@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.thumbnail {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  height: 13rem;
+  overflow: hidden;
+  padding: 0.8rem 0.8rem 0;
+  border-radius: 0.8rem 0.8rem 0 0;
+  background: var(--workspace-canvas, #eef3ef);
+}
+
+tf-document-preview {
+  width: min(100%, 13rem);
+}
+
+.thumbnail span {
+  align-self: center;
+}
+
+.layout {
+  margin: 0.6rem 1rem 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

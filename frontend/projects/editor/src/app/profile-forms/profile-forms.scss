@@ -168,24 +168,21 @@ aside {
     max-height: none;
   }
 }
+.section-picker {
+  display: none;
+}
 @media (max-width: 50rem) {
   main {
     display: block;
     padding-top: 1rem;
   }
   nav {
-    position: static;
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 1.2rem;
-    overflow: auto;
-  }
-  nav small {
     display: none;
   }
-  nav button {
-    width: auto;
-    white-space: nowrap;
+  .section-picker {
+    display: grid;
+    gap: 0.3rem;
+    margin-bottom: 1.2rem;
   }
   aside {
     margin-top: 1rem;

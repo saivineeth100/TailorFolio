@@ -71,7 +71,7 @@ it('warns about duplicate roles and keeps both plus independently linked achieve
   const first = entries()[2];
   click('+ Add achievement');
   type('text', 'Second');
-  const picker = root.querySelector<HTMLSelectElement>('select:not([name])')!;
+  const picker = root.querySelector<HTMLSelectElement>('.panel select:not([name])')!;
   expect(picker.value).toBe(entries()[3].id);
   picker.value = first.id;
   picker.dispatchEvent(new Event('change'));

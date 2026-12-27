@@ -21,6 +21,15 @@ public sealed class DraftDesignsController(IDraftDesigns designs) : ControllerBa
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpGet("cover")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<DraftCover>> Cover(Guid workspace, Guid id,
+        [FromServices] IDraftDocuments documents, CancellationToken token)
+    {
+        var cover = await documents.CoverAsync(Current(workspace), id, token);
+        return cover is null ? NotFound() : Ok(cover);
+    }
+
     [HttpGet("preview")]
     public async Task<ActionResult<DraftDocumentPreview>> Preview(Guid workspace, Guid id,
         [FromServices] IDraftDocuments documents, CancellationToken token)

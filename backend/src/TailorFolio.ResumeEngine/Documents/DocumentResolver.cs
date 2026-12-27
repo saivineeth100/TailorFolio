@@ -18,6 +18,13 @@ public static class DocumentResolver
             [.. owner.Diagnostics.Concat(recipient.Diagnostics).Distinct()]), null);
     }
 
+    /// <summary>Builds an owner-only document without the editing and delivery inventories.</summary>
+    public static DocumentContent? ResolveOwner(DocumentSnapshot snapshot)
+    {
+        var (design, _) = Resolve(snapshot);
+        return design is null ? null : new DocumentProjection(snapshot, design, DocumentAudience.Owner).Build();
+    }
+
     /// <summary>Builds recipient content with any separately approved manual-only fields supplied by the trusted host.</summary>
     public static DocumentContent? ResolveRecipient(DocumentSnapshot snapshot, ImmutableHashSet<DraftFieldId> approvedManual)
     {

@@ -27,6 +27,19 @@
   }
 </header>
 <main [inert]="busy()">
+  <div class="section-picker">
+    <label for="mobile-profile-section">Profile section</label>
+    <select
+      id="mobile-profile-section"
+      #mobileSection
+      [value]="kind()"
+      (change)="chooseSection(mobileSection.value)"
+    >
+      @for (group of kinds; track group) {
+        <option [value]="group">{{ catalog[group].title }} ({{ counts().get(group) ?? 0 }})</option>
+      }
+    </select>
+  </div>
   <nav aria-label="Profile sections">
     <small>Profile sections</small>
     @for (group of kinds; track group) {
