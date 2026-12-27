@@ -144,6 +144,8 @@ export class DocumentPreview {
   readonly onePageGoal = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
+  /** Preview-only selection affordances for the owner workspace. */
+  readonly highlighted = input<ReadonlySet<string>>(new Set());
   readonly inspected = output<string>();
   private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
   private readonly pages = viewChild<ElementRef<HTMLElement>>('pages');

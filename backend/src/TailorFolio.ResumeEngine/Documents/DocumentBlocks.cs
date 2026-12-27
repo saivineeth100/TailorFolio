@@ -23,7 +23,8 @@ internal sealed partial class DocumentProjection
 
         var record = RecordComponents.Find(node.Component);
         if (record is null) return null;
-        var variant = node.Variant is null ? record.Variants[0] : record.Variants.FirstOrDefault(choice => choice.Id == node.Variant);
+        var effectiveVariant = design.Tree.VariantFor(id);
+        var variant = effectiveVariant is null ? record.Variants[0] : record.Variants.FirstOrDefault(choice => choice.Id == effectiveVariant);
         var explicitFields = ExplicitFields(node);
         var titleKey = record.TitleField;
         var title = titleKey is null || explicitFields.Contains(new(titleKey))
@@ -39,7 +40,7 @@ internal sealed partial class DocumentProjection
             if (inlineLink is not null && key.Value == "links")
             {
                 var link = Visit(inlineLink, placement, level);
-                if (link is not null) content.Add(link);
+                if (link is not null) content.Add(StyleLinks(link, variant?.LinkPresentation));
                 continue;
             }
             if (key.Value == titleKey || explicitFields.Contains(key) || key.Value is "context" or "caption" ||
@@ -49,7 +50,7 @@ internal sealed partial class DocumentProjection
             if (child is null) continue;
             if (isHeading) identity.Add(child);
             else if (record.DetailFields.Contains(key.Value)) details.Add(child);
-            else content.Add(child);
+            else content.Add(key.Value == "links" ? StyleLinks(child, variant?.LinkPresentation) : child);
         }
         var childLevel = Math.Min(level + 1, 6);
         content.AddRange(inlineLink is null ? Children(node, placement, childLevel) :
@@ -85,11 +86,16 @@ internal sealed partial class DocumentProjection
         var article = Element(id, SemanticRole.Article, placement) with
         {
             Children = content.ToImmutable(),
-            Variant = node.Variant,
+            Variant = effectiveVariant,
             Presentation = variant?.Presentation ?? record.Presentation
         };
         return Scale(article, StyleToken.ItemGap, variant?.GapScale ?? 1);
     }
+
+    private static SemanticElement StyleLinks(SemanticElement element, BlockPresentation? presentation) =>
+        element.Role == SemanticRole.Group && presentation is not null
+            ? element with { Presentation = presentation }
+            : element;
 
     private void AddGroup(NodeId node, ImmutableArray<SemanticElement>.Builder target,
         ImmutableArray<SemanticElement>.Builder children, BlockPresentation? presentation)

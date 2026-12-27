@@ -155,6 +155,65 @@ public sealed class DocumentResolverTests
         Assert.DoesNotContain("private-placement", JsonSerializer.Serialize(preview.Recipient), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void InheritsTheSectionStyleAndKeepsAnIndividualOverrideAcrossLayoutChanges()
+    {
+        var other = new DraftItemId(Draft, "other-role");
+        var additional = new DraftItemId(Draft, "new-role");
+        var record = Record("employment-record", Employment, "primary");
+        var tree = Tree(("experience", Node("section", "first", "second", "third") with
+        {
+            LabelKey = "experience",
+            SectionDefault = new(record.Component, "compact")
+        }), ("first", record),
+            ("second", Record("employment-record", other, "secondary") with { Variant = "standard" }),
+            ("third", Record("employment-record", additional, "new")))
+            .Change("body", _ => Node("stack", "experience"));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.Add(other, Selection(RecordKind.Employment, "title"))
+                .Add(additional, Selection(RecordKind.Employment, "title"))
+        };
+        var snapshot = new DocumentSnapshot(tree, inputs,
+            [Field(Employment, "title", "First role"), Field(other, "title", "Second role"), Field(additional, "title", "New role")]);
+        var before = Preview(snapshot);
+        Assert.Equal(["compact", "standard", "compact"], Flatten(before.Recipient.Root)
+            .Where(element => element.Role == SemanticRole.Article).Select(element => element.Variant));
+        Assert.Contains(before.OwnerReferences, reference => reference.Node == Id("experience"));
+        Assert.DoesNotContain(before.RecipientOrigins, reference => reference.Node == Id("experience"));
+
+        var template = TemplatePresets.All.First();
+        var next = Assert.IsType<TemplatePlan>(TemplateCompiler.Compile(template.Recipe, tree, inputs).Plan);
+        var remapped = Preview(snapshot with { Tree = next.Tree });
+        Assert.Equal(Text(before.Recipient), Text(remapped.Recipient));
+        Assert.Equal(["compact", "standard", "compact"], Flatten(remapped.Recipient.Root)
+            .Where(element => element.Role == SemanticRole.Article).Select(element => element.Variant));
+
+        var reset = Preview(snapshot with { Tree = tree.Change("second", node => node with { Variant = null }) });
+        Assert.All(Flatten(reset.Recipient.Root).Where(element => element.Role == SemanticRole.Article),
+            element => Assert.Equal("compact", element.Variant));
+
+        var unsupported = tree.Change("experience", node => node with { SectionDefault = new(record.Component, "tags") });
+        Assert.Equal("UNSUPPORTED_SECTION_STYLE", DocumentResolver.Preview(snapshot with { Tree = unsupported }).Issue?.Code);
+    }
+
+    [Fact]
+    public void WrapsProjectLinksInOrderWithTheInlineStyle()
+    {
+        var role = Record("project-record", Project, "project");
+        var tree = Tree(("project", role));
+        var inputs = Inputs with { Items = Inputs.Items.SetItem(Project, Selection(RecordKind.Project, "name", "links")) };
+        var snapshot = new DocumentSnapshot(tree, inputs,
+            [Field(Project, "name", "Project"), Field(Project, "links", "https://example.invalid/a\nhttps://example.invalid/b")]);
+        var standard = Preview(snapshot).Recipient;
+        var inline = Preview(snapshot with { Tree = tree.Change("project", node => node with { Variant = "inline-links" }) }).Recipient;
+        Assert.Equal(Text(standard), Text(inline));
+        Assert.Equal(standard.Destinations.ToArray(), inline.Destinations.ToArray());
+        var links = Assert.Single(Flatten(inline.Root), node =>
+            node.Presentation == BlockPresentation.WrappingRow && node.Children.All(child => child.Role == SemanticRole.Link));
+        Assert.Equal(2, links.Children.Length);
+    }
+
     [Theory]
     [InlineData("timeline")]
     [InlineData("tags")]

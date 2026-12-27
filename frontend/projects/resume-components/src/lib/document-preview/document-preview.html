@@ -63,6 +63,7 @@
     @case ('Heading') {
       <div
         class="heading"
+        [class.highlighted]="highlighted().has(node.handle)"
         [attr.data-block]="node.presentation || null"
         role="heading"
         [attr.aria-level]="node.level || 2"
@@ -119,7 +120,11 @@
       </ul>
     }
     @case ('Text') {
-      <p [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
+      <p
+        [class.highlighted]="highlighted().has(node.handle)"
+        [style]="style"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+      >
         <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
       </p>
     }
@@ -132,7 +137,11 @@
       ></div>
     }
     @case ('Section') {
-      <section [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
+      <section
+        [class.highlighted]="highlighted().has(node.handle)"
+        [style]="style"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+      >
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -141,6 +150,7 @@
     }
     @case ('Article') {
       <article
+        [class.highlighted]="highlighted().has(node.handle)"
         [style]="style"
         [attr.data-block]="node.presentation || null"
         [attr.data-print-fragment]="paperLayout() ? node.handle : null"

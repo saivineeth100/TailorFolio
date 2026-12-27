@@ -193,6 +193,7 @@ export class ForkEditor implements OnInit {
   protected readonly designBusy = signal(false);
   protected readonly designReadOnly = computed(() => this.contentUnavailable() || this.changed());
   protected readonly designDirty = signal(false);
+  protected readonly styleTarget = signal<{ item: string } | null>(null);
   private readonly unsaved = computed(
     () => this.changed() || this.conflicts().length > 0 || !!this.attempt() || this.designDirty(),
   );
@@ -510,6 +511,12 @@ export class ForkEditor implements OnInit {
     this.content.set(next);
     this.endTyping();
     this.feedback.set('Change redone.');
+  }
+
+  protected openStyle(field: DraftField) {
+    if (this.busy()) return;
+    this.styleTarget.set({ item: field.item });
+    this.open('Design');
   }
 
   protected open(mode: EditorView) {

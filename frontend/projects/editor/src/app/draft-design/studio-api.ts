@@ -10,6 +10,7 @@ import type {
   LayoutCandidate,
   PlacementReview,
   PreviewField,
+  RecordStyleDefault,
   SlotBinding,
   StudioComponent,
   StudioLibrary,
@@ -108,9 +109,14 @@ function library(value: unknown): value is StudioLibrary {
         text(record['component']) &&
         version(record['componentVersion']) &&
         text(record['name']) &&
+        missing(record['styleScopeLabel'], text) &&
         Array.isArray(record['variants']) &&
         record['variants'].every(
-          (choice: unknown) => object(choice) && text(choice['id']) && text(choice['label']),
+          (choice: unknown) =>
+            object(choice) &&
+            text(choice['id']) &&
+            text(choice['label']) &&
+            (choice['hasRule'] === undefined || bool(choice['hasRule'])),
         ) &&
         Array.isArray(record['primitives']) &&
         record['primitives'].every(
@@ -132,6 +138,9 @@ function library(value: unknown): value is StudioLibrary {
 function child(value: unknown): value is DesignChild {
   return object(value) && text(value['node']) && missing(value['slot'], integer);
 }
+function sectionDefault(value: unknown): value is RecordStyleDefault {
+  return object(value) && key(value['component']) && text(value['variant']);
+}
 function node(value: unknown): value is DesignNode {
   if (!object(value)) return false;
   const scope = value['scope'];
@@ -144,6 +153,7 @@ function node(value: unknown): value is DesignNode {
     missing(value['placement'], text) &&
     (value['fields'] == null || dictionary(value['fields'], text)) &&
     missing(value['variant'], text) &&
+    missing(value['sectionDefault'], sectionDefault) &&
     missing(value['linkKey'], text) &&
     missing(value['labelKey'], text) &&
     missing(value['columnWeight'], integer) &&
@@ -225,7 +235,19 @@ function preview(workspace: string, draft: string) {
     isResumeDocument(value['owner']) &&
     Array.isArray(value['ownerReferences']) &&
     value['ownerReferences'].every(
-      (item: unknown) => object(item) && text(item['handle']) && missing(item['field'], field),
+      (item: unknown) =>
+        object(item) &&
+        text(item['handle']) &&
+        missing(
+          item['node'],
+          (node): node is { value: string } =>
+            object(node) &&
+            text(node['value']) &&
+            object(node['draft']) &&
+            node['draft']['workspace'] === workspace &&
+            node['draft']['value'] === draft,
+        ) &&
+        missing(item['field'], field),
     ) &&
     Array.isArray(value['diagnostics']) &&
     value['diagnostics'].every(

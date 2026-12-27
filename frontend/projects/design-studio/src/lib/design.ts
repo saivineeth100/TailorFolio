@@ -10,6 +10,11 @@ export interface DesignChild {
   readonly slot?: number | null;
 }
 
+export interface RecordStyleDefault {
+  readonly component: VersionKey;
+  readonly variant: string;
+}
+
 export interface DesignNode {
   readonly id: string;
   readonly component: string;
@@ -19,6 +24,7 @@ export interface DesignNode {
   readonly placement?: string | null;
   readonly fields?: Readonly<Record<string, string>> | null;
   readonly variant?: string | null;
+  readonly sectionDefault?: RecordStyleDefault | null;
   readonly linkKey?: string | null;
   readonly labelKey?: string | null;
   readonly columnWeight?: number | null;
@@ -104,7 +110,12 @@ export interface RecordChoice {
   readonly component: string;
   readonly componentVersion: number;
   readonly name: string;
-  readonly variants: readonly { readonly id: string; readonly label: string }[];
+  readonly styleScopeLabel?: string | null;
+  readonly variants: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly hasRule?: boolean;
+  }[];
   readonly primitives: readonly Primitive[];
 }
 
@@ -138,7 +149,11 @@ export interface PlacementReview {
 
 export interface StudioPreview {
   readonly owner: ResumeDocument;
-  readonly ownerReferences: readonly { handle: string; field?: PreviewField | null }[];
+  readonly ownerReferences: readonly {
+    handle: string;
+    node?: { value: string } | null;
+    field?: PreviewField | null;
+  }[];
   readonly diagnostics: readonly { code: string; field?: PreviewField | null }[];
 }
 

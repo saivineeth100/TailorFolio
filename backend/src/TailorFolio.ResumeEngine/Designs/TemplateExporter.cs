@@ -89,10 +89,11 @@ public static class TemplateExporter
         {
             var node = tree.Nodes[TemplateStructure.Unwrap(tree, edge.Node)];
             var group = node.Component.Id == "section" ? node : null;
-            var records = group is null ? [node] : group.Children
-                .Select(child => tree.Nodes[TemplateStructure.Unwrap(tree, child.Node)]);
-            foreach (var record in records)
+            var records = group is null ? [TemplateStructure.Unwrap(tree, edge.Node)] : group.Children
+                .Select(child => TemplateStructure.Unwrap(tree, child.Node));
+            foreach (var recordId in records)
             {
+                var record = tree.Nodes[recordId];
                 if (record.Component.Id is "columns" or "stack")
                     return ([], UnsupportedLayout().Issue);
                 if (TemplateCompiler.Kind(record.Component, inputs) is not { } kind || kind == RecordKind.About) continue;
@@ -103,7 +104,7 @@ public static class TemplateExporter
                 var section = new TemplateSection(kind, record.Component)
                 {
                     Purpose = purpose,
-                    Variant = record.Variant,
+                    Variant = tree.VariantFor(recordId),
                     Overrides = group?.Overrides ?? ThemeVersion.EmptyTokens,
                     BlockOverrides = record.Overrides
                 };

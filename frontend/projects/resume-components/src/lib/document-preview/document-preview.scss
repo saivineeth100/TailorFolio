@@ -33,6 +33,10 @@ p {
     outline-offset: 2px;
   }
 }
+.highlighted {
+  outline: 2px solid var(--workspace-focus, #116451);
+  outline-offset: 2px;
+}
 .page {
   max-width: 60rem;
   margin-inline: auto;

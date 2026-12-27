@@ -50,7 +50,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
       - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps design actions in normal flow below the workspace navigation.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
-      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, private preview field mappings, presentation and print break hints, reusable library versions and sample renders.
+      - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, section defaults, owner style targets, reusable library versions and sample renders.
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.

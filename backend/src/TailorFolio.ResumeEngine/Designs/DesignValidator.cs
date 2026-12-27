@@ -15,6 +15,7 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
     private readonly ImmutableArray<NodeId>.Builder activeOrder = ImmutableArray.CreateBuilder<NodeId>();
     private readonly ImmutableDictionary<PlacementId, NodeId>.Builder placements = ImmutableDictionary.CreateBuilder<PlacementId, NodeId>();
     private readonly ImmutableDictionary<LinkSlotId, NodeId>.Builder links = ImmutableDictionary.CreateBuilder<LinkSlotId, NodeId>();
+    private readonly ImmutableDictionary<NodeId, string>.Builder inheritedVariants = ImmutableDictionary.CreateBuilder<NodeId, string>();
     private int expandedNodes;
 
     private sealed record Context(DraftItemId Item, PlacementId Placement, DesignSelection Selection);
@@ -28,11 +29,11 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
         if (!tree.Nodes.TryGetValue(tree.Root, out var root) || DesignGrammar.Role(root.Component, inputs) != DesignRole.Document)
             return (null, Issue("DESIGN_ROOT", "Choose one document as the root.", tree.Root));
 
-        var issue = Visit(tree.Root, 1, active: true, parent: null, out _);
+        var issue = Visit(tree.Root, 1, active: true, parent: null, sectionDefault: null, out _);
         if (issue is not null) return (null, issue);
         foreach (var unplaced in tree.Unplaced)
         {
-            issue = Visit(unplaced, 1, active: false, parent: null, out var role);
+            issue = Visit(unplaced, 1, active: false, parent: null, sectionDefault: null, out var role);
             if (issue is not null) return (null, issue);
             if (role == DesignRole.Page)
                 return (null, Issue("ILLEGAL_SLOT", "Place the page under the document.", unplaced));
@@ -43,10 +44,14 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
                 .OrderBy(id => id.Value, StringComparer.Ordinal).First();
             return (null, Issue("UNREACHABLE_NODE", "Place this node in the document or list it as unplaced.", unreachable));
         }
-        return (new(nodes.ToImmutable(), activeOrder.ToImmutable(), placements.ToImmutable(), links.ToImmutable()), null);
+        return (new(nodes.ToImmutable(), activeOrder.ToImmutable(), placements.ToImmutable(), links.ToImmutable())
+        {
+            InheritedVariants = inheritedVariants.ToImmutable()
+        }, null);
     }
 
-    private DesignIssue? Visit(NodeId id, int depth, bool active, Context? parent, out DesignRole effectiveRole)
+    private DesignIssue? Visit(NodeId id, int depth, bool active, Context? parent,
+        RecordStyleDefault? sectionDefault, out DesignRole effectiveRole)
     {
         effectiveRole = default;
         if (depth > limits.Depth || ++expandedNodes > limits.Nodes) return Limit(id);
@@ -65,6 +70,14 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
             node.LinkKey is not null && role != DesignRole.Link || node.Children.IsDefault)
             return Issue("INVALID_NODE_SETTING", "Use settings declared by this component.", id);
 
+        if (node.SectionDefault is { } declared && (role != DesignRole.Section ||
+            declared.Component is null || declared.Variant is null || !DesignGrammar.AllowsVariant(declared.Component, declared.Variant)))
+            return Issue("UNSUPPORTED_SECTION_STYLE", "Choose a supported section style.", id);
+        if (role == DesignRole.Section) sectionDefault = node.SectionDefault;
+        if (role == DesignRole.Record && sectionDefault is { } inherited && inherited.Component.Id == node.Component.Id &&
+            DesignGrammar.AllowsVariant(node.Component, inherited.Variant))
+            inheritedVariants.Add(id, inherited.Variant);
+
         var custom = role == DesignRole.Record && RecordComponents.FindKind(node.Component) is null
             ? inputs.CustomComponents.GetValueOrDefault(node.Component) : null;
         var issue = ValidateContent(id, node, role, parent, custom, out var context);
@@ -79,7 +92,7 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
 
         foreach (var edge in node.Children)
         {
-            issue = Visit(edge.Node, depth + 1, active, context, out var child);
+            issue = Visit(edge.Node, depth + 1, active, context, role == DesignRole.Record ? null : sectionDefault, out var child);
             if (issue is not null) return issue;
             if (nodes[edge.Node].Component == DesignGrammar.InlineProjectLink &&
                 (RecordComponents.FindKind(node.Component) != RecordKind.Project || nodes[edge.Node].LinkKey != "links"))

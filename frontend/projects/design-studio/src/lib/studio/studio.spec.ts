@@ -97,3 +97,95 @@ it('offers only the variants returned for the selected component version', () =>
   expect(root.textContent).toContain('Seeded choice');
   expect(root.textContent).not.toContain('Old choice');
 });
+
+it('selects a role in the preview and edits its own style separately from the section default', () => {
+  const fixture = TestBed.createComponent(Studio);
+  const design: DraftDesign = {
+    schema: 1,
+    root: 'experience',
+    unplaced: [],
+    nodes: [
+      {
+        id: 'experience',
+        component: 'section',
+        componentVersion: 1,
+        labelKey: 'experience',
+        sectionDefault: {
+          component: { id: 'catalog-role', version: 1 },
+          variant: 'compact-choice',
+        },
+        children: [{ node: 'role' }],
+      },
+      {
+        id: 'role',
+        component: 'catalog-role',
+        componentVersion: 1,
+        placement: 'position',
+        item: 'item',
+        children: [],
+      },
+    ],
+  };
+  const library: StudioLibrary = {
+    templates: [],
+    themes: [],
+    fonts: [],
+    components: [],
+    records: [
+      {
+        kind: 'Employment',
+        component: 'catalog-role',
+        componentVersion: 1,
+        name: 'Role',
+        styleScopeLabel: 'This role',
+        primitives: [],
+        variants: [
+          { id: 'plain-choice', label: 'Plain' },
+          { id: 'compact-choice', label: 'Compact' },
+        ],
+      },
+    ],
+  };
+  fixture.componentRef.setInput('design', design);
+  fixture.componentRef.setInput('library', library);
+  fixture.componentRef.setInput('items', [{ id: 'item', kind: 'Employment', fields: [] }]);
+  fixture.componentRef.setInput('preview', {
+    owner: {
+      root: { handle: 'role-title', role: 'Heading', text: 'Role title', style: {}, children: [] },
+      page: {},
+      destinations: [],
+    },
+    ownerReferences: [{ handle: 'role-title', node: { value: 'role' } }],
+    diagnostics: [],
+  });
+  let edited = design;
+  fixture.componentInstance.designChange.subscribe((next) => {
+    edited = next;
+    fixture.componentRef.setInput('design', next);
+  });
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  root.querySelector<HTMLButtonElement>('tf-document-preview button')?.click();
+  fixture.detectChanges();
+  expect(root.querySelector('tf-document-preview .highlighted')?.textContent).toContain(
+    'Role title',
+  );
+  expect(root.textContent).toContain('This role');
+  expect(root.textContent).toContain('Inherit Compact');
+  const choice = [...root.querySelectorAll('select')].find((option) =>
+    option.parentElement?.textContent?.includes('This role'),
+  );
+  if (!choice) throw new Error('The role style selector is missing.');
+  choice.value = 'plain-choice';
+  choice.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
+  expect(edited.nodes[1].variant).toBe('plain-choice');
+  expect(edited.nodes[0].sectionDefault).toEqual(design.nodes[0].sectionDefault);
+  const reset = [...root.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Reset to inherited',
+  );
+  reset?.click();
+  fixture.detectChanges();
+  expect(edited.nodes[1].variant).toBeNull();
+  expect(root.textContent).toContain('Previewing Compact');
+});

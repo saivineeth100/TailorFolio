@@ -15,6 +15,7 @@ public sealed record DesignEntry(string Id, string Component, int ComponentVersi
     public ImmutableDictionary<string, string>? Fields { get; init; }
     public string? LinkKey { get; init; }
     public string? Variant { get; init; }
+    public RecordStyleDefault? SectionDefault { get; init; }
     public string? LabelKey { get; init; }
     public int? ColumnWeight { get; init; }
     public ThemeScope? Scope { get; init; }
@@ -65,6 +66,7 @@ public sealed record DraftDesignDocument(int Schema, string Root, DesignEntry[] 
                     ImmutableDictionary<string, FieldKey>.Empty,
                 LinkKey = entry.LinkKey,
                 Variant = entry.Variant,
+                SectionDefault = entry.SectionDefault,
                 LabelKey = entry.LabelKey,
                 ColumnWeight = entry.ColumnWeight,
                 Scope = entry.Scope,

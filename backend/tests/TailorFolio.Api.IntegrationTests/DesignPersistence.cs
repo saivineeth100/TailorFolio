@@ -238,6 +238,37 @@ public sealed class DesignPersistence(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SavesAndReopensSectionDefaultsSeparatelyFromABlockOverride()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var (draft, item) = await CreateProjectAsync(client, path);
+        var studioPath = $"{path}/design-studio/drafts/{draft.Id}";
+        var savePath = $"{path}/resumes/{draft.Id}/design";
+        var snapshot = await GetAsync<StudioDraft>(client, studioPath);
+        var project = Assert.Single(snapshot.Design.Nodes, entry => entry.Item == item);
+        var section = Assert.Single(snapshot.Design.Nodes, entry => entry.Children.Any(child => child.Node == project.Id));
+        var style = new RecordStyleDefault(new(project.Component, project.ComponentVersion), "inline-links");
+        DraftDesignDocument Style(RecordStyleDefault choice, string? variant) => snapshot.Design with
+        {
+            Nodes = [.. snapshot.Design.Nodes.Select(node => node.Id == section.Id ? node with { SectionDefault = choice }
+                : node.Id == project.Id ? node with { Variant = variant } : node)]
+        };
+        var invalid = new SaveDraftDesign(Guid.NewGuid(), draft.Version, Style(style with { Variant = "tags" }, null));
+        await StatusAsync(client, savePath, invalid, HttpStatusCode.UnprocessableEntity);
+
+        var saved = await PostAsync<DraftDesignVersion>(client, savePath,
+            new SaveDraftDesign(Guid.NewGuid(), draft.Version, Style(style, "standard")));
+        var reopened = await GetAsync<StudioDraft>(client, studioPath);
+        Assert.Equal(style, reopened.Design.Nodes.Single(node => node.Id == section.Id).SectionDefault);
+        Assert.Equal("standard", reopened.Design.Nodes.Single(node => node.Id == project.Id).Variant);
+        var preview = await PostAsync<ResolvedPreview>(client, $"{studioPath}/preview",
+            new StudioCandidate(saved.DraftVersion, Style(style, null)));
+        Assert.Contains("\"variant\":\"inline-links\"", JsonSerializer.Serialize(preview.Owner, Web));
+    }
+
+    [Fact]
     public async Task CustomVersionsStayPinnedAndTheCatalogIsWorkspaceScoped()
     {
         using var client = Accounts.Client(host);

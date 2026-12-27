@@ -60,8 +60,13 @@ export class StyleFields {
   readonly tokens = input<StyleMap>({});
   readonly fonts = input<readonly VersionKey[]>([]);
   readonly scope = input<'style' | 'page'>('style');
+  readonly allowed = input<readonly string[] | null>(null);
   readonly valuesChange = output<StyleMap>();
-  protected readonly controls = computed(() => (this.scope() === 'page' ? page : style));
+  protected readonly controls = computed(() => {
+    const controls = this.scope() === 'page' ? page : style;
+    const allowed = this.allowed();
+    return allowed ? controls.filter(({ key }) => allowed.includes(key)) : controls;
+  });
   protected readonly nameFor = nameFor;
   protected readonly prefix = 'style-' + crypto.randomUUID() + '-';
 

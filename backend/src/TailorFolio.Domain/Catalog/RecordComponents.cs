@@ -15,6 +15,7 @@ public static class RecordComponents
     {
         public BlockPresentation? Presentation { get; init; }
         public BlockPresentation? HeadingPresentation { get; init; }
+        public BlockPresentation? LinkPresentation { get; init; }
         public decimal GapScale { get; init; } = 1;
     }
 
@@ -25,6 +26,7 @@ public static class RecordComponents
         public bool RequiresDetails { get; init; }
         public bool Inline { get; init; }
         public bool UpgradeOnly { get; init; }
+        public string? StyleScopeLabel { get; init; }
         public int? TitleLevel { get; init; }
         public decimal TitleScale { get; init; } = 1;
         public BlockPresentation? Presentation { get; init; }
