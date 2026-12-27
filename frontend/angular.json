@@ -164,11 +164,7 @@
                 "output": "licenses/noto-sans-telugu"
               }
             ],
-            "styles": [
-              "node_modules/@fontsource-variable/noto-sans-devanagari/index.css",
-              "node_modules/@fontsource-variable/noto-sans-telugu/index.css",
-              "projects/recipient/src/styles.scss"
-            ]
+            "styles": ["projects/recipient/src/styles.scss"]
           },
           "configurations": {
             "production": {

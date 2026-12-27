@@ -100,6 +100,7 @@ function number(value: StyleValue | undefined) {
 }
 
 const scriptFallbacks = '"Noto Sans Devanagari Variable", "Noto Sans Telugu Variable"';
+const webScriptFaces = '"TailorFolio Devanagari", "TailorFolio Telugu", ';
 
 function font(value: StyleValue | undefined, paper: boolean) {
   if (paper) {
@@ -110,9 +111,9 @@ function font(value: StyleValue | undefined, paper: boolean) {
   }
   if (value?.$type !== 'font' || value.face.version !== 1) return null;
   return value.face.id === 'serif'
-    ? 'Georgia, ' + scriptFallbacks + ', serif'
+    ? webScriptFaces + 'Georgia, serif'
     : value.face.id === 'sans'
-      ? 'system-ui, ' + scriptFallbacks + ', sans-serif'
+      ? webScriptFaces + 'system-ui, sans-serif'
       : null;
 }
 

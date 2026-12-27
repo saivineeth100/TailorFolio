@@ -315,6 +315,14 @@ for (const item of [...boundaryCases, ...baseCases]) {
       ...(item.script === 'telugu' || item.script === 'mixed' ? ['Noto Sans Telugu'] : []),
     ];
     const fonts = await selectedFonts(recipient, recipientHeading, expectedFonts);
+    if (!expectedFonts.every((family) => usesBundledFont(fonts, family))) {
+      const fontState = await recipient.locator(recipientHeading).evaluate((node) => ({
+        stack: getComputedStyle(node).fontFamily,
+        sheets: [...node.ownerDocument.styleSheets].map((sheet) => sheet.media.mediaText),
+        faces: [...node.ownerDocument.fonts].map(({ family, status }) => ({ family, status })),
+      }));
+      assert.fail('Recipient fonts ' + JSON.stringify({ selected: fonts, ...fontState }));
+    }
     assert.equal(normalized(await document.innerText()), expected, 'Recipient reading order');
     assert.deepEqual(
       await readingOrder(document),
@@ -331,7 +339,6 @@ for (const item of [...boundaryCases, ...baseCases]) {
     );
     const editorFonts = await selectedFonts(editor, '[data-print-surface] ' + heading);
     for (const family of expectedFonts) {
-      assert.ok(usesBundledFont(fonts, family), 'Recipient fonts ' + JSON.stringify(fonts));
       const expectedPaperFonts =
         family === 'Noto Sans Devanagari' && item.boundary !== 'serif-fallback'
           ? [family, 'Noto Sans']

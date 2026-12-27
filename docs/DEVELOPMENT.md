@@ -590,7 +590,7 @@ Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper previe
 
 The matrix runs Latin, Devanagari, Telugu and mixed-script text in A4 and US Letter with single-column, sequential-column and sidebar layouts. Four extra cases cover a serif fallback, a wrapping URL, an oversized paragraph, and a missing optional section. It checks accessible heading and link order, text extraction and page boundaries, link annotations, visible styles, narrow-screen width, and embedded font subsets with Unicode maps.
 
-The recipient build carries the locked Noto Devanagari and Telugu font files and OFL notices. Chromium checks the actual faces used by the browser because PDF Type 3 subset names can be shared by different source faces. This removes the recipient page's dependency on those faces being installed on the machine. The column layout top-aligns its tracks so short sections do not stretch their tags to match a taller column.
+The recipient build carries the locked Noto Devanagari and Telugu font files and OFL notices. The preview gives the bundled faces priority for their script ranges and lets the existing platform fonts handle Latin text. Chromium checks the actual faces used by the browser because PDF Type 3 subset names can be shared by different source faces. The column layout top-aligns its tracks so short sections do not stretch their tags to match a taller column.
 
 The suite records case results and captures the first editor and PDF page and the recipient view for one mixed-script case in each layout. Find the local assets under `frontend/artifacts/output-assurance/` or the CI artifact named **output-assurance**. The recipient view uses a 360px viewport for reflow checks and 960px for the reference images.
 
