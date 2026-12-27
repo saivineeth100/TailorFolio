@@ -5,12 +5,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import environment from '../fixtures/evidence-v1.json' with { type: 'json' };
 import { approvedBundle, baseCases, boundaryCases } from './output-corpus.mjs';
 import { browserVersion, inspectPdf, launchFixtureBrowser } from './check-output.mjs';
 
 const origin = 'https://output-assurance.invalid';
 const evidence = 'artifacts/output-assurance';
+const fontWaitMs = 10000;
+const fontPollMs = 100;
 const worker = resolve(
   '../backend/src/TailorFolio.RenderWorker/bin/Debug/net11.0/TailorFolio.RenderWorker.dll',
 );
@@ -212,7 +215,7 @@ async function visibleStyles(region, compareRows) {
   }
 }
 
-async function selectedFonts(page, selector) {
+async function selectedFonts(page, selector, expected = []) {
   const session = await page.context().newCDPSession(page);
   try {
     await session.send('DOM.enable');
@@ -222,11 +225,27 @@ async function selectedFonts(page, selector) {
       nodeId: root.nodeId,
       selector,
     });
-    const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
-    return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
+    // The view may render before Angular applies its deferred stylesheet. Even a
+    // resolved fonts.ready promise can precede the browser's switch to the bundled faces.
+    const deadline = performance.now() + fontWaitMs;
+    while (true) {
+      const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+      const selected = fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }));
+      if (
+        expected.every((family) => usesBundledFont(selected, family)) ||
+        performance.now() >= deadline
+      )
+        return selected;
+
+      await delay(fontPollMs);
+    }
   } finally {
     await session.detach();
   }
+}
+
+function usesBundledFont(fonts, family) {
+  return fonts.some(({ familyName, isCustomFont }) => isCustomFont && familyName === family);
 }
 
 async function renderPdf() {
@@ -289,6 +308,13 @@ for (const item of [...boundaryCases, ...baseCases]) {
     await recipient.goto(origin + sharePath);
     const document = recipient.locator('tf-document-preview');
     await document.getByRole('heading', { level: 1 }).waitFor();
+    const heading = '[role=heading][aria-level="1"]';
+    const recipientHeading = 'tf-document-preview ' + heading;
+    const expectedFonts = [
+      ...(item.script === 'devanagari' || item.script === 'mixed' ? ['Noto Sans Devanagari'] : []),
+      ...(item.script === 'telugu' || item.script === 'mixed' ? ['Noto Sans Telugu'] : []),
+    ];
+    const fonts = await selectedFonts(recipient, recipientHeading, expectedFonts);
     assert.equal(normalized(await document.innerText()), expected, 'Recipient reading order');
     assert.deepEqual(
       await readingOrder(document),
@@ -303,36 +329,19 @@ for (const item of [...boundaryCases, ...baseCases]) {
       ),
       true,
     );
-    await recipient.evaluate(() => document.fonts.ready.then(() => undefined));
-    const heading = '[role=heading][aria-level="1"]';
-    const fonts = await selectedFonts(recipient, 'tf-document-preview ' + heading);
     const editorFonts = await selectedFonts(editor, '[data-print-surface] ' + heading);
-    const expectedFonts = [
-      ...(item.script === 'devanagari' || item.script === 'mixed' ? ['Noto Sans Devanagari'] : []),
-      ...(item.script === 'telugu' || item.script === 'mixed' ? ['Noto Sans Telugu'] : []),
-    ];
     for (const family of expectedFonts) {
-      assert.ok(
-        fonts.some(({ familyName, isCustomFont }) => isCustomFont && familyName === family),
-        'Recipient fonts ' + JSON.stringify(fonts),
-      );
+      assert.ok(usesBundledFont(fonts, family), 'Recipient fonts ' + JSON.stringify(fonts));
       const expectedPaperFonts =
         family === 'Noto Sans Devanagari' && item.boundary !== 'serif-fallback'
           ? [family, 'Noto Sans']
           : [family];
       assert.ok(
-        editorFonts.some(
-          ({ familyName, isCustomFont }) => isCustomFont && expectedPaperFonts.includes(familyName),
-        ),
+        expectedPaperFonts.some((family) => usesBundledFont(editorFonts, family)),
         'Editor fonts ' + JSON.stringify(editorFonts),
       );
     }
-    if (item.boundary === 'serif-fallback')
-      assert.ok(
-        editorFonts.some(
-          ({ familyName, isCustomFont }) => isCustomFont && familyName === 'Noto Serif',
-        ),
-      );
+    if (item.boundary === 'serif-fallback') assert.ok(usesBundledFont(editorFonts, 'Noto Serif'));
 
     const { path, bytes } = await renderPdf();
     const pdfPages = inspectPdf(bytes, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']).split(
