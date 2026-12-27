@@ -31,6 +31,7 @@ export interface DraftDesign {
   readonly root: string;
   readonly nodes: readonly DesignNode[];
   readonly unplaced: readonly string[];
+  readonly template?: VersionKey | null;
   readonly theme?: VersionKey | null;
   readonly overrides?: StyleMap | null;
   readonly pageOverrides?: StyleMap | null;
@@ -106,8 +107,23 @@ export interface RecordChoice {
   readonly primitives: readonly Primitive[];
 }
 
+export interface StudioTemplate extends NamedVersion {
+  readonly saved: boolean;
+  readonly hasSuggestedTheme: boolean;
+  readonly sample?: ResumeDocument | null;
+}
+
+export interface LayoutCandidate {
+  readonly design: DraftDesign;
+  readonly review: readonly PlacementReview[];
+}
+
+export interface LayoutTrial extends LayoutCandidate {
+  readonly name: string;
+}
+
 export interface StudioLibrary {
-  readonly templates: readonly NamedVersion[];
+  readonly templates: readonly StudioTemplate[];
   readonly themes: readonly StudioTheme[];
   readonly components: readonly StudioComponent[];
   readonly records: readonly RecordChoice[];

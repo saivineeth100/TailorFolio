@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
 
-test('a saved sample resume opens in Design Studio and reopens at the same version on desktop', async () => {
+test('Design Studio tries, cancels, applies, and reopens a layout across phone and desktop', async () => {
   const browser = await chromium.launch({
     executablePath: await packagedChromium.executablePath(),
   });
@@ -15,6 +15,48 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
       name: 'Company colors',
       tokens: { Accent: { $type: 'color', hex: '#164E70' } },
     };
+    const element = (handle, role, properties = {}) => ({
+      handle,
+      role,
+      style: {},
+      children: [],
+      ...properties,
+    });
+    const example = (text, hex = '#244A82') => ({
+      root: element('document', 'Document', {
+        children: [
+          element('heading', 'Heading', {
+            level: 1,
+            text,
+            style: { HeadingColor: { $type: 'color', hex } },
+          }),
+          element('columns', 'Columns', {
+            children: [
+              element('main', 'Column', {
+                weight: 2,
+                children: [element('work', 'Text', { text: 'Operations Analyst' })],
+              }),
+              element('side', 'Sidebar', {
+                weight: 1,
+                children: [element('skills', 'Text', { text: 'Process mapping' })],
+              }),
+            ],
+          }),
+        ],
+      }),
+      page: {},
+      destinations: [],
+    });
+    const layout = {
+      id: 'editor-fixture-sidebar',
+      version: 1,
+      name: 'Fixture sidebar',
+      saved: false,
+      hasSuggestedTheme: false,
+      sample: example('Sample document'),
+    };
+    const layoutKey = { id: layout.id, version: layout.version };
+    let layoutRequests = 0;
     const resumes = '/v1/workspaces/w/resumes';
     const studio = '/v1/workspaces/w/design-studio';
     const draft = { id, version: 1, title: 'Studio check', created: '2026-12-26T00:00:00Z' };
@@ -57,7 +99,23 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
         ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
         [
           studio + '/library',
-          { themes: [theme], templates: [], components: [], records: [], fonts: [] },
+          {
+            themes: [theme],
+            templates: [
+              layout,
+              {
+                id: 'fb76f759-1977-43d4-86cd-ffa7229e4fc3',
+                version: 1,
+                name: 'Saved project template',
+                saved: true,
+                hasSuggestedTheme: true,
+                sample: null,
+              },
+            ],
+            components: [],
+            records: [],
+            fonts: [],
+          },
         ],
       ]);
       await page.route('**/*', (route) => {
@@ -83,24 +141,52 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
           });
         if (pathname === studio + '/drafts/' + id)
           return route.fulfill({ json: { reference, design, items: [] } });
+        if (pathname === studio + '/drafts/' + id + '/layout') {
+          const body = request.postDataJSON();
+          assert.equal(body.expectedVersion, draft.version);
+          assert.equal(body.applyTheme, false);
+          assert.deepEqual(body.template, layoutKey);
+          assert.deepEqual(body.design.theme, { id: theme.id, version: theme.version });
+          assert.equal(body.design.template, undefined);
+          layoutRequests++;
+          return route.fulfill({
+            json: {
+              design: {
+                ...body.design,
+                nodes: [
+                  ...body.design.nodes,
+                  { id: 'education', component: 'section', componentVersion: 1, children: [] },
+                ],
+                template: layoutKey,
+                unplaced: ['education'],
+              },
+              review: [
+                { node: 'education', reason: 'NeedsPlacement' },
+                { node: 'document', reason: 'PageStyleChanged' },
+              ],
+            },
+          });
+        }
         if (pathname === studio + '/drafts/' + id + '/preview') {
           const body = request.postDataJSON();
           assert.equal(body.expectedVersion, draft.version);
           const hex = body.design.theme?.id === theme.id ? theme.tokens.Accent.hex : '#244A82';
           return route.fulfill({
             json: {
-              owner: {
-                root: {
-                  handle: 'heading',
-                  role: 'Heading',
-                  level: 2,
-                  text: 'Selected content',
-                  style: { HeadingColor: { $type: 'color', hex } },
-                  children: [],
-                },
-                page: {},
-                destinations: [],
-              },
+              owner: body.design.template
+                ? example('Selected content', hex)
+                : {
+                    root: {
+                      handle: 'heading',
+                      role: 'Heading',
+                      level: 2,
+                      text: 'Selected content',
+                      style: { HeadingColor: { $type: 'color', hex } },
+                      children: [],
+                    },
+                    page: {},
+                    destinations: [],
+                  },
               ownerReferences: [],
               diagnostics: [],
             },
@@ -110,6 +196,10 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
           const body = request.postDataJSON();
           assert.equal(body.expectedVersion, draft.version);
           assert.deepEqual(body.design.theme, { id: theme.id, version: theme.version });
+          if (body.design.template) {
+            assert.deepEqual(body.design.template, layoutKey);
+            assert.deepEqual(body.design.unplaced, []);
+          }
           design = body.design;
           draft.version++;
           reference.draftVersion++;
@@ -159,6 +249,55 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
     await phone.getByRole('button', { name: 'Save design to resume' }).tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
 
+    const control = (name) => phone.getByRole('button', { name, exact: true });
+    await control('Layout').tap();
+    const card = phone.getByRole('button', { name: /^Fixture sidebar/ });
+    await card.press('Enter');
+    assert.equal(await card.getAttribute('aria-pressed'), 'true');
+    assert.equal(await phone.locator('.layout-thumbnail').getByText('Sample document').count(), 1);
+    const saved = phone.getByRole('button', { name: /Saved project template/ });
+    await saved.tap();
+    await phone.getByLabel("Try the template's theme").waitFor();
+    await card.tap();
+    const startTrial = control('Try Fixture sidebar');
+    const trial = phone.getByRole('region', { name: layout.name });
+    const apply = control('Apply layout');
+    await startTrial.tap();
+    await trial.getByText('1 page', { exact: true }).waitFor();
+    await trial.getByRole('heading', { name: 'Needs placement' }).waitFor();
+    await trial.getByText('This layout changes custom page settings.').waitFor();
+    assert.equal(await control('Save design to resume').isDisabled(), true);
+    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await control('Cancel trial').tap();
+    await phone.getByText('Layout trial canceled.', { exact: true }).waitFor();
+    assert.equal(reference.version, 1);
+
+    await startTrial.tap();
+    await trial.getByText('1 page', { exact: true }).waitFor();
+    await apply.tap();
+    await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
+    await control('Undo design change').tap();
+    await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
+    assert.equal(await card.getByText('Current layout').count(), 0);
+    assert.equal(reference.version, 1);
+
+    await startTrial.tap();
+    await trial.getByText('1 page', { exact: true }).waitFor();
+    await apply.tap();
+    await control('Place item').tap();
+    await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
+    await control('Save design to resume').tap();
+    await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
+    assert.equal(layoutRequests, 3);
+    assert.equal(reference.version, 2);
+    const reopenedPhone = await open({
+      viewport: { width: 320, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
+    await reopenedPhone.close();
+
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
     await desktop.getByRole('button', { name: 'Stack', exact: true }).click();
     const selected = desktop.getByRole('heading', { name: 'Properties for Stack' });
@@ -169,7 +308,7 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
     assert.ok(preview.y >= 0 && preview.y + preview.height <= 850);
     await desktop.getByRole('button', { name: 'Themes', exact: true }).click();
     await desktop.getByText(/Applied to this resume.*Company colors/).waitFor();
-    assert.equal(reference.version, 1);
+    assert.equal(reference.version, 2);
     assert.equal(
       await desktop
         .getByRole('heading', { name: 'Selected content' })

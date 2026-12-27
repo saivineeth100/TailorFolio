@@ -97,7 +97,7 @@ public sealed partial class DraftStore
             if (migration.Changes.Length > 0)
             {
                 if (DesignResolver.Resolve(migration.Tree, inputs).Issue is { } failure) return BlockRestore(failure, migration.Tree);
-                document = PortableDocument(migration.Tree, document.Captions);
+                document = PortableDocument(migration.Tree, document.Captions) with { Template = document.Template };
                 changes = [.. changes, .. migration.Changes];
             }
         }

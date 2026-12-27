@@ -30,6 +30,8 @@ public sealed record DraftDesignDocument(int Schema, string Root, DesignEntry[] 
     private const int MaxKey = 100;
     private static readonly DesignLimits Limits = new();
 
+    // Records the applied template version for the owner gallery. Rendering uses the design tree.
+    public StudioVersion? Template { get; init; }
     public ThemeKey? Theme { get; init; }
     public ImmutableDictionary<StyleToken, StyleValue>? Overrides { get; init; }
     public ImmutableDictionary<StyleToken, StyleValue>? PageOverrides { get; init; }
@@ -39,6 +41,7 @@ public sealed record DraftDesignDocument(int Schema, string Root, DesignEntry[] 
     {
         if (Schema != 1 || !Key(Root) || Nodes is not { Length: > 0 } || Nodes.Length > Limits.Nodes ||
             Unplaced is null || Unplaced.Length > Nodes.Length || !Unplaced.All(Key) ||
+            Template is { } template && (!Key(template.Id) || template.Version <= 0) ||
             Captions is null || Captions.Length > Limits.Nodes || !Captions.All(ValidCaption) ||
             Captions.Select(caption => (caption.Placement, caption.Field)).Distinct().Count() != Captions.Length)
             return null;

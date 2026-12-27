@@ -17,10 +17,13 @@ import {
   Studio,
   type DesignSnapshot,
   type DraftDesign,
+  type LayoutCandidate,
+  type LayoutTrial,
   type NamedWrite,
   type PlacementReview,
   type StudioLibrary,
   type StudioPreview,
+  type StudioTemplate,
   type ThemeWrite,
   type VersionKey,
 } from 'design-studio';
@@ -54,6 +57,7 @@ export class DraftDesignEditor implements OnInit {
   protected readonly savedComponent = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly comparison = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly review = signal<readonly PlacementReview[]>([]);
+  protected readonly layoutTrial = signal<LayoutTrial | null>(null);
   protected readonly preview = signal<StudioPreview | null>(null);
   protected readonly previewPending = signal(false);
   protected readonly previewError = signal('');
@@ -62,7 +66,7 @@ export class DraftDesignEditor implements OnInit {
   protected readonly status = signal('');
   protected readonly retry = signal<(() => void) | null>(null);
   protected readonly stale = signal(false);
-  protected readonly history = signal<readonly DraftDesign[]>([]);
+  protected readonly history = signal<readonly LayoutCandidate[]>([]);
   protected readonly edited = computed(
     () => !!this.design() && this.design() !== this.snapshot()?.design,
   );
@@ -76,16 +80,19 @@ export class DraftDesignEditor implements OnInit {
       return this.preview()
         ? 'Provisional preview. Updating the design.'
         : 'Loading design preview.';
+    if (this.layoutTrial()) return 'Private layout trial. Your design is unchanged.';
     return this.edited() ? 'Provisional preview of the unsaved design.' : 'Private design preview.';
   });
-  private readonly unsaved = computed(() => this.edited() || !!this.retry());
+  private readonly unsaved = computed(
+    () => this.edited() || !!this.layoutTrial() || !!this.retry(),
+  );
 
   constructor() {
     effect(() => this.dirtyChange.emit(this.unsaved()));
     effect(() => this.busyChange.emit(this.busy()));
     effect((onCleanup) => {
-      const candidate = this.candidate();
-      const delay = this.edited();
+      const candidate = this.candidate(this.layoutTrial()?.design ?? this.design());
+      const delay = this.edited() && !this.layoutTrial();
       const api = this.api();
       this.previewRequest();
       if (!candidate || this.stale()) return;
@@ -132,6 +139,7 @@ export class DraftDesignEditor implements OnInit {
       this.library.set(value.library);
       this.history.set([]);
       this.review.set([]);
+      this.layoutTrial.set(null);
       this.stale.set(false);
       this.retry.set(null);
       this.preview.set(null);
@@ -140,34 +148,61 @@ export class DraftDesignEditor implements OnInit {
 
   protected change(design: DraftDesign) {
     const previous = this.design();
-    if (previous) this.history.update((items) => [...items.slice(-49), previous]);
+    if (previous) {
+      const entry = { design: previous, review: this.review() };
+      this.history.update((items) => [...items.slice(-49), entry]);
+    }
     this.design.set(design);
   }
 
   protected undo() {
     const previous = this.history().at(-1);
     if (!previous) return;
-    this.design.set(previous);
+    this.design.set(previous.design);
     this.history.update((items) => items.slice(0, -1));
-    this.review.set([]);
+    this.review.set(previous.review);
   }
 
   protected showPreview() {
     this.previewRequest.update((request) => request + 1);
   }
 
-  protected applyLayout({ template, applyTheme }: { template: VersionKey; applyTheme: boolean }) {
+  protected tryLayout({ template, applyTheme }: { template: StudioTemplate; applyTheme: boolean }) {
     const candidate = this.candidate();
-    if (!candidate) return;
-    this.read(this.api().layout({ ...candidate, template, applyTheme }), ({ design, review }) => {
-      this.change(design);
-      this.review.set(review);
-    });
+    if (!candidate || this.layoutTrial() || this.readOnly() || this.stale()) return;
+    this.read(
+      this.api().layout({
+        ...candidate,
+        template: { id: template.id, version: template.version },
+        applyTheme,
+      }),
+      (layout) => {
+        this.preview.set(null);
+        this.layoutTrial.set({ ...layout, name: template.name });
+      },
+    );
+  }
+
+  protected applyLayout() {
+    const trial = this.layoutTrial();
+    if (!trial || !this.preview() || this.previewPending() || this.stale() || this.readOnly())
+      return;
+    this.change(trial.design);
+    this.review.set(trial.review);
+    this.layoutTrial.set(null);
+    this.status.set('Layout applied. Save the design to keep it.');
+  }
+
+  protected cancelLayout() {
+    this.layoutTrial.set(null);
+    this.preview.set(null);
+    this.status.set('Layout trial canceled.');
   }
 
   protected saveDesign() {
     const candidate = this.candidate();
-    if (!candidate || !this.canSave() || this.stale() || this.readOnly()) return;
+    if (!candidate || !this.canSave() || this.layoutTrial() || this.stale() || this.readOnly())
+      return;
     this.write(
       this.api().writeDesign({ ...candidate, requestId: crypto.randomUUID() }),
       (reference) => {
@@ -247,8 +282,7 @@ export class DraftDesignEditor implements OnInit {
     this.refreshLibrary('Design library refreshed.');
   }
 
-  private candidate() {
-    const design = this.design();
+  private candidate(design = this.design()) {
     const reference = this.snapshot()?.reference;
     return design && reference ? { design, expectedVersion: reference.draftVersion } : null;
   }

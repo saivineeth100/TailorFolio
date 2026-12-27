@@ -9,7 +9,12 @@ using TailorFolio.ResumeEngine.Documents;
 namespace TailorFolio.Application.Drafts;
 
 public sealed record StudioVersion(string Id, int Version);
-public sealed record StudioTemplate(string Id, int Version, string Name);
+public sealed record StudioTemplate(string Id, int Version, string Name)
+{
+    public bool Saved { get; init; }
+    public bool HasSuggestedTheme { get; init; }
+    public DocumentContent? Sample { get; init; }
+}
 public sealed record StudioTheme(string Id, int Version, string Name, ImmutableDictionary<StyleToken, StyleValue> Tokens);
 public sealed record StudioBinding(string Field, bool Editable);
 public sealed record StudioSlot(string Name, bool Required, StudioBinding[] Choices);

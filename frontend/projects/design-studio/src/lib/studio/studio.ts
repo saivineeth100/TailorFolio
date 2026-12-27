@@ -2,6 +2,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   type ElementRef,
   inject,
   Injector,
@@ -26,9 +27,11 @@ import {
   type DesignItem,
   type DesignNode,
   type DraftDesign,
+  type LayoutTrial,
   type PlacementReview,
   type StudioLibrary,
   type StudioPreview,
+  type StudioTemplate,
   type VersionKey,
 } from '../design';
 
@@ -56,18 +59,26 @@ export class Studio {
   readonly review = input<readonly PlacementReview[]>([]);
   readonly preview = input<StudioPreview | null>(null);
   readonly previewMessage = input('');
+  readonly previewPending = input(false);
+  readonly layoutTrial = input<LayoutTrial | null>(null);
   readonly savedComponent = input<StudioLibrary['components'][number] | null>(null);
   readonly comparison = input<StudioLibrary['components'][number] | null>(null);
   readonly readComponent = output<VersionKey>();
   readonly designChange = output<DraftDesign>();
-  readonly applyTemplate = output<{ template: VersionKey; applyTheme: boolean }>();
+  readonly tryTemplate = output<{ template: StudioTemplate; applyTheme: boolean }>();
+  readonly applyTemplate = output<void>();
+  readonly cancelTemplate = output<void>();
   readonly saveTemplate = output<NamedWrite>();
   readonly saveTheme = output<ThemeWrite>();
   readonly saveComponent = output<ComponentWrite>();
 
   private readonly injector = inject(Injector);
+  private readonly previewPanel = viewChild<ElementRef<HTMLElement>>('previewPanel');
+  private readonly layoutGallery = viewChild<ElementRef<HTMLElement>>('layoutGallery');
+  private readonly placementHeading = viewChild<ElementRef<HTMLElement>>('placementHeading');
   private readonly properties = viewChild<ElementRef<HTMLHeadingElement>>('properties');
   private toolsScroll = 0;
+  protected readonly trialPaper = viewChild<DocumentPreview>('trialPaper');
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
@@ -84,6 +95,66 @@ export class Studio {
   protected readonly diagnostics = computed(() => [
     ...new Set(this.preview()?.diagnostics.map(({ code }) => previewDiagnostic(code))),
   ]);
+
+  protected readonly picked = computed(() =>
+    this.library().templates.find((template) => template.id === this.pickedTemplate()),
+  );
+  protected readonly currentLayout = computed(() => {
+    const key = this.design().template;
+    return this.library().templates.find(({ id }) => id === key?.id);
+  });
+  protected readonly hasSamples = computed(() =>
+    this.library().templates.some((template) => !!template.sample),
+  );
+  protected readonly trialUnplaced = computed(() => {
+    const trial = this.layoutTrial();
+    return trial?.design.nodes.filter((node) => trial.design.unplaced.includes(node.id)) ?? [];
+  });
+  protected readonly trialStyles = computed(
+    () => this.layoutTrial()?.review.filter(({ reason }) => reason.endsWith('StyleChanged')) ?? [],
+  );
+
+  constructor() {
+    effect(() => {
+      if (!this.layoutTrial()) return;
+      this.mobilePreview.set(true);
+      afterNextRender(() => this.focusPanel(this.previewPanel()?.nativeElement), {
+        injector: this.injector,
+      });
+    });
+  }
+
+  protected isCurrent(template: VersionKey) {
+    const current = this.design().template;
+    return current?.id === template.id && current.version === template.version;
+  }
+
+  protected styleChange(review: PlacementReview) {
+    if (review.reason === 'PageStyleChanged') return 'This layout changes custom page settings.';
+    const node = this.layoutTrial()?.design.nodes.find(({ id }) => id === review.node);
+    return node
+      ? 'Block style changes for ' + this.nodeTitle(node) + '.'
+      : 'A block style changes.';
+  }
+
+  protected finishTrial(apply: boolean) {
+    const hasUnplaced = this.trialUnplaced().length > 0;
+    if (apply) this.applyTemplate.emit();
+    else this.cancelTemplate.emit();
+    this.mobilePreview.set(false);
+    afterNextRender(
+      () => {
+        const target = apply && hasUnplaced ? this.placementHeading() : this.layoutGallery();
+        this.focusPanel(target?.nativeElement);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusPanel(target?: HTMLElement) {
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }
 
   protected inspect(id: string) {
     this.active.set(id);
@@ -257,13 +328,18 @@ export class Studio {
 
   protected chooseTemplate(id: string) {
     this.pickedTemplate.set(id);
+    this.templateTheme.set(false);
     const saved = this.library().templates.find((item) => item.id === id);
     if (saved) this.templateName.set(saved.name);
   }
 
-  protected apply() {
-    const template = this.library().templates.find((item) => item.id === this.pickedTemplate());
-    if (template) this.applyTemplate.emit({ template, applyTheme: this.templateTheme() });
+  protected tryLayout() {
+    const template = this.picked();
+    if (template)
+      this.tryTemplate.emit({
+        template,
+        applyTheme: template.hasSuggestedTheme && this.templateTheme(),
+      });
   }
 
   protected saveLayout(asVersion: boolean) {
@@ -274,9 +350,8 @@ export class Studio {
   }
 
   protected previousTemplate() {
-    return this.library().templates.find(
-      (item) => item.id === this.pickedTemplate() && item.id.length === 36,
-    );
+    const template = this.picked();
+    return template?.saved ? template : undefined;
   }
 
   protected selectTheme(id: string, node?: DesignNode) {

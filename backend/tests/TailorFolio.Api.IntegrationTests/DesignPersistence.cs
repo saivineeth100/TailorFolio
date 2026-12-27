@@ -11,6 +11,7 @@ using TailorFolio.Contracts.Catalog;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.ResumeEngine.Designs;
+using TailorFolio.ResumeEngine.Documents;
 using ResolvedPreview = TailorFolio.ResumeEngine.Documents.DocumentPreview;
 
 namespace TailorFolio.Api.IntegrationTests;
@@ -189,6 +190,51 @@ public sealed class DesignPersistence(IntegrationHost host)
         Assert.DoesNotContain(otherLibrary.Templates, entry => entry.Id == template.Id);
         using var denied = await otherClient.GetAsync(firstPath, Token);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task StarterLayoutsShareSampleContentAndOnlyChangeTheDraftAfterSave()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var studio = $"{path}/design-studio";
+        var (draft, item) = await CreateProjectAsync(client, path, "Private project overview");
+        var draftPath = $"{studio}/drafts/{draft.Id}";
+        var library = await GetAsync<StudioLibrary>(client, $"{studio}/library");
+        Assert.Equal(TemplatePresets.All.Select(preset => preset.Id), library.Templates.Select(entry => entry.Id));
+
+        static IEnumerable<SemanticElement> Elements(SemanticElement root) =>
+            new[] { root }.Concat(root.Children.SelectMany(Elements));
+
+        var samples = library.Templates.Select(entry =>
+            Elements(Assert.IsType<DocumentContent>(entry.Sample).Root).ToArray()).ToArray();
+        var text = samples[0].Where(node => node.Text is not null).Select(node => node.Text).Order().ToArray();
+        Assert.Contains("Jordan Lee", text);
+        Assert.DoesNotContain("Private project overview", text);
+        Assert.All(samples, nodes =>
+            Assert.Equal(text, nodes.Where(node => node.Text is not null).Select(node => node.Text).Order()));
+        Assert.DoesNotContain(samples[0], node => node.Role == SemanticRole.Columns);
+        Assert.Contains(samples[1], node => node.Role == SemanticRole.Columns);
+        Assert.Contains(samples[2], node => node.Role == SemanticRole.Sidebar && node.Weight == 1);
+
+        var template = library.Templates.Last();
+        var current = await GetAsync<StudioDraft>(client, draftPath);
+        var key = new StudioVersion(template.Id, template.Version);
+        var trial = await PostAsync<StudioLayout>(client, $"{draftPath}/layout",
+            new ApplyStudioTemplate(draft.Version, current.Design, key, false));
+        Assert.Equal(key, trial.Design.Template);
+        Assert.Contains(trial.Design.Nodes, node => node.Item == item);
+        var preview = await PostAsync<ResolvedPreview>(client, $"{draftPath}/preview",
+            new StudioCandidate(draft.Version, trial.Design));
+        Assert.Contains("Private project overview", JsonSerializer.Serialize(preview.Owner, Web));
+        var afterTrial = await GetAsync<StudioDraft>(client, draftPath);
+        Assert.Equal(current.Reference, afterTrial.Reference);
+        Assert.Null(afterTrial.Design.Template);
+
+        await PostAsync<DraftDesignVersion>(client, $"{path}/resumes/{draft.Id}/design",
+            new SaveDraftDesign(Guid.NewGuid(), draft.Version, trial.Design));
+        Assert.Equal(key, (await GetAsync<StudioDraft>(client, draftPath)).Design.Template);
     }
 
     [Fact]
