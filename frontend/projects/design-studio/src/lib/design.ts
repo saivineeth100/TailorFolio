@@ -71,7 +71,8 @@ export interface StudioTheme extends NamedVersion {
 
 export interface SlotBinding {
   readonly field: string;
-  readonly editable: boolean;
+  /** An omitted flag leaves the bound field read-only. */
+  readonly editable?: boolean;
 }
 
 export interface ComponentBlock extends VersionKey {
@@ -94,7 +95,7 @@ export interface Primitive extends VersionKey {
   readonly slots: readonly {
     readonly name: string;
     readonly required: boolean;
-    readonly choices: readonly SlotBinding[];
+    readonly choices: readonly Required<SlotBinding>[];
   }[];
 }
 

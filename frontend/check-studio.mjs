@@ -112,7 +112,19 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
                 sample: null,
               },
             ],
-            components: [],
+            components: [
+              {
+                id: 'faa1b603-30ec-4a30-8ec7-67602908b40f',
+                version: 1,
+                archived: false,
+                definition: {
+                  schemaVersion: 1,
+                  name: 'Read-only project summary',
+                  recordKind: 'Project',
+                  blocks: [{ id: 'text', version: 1, slots: { text: { field: 'overview' } } }],
+                },
+              },
+            ],
             records: [],
             fonts: [],
           },
