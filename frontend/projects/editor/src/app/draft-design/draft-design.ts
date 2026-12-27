@@ -161,6 +161,7 @@ export class DraftDesignEditor implements OnInit {
     this.design.set(previous.design);
     this.history.update((items) => items.slice(0, -1));
     this.review.set(previous.review);
+    this.status.set('Design change undone.');
   }
 
   protected showPreview() {

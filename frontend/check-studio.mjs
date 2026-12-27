@@ -255,7 +255,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await control('Layout').tap();
     const card = phone.getByRole('button', { name: /^Fixture sidebar/ });
     await card.press('Enter');
-    assert.equal(await card.getAttribute('aria-pressed'), 'true');
+    await card.and(phone.locator('[aria-pressed="true"]')).waitFor();
     assert.equal(await phone.locator('.layout-thumbnail').getByText('Sample document').count(), 1);
     const saved = phone.getByRole('button', { name: /Saved project template/ });
     await saved.tap();
@@ -279,6 +279,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await apply.tap();
     await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
     await control('Undo design change').tap();
+    await phone.getByText('Design change undone.', { exact: true }).waitFor();
     await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
     assert.equal(await card.getByText('Current layout').count(), 0);
     assert.equal(reference.version, 1);
@@ -303,8 +304,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
     await desktop.getByRole('button', { name: 'Stack', exact: true }).click();
     const selected = desktop.getByRole('heading', { name: 'Properties for Stack' });
-    await selected.waitFor();
-    assert.ok(await selected.evaluate((node) => node === document.activeElement));
+    await selected.and(desktop.locator(':focus')).waitFor();
     assert.ok((await desktop.locator('tf-studio .studio').boundingBox()).width > 900);
     const preview = await desktop.getByRole('region', { name: 'Design preview' }).boundingBox();
     assert.ok(preview.y >= 0 && preview.y + preview.height <= 850);
