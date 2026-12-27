@@ -33,7 +33,10 @@ BEGIN
     END LOOP;
     target := 'public."ResumeDistributions"'::regclass;
     IF NOT has_table_privilege(target, 'SELECT') OR NOT has_table_privilege(target, 'INSERT')
-        OR NOT has_column_privilege(target, 'RevokedAt', 'UPDATE') OR has_table_privilege(target, 'UPDATE')
+        OR NOT has_column_privilege(target, 'RevokedAt', 'UPDATE')
+        OR NOT has_column_privilege(target, 'PdfJob', 'UPDATE')
+        OR NOT has_column_privilege(target, 'PdfReady', 'UPDATE')
+        OR has_table_privilege(target, 'UPDATE')
         OR has_table_privilege(target, 'DELETE') OR NOT row_security_active(target)
         OR NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid = target)
     THEN

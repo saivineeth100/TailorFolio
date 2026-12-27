@@ -13,9 +13,30 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     [HttpGet]
     public async Task<IActionResult> Read(string reference, CancellationToken token)
     {
-        Response.Headers["Referrer-Policy"] = "no-referrer";
-        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        PreventDisclosure();
         var bundle = await distributions.ReadAsync(reference, token);
         return bundle is null ? NotFound() : Content(bundle, "application/json");
+    }
+
+    [HttpGet("/viewer/{reference}/file")]
+    public async Task<IActionResult> ReadPdf(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var pdf = await distributions.ReadPdfAsync(reference, download: false, token);
+        return pdf is null ? NotFound() : File(pdf, "application/pdf", enableRangeProcessing: true);
+    }
+
+    [HttpGet("/viewer/{reference}/download")]
+    public async Task<IActionResult> DownloadPdf(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var pdf = await distributions.ReadPdfAsync(reference, download: true, token);
+        return pdf is null ? NotFound() : File(pdf, "application/pdf", "resume.pdf");
+    }
+
+    private void PreventDisclosure()
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
     }
 }

@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -329,6 +331,136 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(0, await unscoped.Database.SqlQuery<int>($"""
             SELECT count(*)::int AS "Value" FROM "ResumeDistributions" WHERE "Id" = {other.Id}
             """).SingleAsync(Token));
+    }
+
+    [Fact]
+    public async Task ActivatesOnlySuccessfulPdfStagesAndAuthorizesEachDeliveryPath()
+    {
+        var files = new TestSharePdfFiles();
+        using var app = host.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<ISharePdfFiles>(files)));
+        using var owner = Accounts.Client(app);
+        using var recipient = Accounts.Client(app);
+        var fixture = await PrepareAsync(owner);
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1));
+        var share = await PostAsync<DistributionReference>(owner, endpoint, request);
+        var viewer = "/viewer/" + share.SharePath.Split('/')[^1];
+        var export = $"{endpoint}/{share.Id}/pdf";
+
+        files.StageSucceeds = false;
+        await ExpectAsync(owner, export, new { }, HttpStatusCode.ServiceUnavailable);
+        using var unavailable = await recipient.GetAsync(viewer + "/file", Token);
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+
+        files.StageSucceeds = true;
+        var pdf = await PostAsync<DistributionPdf>(owner, export, new { });
+        Assert.Equal(viewer + "/file", pdf.ViewerPath);
+        Assert.Null(pdf.DownloadPath);
+        Assert.Equal(pdf, await PostAsync<DistributionPdf>(owner, export, new { }));
+        Assert.Equal(2, files.Attempts.Count);
+        Assert.Single(files.Attempts.Distinct());
+        Assert.Contains(OldFact, files.LastBundle);
+        Assert.DoesNotContain(HiddenText, files.LastBundle);
+
+        using var range = new HttpRequestMessage(HttpMethod.Get, pdf.ViewerPath);
+        range.Headers.Range = new RangeHeaderValue(0, 4);
+        using var partial = await recipient.SendAsync(range, Token);
+        Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+        Assert.Equal("%PDF-", await partial.Content.ReadAsStringAsync(Token));
+        Assert.True(partial.Headers.CacheControl?.NoStore);
+        Assert.Null(partial.Content.Headers.ContentDisposition);
+        using var blockedDownload = await recipient.GetAsync(viewer + "/download", Token);
+        Assert.Equal(HttpStatusCode.NotFound, blockedDownload.StatusCode);
+        using var ownerDownload = await owner.GetAsync(export, Token);
+        ownerDownload.EnsureSuccessStatusCode();
+        Assert.Equal("attachment", ownerDownload.Content.Headers.ContentDisposition?.DispositionType);
+
+        var downloadable = await PostAsync<DistributionReference>(owner, endpoint,
+            request with { RequestId = Guid.NewGuid(), AllowPdfDownload = true });
+        var nextExport = $"{endpoint}/{downloadable.Id}/pdf";
+        var second = await PostAsync<DistributionPdf>(owner, nextExport, new { });
+        using var download = await recipient.GetAsync(Assert.IsType<string>(second.DownloadPath), Token);
+        download.EnsureSuccessStatusCode();
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal(TestSharePdfFiles.Bytes, await download.Content.ReadAsByteArrayAsync(Token));
+
+        using var withdrawn = await owner.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        using var afterWithdrawal = await recipient.SendAsync(new HttpRequestMessage(HttpMethod.Get, pdf.ViewerPath)
+        {
+            Headers = { Range = new RangeHeaderValue(0, 4) }
+        }, Token);
+        Assert.Equal(HttpStatusCode.NotFound, afterWithdrawal.StatusCode);
+        Assert.Equal(TestSharePdfFiles.Bytes, await recipient.GetByteArrayAsync(second.ViewerPath, Token));
+
+        using var expiredApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<TimeProvider>(new FixedTime(request.ExpiresAt))));
+        using var expiredRecipient = Accounts.Client(expiredApp);
+        using var expired = await expiredRecipient.GetAsync(second.ViewerPath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
+
+        var pending = await PostAsync<DistributionReference>(owner, endpoint, request with { RequestId = Guid.NewGuid() });
+        files.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var render = owner.PostAsJsonAsync($"{endpoint}/{pending.Id}/pdf", new { }, Web, Token);
+        try
+        {
+            await files.Paused.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+            using var revokeDuringRender = await owner.DeleteAsync($"{endpoint}/{pending.Id}", Token);
+            revokeDuringRender.EnsureSuccessStatusCode();
+        }
+        finally
+        {
+            files.Pause.TrySetResult();
+        }
+        using var deniedActivation = await render;
+        Assert.Equal(HttpStatusCode.NotFound, deniedActivation.StatusCode);
+
+        var canceledShare = await PostAsync<DistributionReference>(owner, endpoint, request with { RequestId = Guid.NewGuid() });
+        files.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        files.Paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var scope = app.Services.CreateAsyncScope();
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var canceled = scope.ServiceProvider.GetRequiredService<IDistributions>()
+            .RenderPdfAsync(fixture.Owner, canceledShare.Id, cancelled.Token);
+        await files.Paused.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+        var canceledViewer = "/viewer/" + canceledShare.SharePath.Split('/')[^1] + "/file";
+        using var canceledAccess = await recipient.GetAsync(canceledViewer, Token);
+        Assert.Equal(HttpStatusCode.NotFound, canceledAccess.StatusCode);
+    }
+
+    private sealed class TestSharePdfFiles : ISharePdfFiles
+    {
+        internal static readonly byte[] Bytes = "%PDF-synthetic"u8.ToArray();
+        private readonly ConcurrentDictionary<Guid, byte[]> staged = new();
+        internal ConcurrentQueue<Guid> Attempts { get; } = new();
+        internal bool StageSucceeds { get; set; } = true;
+        internal string LastBundle { get; private set; } = string.Empty;
+        internal TaskCompletionSource? Pause { get; set; }
+        internal TaskCompletionSource Paused { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<bool> StageAsync(Guid job, string bundle, CancellationToken token)
+        {
+            Attempts.Enqueue(job);
+            LastBundle = bundle;
+            if (!StageSucceeds) return false;
+            staged.TryAdd(job, Bytes);
+            if (Pause is { } pause)
+            {
+                Paused.TrySetResult();
+                await pause.Task.WaitAsync(token);
+            }
+            return true;
+        }
+
+        public Stream? Open(Guid job) =>
+            staged.TryGetValue(job, out var bytes) ? new MemoryStream(bytes, writable: false) : null;
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

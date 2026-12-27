@@ -55,6 +55,8 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [20261226025311_IndependentDrafts.Designer.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261226025311_IndependentDrafts.Designer.cs) - Captures the draft migration target model.
 - `Distribution/`
   - [DistributionStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionStore.cs) - Copies frozen recipient bundles into capability-scoped rows and handles idempotent issuance, expiry and withdrawal.
+  - [DistributionPdfStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionPdfStore.cs) - Assigns stable jobs, rechecks authorization after staging, and authorizes inline and attachment requests separately.
+  - [DistributionPdf migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261227071723_DistributionPdf.cs) - Adds PDF job identity, activation state and the attachment preference to existing shares.
   - [ResumeDistributions migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261227052357_ResumeDistributions.cs) - Adds the share table, frozen revision relationship and separate owner and anonymous access policies.
   - [PublishedResumeStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PublishedResumeStore.cs) - Maps and reads the isolated homepage publication without querying owner tables.
 - `Operations/`

@@ -21,6 +21,6 @@ GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked", "Position") ON
 GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
 REVOKE UPDATE, DELETE ON "ResumeDistributions" FROM tailorfolio_api;
 GRANT SELECT, INSERT ON "ResumeDistributions" TO tailorfolio_api;
-GRANT UPDATE ("RevokedAt") ON "ResumeDistributions" TO tailorfolio_api;
+GRANT UPDATE ("RevokedAt", "PdfJob", "PdfReady") ON "ResumeDistributions" TO tailorfolio_api;
 REVOKE INSERT, UPDATE, DELETE ON "PublishedResume" FROM tailorfolio_api;
 GRANT SELECT ON "PublishedResume" TO tailorfolio_api;

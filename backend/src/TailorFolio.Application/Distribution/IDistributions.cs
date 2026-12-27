@@ -2,19 +2,26 @@ using TailorFolio.Application.Operations;
 
 namespace TailorFolio.Application.Distribution;
 
-public sealed record CreateDistribution(Guid RequestId, Guid Revision, DateTimeOffset ExpiresAt);
+public sealed record CreateDistribution(Guid RequestId, Guid Revision, DateTimeOffset ExpiresAt, bool AllowPdfDownload = false);
 
 public sealed record DistributionReference(Guid Id, Guid Revision, string SharePath, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
 
 public sealed record DistributionResult(DistributionReference? Saved, string? Error);
 
+public sealed record DistributionPdf(string ViewerPath, string? DownloadPath);
+
+public sealed record DistributionPdfResult(DistributionPdf? Pdf, string? Error);
+
 public interface IDistributions
 {
     Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token);
+    Task<DistributionPdfResult> RenderPdfAsync(Owner owner, Guid id, CancellationToken token);
+    Task<Stream?> ReadOwnerPdfAsync(Owner owner, Guid id, CancellationToken token);
     Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token);
 }
 
 public interface IRecipientDistributions
 {
     Task<string?> ReadAsync(string reference, CancellationToken token);
+    Task<Stream?> ReadPdfAsync(string reference, bool download, CancellationToken token);
 }
