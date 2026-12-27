@@ -5,13 +5,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { inspectPdf } from './print-runtime.mjs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { inspectPdf, launchPrintBrowser } from './print-runtime.mjs';
 
 const executable = resolve(
   '../backend/src/TailorFolio.RenderWorker/bin/Debug/net11.0/TailorFolio.RenderWorker.dll',
 );
 const script = resolve('render-pdf.mjs');
 const assets = resolve('dist/print-worker/browser');
+const recipient = resolve('dist/recipient/browser');
 const link = 'https://example.test/portfolio';
 const email = 'mailto:owner@example.test';
 const phone = 'tel:+14155550173';
@@ -149,18 +151,162 @@ test('stages immutable A4 and Letter PDFs with ordered multilingual text and nat
   }
 });
 
+function deliveryBundle(primary, repeated) {
+  const input = bundle(0);
+  const content = input.document.root.children[0].children;
+  content.splice(
+    2,
+    1,
+    semantic(
+      'project',
+      'Link',
+      'Browse the annotated build and detailed release notes '.repeat(5).trim(),
+      [],
+      {
+        link: 'project-href',
+      },
+    ),
+    semantic('repeat', 'Link', 'Portfolio from the second placement', [], { link: 'repeat-href' }),
+    semantic('disabled', 'Link', 'Unavailable reference label', [], { link: 'disabled-href' }),
+  );
+  input.document.destinations[0].destination = primary;
+  input.document.destinations.push({ handle: 'repeat-href', destination: repeated });
+  return input;
+}
+
+async function linkRects(pdf) {
+  const task = getDocument({ data: Uint8Array.from(pdf), verbosity: 0 });
+  try {
+    const doc = await task.promise;
+    const links = [];
+    for (let number = 1; number <= doc.numPages; number++) {
+      const page = await doc.getPage(number);
+      for (const { subtype, url, rect } of await page.getAnnotations()) {
+        if (subtype === 'Link') links.push({ number, url, rect });
+      }
+    }
+    return links;
+  } finally {
+    await task.destroy();
+  }
+}
+
+test('preserves wrapped and repeated link slots across web, clean PDF and separate redirect copies', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'pdf-link-parity-'));
+  const ref = 'a'.repeat(64);
+  const sharePath = '/r/' + ref;
+  const bundlePath = '/v1/public/shares/' + ref;
+  const origin = 'https://recipient.example.test';
+  const firstCopy = {
+    primary: origin + '/l/' + 'b'.repeat(64),
+    repeated: origin + '/l/' + 'c'.repeat(64),
+  };
+  const secondCopy = {
+    primary: origin + '/l/' + 'd'.repeat(64),
+    repeated: origin + '/l/' + 'e'.repeat(64),
+  };
+  let browser;
+  try {
+    browser = await launchPrintBrowser();
+    const page = await browser.newPage({ offline: true, serviceWorkers: 'block' });
+    const fileRequests = [];
+    let input;
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) {
+        fileRequests.push(url.pathname);
+        return route.abort();
+      }
+      if (url.pathname === bundlePath) return route.fulfill({ json: input });
+      const path = url.pathname === sharePath ? 'index.html' : url.pathname.slice(1);
+      if (!/^[a-zA-Z0-9_.-]+$/.test(path) || path.includes('..')) {
+        fileRequests.push(url.pathname);
+        return route.abort();
+      }
+      return route.fulfill({ path: join(recipient, path) });
+    });
+    let clean;
+    let copyRects;
+    for (const [index, { primary, repeated }] of [
+      { primary: link, repeated: link },
+      firstCopy,
+      secondCopy,
+    ].entries()) {
+      input = deliveryBundle(primary, repeated);
+      const label = input.document.root.children[0].children[2].text;
+      await page.goto(origin + sharePath);
+      const web = page.getByRole('link', { name: label, exact: true });
+      assert.equal(await web.getAttribute('href'), primary);
+      assert.equal(
+        await page
+          .getByRole('link', { name: 'Portfolio from the second placement' })
+          .getAttribute('href'),
+        repeated,
+      );
+      assert.equal(
+        await page.getByRole('link', { name: 'Email contact' }).getAttribute('href'),
+        email,
+      );
+      assert.equal(
+        await page.getByRole('link', { name: 'Phone contact' }).getAttribute('href'),
+        phone,
+      );
+      assert.equal(
+        await page.getByRole('link', { name: 'Unavailable reference label' }).count(),
+        0,
+      );
+      await page.getByText('Unavailable reference label', { exact: true }).waitFor();
+
+      const job = randomUUID();
+      const result = run(folder, job, input);
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      const pdf = await readFile(join(folder, job.replaceAll('-', ''), 'resume.pdf'));
+      const text = inspectPdf(pdf, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']);
+      assert.match(text, /Unavailable reference label/);
+      assert.ok(!text.includes(origin + '/l/'));
+      const rects = await linkRects(pdf);
+      assert.equal(rects.filter(({ url }) => url === email).length, 1);
+      assert.equal(rects.filter(({ url }) => url === phone).length, 1);
+      const areas = (items) => items.map(({ number, rect }) => ({ number, rect }));
+      assert.ok(rects.every(({ url }) => [primary, repeated, email, phone].includes(url)));
+      if (index === 0) {
+        clean = areas(rects.filter(({ url }) => url === link));
+        continue;
+      }
+      const wrapped = rects.filter(({ url }) => url === primary);
+      const repeat = rects.filter(({ url }) => url === repeated);
+      assert.ok(wrapped.length > 1);
+      assert.equal(repeat.length, 1);
+      assert.deepEqual(areas([...wrapped, ...repeat]), clean);
+      if (index === 1) copyRects = [areas(wrapped), areas(repeat)];
+      else assert.deepEqual([areas(wrapped), areas(repeat)], copyRects);
+    }
+    assert.deepEqual(fileRequests, []);
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+});
+
 test('rejects unsupported packages and unsafe annotations without leaving artifacts', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'pdf-stage-denial-'));
   try {
     const valid = bundle(0);
     const unsafe = bundle(0);
     unsafe.document.destinations[0].destination = 'file:///private';
+    const aliases = bundle(0);
+    aliases.document.root.children[0].children[3].link = 'project-href';
     const badPresentation = bundle(0);
     badPresentation.document.root.children[0].children[0].presentation = 'Timeline';
     for (const input of [
       { ...valid, formatVersion: 2 },
       { ...valid, restoration: {} },
       unsafe,
+      aliases,
       badPresentation,
     ]) {
       assert.equal(run(folder, randomUUID(), input).status, 1);

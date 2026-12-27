@@ -78,12 +78,19 @@
           <ng-container [ngTemplateOutlet]="text" [ngTemplateOutletContext]="{ $implicit: node }" />
         </span>
       } @else if (destinations().get(node.link); as href) {
-        <a
-          [href]="href"
-          [style]="style"
-          [attr.data-print-fragment]="paperLayout() ? node.handle : null"
-          >{{ node.text }}</a
-        >
+        @if (paperLayout()) {
+          <span [style]="style" [attr.data-print-fragment]="node.handle">
+            <a
+              data-print-text
+              [href]="href"
+              [style.color]="style.color"
+              [style.text-decoration]="style.textDecoration"
+              >{{ node.text }}</a
+            >
+          </span>
+        } @else {
+          <a [href]="href" [style]="style">{{ node.text }}</a>
+        }
       } @else {
         <span
           [style]="paperLayout() ? style : null"

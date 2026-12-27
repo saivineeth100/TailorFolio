@@ -24,7 +24,7 @@ Setup installs missing PostgreSQL and Certbot packages through APT. It uses a lo
 
 ## Routing and verification
 
-Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The server blocks use the exact hostname and their own ACME webroot and certificate. Setup runs `nginx -t` before graceful reloads. Normal releases leave Nginx configuration alone. One native service, `tailorfolio.service`, listens on `127.0.0.1:15101`. The server requires neither Docker nor Node.js.
+Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The server blocks use the exact hostname and their own ACME webroot and certificate. Setup runs `nginx -t` before graceful reloads. Normal releases leave Nginx configuration alone. Setup also records the public origin for distribution redirects in the installed service unit. One native service, `tailorfolio.service`, listens on `127.0.0.1:15101`. The server requires neither Docker nor Node.js.
 
 | HTTPS path | Expected result |
 |---|---|

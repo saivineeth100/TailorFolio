@@ -566,6 +566,14 @@ The web page requests the approved bundle at `/v1/public/shares/{reference}`. Th
 
 The deploy configuration keeps share references out of access logs and applies no-store, no-referrer and noindex headers to the share pages and data. The Chromium check opens a generated two-page PDF, uses keyboard navigation, exercises explicit download, and checks withdrawal. Run it with `scripts/verify.sh frontend-tests`.
 
+### Web and PDF link parity (E11)
+
+The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.
+
+The print worker checks each laid-out link against its approved slot. Inline anchors yield separate clickable rectangles when a link wraps. The worker reads actual PDF annotations with the locked PDF.js package and compares each rectangle's page, position and URL to Chromium's print layout. It fails staging if a rectangle is missing, points elsewhere, or appears outside the approved plan. A replay of an already staged job preserves its original bytes.
+
+Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs for a clean copy and two independently issued redirect copies. The synthetic fixture covers a wrapping link, two placements with the same approved URL, a disabled label, and direct email and phone actions.
+
 ### Visual resume blocks (E13)
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.

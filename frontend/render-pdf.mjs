@@ -1,11 +1,15 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { inspectPdf, launchPrintBrowser } from './print-runtime.mjs';
 import { printFontFindings } from './print-fonts.mjs';
 
 const origin = 'https://print-worker.invalid';
 const inputLimit = 4 * 1024 * 1024;
+const pointsPerCssPixel = 72 / 96;
+// Chromium rounds annotation edges to device pixels during print.
+const annotationTolerancePt = 1.5;
 const roles = new Set([
   'Document',
   'Page',
@@ -122,7 +126,8 @@ async function readPackage() {
   }
   const handles = new Set();
   const text = [];
-  const links = [];
+  const links = new Map();
+  const slots = new Set();
   function visit(element, depth) {
     check(
       depth <= 64 &&
@@ -157,13 +162,21 @@ async function readPackage() {
     );
     check(element.weight == null || typeof element.weight === 'number');
     check(element.keepWithNext == null || typeof element.keepWithNext === 'boolean');
-    check(element.link == null || (element.role === 'Link' && destinations.has(element.link)));
+    if (element.link != null) {
+      const slot = element.link;
+      check(
+        element.role === 'Link' && typeof slot === 'string' && slot.length > 0 && !slots.has(slot),
+      );
+      slots.add(slot);
+      // A disabled slot has approved label text and no destination in its delivery inventory.
+      const destination = destinations.get(slot);
+      if (destination) links.set(element.handle, destination);
+    }
     if (element.text?.trim()) text.push({ handle: element.handle, text: element.text });
-    if (element.link != null) links.push(destinations.get(element.link));
     for (const child of element.children) visit(child, depth + 1);
   }
   visit(document.root, 0);
-  check(text.length > 0);
+  check(text.length > 0 && links.size === destinations.size);
   return { document, text, links };
 }
 
@@ -191,8 +204,52 @@ function comparable(value) {
     .replace(/\s/gu, '');
 }
 
-function sameUrls(a, b) {
-  return [...new Set(a)].sort().join('\n') === [...new Set(b)].sort().join('\n');
+function checkLinkPlan(plan, approved) {
+  const seen = new Set();
+  for (const { links } of plan) {
+    for (const { fragment, href, rects } of links) {
+      check(approved.get(fragment) === approvedDestination(href) && rects.length > 0);
+      seen.add(fragment);
+    }
+  }
+  check(seen.size === approved.size);
+}
+
+async function inspectAnnotations(pdf, plan) {
+  const task = getDocument({ data: Uint8Array.from(pdf), stopAtErrors: true, verbosity: 0 });
+  try {
+    const document = await task.promise;
+    check(document.numPages === plan.length);
+    for (const [index, { links }] of plan.entries()) {
+      const page = await document.getPage(index + 1);
+      const viewport = page.getViewport({ scale: 1 });
+      const annotations = (await page.getAnnotations()).filter(({ subtype }) => subtype === 'Link');
+      const expected = links.flatMap(({ href, rects }) =>
+        rects.map((rect) => ({
+          href: approvedDestination(href),
+          bounds: rect.map((edge) => edge * pointsPerCssPixel),
+        })),
+      );
+      check(annotations.length === expected.length);
+      for (const annotation of annotations) {
+        const href = approvedDestination(annotation.url);
+        const [left, bottom, right, top] = annotation.rect;
+        const [x1, y1] = viewport.convertToViewportPoint(left, bottom);
+        const [x2, y2] = viewport.convertToViewportPoint(right, top);
+        const edges = [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
+        // Consume one physical rectangle at a time, including repeated destinations.
+        const match = expected.findIndex(
+          ({ href: candidate, bounds }) =>
+            href === candidate &&
+            bounds.every((edge, i) => Math.abs(edge - edges[i]) <= annotationTolerancePt),
+        );
+        check(match >= 0);
+        expected.splice(match, 1);
+      }
+    }
+  } finally {
+    await task.destroy();
+  }
 }
 
 function inspect(pdf, plan, input) {
@@ -216,23 +273,6 @@ function inspect(pdf, plan, input) {
       extracted.length === plan.length &&
       extracted.every((page, index) => comparable(page) === comparable(plan[index].text)) &&
       comparable(extracted.join('')) === comparable(input.text.map(({ text }) => text).join(' ')),
-  );
-  const annotations = inspectPdf(pdf, 'pdfinfo', ['-url', '-']);
-  const links = [...annotations.matchAll(/^\s*(\d+)\s+Annotation\s+(\S.*)$/gm)];
-  check(
-    links.every(([, page]) => Number(page) >= 1 && Number(page) <= plan.length) &&
-      plan.every((page, index) =>
-        sameUrls(
-          page.links,
-          links
-            .filter(([, number]) => Number(number) === index + 1)
-            .map(([, , href]) => approvedDestination(href.trim())),
-        ),
-      ) &&
-      sameUrls(
-        input.links,
-        plan.flatMap((page) => page.links),
-      ),
   );
 }
 
@@ -277,17 +317,32 @@ async function render(input, files) {
     await result.first().waitFor({ state: 'attached' });
     check((await page.locator('[data-print-issue]').count()) === 0);
     const plan = await page.locator('[data-print-surface]').evaluateAll((surfaces) =>
-      surfaces.map((surface) => ({
-        width: surface.style.width,
-        height: surface.style.minHeight,
-        text: surface.textContent,
-        links: [...surface.querySelectorAll('a[href]')].map((anchor) => anchor.href),
-      })),
+      surfaces.map((surface) => {
+        const paper = surface.getBoundingClientRect();
+        return {
+          width: surface.style.width,
+          height: surface.style.minHeight,
+          text: surface.textContent,
+          links: [...surface.querySelectorAll('a[href]')].map((anchor) => ({
+            fragment: anchor.closest('[data-print-fragment]')?.getAttribute('data-print-fragment'),
+            href: anchor.href,
+            rects: [...anchor.getClientRects()]
+              .filter(({ width, height }) => width > 0 && height > 0)
+              .map(({ left, top, right, bottom }) => [
+                left - paper.left,
+                top - paper.top,
+                right - paper.left,
+                bottom - paper.top,
+              ]),
+          })),
+        };
+      }),
     );
     check(
       plan.length > 0 &&
         plan.every(({ width, height }) => width.endsWith('mm') && height.endsWith('mm')),
     );
+    checkLinkPlan(plan, input.links);
     const fonts = await printFontFindings(page, input.text);
     check(fonts.every(({ code }) => code === 'FONT_SUBSTITUTION'));
     const pdf = await page.pdf({
@@ -300,6 +355,7 @@ async function render(input, files) {
     });
     check(!errors.length && pdf.length <= 32 * 1024 * 1024);
     inspect(pdf, plan, input);
+    await inspectAnnotations(pdf, plan);
     return pdf;
   } finally {
     await browser.close();
