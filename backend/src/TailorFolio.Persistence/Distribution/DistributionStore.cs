@@ -1,0 +1,83 @@
+using System.Security.Cryptography;
+using TailorFolio.Application.Distribution;
+using TailorFolio.Application.Operations;
+using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Operations;
+
+namespace TailorFolio.Persistence.Distribution;
+
+internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision, string Reference, string Bundle,
+    DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null);
+
+internal sealed class DistributionStore(AccountContext db, TimeProvider clock) : IDistributions, IRecipientDistributions
+{
+    private const int SecretBytes = 32;
+
+    public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
+    {
+        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty)
+            return new(null, "INVALID_DISTRIBUTION");
+
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+
+        var expires = DatabaseTime(request.ExpiresAt);
+        var prior = await Owned(owner, request.RequestId).SingleOrDefaultAsync(token);
+        if (prior is not null)
+            return prior.Revision == request.Revision && prior.ExpiresAt == expires
+                ? new(Result(prior), null) : new(null, "KEY_REUSED");
+        if (expires <= clock.GetUtcNow()) return new(null, "INVALID_EXPIRY");
+
+        // Copy only the approved recipient projection. Public reads never query the revision table.
+        var bundle = await db.Set<RevisionRow>().AsNoTracking()
+            .Where(row => row.WorkspaceId == owner.Workspace && row.Id == request.Revision)
+            .Select(row => row.Bundle).SingleOrDefaultAsync(token);
+        if (bundle is null) return new(null, "NOT_FOUND");
+
+        var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
+            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), bundle, expires);
+        db.Add(share);
+        await db.SaveChangesAsync(token);
+        await tx.CommitAsync(token);
+        return new(Result(share), null);
+    }
+
+    public async Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        var row = await Owned(owner, id).SingleOrDefaultAsync(token);
+        if (row is null) return null;
+        if (row.RevokedAt is not null) return Result(row);
+
+        var revoked = DatabaseTime(clock.GetUtcNow());
+        await Owned(owner, id).ExecuteUpdateAsync(update => update.SetProperty(share => share.RevokedAt, revoked), token);
+        await tx.CommitAsync(token);
+        return Result(row with { RevokedAt = revoked });
+    }
+
+    public async Task<string?> ReadAsync(string reference, CancellationToken token)
+    {
+        if (reference.Length != SecretBytes * 2 || !reference.All(char.IsAsciiHexDigitLower)) return null;
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        // Row security confines the anonymous transaction to this capability.
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.share_ref', {reference}, true)", token);
+        var now = clock.GetUtcNow();
+        return await db.Set<DistributionRow>().AsNoTracking()
+            .Where(share => share.Reference == reference && share.RevokedAt == null && share.ExpiresAt > now)
+            .Select(share => share.Bundle).SingleOrDefaultAsync(token);
+    }
+
+    private IQueryable<DistributionRow> Owned(Owner owner, Guid id) => db.Set<DistributionRow>().AsNoTracking()
+        .Where(row => row.WorkspaceId == owner.Workspace && row.Id == id);
+
+    private static DateTimeOffset DatabaseTime(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
+
+    private static DistributionReference Result(DistributionRow row) =>
+        new(row.Id, row.Revision, "/r/" + row.Reference, row.ExpiresAt, row.RevokedAt);
+}

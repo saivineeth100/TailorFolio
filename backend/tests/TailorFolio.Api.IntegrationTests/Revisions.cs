@@ -2,8 +2,11 @@ using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
@@ -266,6 +269,71 @@ public sealed class Revisions(IntegrationHost host)
             Assert.Equal("SOURCE_CHANGED", saved.Error);
             Assert.Empty(history);
         }
+    }
+
+    [Fact]
+    public async Task SharesKeepTheirApprovedRevisionAndCanBeRevokedOrExpiredIndependently()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(client, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var approved = await client.GetStringAsync($"{fixture.Revisions}/{frozen.Id}/recipient", Token);
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var expires = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds());
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, expires);
+
+        await ExpectAsync(client, endpoint, request with { ExpiresAt = expires.AddHours(-2) }, HttpStatusCode.UnprocessableEntity);
+        var share = await PostAsync<DistributionReference>(client, endpoint, request);
+        Assert.Equal(share, await PostAsync<DistributionReference>(client, endpoint, request));
+        await ExpectAsync(client, endpoint, request with { ExpiresAt = expires.AddHours(1) }, HttpStatusCode.Conflict);
+        var other = await PostAsync<DistributionReference>(client, endpoint, request with { RequestId = Guid.NewGuid() });
+        Assert.NotEqual(share.SharePath, other.SharePath);
+        Assert.Matches("^/r/[a-f0-9]{64}$", share.SharePath);
+
+        using var recipient = Accounts.Client(host);
+        using var opened = await recipient.GetAsync(share.SharePath, Token);
+        Assert.True(opened.Headers.CacheControl?.NoStore);
+        Assert.Equal("no-referrer", Assert.Single(opened.Headers.GetValues("Referrer-Policy")));
+        var delivered = await opened.Content.ReadAsStringAsync(Token);
+        Assert.Contains(OldFact, delivered);
+        Assert.DoesNotContain(HiddenText, delivered);
+        Assert.DoesNotContain(fixture.Owner.Workspace.ToString(), delivered);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(approved), JsonNode.Parse(delivered)));
+
+        using var outsider = Accounts.Client(host);
+        var stranger = await accounts.Register(outsider);
+        await ExpectAsync(outsider, $"/v1/workspaces/{stranger.Workspace}/distributions", request, HttpStatusCode.NotFound);
+        using var denied = await outsider.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+
+        using var withdrawn = await client.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        var revoked = Assert.IsType<DistributionReference>(await withdrawn.Content.ReadFromJsonAsync<DistributionReference>(Web, Token));
+        Assert.NotNull(revoked.RevokedAt);
+        Assert.Equal(revoked, await PostAsync<DistributionReference>(client, endpoint, request));
+        using var unavailable = await recipient.GetAsync(share.SharePath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        Assert.Equal(delivered, await recipient.GetStringAsync(other.SharePath, Token));
+
+        using var later = host.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(new FixedTime(expires))));
+        using var expiredRecipient = Accounts.Client(later);
+        using var expired = await expiredRecipient.GetAsync(other.SharePath, Token);
+        Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
+        Assert.Equal(approved, await client.GetStringAsync($"{fixture.Revisions}/{frozen.Id}/recipient", Token));
+
+        await using var unscoped = accounts.Independent();
+        Assert.Equal(0, await unscoped.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM "ResumeDistributions" WHERE "Id" = {other.Id}
+            """).SingleAsync(Token));
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private async Task<Fixture> PrepareAsync(HttpClient client, bool manualOnly = false)

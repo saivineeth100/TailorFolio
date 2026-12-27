@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226230913_PublishedHomepage";
+    public override string LastMigrationId => "20261227052357_ResumeDistributions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -347,6 +347,42 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("WorkspaceId", "Kind", "Id", "Version");
 
                 b.ToTable("DesignLibraryVersions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Bundle")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Reference")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("Revision")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("Reference")
+                    .IsUnique();
+
+                b.HasIndex("WorkspaceId", "Revision");
+
+                b.ToTable("ResumeDistributions");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Distribution.PublishedResume", b =>
@@ -1216,6 +1252,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId")
                     .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Drafts.RevisionRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Revision")
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
             });
 

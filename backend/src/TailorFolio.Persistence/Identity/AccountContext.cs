@@ -31,6 +31,13 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.ConfigureDrafts();
         builder.ConfigureDesigns();
         builder.ConfigureRevisions();
+        var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions");
+        shares.HasKey(row => new { row.WorkspaceId, row.Id });
+        shares.HasIndex(row => row.Reference).IsUnique();
+        shares.Property(row => row.Reference).HasMaxLength(64);
+        shares.Property(row => row.Bundle).HasColumnType("jsonb");
+        shares.HasOne<RevisionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Revision }).OnDelete(DeleteBehavior.NoAction);
         var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
             table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
         published.Property(row => row.Id).ValueGeneratedNever();
