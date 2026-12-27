@@ -1,0 +1,412 @@
+[
+  {
+    "id": "about-record",
+    "version": 1,
+    "kind": "About",
+    "section": "Summary",
+    "titleField": "displayName",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "inline": true,
+    "titleLevel": 1,
+    "titlePresentation": "DisplayHeading",
+    "titleScale": 1.7,
+    "presentation": "RuledBlock",
+    "headingFields": [
+      "headline"
+    ],
+    "detailFields": [
+      "email",
+      "phone",
+      "location",
+      "website",
+      "social"
+    ],
+    "detailPresentation": "WrappingRow",
+    "separateFields": [
+      "summary"
+    ],
+    "sectionAliases": [
+      "summary"
+    ],
+    "name": "About record"
+  },
+  {
+    "id": "contact-record",
+    "version": 1,
+    "kind": "Contact",
+    "section": "Contact",
+    "titleField": "label",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "inline": true,
+    "requiresDetails": true,
+    "detailFields": [
+      "email",
+      "phone",
+      "location",
+      "website",
+      "social"
+    ],
+    "detailPresentation": "WrappingRow",
+    "sectionAliases": [
+      "contacts"
+    ],
+    "name": "Contact record"
+  },
+  {
+    "id": "employment-record",
+    "version": 1,
+    "kind": "Employment",
+    "section": "Experience",
+    "titleField": "title",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5,
+        "headingPresentation": "WrappingRow"
+      },
+      {
+        "id": "timeline",
+        "label": "Timeline",
+        "presentation": "Timeline"
+      }
+    ],
+    "headingFields": [
+      "employer"
+    ],
+    "detailFields": [
+      "start",
+      "end",
+      "ongoing"
+    ],
+    "headingPresentation": "Stack",
+    "detailPresentation": "DateRow",
+    "headerPresentation": "SpacedRow",
+    "sectionAliases": [
+      "experience"
+    ],
+    "name": "Employment record"
+  },
+  {
+    "id": "achievement-record",
+    "version": 1,
+    "kind": "Achievement",
+    "section": "Achievements",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "achievements"
+    ],
+    "name": "Achievement record"
+  },
+  {
+    "id": "education-record",
+    "version": 1,
+    "kind": "Education",
+    "section": "Education",
+    "titleField": "credential",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "name": "Education record"
+  },
+  {
+    "id": "course-record",
+    "version": 1,
+    "kind": "Course",
+    "section": "Courses",
+    "titleField": "title",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "courses"
+    ],
+    "name": "Course record"
+  },
+  {
+    "id": "project-record",
+    "version": 1,
+    "kind": "Project",
+    "section": "Projects",
+    "titleField": "name",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "projects"
+    ],
+    "name": "Project record"
+  },
+  {
+    "id": "contribution-record",
+    "version": 1,
+    "kind": "Contribution",
+    "section": "Contributions",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "contributions"
+    ],
+    "name": "Contribution record"
+  },
+  {
+    "id": "skill-record",
+    "version": 1,
+    "kind": "Skill",
+    "section": "Skills",
+    "titleField": "label",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      },
+      {
+        "id": "tags",
+        "label": "Tags",
+        "presentation": "Tag"
+      }
+    ],
+    "sectionAliases": [
+      "skills"
+    ],
+    "name": "Skill record"
+  },
+  {
+    "id": "language-record",
+    "version": 1,
+    "kind": "Language",
+    "section": "Languages",
+    "titleField": "label",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "languages"
+    ],
+    "name": "Language record"
+  },
+  {
+    "id": "certification-record",
+    "version": 1,
+    "kind": "Certification",
+    "section": "Certifications",
+    "titleField": "credential",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "certificates",
+      "credentials"
+    ],
+    "name": "Certification record"
+  },
+  {
+    "id": "license-record",
+    "version": 1,
+    "kind": "License",
+    "section": "Licenses",
+    "titleField": "credential",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "licenses"
+    ],
+    "name": "License record"
+  },
+  {
+    "id": "award-record",
+    "version": 1,
+    "kind": "Award",
+    "section": "Awards",
+    "titleField": "title",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "awards"
+    ],
+    "name": "Award record"
+  },
+  {
+    "id": "publication-record",
+    "version": 1,
+    "kind": "Publication",
+    "section": "Publications",
+    "titleField": "title",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "publications"
+    ],
+    "name": "Publication record"
+  },
+  {
+    "id": "volunteering-record",
+    "version": 1,
+    "kind": "Volunteering",
+    "section": "Volunteering",
+    "titleField": "role",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "name": "Volunteering record"
+  },
+  {
+    "id": "custom-record",
+    "version": 1,
+    "kind": "Custom",
+    "section": "Custom entries",
+    "titleField": "title",
+    "requiresTitle": false,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "inline": true,
+    "name": "Custom record"
+  }
+]

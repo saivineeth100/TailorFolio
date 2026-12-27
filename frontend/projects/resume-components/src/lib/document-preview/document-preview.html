@@ -62,6 +62,7 @@
     @case ('Heading') {
       <div
         class="heading"
+        [attr.data-block]="node.presentation || null"
         role="heading"
         [attr.aria-level]="node.level || 2"
         [style]="style"
@@ -131,7 +132,11 @@
       </section>
     }
     @case ('Article') {
-      <article [style]="style" [attr.data-print-fragment]="paperLayout() ? node.handle : null">
+      <article
+        [style]="style"
+        [attr.data-block]="node.presentation || null"
+        [attr.data-print-fragment]="paperLayout() ? node.handle : null"
+      >
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -142,6 +147,7 @@
       <div
         [class.columns]="node.role === 'Columns'"
         [class.page]="node.role === 'Page'"
+        [attr.data-block]="node.presentation || null"
         [style]="style"
         [attr.data-print-fragment]="paperLayout() ? node.handle : null"
       >

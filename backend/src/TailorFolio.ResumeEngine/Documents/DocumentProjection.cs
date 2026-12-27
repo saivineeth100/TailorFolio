@@ -150,22 +150,8 @@ internal sealed partial class DocumentProjection(DocumentSnapshot snapshot, Reso
     // Label keys on the private design can be owner-authored. Only registered labels cross the output boundary.
     private static string? SectionLabel(string? key) => key switch
     {
-        "about" or "summary" => "Summary",
-        "contact" or "contacts" => "Contact",
-        "employment" or "experience" => "Experience",
-        "education" => "Education",
-        "course" or "courses" => "Courses",
-        "project" or "projects" => "Projects",
+        null => null,
         "highlights" => "Highlights",
-        "certification" or "certificates" or "credentials" => "Certifications",
-        "language" or "languages" => "Languages",
-        "skills" or "skill" => "Skills",
-        "license" or "licenses" => "Licenses",
-        "award" or "awards" => "Awards",
-        "publication" or "publications" => "Publications",
-        "volunteering" => "Volunteering",
-        "achievement" => "Achievements",
-        "contribution" => "Contributions",
-        _ => null
+        _ => RecordComponents.SectionLabel(key)
     };
 }

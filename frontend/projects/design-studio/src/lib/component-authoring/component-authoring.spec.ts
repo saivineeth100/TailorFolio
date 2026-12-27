@@ -13,6 +13,9 @@ it('previews synthetic data and emits field selectors without personal content',
       {
         kind: 'Project',
         component: 'project-record',
+        componentVersion: 1,
+        name: 'Project record',
+        variants: [],
         primitives: [
           {
             id: 'text',

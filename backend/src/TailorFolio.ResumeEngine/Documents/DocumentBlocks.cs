@@ -21,23 +21,32 @@ internal sealed partial class DocumentProjection
             return blocks.IsEmpty ? null : Element(id, SemanticRole.Article, placement) with { Children = blocks };
         }
 
-        var kind = snapshot.Design.Items[placement.Item].Kind;
-        var titleKey = TitleKey(kind);
+        var record = RecordComponents.Find(node.Component);
+        if (record is null) return null;
+        var variant = node.Variant is null ? record.Variants[0] : record.Variants.FirstOrDefault(choice => choice.Id == node.Variant);
         var explicitFields = ExplicitFields(node);
+        var titleKey = record.TitleField;
         var title = titleKey is null || explicitFields.Contains(new(titleKey))
             ? null : Read(id, placement, new(titleKey));
         var content = ImmutableArray.CreateBuilder<SemanticElement>();
+        var identity = ImmutableArray.CreateBuilder<SemanticElement>();
+        var details = ImmutableArray.CreateBuilder<SemanticElement>();
         foreach (var candidate in items[placement.Item])
         {
             var key = candidate.Target.Key;
             if (key.Value == titleKey || explicitFields.Contains(key) || key.Value is "context" or "caption" ||
-                kind == RecordKind.About && key.Value == "summary") continue;
-            var child = RecordField(id, placement, kind, key);
-            if (child is not null) content.Add(child);
+                record.SeparateFields.Contains(key.Value)) continue;
+            var isHeading = record.HeadingFields.Contains(key.Value);
+            var child = RecordField(id, placement, record.Kind, key, suppressLabel: isHeading);
+            if (child is null) continue;
+            if (isHeading) identity.Add(child);
+            else if (record.DetailFields.Contains(key.Value)) details.Add(child);
+            else content.Add(child);
         }
         content.AddRange(Children(node, placement, Math.Min(level + 1, 6)));
-        if (content.Count == 0 && (title is null || kind == RecordKind.Contact)) return null;
-        if (audience == DocumentAudience.Owner && titleKey is not null && title is null && RequiresTitle(kind))
+        if (content.Count + identity.Count + details.Count == 0 && (title is null || record.RequiresDetails))
+            return null;
+        if (audience == DocumentAudience.Owner && titleKey is not null && title is null && record.RequiresTitle)
         {
             var target = new DraftFieldId(placement.Item, new(titleKey));
             if (!explicitFields.Contains(target.Key) && fields.GetValueOrDefault(target)?.Hidden != true &&
@@ -45,13 +54,48 @@ internal sealed partial class DocumentProjection
                 AddDiagnostic("REQUIRED_FIELD_MISSING", id, target);
         }
         if (title is not null)
-            content.Insert(0, Element(id, SemanticRole.Heading, placement, title) with
+        {
+            var heading = Element(id, SemanticRole.Heading, placement, title) with
             {
                 Text = title.Text,
-                Level = kind == RecordKind.About ? 1 : level
-            });
-        return Element(id, SemanticRole.Article, placement) with { Children = content.ToImmutable(), Variant = node.Variant };
+                Level = record.TitleLevel ?? level,
+                Presentation = record.TitlePresentation
+            };
+            identity.Insert(0, Scale(heading, StyleToken.HeadingSize, record.TitleScale));
+        }
+
+        var header = ImmutableArray.CreateBuilder<SemanticElement>();
+        AddGroup(id, header, identity, variant?.HeadingPresentation ?? record.HeadingPresentation);
+        AddGroup(id, header, details, record.DetailPresentation);
+        if (header.Count > 0 && record.HeaderPresentation is { } presentation)
+            content.Insert(0, Group(id, presentation, header) with { KeepWithNext = true });
+        else
+            content.InsertRange(0, header);
+
+        var article = Element(id, SemanticRole.Article, placement) with
+        {
+            Children = content.ToImmutable(),
+            Variant = node.Variant,
+            Presentation = variant?.Presentation ?? record.Presentation
+        };
+        return Scale(article, StyleToken.ItemGap, variant?.GapScale ?? 1);
     }
+
+    private void AddGroup(NodeId node, ImmutableArray<SemanticElement>.Builder target,
+        ImmutableArray<SemanticElement>.Builder children, BlockPresentation? presentation)
+    {
+        if (children.Count == 0) return;
+        if (presentation is { } named) target.Add(Group(node, named, children));
+        else target.AddRange(children);
+    }
+
+    private static SemanticElement Scale(SemanticElement element, StyleToken token, decimal factor) =>
+        factor != 1 && element.Style.GetValueOrDefault(token) is StyleLength length
+            ? element with { Style = element.Style.SetItem(token, length with { Value = length.Value * factor }) }
+            : element;
+
+    private SemanticElement Group(NodeId node, BlockPresentation presentation, ImmutableArray<SemanticElement>.Builder children) =>
+        Element(node, SemanticRole.Group) with { Presentation = presentation, Children = children.ToImmutable() };
 
     private HashSet<FieldKey> ExplicitFields(DesignNode record)
     {
@@ -68,7 +112,7 @@ internal sealed partial class DocumentProjection
         return result;
     }
 
-    private SemanticElement? RecordField(NodeId node, Placement placement, RecordKind? kind, FieldKey key)
+    private SemanticElement? RecordField(NodeId node, Placement placement, RecordKind? kind, FieldKey key, bool suppressLabel)
     {
         if (BuiltIns.AcceptsField(kind, ComponentSlotKind.Link, key.Value))
             return Links(node, placement, key, null, key.Value, allowList: key.Value is "links" or "social");
@@ -84,7 +128,7 @@ internal sealed partial class DocumentProjection
                 Text = key.Value == "ongoing" ? "Ongoing" : "Does not expire"
             } : null,
             _ when BuiltIns.AcceptsField(kind, ComponentSlotKind.Lines, key.Value) => Lines(node, placement, wording),
-            _ when wording.Field.Label is { } label => Element(node, SemanticRole.Detail, placement) with
+            _ when !suppressLabel && wording.Field.Label is { } label => Element(node, SemanticRole.Detail, placement) with
             {
                 Children = [Element(node, SemanticRole.Label, placement, wording) with { Text = label },
                     Element(node, SemanticRole.Text, placement, wording) with { Text = wording.Text }]
@@ -207,18 +251,4 @@ internal sealed partial class DocumentProjection
             ? TextElement(node, placement, SemanticRole.Date, wording) : null;
     }
 
-    private static bool RequiresTitle(RecordKind? kind) => kind is RecordKind.Employment or RecordKind.Education or
-        RecordKind.Course or RecordKind.Project or RecordKind.Skill or RecordKind.Language or RecordKind.Certification or
-        RecordKind.License or RecordKind.Award or RecordKind.Publication;
-
-    private static string? TitleKey(RecordKind? kind) => kind switch
-    {
-        RecordKind.About => "displayName",
-        RecordKind.Contact or RecordKind.Skill or RecordKind.Language => "label",
-        RecordKind.Employment or RecordKind.Course or RecordKind.Award or RecordKind.Publication or RecordKind.Custom => "title",
-        RecordKind.Project => "name",
-        RecordKind.Education or RecordKind.Certification or RecordKind.License => "credential",
-        RecordKind.Volunteering => "role",
-        _ => null
-    };
 }

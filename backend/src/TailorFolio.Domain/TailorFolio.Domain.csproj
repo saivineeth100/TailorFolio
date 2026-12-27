@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog/record-components.json" LogicalName="record-components.json" />
+  </ItemGroup>
+
 </Project>

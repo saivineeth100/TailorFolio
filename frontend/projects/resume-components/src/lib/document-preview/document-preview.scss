@@ -92,6 +92,73 @@ p {
     break-before: page;
   }
 }
+/* The document carries presentation separately from its semantic and inspection roles. */
+.heading[data-block='DisplayHeading'] {
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+[data-block='RuledBlock'] {
+  border-block-end: var(--block-rule, 1px) solid var(--block-accent, currentColor);
+  padding-block-end: 0.6em;
+  margin-block-end: 0.4em;
+}
+
+[data-block='WrappingRow'],
+[data-block='SpacedRow'],
+[data-block='DateRow'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+[data-block='SpacedRow'] {
+  justify-content: space-between;
+}
+
+[data-block='DateRow'] {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-block='Timeline'] {
+  border-inline-start: var(--block-rule, 1px) solid var(--block-accent, currentColor);
+  padding: var(--block-inset, 0);
+  padding-inline-start: calc(var(--block-inset, 0px) + 1em);
+
+  // A positioned heading enters a later PDF paint layer than the following text.
+  [data-block='SpacedRow'] {
+    margin-inline-start: -1em;
+    padding-inline-start: 1em;
+    background: radial-gradient(
+        circle,
+        var(--block-accent, currentColor) 0.22em,
+        transparent 0.24em
+      )
+      left top / 0.8em 1.4em no-repeat;
+
+    &:dir(rtl) {
+      background-position: right top;
+    }
+  }
+}
+
+[data-block='Tag'] {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 0.12em 0.65em;
+  border: var(--block-rule, 1px) solid var(--block-accent, currentColor);
+  border-radius: 0.4em;
+}
+
+section:has(> [data-block='Tag']) {
+  display: flex;
+  flex-wrap: wrap;
+
+  > :not([data-block='Tag']) {
+    flex: 1 0 100%;
+  }
+}
+
 .space {
   border-top-style: solid;
 }

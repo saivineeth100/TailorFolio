@@ -257,16 +257,17 @@
                 }
               </select>
             </label>
-            @if (node.component.endsWith('-record')) {
-              <label
-                >Variant
+            @if (variants().length) {
+              <label>
+                Variant
                 <select
                   #variant
-                  [value]="node.variant || 'standard'"
+                  [value]="node.variant ?? variants()[0].id"
                   (change)="patchNode(node.id, { variant: variant.value })"
                 >
-                  <option value="standard">Standard</option>
-                  <option value="compact">Compact</option>
+                  @for (option of variants(); track option.id) {
+                    <option [value]="option.id">{{ option.label }}</option>
+                  }
                 </select>
               </label>
             }

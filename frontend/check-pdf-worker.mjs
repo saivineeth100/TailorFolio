@@ -20,6 +20,43 @@ function semantic(handle, role, text, children = [], extra = {}) {
   return { handle, role, children, text, style: {}, ...extra };
 }
 
+function employment(id, identityPresentation, articlePresentation) {
+  const style = { ItemGap: { $type: 'length', value: 4, unit: 1 } };
+  const identity = semantic(
+    id + '-identity',
+    'Group',
+    null,
+    [
+      semantic(id + '-title', 'Heading', id + 'Title', [], { level: 3 }),
+      semantic(id + '-employer', 'Text', id + 'Employer'),
+    ],
+    { style, presentation: identityPresentation },
+  );
+  return semantic(
+    id,
+    'Article',
+    null,
+    [
+      semantic(id + '-header', 'Group', null, [identity], {
+        presentation: 'SpacedRow',
+        keepWithNext: true,
+      }),
+      semantic(id + '-achievement', 'List', null, [
+        semantic(id + '-bullet', 'ListItem', id + 'Achievement'),
+      ]),
+    ],
+    { presentation: articlePresentation },
+  );
+}
+
+function wordTop(boxes, word) {
+  const token = [...boxes.matchAll(/<word [^>]*yMin="([^"]+)"[^>]*>([^<]+)<\/word>/g)].find(
+    ([, , text]) => text === word,
+  );
+  assert.ok(token, 'Missing word in PDF: ' + word);
+  return Number(token[1]);
+}
+
 function bundle(size) {
   const content = [
     semantic('name', 'Heading', 'Sample resume', [], { level: 1 }),
@@ -36,6 +73,12 @@ function bundle(size) {
       semantic('first', 'ListItem', 'First named result'),
       semantic('second', 'ListItem', 'Second named result'),
     ]),
+    employment('Standard', 'Stack', 'Record'),
+    employment('Compact', 'WrappingRow', 'Record'),
+    employment('Timeline', 'Stack', 'Timeline'),
+    semantic('skill', 'Article', null, [semantic('tag', 'Text', 'Service design')], {
+      presentation: 'Tag',
+    }),
     ...Array.from({ length: 52 }, (_, index) =>
       semantic('line-' + index, 'Text', 'Entry ' + index + ' verified'),
     ),
@@ -86,6 +129,11 @@ test('stages immutable A4 and Letter PDFs with ordered multilingual text and nat
         [...text.matchAll(/Entry (\d+) verified/g)].map((entry) => Number(entry[1])),
         Array.from({ length: 52 }, (_, index) => index),
       );
+      const boxes = inspectPdf(pdf, 'pdftotext', ['-bbox', '-', '-']);
+      assert.ok(wordTop(boxes, 'StandardTitle') < wordTop(boxes, 'StandardEmployer'));
+      assert.ok(Math.abs(wordTop(boxes, 'CompactTitle') - wordTop(boxes, 'CompactEmployer')) < 1);
+      assert.match(text, /TimelineTitle[\s\S]+TimelineEmployer[\s\S]+TimelineAchievement/);
+      assert.equal(text.match(/Service design/g)?.length, 1);
       const annotations = inspectPdf(pdf, 'pdfinfo', ['-url', '-']);
       assert.ok(annotations.includes(link));
       assert.ok(annotations.includes(email));
@@ -107,7 +155,14 @@ test('rejects unsupported packages and unsafe annotations without leaving artifa
     const valid = bundle(0);
     const unsafe = bundle(0);
     unsafe.document.destinations[0].destination = 'file:///private';
-    for (const input of [{ ...valid, formatVersion: 2 }, { ...valid, restoration: {} }, unsafe]) {
+    const badPresentation = bundle(0);
+    badPresentation.document.root.children[0].children[0].presentation = 'Timeline';
+    for (const input of [
+      { ...valid, formatVersion: 2 },
+      { ...valid, restoration: {} },
+      unsafe,
+      badPresentation,
+    ]) {
       assert.equal(run(folder, randomUUID(), input).status, 1);
     }
     assert.deepEqual(await readdir(folder), []);

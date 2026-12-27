@@ -104,8 +104,7 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
         CustomComponentDefinition? custom, out Context? context)
     {
         context = parent;
-        if (node.Variant is { } variant &&
-            (role != DesignRole.Record || variant != "standard" && (variant != "compact" || custom is not null)))
+        if (node.Variant is not null && (role != DesignRole.Record || !DesignGrammar.AllowsVariant(node.Component, node.Variant)))
             return Issue("UNSUPPORTED_VARIANT", "Choose a supported record variant.", id);
         if (role is DesignRole.Record or DesignRole.Summary || node.Item is not null || node.Placement is not null)
         {

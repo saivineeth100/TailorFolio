@@ -100,6 +100,9 @@ export interface Primitive extends VersionKey {
 export interface RecordChoice {
   readonly kind: string;
   readonly component: string;
+  readonly componentVersion: number;
+  readonly name: string;
+  readonly variants: readonly { readonly id: string; readonly label: string }[];
   readonly primitives: readonly Primitive[];
 }
 

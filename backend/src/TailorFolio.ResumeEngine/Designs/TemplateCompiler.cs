@@ -76,8 +76,7 @@ public static class TemplateCompiler
                     Kind(component, inputs) != section.Kind ||
                     DesignGrammar.Role(component, inputs) != DesignRole.Record)
                     return new("TEMPLATE_COMPONENT", "Choose an authorized component version for this record kind.");
-                if (section.Variant is not (null or "standard") &&
-                    (section.Variant != "compact" || RecordComponents.FindKind(component) is null))
+                if (!DesignGrammar.AllowsVariant(component, section.Variant))
                     return new("UNSUPPORTED_VARIANT", "Choose a supported template component variant.");
                 if (!slots.Add((section.Kind, section.Purpose)))
                     return new("TEMPLATE_SECTION", "Use one repeat slot per record kind and purpose.");

@@ -20,13 +20,6 @@ public sealed partial class DraftStore
     private const string LibraryOperation = "save-design-library";
     private static readonly ImmutableHashSet<FontFaceKey> StudioFonts = [new("sans", 1), new("serif", 1)];
 
-    private static readonly Dictionary<string, (string Name, TemplateRecipe Recipe)> StudioPresets = new()
-    {
-        ["single-column"] = ("Single column", TemplatePresets.SingleColumn),
-        ["sequential-columns"] = ("Ordered columns", TemplatePresets.SequentialColumns),
-        ["sidebar"] = ("Main and sidebar", TemplatePresets.Sidebar)
-    };
-
     public async Task<StudioLibrary?> LibraryAsync(Owner owner, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -40,7 +33,7 @@ public sealed partial class DraftStore
                 next.Id == row.Id && next.Version > row.Version))
             .OrderBy(row => row.Id).ToArrayAsync(token);
         return new(
-            [.. StudioPresets.Select(pair => new StudioTemplate(pair.Key, 1, pair.Value.Name)),
+            [.. TemplatePresets.All.Select(preset => new StudioTemplate(preset.Id, preset.Version, preset.Name)),
              .. latest.Where(row => row.Kind == TemplateAsset).Select(ToTemplate)],
             [.. latest.Where(row => row.Kind == ThemeAsset).Select(ToTheme)],
             [.. latestComponents.Select(row => new CustomComponentVersion(row.Id, row.Version,
@@ -136,7 +129,8 @@ public sealed partial class DraftStore
     private async Task<TemplateRecipe?> StudioTemplateAsync(Owner owner, StudioVersion version, CancellationToken token)
     {
         if (version.Version <= 0 || string.IsNullOrWhiteSpace(version.Id)) return null;
-        if (StudioPresets.TryGetValue(version.Id, out var preset)) return version.Version == 1 ? preset.Recipe : null;
+        var preset = TemplatePresets.All.FirstOrDefault(preset => preset.Id == version.Id);
+        if (preset is not null) return preset.Version == version.Version ? preset.Recipe : null;
         if (!Guid.TryParseExact(version.Id, "D", out var id)) return null;
         var row = await Assets(owner).SingleOrDefaultAsync(row =>
             row.Kind == TemplateAsset && row.Id == id && row.Version == version.Version, token);
@@ -148,9 +142,13 @@ public sealed partial class DraftStore
     private static ThemeVersion ReadTheme(StudioAssetRow row) => JsonSerializer.Deserialize<ThemeVersion>(row.Body, DesignJson)
         ?? throw new InvalidOperationException("Stored theme is unavailable.");
 
-    private static readonly StudioRecord[] Palette = [.. RecordComponents.Keys
-        .OrderBy(key => key.Id).Select(key => new StudioRecord(RecordComponents.FindKind(key)!.Value, key.Id,
-            Primitives(RecordComponents.FindKind(key)!.Value)))];
+    private static readonly StudioRecord[] Palette = [.. RecordComponents.Keys.OrderBy(key => key.Id).ThenBy(key => key.Version)
+        .Select(key => RecordComponents.Find(key)!).Select(record => new StudioRecord(record.Kind, record.Id, Primitives(record.Kind))
+        {
+            ComponentVersion = record.Version,
+            Name = record.Name,
+            Variants = [.. record.Variants.Select(variant => new StudioVariant(variant.Id, variant.Label))]
+        })];
 
     private static StudioPrimitive[] Primitives(RecordKind kind) => [.. BuiltIns.PrimitiveKeys
         .OrderBy(key => key.Id).Select(key => new StudioPrimitive(key.Id, key.Version,
