@@ -59,9 +59,22 @@ public sealed partial class DraftStore : IDesignStudio
             includePreviouslySelected: true, recipe: recipe);
         var compiled = TemplateCompiler.Compile(recipe, tree, inputs, request.ApplyTheme);
         if (compiled.Plan is not { } plan) return new(null, compiled.Issue?.Code ?? "INVALID_TEMPLATE");
-        return new(new(PortableDocument(plan.Tree, request.Design.Captions),
-            [.. plan.Review.Select(review => new StudioPlacementReview(review.Node.Value, review.Reason.ToString()))]), null);
+        var design = PortableDocument(plan.Tree, request.Design.Captions) with { Template = request.Template };
+        var review = plan.Review.Select(entry => new StudioPlacementReview(entry.Node.Value, entry.Reason.ToString()));
+        var changedStyles = tree.Nodes
+            .Where(pair => pair.Value.Item is not null && plan.Tree.Nodes.TryGetValue(pair.Key, out var node) &&
+                (pair.Value.Component != node.Component || VariantOf(pair.Value) != VariantOf(node)))
+            .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
+            .Select(pair => new StudioPlacementReview(pair.Key.Value, "BlockStyleChanged"));
+        var pageStyleChanged = tree.PageOverrides.Any(pair =>
+            !plan.Tree.PageOverrides.TryGetValue(pair.Key, out var value) || value != pair.Value);
+        var notices = review.Concat(changedStyles);
+        if (pageStyleChanged) notices = notices.Append(new(design.Root, "PageStyleChanged"));
+        return new(new(design, notices.ToArray()), null);
     }
+
+    private static string? VariantOf(DesignNode node) =>
+        node.Variant ?? RecordComponents.Variants(node.Component).FirstOrDefault()?.Id;
 
     private async Task<(DesignTree? Tree, string? Error)> ReadCandidateAsync(Owner owner, Guid id, int version,
         DraftDesignDocument? document, CancellationToken token)

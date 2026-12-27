@@ -1,0 +1,35 @@
+[
+  {
+    "kind": "About",
+    "fields": {
+      "displayName": "Jordan Lee",
+      "headline": "Operations Analyst",
+      "location": "Portland, OR",
+      "summary": "Improves reporting and turns complex processes into clear, repeatable workflows."
+    }
+  },
+  {
+    "kind": "Employment",
+    "fields": { "title": "Operations Analyst", "employer": "Harbor Studio", "start": "2022", "end": "2025" }
+  },
+  {
+    "kind": "Employment",
+    "fields": { "title": "Program Coordinator", "employer": "Juniper Works", "start": "2020", "end": "2022" }
+  },
+  {
+    "kind": "Project",
+    "fields": { "name": "Inventory Dashboard", "description": "Combined inventory and order reporting in one dashboard." }
+  },
+  {
+    "kind": "Certification",
+    "fields": { "credential": "Data Analytics", "issuer": "Bay Learning" }
+  },
+  {
+    "kind": "Skill",
+    "fields": { "label": "Data visualization" }
+  },
+  {
+    "kind": "Skill",
+    "fields": { "label": "Process mapping" }
+  }
+]

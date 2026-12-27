@@ -3,6 +3,7 @@
     #paper
     class="paper"
     [class.pagination-source]="paginate()"
+    [class.static-paper]="!paginate()"
     [attr.aria-hidden]="paginate() ? 'true' : null"
     [inert]="paginate()"
     [attr.data-print-surface]="paginate() ? null : ''"

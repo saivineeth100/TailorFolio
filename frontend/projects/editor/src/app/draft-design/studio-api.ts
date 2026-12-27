@@ -7,11 +7,14 @@ import type {
   DesignReference,
   DesignSnapshot,
   DraftDesign,
+  LayoutCandidate,
   PlacementReview,
   PreviewField,
+  SlotBinding,
   StudioComponent,
   StudioLibrary,
   StudioPreview,
+  StudioTemplate,
   StudioTheme,
   VersionKey,
 } from 'design-studio';
@@ -75,8 +78,15 @@ function style(value: unknown): value is StyleValue {
 function styles(value: unknown): value is StyleMap {
   return dictionary(value, style);
 }
-function binding(value: unknown): value is { readonly field: string; readonly editable: boolean } {
-  return object(value) && text(value['field']) && bool(value['editable']);
+function binding(value: unknown): value is Required<SlotBinding> {
+  return recipeBinding(value) && bool(value.editable);
+}
+function recipeBinding(value: unknown): value is SlotBinding {
+  return (
+    object(value) &&
+    text(value['field']) &&
+    (value['editable'] === undefined || bool(value['editable']))
+  );
 }
 function recipe(value: unknown): value is ComponentRecipe {
   return (
@@ -90,7 +100,7 @@ function recipe(value: unknown): value is ComponentRecipe {
         object(block) &&
         text(block['id']) &&
         version(block['version']) &&
-        dictionary(block['slots'], binding),
+        dictionary(block['slots'], recipeBinding),
     )
   );
 }
@@ -109,10 +119,19 @@ function theme(value: unknown): value is StudioTheme {
 function named(value: unknown): value is VersionKey & { name: string } {
   return object(value) && key(value) && text(value['name']);
 }
+function template(value: unknown): value is StudioTemplate {
+  return (
+    object(value) &&
+    named(value) &&
+    bool(value['saved']) &&
+    bool(value['hasSuggestedTheme']) &&
+    missing(value['sample'], document)
+  );
+}
 function library(value: unknown): value is StudioLibrary {
   return (
     object(value) &&
-    all(value['templates'], named) &&
+    all(value['templates'], template) &&
     all(value['themes'], theme) &&
     all(value['components'], component) &&
     all(value['fonts'], key) &&
@@ -174,6 +193,7 @@ function design(value: unknown): value is DraftDesign {
     text(value['root']) &&
     all(value['nodes'], node) &&
     all(value['unplaced'], text) &&
+    missing(value['template'], key) &&
     missing(value['theme'], key) &&
     missing(value['overrides'], styles) &&
     missing(value['pageOverrides'], styles) &&
@@ -218,9 +238,7 @@ function snapshot(value: unknown): value is DesignSnapshot {
 function placementReview(value: unknown): value is PlacementReview {
   return object(value) && text(value['node']) && text(value['reason']);
 }
-function layout(
-  value: unknown,
-): value is { design: DraftDesign; review: readonly PlacementReview[] } {
+function layout(value: unknown): value is LayoutCandidate {
   return object(value) && design(value['design']) && all(value['review'], placementReview);
 }
 function element(value: unknown, depth = 0): value is DocumentElement {

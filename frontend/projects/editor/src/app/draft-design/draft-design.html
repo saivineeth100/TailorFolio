@@ -7,7 +7,11 @@
   </div>
   @if (design()) {
     <div class="actions">
-      <button type="button" [disabled]="busy() || !!retry() || !history().length" (click)="undo()">
+      <button
+        type="button"
+        [disabled]="busy() || !!retry() || !!layoutTrial() || !history().length"
+        (click)="undo()"
+      >
         Undo design change
       </button>
       <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
@@ -16,7 +20,7 @@
       <button
         type="button"
         class="primary"
-        [disabled]="readOnly() || busy() || !canSave() || !!retry() || stale()"
+        [disabled]="readOnly() || busy() || !!layoutTrial() || !canSave() || !!retry() || stale()"
         (click)="saveDesign()"
       >
         Save design to resume
@@ -37,7 +41,7 @@
         @if (readOnly()) {
           <p role="status">Save or undo the content changes before editing the design.</p>
         }
-        <fieldset [disabled]="readOnly() || busy() || !!retry() || stale()">
+        <fieldset [disabled]="readOnly() || busy() || !!retry() || (stale() && !layoutTrial())">
           <legend>Private resume design</legend>
           <tf-studio
             [design]="current"
@@ -45,13 +49,17 @@
             [itemNames]="itemNames()"
             [library]="resources"
             [review]="review()"
+            [layoutTrial]="layoutTrial()"
+            [previewPending]="previewPending()"
             [preview]="stale() ? null : preview()"
             [previewMessage]="previewMessage()"
             [savedComponent]="savedComponent()"
             [comparison]="comparison()"
             (readComponent)="compareComponent($event)"
             (designChange)="change($event)"
-            (applyTemplate)="applyLayout($event)"
+            (tryTemplate)="tryLayout($event)"
+            (applyTemplate)="applyLayout()"
+            (cancelTemplate)="cancelLayout()"
             (saveTemplate)="storeTemplate($event)"
             (saveTheme)="storeTheme($event)"
             (saveComponent)="storeComponent($event)"

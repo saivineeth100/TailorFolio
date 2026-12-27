@@ -15,6 +15,7 @@ namespace TailorFolio.Persistence.Drafts;
 
 public sealed partial class DraftStore
 {
+    private static readonly StudioTemplate[] StarterTemplates = BuildStarterTemplates();
     private const string ThemeAsset = "theme";
     private const string TemplateAsset = "template";
     private const string LibraryOperation = "save-design-library";
@@ -33,7 +34,7 @@ public sealed partial class DraftStore
                 next.Id == row.Id && next.Version > row.Version))
             .OrderBy(row => row.Id).ToArrayAsync(token);
         return new(
-            [.. TemplatePresets.All.Select(preset => new StudioTemplate(preset.Id, preset.Version, preset.Name)),
+            [.. StarterTemplates,
              .. latest.Where(row => row.Kind == TemplateAsset).Select(ToTemplate)],
             [.. latest.Where(row => row.Kind == ThemeAsset).Select(ToTheme)],
             [.. latestComponents.Select(row => new CustomComponentVersion(row.Id, row.Version,
@@ -137,7 +138,11 @@ public sealed partial class DraftStore
         return row is null ? null : JsonSerializer.Deserialize<TemplateRecipe>(row.Body, DesignJson);
     }
 
-    private static StudioTemplate ToTemplate(StudioAssetRow row) => new(row.Id.ToString(), row.Version, row.Name);
+    private static StudioTemplate ToTemplate(StudioAssetRow row) => new(row.Id.ToString(), row.Version, row.Name)
+    {
+        Saved = true,
+        HasSuggestedTheme = JsonSerializer.Deserialize<TemplateRecipe>(row.Body, DesignJson)?.SuggestedTheme is not null
+    };
     private static StudioTheme ToTheme(StudioAssetRow row) => new(row.Id.ToString(), row.Version, row.Name, ReadTheme(row).Tokens);
     private static ThemeVersion ReadTheme(StudioAssetRow row) => JsonSerializer.Deserialize<ThemeVersion>(row.Body, DesignJson)
         ?? throw new InvalidOperationException("Stored theme is unavailable.");

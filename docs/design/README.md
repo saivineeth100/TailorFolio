@@ -26,6 +26,8 @@ W18 puts one set of view controls above the resume. The desktop editor shows a c
 
 Content and Design keep their unsaved state when you change views. Resolve pending changes in the original view before changing the other. Both saves use the same draft version. Preview shows the saved design when a new design is pending.
 
+In Design, choose a layout from the gallery and select **Try**. Starter thumbnails share one fictional resume. The trial uses your selected content and keeps your theme unless you choose the template's theme. Review the measured pages, style changes and items that need placement. Cancel returns to the previous design. Apply adds one undoable change, and **Save design to resume** keeps the chosen layout.
+
 ## On a phone
 
 | Read and select a section | Change its style |
