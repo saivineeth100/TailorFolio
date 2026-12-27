@@ -46,7 +46,7 @@ internal static class DesignGrammar
     }
 
     internal static bool AllowsVariant(ComponentKey component, string? variant) =>
-        variant is null or "standard" || RecordComponents.Variants(component).Any(choice => choice.Id == variant);
+        variant is null || RecordComponents.AllowsVariant(component, variant);
 
     internal static SlotRule[] Slots(DesignRole role, RecordKind? kind, bool custom) => role switch
     {
