@@ -24,6 +24,13 @@ public sealed class DistributionsController(IDistributions distributions) : Cont
         }, extensions: new Dictionary<string, object?> { ["code"] = result.Error });
     }
 
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<DistributionReference>>> List(Guid workspace, Guid revision, CancellationToken token)
+    {
+        var result = await distributions.ListAsync(Current(workspace), revision, token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DistributionReference>> Revoke(Guid workspace, Guid id, CancellationToken token)
     {

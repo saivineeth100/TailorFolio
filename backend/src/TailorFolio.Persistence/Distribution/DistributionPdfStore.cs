@@ -65,6 +65,7 @@ internal sealed partial class DistributionStore
 
     private static DistributionPdf PdfReference(DistributionRow share)
     {
+        if (share.PrivateExport) return new("", null);
         var viewer = "/viewer/" + share.Reference;
         return new(viewer + "/file", share.AllowPdfDownload ? viewer + "/download" : null);
     }

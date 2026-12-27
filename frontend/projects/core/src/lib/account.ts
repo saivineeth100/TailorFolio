@@ -314,6 +314,53 @@ export class Account {
     });
   }
 
+  reviewSharing(
+    workspace: string,
+    draft: string,
+    route:
+      | 'review'
+      | 'freeze'
+      | 'history'
+      | 'revision'
+      | 'shares'
+      | 'create-share'
+      | 'render'
+      | 'withdraw',
+    resource?: string,
+    body?: unknown,
+    before?: number,
+  ) {
+    return this.protect('editor', () => {
+      const revisions = this.draftPath(workspace, draft) + '/revisions';
+      const shares = '/v1/workspaces/' + workspace + '/distributions';
+      if (resource !== undefined && !id(resource)) throw new Error('Invalid delivery resource');
+      switch (route) {
+        case 'review':
+          return this.write('POST', revisions + '/review', body).pipe(
+            map((response) => response.body),
+          );
+        case 'freeze':
+          return this.write('POST', revisions, body).pipe(map((response) => response.body));
+        case 'history':
+          return this.http.get<unknown>(revisions, { params: before ? { before } : {} });
+        case 'revision':
+          return this.http.get<unknown>(revisions + '/' + resource + '/recipient');
+        case 'shares':
+          return this.http.get<unknown>(shares, { params: { revision: resource ?? '' } });
+        case 'create-share':
+          return this.write('POST', shares, body).pipe(map((response) => response.body));
+        case 'render':
+          return this.write('POST', shares + '/' + resource + '/pdf', {}).pipe(
+            map((response) => response.body),
+          );
+        case 'withdraw':
+          return this.write('DELETE', shares + '/' + resource, null).pipe(
+            map((response) => response.body),
+          );
+      }
+    });
+  }
+
   private draftPath(workspace: string, draft?: string) {
     if (!id(workspace) || (draft !== undefined && !id(draft)))
       throw new Error('Invalid draft path');

@@ -342,10 +342,16 @@ public sealed class Revisions(IntegrationHost host)
         using var owner = Accounts.Client(app);
         using var recipient = Accounts.Client(app);
         var fixture = await PrepareAsync(owner);
-        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision(Paper: PaperSize.A4));
         Assert.NotNull(review.Approval);
-        var frozen = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
-            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var freeze = new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval);
+        await ExpectAsync(owner, fixture.Revisions, freeze with { Paper = PaperSize.Letter }, HttpStatusCode.PreconditionFailed);
+        var frozen = await PostAsync<RevisionSummary>(owner, fixture.Revisions, freeze with { Paper = PaperSize.A4 });
+        Assert.Equal(new StylePaper(PaperSize.A4), review.Recipient?.Document.Page[StyleToken.Paper]);
+        var restored = await PostAsync<DraftReference>(owner, $"{fixture.Revisions}/{frozen.Id}/restore",
+            new RestoreRevision(Guid.NewGuid(), "Restored review paper"));
+        var restoredDesign = await GetAsync<DraftDesignSnapshot>(owner, $"{fixture.Workspace}/resumes/{restored.Id}/design");
+        Assert.Equal(new StylePaper(PaperSize.A4), restoredDesign.Design.PageOverrides?[StyleToken.Paper]);
         var endpoint = $"{fixture.Workspace}/distributions";
         var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1));
         var share = await PostAsync<DistributionReference>(owner, endpoint, request);
@@ -433,6 +439,31 @@ public sealed class Revisions(IntegrationHost host)
         var canceledViewer = "/viewer/" + canceledShare.SharePath.Split('/')[^1] + "/file";
         using var canceledAccess = await recipient.GetAsync(canceledViewer, Token);
         Assert.Equal(HttpStatusCode.NotFound, canceledAccess.StatusCode);
+
+        files.Pause = null;
+        var privateShare = await PostAsync<DistributionReference>(owner, endpoint,
+            request with { RequestId = Guid.NewGuid(), PrivateExport = true });
+        Assert.Empty(privateShare.SharePath);
+        var privatePath = $"{endpoint}/{privateShare.Id}/pdf";
+        var privatePdf = await PostAsync<DistributionPdf>(owner, privatePath, new { });
+        Assert.Empty(privatePdf.ViewerPath);
+        Assert.Equal(TestSharePdfFiles.Bytes, await owner.GetByteArrayAsync(privatePath, Token));
+        var shares = await GetAsync<DistributionReference[]>(owner, $"{endpoint}?revision={frozen.Id}");
+        Assert.True(Assert.Single(shares, item => item.Id == privateShare.Id).PdfReady);
+
+        string secret;
+        await using (var db = accounts.Independent())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(Token);
+            await db.SetOwnerAsync(fixture.Owner.Actor, Token);
+            secret = await db.Database.SqlQuery<string>($"""
+                SELECT "Reference" AS "Value" FROM "ResumeDistributions" WHERE "Id" = {privateShare.Id}
+                """).SingleAsync(Token);
+        }
+        using var privateViewer = await recipient.GetAsync($"/viewer/{secret}/file", Token);
+        using var privateWeb = await recipient.GetAsync($"/r/{secret}", Token);
+        Assert.Equal(HttpStatusCode.NotFound, privateViewer.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, privateWeb.StatusCode);
     }
 
     private sealed class TestSharePdfFiles : ISharePdfFiles

@@ -5,6 +5,7 @@ using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Resumes;
 using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Operations;
+using TailorFolio.ResumeEngine.Designs;
 using TailorFolio.ResumeEngine.Documents;
 
 namespace TailorFolio.Persistence.Drafts;
@@ -24,7 +25,7 @@ public sealed partial class DraftStore : IDraftRevisions
         if (draft?.DesignVersion is not { } version) return null;
 
         var stored = await Designs(owner, id).SingleAsync(row => row.Version == version, token);
-        return (await PrepareRevisionAsync(owner, draft, stored, request.ApprovedManual, token)).Review;
+        return (await PrepareRevisionAsync(owner, draft, stored, request.ApprovedManual, request.Paper, token)).Review;
     }
 
     public async Task<RevisionResult> FreezeAsync(Owner owner, Guid id, FreezeRevision request, CancellationToken token)
@@ -54,7 +55,7 @@ public sealed partial class DraftStore : IDraftRevisions
             return new(null, "VERSION_MISMATCH");
 
         var design = await Designs(owner, id).SingleAsync(row => row.Version == version, token);
-        var prepared = await PrepareRevisionAsync(owner, draft, design, request.ApprovedManual, token);
+        var prepared = await PrepareRevisionAsync(owner, draft, design, request.ApprovedManual, request.Paper, token);
         if (prepared.Review.Error is { } error) return new(null, error);
         if (prepared.Review.Approval != request.Approval) return new(null, "REVIEW_CHANGED");
         if (prepared.Review.Recipient is not { } bundle || prepared.Dependencies is not { } dependencies)
@@ -62,7 +63,7 @@ public sealed partial class DraftStore : IDraftRevisions
 
         var fields = await Fields(owner, id).OrderBy(row => row.Position).ToArrayAsync(token);
         var restoration = new RevisionRestoration(RestorationFormat, draft.Application, draft.ApplicationVersion,
-            Preferences(draft), fields, dependencies);
+            Preferences(draft), fields, dependencies, request.Paper);
         var number = await revisions.Where(row => row.DraftId == id).MaxAsync(row => (int?)row.Number, token) ?? 0;
         var created = clock.GetUtcNow();
         // Match PostgreSQL timestamp precision so a replay returns the original result.
@@ -81,10 +82,12 @@ public sealed partial class DraftStore : IDraftRevisions
     private sealed record PreparedRevision(RevisionReview Review, RevisionDependencies? Dependencies, HashSet<DraftFieldId> RecipientFields);
 
     private async Task<PreparedRevision> PrepareRevisionAsync(Owner owner, DraftRow draft, DraftDesignRow stored,
-        RevisionField[]? approvedManual, CancellationToken token)
+        RevisionField[]? approvedManual, PaperSize? paper, CancellationToken token)
     {
         var reference = new DraftDesignVersion(draft.Id, draft.Version, stored.Version);
-        var document = ReadDocument(stored);
+        if (paper is { } candidate && !Enum.IsDefined(candidate))
+            return new(new(reference, null, [], null, "INVALID_PAPER"), null, []);
+        var document = WithReviewPaper(ReadDocument(stored), paper);
         if (document.ToTree(new(owner.Workspace.ToString(), draft.Id.ToString())) is not { } tree)
             return new(new(reference, null, [], null, "INVALID_DESIGN"), null, []);
         var snapshot = await LoadDocumentAsync(owner, draft.Id, document, tree, token);
@@ -112,6 +115,13 @@ public sealed partial class DraftStore : IDraftRevisions
         var recipientFields = preview.RecipientOrigins.Select(origin => origin.Field).OfType<DraftFieldId>().ToHashSet();
         return new(new(reference, bundle, diagnostics, approval, error), dependencies, recipientFields);
     }
+
+    private static DraftDesignDocument WithReviewPaper(DraftDesignDocument document, PaperSize? paper) =>
+        paper is { } size ? document with
+        {
+            PageOverrides = (document.PageOverrides ?? ImmutableDictionary<StyleToken, StyleValue>.Empty)
+                .SetItem(StyleToken.Paper, new StylePaper(size))
+        } : document;
 
     private static ImmutableHashSet<DraftFieldId>? ApprovedFields(DocumentSnapshot snapshot, RevisionField[]? requested)
     {

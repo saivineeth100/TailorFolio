@@ -8,7 +8,7 @@ using TailorFolio.Persistence.Operations;
 namespace TailorFolio.Persistence.Distribution;
 
 internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision, string Reference, string Bundle,
-    DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null, bool AllowPdfDownload = false, Guid? PdfJob = null, bool PdfReady = false);
+    DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null, bool AllowPdfDownload = false, Guid? PdfJob = null, bool PdfReady = false, bool PrivateExport = false);
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles) : IDistributions, IRecipientDistributions
 {
@@ -16,7 +16,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
 
     public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
     {
-        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty)
+        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty || (request.PrivateExport && request.AllowPdfDownload))
             return new(null, "INVALID_DISTRIBUTION");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -25,7 +25,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         var expires = DatabaseTime(request.ExpiresAt);
         var prior = await Owned(owner, request.RequestId).SingleOrDefaultAsync(token);
         if (prior is not null)
-            return prior.Revision == request.Revision && prior.ExpiresAt == expires && prior.AllowPdfDownload == request.AllowPdfDownload
+            return prior.Revision == request.Revision && prior.ExpiresAt == expires && prior.AllowPdfDownload == request.AllowPdfDownload && prior.PrivateExport == request.PrivateExport
                 ? new(Result(prior), null) : new(null, "KEY_REUSED");
         if (expires <= clock.GetUtcNow()) return new(null, "INVALID_EXPIRY");
 
@@ -36,11 +36,25 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         if (bundle is null) return new(null, "NOT_FOUND");
 
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
-            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), bundle, expires, AllowPdfDownload: request.AllowPdfDownload);
+            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport);
         db.Add(share);
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return new(Result(share), null);
+    }
+
+    public async Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ||
+            !await db.Set<RevisionRow>().AnyAsync(row => row.WorkspaceId == owner.Workspace && row.Id == revision, token))
+            return null;
+        var rows = await db.Set<DistributionRow>().AsNoTracking()
+            .Where(row => row.WorkspaceId == owner.Workspace && row.Revision == revision)
+            .OrderByDescending(row => row.ExpiresAt).ThenBy(row => row.Id).Take(50)
+            .Select(row => new DistributionReference(row.Id, row.Revision, row.PrivateExport ? "" : "/r/" + row.Reference,
+                row.ExpiresAt, row.RevokedAt, row.PdfReady)).ToArrayAsync(token);
+        return rows;
     }
 
     public async Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token)
@@ -75,7 +89,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     {
         var now = clock.GetUtcNow();
         return db.Set<DistributionRow>().AsNoTracking()
-            .Where(share => share.Reference == reference && share.RevokedAt == null && share.ExpiresAt > now);
+            .Where(share => share.Reference == reference && !share.PrivateExport && share.RevokedAt == null && share.ExpiresAt > now);
     }
 
     private IQueryable<DistributionRow> Owned(Owner owner, Guid id) => db.Set<DistributionRow>().AsNoTracking()
@@ -88,5 +102,5 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     }
 
     private static DistributionReference Result(DistributionRow row) =>
-        new(row.Id, row.Revision, "/r/" + row.Reference, row.ExpiresAt, row.RevokedAt);
+        new(row.Id, row.Revision, row.PrivateExport ? "" : "/r/" + row.Reference, row.ExpiresAt, row.RevokedAt, row.PdfReady);
 }

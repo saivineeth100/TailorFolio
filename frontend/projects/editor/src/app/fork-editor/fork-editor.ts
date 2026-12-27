@@ -21,6 +21,7 @@ import { DocumentPreview, ResumePage } from 'resume-components';
 import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { DraftDesignEditor } from '../draft-design/draft-design';
 import { studioApi } from '../draft-design/studio-api';
+import { ReviewSharing } from '../review-sharing/review-sharing';
 import { caption, catalog, type Entry } from '../profile-forms/records';
 import {
   editDraft,
@@ -46,6 +47,8 @@ import {
   type Conflict,
 } from './draft-content';
 
+type EditorView = 'Content' | 'Design' | 'Preview' | 'Review';
+
 const maxCommands = 100;
 const historyLimit = 100;
 
@@ -55,7 +58,7 @@ type PreviewState =
 
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage, DocumentPreview, DraftDesignEditor],
+  imports: [ResumePage, DocumentPreview, DraftDesignEditor, ReviewSharing],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -75,7 +78,13 @@ export class ForkEditor implements OnInit {
   protected readonly content = signal<DraftContent | null>(null);
   protected readonly busy = signal(false);
   protected readonly feedback = signal('');
-  protected readonly mode = signal<'Content' | 'Design' | 'Preview'>('Content');
+  protected readonly mode = signal<EditorView>('Content');
+  protected readonly reviewOpen = computed(() => this.mode() === 'Review');
+  protected readonly reviewVisited = signal(false);
+  protected readonly reviewBusy = signal(false);
+  protected readonly reviewBlocked = computed(
+    () => this.unsaved() || this.contentUnavailable() || this.designBusy(),
+  );
   protected readonly toolsOpen = signal(false);
   private readonly viewScroll = new Map<string, number>();
   private contentPageScroll = 0;
@@ -193,7 +202,7 @@ export class ForkEditor implements OnInit {
     effect((onCleanup) => {
       const version = this.snapshot()?.draft.version;
       this.previewRequest();
-      if (!version || this.designOpen()) return;
+      if (!version || this.designOpen() || this.reviewOpen()) return;
       const api = studioApi(this.account, this.workspace(), this.id());
       const request = untracked(() =>
         api
@@ -241,6 +250,7 @@ export class ForkEditor implements OnInit {
     if (
       !this.busy() &&
       !this.designBusy() &&
+      !this.reviewBusy() &&
       (!this.unsaved() || window.confirm('Leave this resume and discard unsaved edits?'))
     )
       this.leave.emit();
@@ -502,7 +512,9 @@ export class ForkEditor implements OnInit {
     this.feedback.set('Change redone.');
   }
 
-  protected open(mode: 'Content' | 'Design' | 'Preview') {
+  protected open(mode: EditorView) {
+    if (this.reviewBusy()) return;
+    if (mode === 'Review') this.reviewVisited.set(true);
     if (mode === 'Design') {
       if (this.busy()) return;
       this.designVisited.set(true);
@@ -510,6 +522,7 @@ export class ForkEditor implements OnInit {
     const scroll = this.changeView(mode);
     if (scroll === undefined) return;
     afterNextRender(() => this.restoreScroll(scroll), { injector: this.injector });
+    if (mode === 'Review') this.focus('#review-heading');
   }
 
   protected toggleTools() {
@@ -531,7 +544,7 @@ export class ForkEditor implements OnInit {
     );
   }
 
-  private changeView(mode: 'Content' | 'Design' | 'Preview') {
+  private changeView(mode: EditorView) {
     if (mode === this.mode()) return undefined;
     this.endTyping();
     this.viewScroll.set(this.mode(), window.scrollY);

@@ -550,6 +550,14 @@ Configure the broker with absolute paths using `SharePdf__Host`, `SharePdf__Work
 
 The migration adds optional job and activation state. Existing web shares remain readable and start without a PDF. Application rollback may retain activated job pointers and files. Downgrading the migration removes the pointers, requiring operator reconciliation of the private files.
 
+### Review and share a saved revision (W10)
+
+Open **Review and sharing** inside a resume with its layout saved. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
+
+Open a numbered revision to see its exact recipient content and delivery links. **Create web link** issues an expiring link for that revision. Copy it, use device sharing where available, or withdraw it. An issued link identifies the original revision after the current draft changes. W11 supplies the interactive hosted recipient views. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
+
+The deployment migration adds an owner-only flag and excludes those exports from recipient row access. Revoking them before removing the flag preserves privacy on schema downgrade. Integration tests exercise the selected paper, private export and revision history, and the Chromium fork check exercises the approval and delivery UI at a phone viewport.
+
 ### Visual resume blocks (E13)
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.

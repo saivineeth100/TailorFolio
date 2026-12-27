@@ -7,9 +7,13 @@ using TailorFolio.ResumeEngine.Documents;
 namespace TailorFolio.Application.Drafts;
 
 public sealed record RevisionField(Guid Item, string Field);
-public sealed record ReviewRevision(RevisionField[]? ApprovedManual = null);
+public sealed record ReviewRevision(RevisionField[]? ApprovedManual = null, PaperSize? Paper = null);
 public sealed record FreezeRevision(Guid RequestId, int ExpectedDraftVersion, int ExpectedDesignVersion, string Approval,
-    RevisionField[]? ApprovedManual = null);
+    RevisionField[]? ApprovedManual = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PaperSize? Paper { get; init; }
+}
 public sealed record RestoreRevision(Guid RequestId, string Title)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
