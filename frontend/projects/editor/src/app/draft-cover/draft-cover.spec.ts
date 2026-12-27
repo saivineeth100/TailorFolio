@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Account } from 'core';
 import { DraftCover } from './draft-cover';
 
-it('renders the authorized cover and cancels a pending cover when the workspace changes', () => {
+it('renders the authorized cover and cancels a pending cover when the workspace changes', async () => {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
   const http = TestBed.inject(HttpTestingController);
   TestBed.inject(Account).check('editor').subscribe();
@@ -37,6 +37,8 @@ it('renders the authorized cover and cancels a pending cover when the workspace 
       },
     },
   });
+  view.detectChanges();
+  await view.whenStable();
   view.detectChanges();
   const root: HTMLElement = view.nativeElement;
   expect(root.querySelector('.thumbnail[inert] tf-document-preview')?.textContent).toContain(

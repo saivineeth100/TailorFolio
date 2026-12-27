@@ -412,7 +412,9 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
     ?.click();
   reopened.detectChanges();
   const opened: HTMLElement = reopened.nativeElement;
-  opened.querySelector<HTMLButtonElement>('.profile')!.click();
+  Array.from(opened.querySelectorAll('button'))
+    .find((button) => button.textContent.trim() === 'Master profile')!
+    .click();
   reopened.detectChanges();
   expect(opened.querySelector<HTMLInputElement>('[name=displayName]')?.value).toBe('Private');
   expect(opened.querySelectorAll('.privacy input:checked')).toHaveLength(2);

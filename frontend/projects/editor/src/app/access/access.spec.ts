@@ -102,7 +102,9 @@ it('keeps an expired edit detached until the same account returns and drops it o
   });
   await loadProfile(http);
   harness.detectChanges();
-  root.querySelector<HTMLButtonElement>('.profile')!.click();
+  Array.from(root.querySelectorAll('button'))
+    .find((button) => button.textContent.trim() === 'Master profile')!
+    .click();
   harness.detectChanges();
   const name = root.querySelector<HTMLInputElement>('input')!;
   name.value = 'In progress';

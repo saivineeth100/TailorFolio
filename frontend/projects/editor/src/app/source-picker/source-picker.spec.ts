@@ -91,7 +91,7 @@ it('previews before applying, preserves job retry identity and honors both exclu
   ]);
   change();
   expect(root.textContent).toContain('1 of 2');
-  const role = root.querySelector<HTMLInputElement>('input')!;
+  const role = root.querySelector<HTMLInputElement>('[formControlName=role]')!;
   role.value = 'Engineer';
   role.dispatchEvent(new Event('input'));
   change();
