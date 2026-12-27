@@ -47,6 +47,15 @@ internal sealed partial class DistributionStore
         return job is { } assigned ? pdfFiles.Open(assigned) : null;
     }
 
+    public async Task<RecipientPdfAccess?> ReadPdfAccessAsync(string reference, CancellationToken token)
+    {
+        if (!ValidReference(reference)) return null;
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        await SetShareReferenceAsync(reference, token);
+        return await ActiveShare(reference).Where(share => share.PdfReady && share.PdfJob.HasValue)
+            .Select(share => new RecipientPdfAccess(share.AllowPdfDownload)).SingleOrDefaultAsync(token);
+    }
+
     public async Task<Stream?> ReadPdfAsync(string reference, bool download, CancellationToken token)
     {
         if (!ValidReference(reference)) return null;

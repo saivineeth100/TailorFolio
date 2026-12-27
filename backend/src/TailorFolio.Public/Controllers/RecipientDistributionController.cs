@@ -11,11 +11,20 @@ namespace TailorFolio.Public.Controllers;
 public sealed class RecipientDistributionController(IRecipientDistributions distributions) : ControllerBase
 {
     [HttpGet]
+    [HttpGet("/v1/public/shares/{reference}")]
     public async Task<IActionResult> Read(string reference, CancellationToken token)
     {
         PreventDisclosure();
         var bundle = await distributions.ReadAsync(reference, token);
         return bundle is null ? NotFound() : Content(bundle, "application/json");
+    }
+
+    [HttpGet("/v1/public/shares/{reference}/pdf")]
+    public async Task<ActionResult<RecipientPdfAccess>> ReadPdfAccess(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var access = await distributions.ReadPdfAccessAsync(reference, token);
+        return access is null ? NotFound() : Ok(access);
     }
 
     [HttpGet("/viewer/{reference}/file")]

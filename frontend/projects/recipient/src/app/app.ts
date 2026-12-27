@@ -9,7 +9,7 @@ interface PublishedResume {
 }
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-published-resume',
   imports: [DocumentPreview],
   templateUrl: './app.html',
   styleUrl: './app.scss',

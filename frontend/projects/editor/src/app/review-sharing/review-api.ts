@@ -1,7 +1,6 @@
 import type { Account } from 'core';
-import type { ResumeDocument } from 'resume-components';
+import { isResumeDocument, type ResumeDocument } from 'resume-components';
 import { map } from 'rxjs';
-import { document } from '../draft-design/studio-api';
 import { guid, object } from '../profile-forms/storage';
 
 export type Paper = 0 | 1;
@@ -50,6 +49,7 @@ export interface ShareRequest {
   readonly revision: string;
   readonly expiresAt: string;
   readonly privateExport: boolean;
+  readonly allowPdfDownload?: boolean;
 }
 
 export interface FreezeRequest {
@@ -70,7 +70,7 @@ function date(value: unknown): value is string {
 }
 
 function bundle(value: unknown): value is { document: ResumeDocument } {
-  return object(value) && value['formatVersion'] === 1 && document(value['document']);
+  return object(value) && value['formatVersion'] === 1 && isResumeDocument(value['document']);
 }
 
 function diagnostic(value: unknown): value is Diagnostic {

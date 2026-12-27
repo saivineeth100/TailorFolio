@@ -53,6 +53,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const distributions = '/v1/workspaces/w/distributions';
     const revisionId = '48887ab9-a490-449a-a940-29dd07eaac35';
     const webPath = '/r/' + 'a'.repeat(64);
+    const viewerPath = '/viewer/' + 'a'.repeat(64);
     const exports = [];
     let frozen = null;
     let freezeRequest = null;
@@ -233,6 +234,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       if (pathname === distributions) {
         const body = request.postDataJSON();
         assert.equal(body.revision, revisionId);
+        assert.equal(body.allowPdfDownload, !body.privateExport);
         const share = {
           id: body.requestId,
           revision: revisionId,
@@ -246,9 +248,13 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       }
       if (pathname.startsWith(distributions + '/') && pathname.endsWith('/pdf')) {
         const share = exports.find((item) => pathname === distributions + '/' + item.id + '/pdf');
-        assert.equal(share.sharePath, '');
         share.pdfReady = true;
-        return route.fulfill({ json: { viewerPath: '', downloadPath: null } });
+        return route.fulfill({
+          json: {
+            viewerPath: share.sharePath ? viewerPath + '/file' : '',
+            downloadPath: share.sharePath ? viewerPath + '/download' : null,
+          },
+        });
       }
       return responses.has(pathname)
         ? route.fulfill({ json: responses.get(pathname) })
@@ -423,6 +429,9 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .click({ timeout: 20000 });
     await review.getByRole('button', { name: 'Retry saving revision' }).click();
     await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await review
+      .getByRole('checkbox', { name: 'Allow recipient PDF downloads on this link' })
+      .check();
     await review.getByRole('button', { name: 'Create web link' }).click();
     assert.equal(
       await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
@@ -430,6 +439,10 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     );
     await review.getByRole('button', { name: 'Share from device' }).click();
     assert.equal(await page.evaluate(() => window.syntheticShare), 'http://localhost' + webPath);
+    await review.getByRole('button', { name: 'Prepare hosted PDF' }).click();
+    const hosted = review.getByRole('link', { name: 'Open hosted PDF' });
+    await hosted.waitFor();
+    assert.equal(await hosted.getAttribute('href'), viewerPath);
     await review.getByRole('button', { name: 'Prepare clean PDF' }).click();
     const clean = review.getByRole('link', { name: 'Download clean PDF' });
     await clean.waitFor();

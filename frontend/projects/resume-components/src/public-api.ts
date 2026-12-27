@@ -6,3 +6,5 @@ export * from './lib/records/present-record';
 export type { RecordKind } from './lib/records/record-definitions';
 
 export * from './lib/document-preview/document-preview';
+
+export { isResumeDocument, isStyleMap } from './lib/document-preview/resume-document';

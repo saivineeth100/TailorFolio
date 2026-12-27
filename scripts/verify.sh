@@ -19,7 +19,7 @@ frontend_quality() (
   npm ci --no-audit
   node check-boundaries.mjs
   npm run lint
-  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-profile.mjs check-fork.mjs check-studio.mjs eslint.config.mjs ../fixtures/components-v1.json
+  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-profile.mjs check-fork.mjs check-studio.mjs check-hosted.mjs eslint.config.mjs ../fixtures/components-v1.json
 )
 
 frontend_tests() (
@@ -35,6 +35,7 @@ frontend_tests() (
   browser_check check-profile.mjs
   browser_check check-fork.mjs
   browser_check check-studio.mjs
+  browser_check check-hosted.mjs
 )
 
 browser_check() (

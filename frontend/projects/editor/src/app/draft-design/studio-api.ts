@@ -18,14 +18,7 @@ import type {
   StudioTheme,
   VersionKey,
 } from 'design-studio';
-import {
-  blockPresentations,
-  semanticRoles,
-  type DocumentElement,
-  type ResumeDocument,
-  type StyleMap,
-  type StyleValue,
-} from 'resume-components';
+import { isResumeDocument, isStyleMap } from 'resume-components';
 import { map } from 'rxjs';
 import { guid, object } from '../profile-forms/storage';
 
@@ -50,34 +43,6 @@ function key(value: unknown): value is VersionKey {
   return object(value) && text(value['id']) && version(value['version']);
 }
 
-function style(value: unknown): value is StyleValue {
-  if (!object(value)) return false;
-  switch (value['$type']) {
-    case 'color':
-      return text(value['hex']) && /^#[a-f0-9]{6}$/i.test(value['hex']);
-    case 'font':
-      return key(value['face']);
-    case 'length':
-      return numeric(value['value']) && integer(value['unit']);
-    case 'number':
-      return numeric(value['value']);
-    case 'paper':
-      return integer(value['size']);
-    case 'orientation':
-      return integer(value['orientation']);
-    case 'bullet':
-      return integer(value['marker']);
-    case 'underline':
-      return bool(value['enabled']);
-    case 'reference':
-      return integer(value['token']);
-    default:
-      return false;
-  }
-}
-function styles(value: unknown): value is StyleMap {
-  return dictionary(value, style);
-}
 function binding(value: unknown): value is Required<SlotBinding> {
   return recipeBinding(value) && bool(value.editable);
 }
@@ -114,7 +79,7 @@ function component(value: unknown): value is StudioComponent {
   );
 }
 function theme(value: unknown): value is StudioTheme {
-  return object(value) && key(value) && text(value['name']) && styles(value['tokens']);
+  return object(value) && key(value) && text(value['name']) && isStyleMap(value['tokens']);
 }
 function named(value: unknown): value is VersionKey & { name: string } {
   return object(value) && key(value) && text(value['name']);
@@ -125,7 +90,7 @@ function template(value: unknown): value is StudioTemplate {
     named(value) &&
     bool(value['saved']) &&
     bool(value['hasSuggestedTheme']) &&
-    missing(value['sample'], document)
+    missing(value['sample'], isResumeDocument)
   );
 }
 function library(value: unknown): value is StudioLibrary {
@@ -182,7 +147,7 @@ function node(value: unknown): value is DesignNode {
     missing(value['linkKey'], text) &&
     missing(value['labelKey'], text) &&
     missing(value['columnWeight'], integer) &&
-    missing(value['overrides'], styles) &&
+    missing(value['overrides'], isStyleMap) &&
     (scope == null || (object(scope) && missing(scope['preset'], key) && bool(scope['replace'])))
   );
 }
@@ -195,8 +160,8 @@ function design(value: unknown): value is DraftDesign {
     all(value['unplaced'], text) &&
     missing(value['template'], key) &&
     missing(value['theme'], key) &&
-    missing(value['overrides'], styles) &&
-    missing(value['pageOverrides'], styles) &&
+    missing(value['overrides'], isStyleMap) &&
+    missing(value['pageOverrides'], isStyleMap) &&
     (value['captions'] === undefined ||
       (Array.isArray(value['captions']) &&
         value['captions'].every(
@@ -241,37 +206,7 @@ function placementReview(value: unknown): value is PlacementReview {
 function layout(value: unknown): value is LayoutCandidate {
   return object(value) && design(value['design']) && all(value['review'], placementReview);
 }
-function element(value: unknown, depth = 0): value is DocumentElement {
-  return (
-    depth < 64 &&
-    object(value) &&
-    text(value['handle']) &&
-    semanticRoles.some((role) => role === value['role']) &&
-    missing(value['text'], text) &&
-    missing(value['link'], text) &&
-    missing(value['level'], integer) &&
-    missing(value['weight'], integer) &&
-    missing(value['keepWithNext'], bool) &&
-    missing(value['variant'], text) &&
-    missing(value['presentation'], (candidate): candidate is (typeof blockPresentations)[number] =>
-      blockPresentations.some((kind) => kind === candidate),
-    ) &&
-    styles(value['style']) &&
-    Array.isArray(value['children']) &&
-    value['children'].every((child: unknown) => element(child, depth + 1))
-  );
-}
-export function document(value: unknown): value is ResumeDocument {
-  return (
-    object(value) &&
-    element(value['root']) &&
-    styles(value['page']) &&
-    Array.isArray(value['destinations']) &&
-    value['destinations'].every(
-      (item: unknown) => object(item) && text(item['handle']) && text(item['destination']),
-    )
-  );
-}
+
 function preview(workspace: string, draft: string) {
   function field(value: unknown): value is PreviewField {
     return (
@@ -287,7 +222,7 @@ function preview(workspace: string, draft: string) {
   }
   return (value: unknown): value is StudioPreview =>
     object(value) &&
-    document(value['owner']) &&
+    isResumeDocument(value['owner']) &&
     Array.isArray(value['ownerReferences']) &&
     value['ownerReferences'].every(
       (item: unknown) => object(item) && text(item['handle']) && missing(item['field'], field),
