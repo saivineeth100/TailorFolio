@@ -40,6 +40,19 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         shares.Property(row => row.Bundle).HasColumnType("jsonb");
         shares.HasOne<RevisionRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Revision }).OnDelete(DeleteBehavior.NoAction);
+        var links = builder.Entity<DistributionLinkRow>().ToTable("DistributionLinks", table =>
+            table.HasCheckConstraint("distribution_link_reference_mode", """
+                ("Mode" = 'Unmeasured') = ("Reference" IS NOT NULL)
+                AND "Mode" IN ('Direct', 'Unmeasured', 'Disabled')
+                """));
+        links.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence });
+        links.HasIndex(row => new { row.WorkspaceId, row.Distribution, row.Slot }).IsUnique();
+        links.HasIndex(row => row.Reference).IsUnique();
+        links.Property(row => row.Slot).HasMaxLength(64);
+        links.Property(row => row.Reference).HasMaxLength(64);
+        links.Property(row => row.Mode).HasConversion<string>().HasMaxLength(16);
+        links.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.NoAction);
         var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
             table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
         published.Property(row => row.Id).ValueGeneratedNever();

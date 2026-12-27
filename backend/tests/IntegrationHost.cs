@@ -103,6 +103,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT ON "ResumeRevisions", "RevisionSources" TO account_runtime;
             GRANT SELECT, INSERT ON "ResumeDistributions" TO account_runtime;
             GRANT UPDATE ("RevokedAt", "PdfJob", "PdfReady") ON "ResumeDistributions" TO account_runtime;
+            GRANT SELECT, INSERT, UPDATE ("Disabled") ON "DistributionLinks" TO account_runtime;
             GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded", "DesignVersion") ON "Drafts" TO account_runtime;
             GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked", "Position") ON "DraftFields" TO account_runtime;
             GRANT INSERT ON "Events", "Audits" TO account_runtime;

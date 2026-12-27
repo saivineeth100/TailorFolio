@@ -22,5 +22,7 @@ GRANT INSERT ON "Events", "Audits" TO tailorfolio_api;
 REVOKE UPDATE, DELETE ON "ResumeDistributions" FROM tailorfolio_api;
 GRANT SELECT, INSERT ON "ResumeDistributions" TO tailorfolio_api;
 GRANT UPDATE ("RevokedAt", "PdfJob", "PdfReady") ON "ResumeDistributions" TO tailorfolio_api;
+REVOKE UPDATE, DELETE ON "DistributionLinks" FROM tailorfolio_api;
+GRANT SELECT, INSERT, UPDATE ("Disabled") ON "DistributionLinks" TO tailorfolio_api;
 REVOKE INSERT, UPDATE, DELETE ON "PublishedResume" FROM tailorfolio_api;
 GRANT SELECT ON "PublishedResume" TO tailorfolio_api;

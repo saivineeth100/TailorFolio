@@ -566,6 +566,16 @@ The web page requests the approved bundle at `/v1/public/shares/{reference}`. Th
 
 The deploy configuration keeps share references out of access logs and applies no-store, no-referrer and noindex headers to the share pages and data. The Chromium check opens a generated two-page PDF, uses keyboard navigation, exercises explicit download, and checks withdrawal. Run it with `scripts/verify.sh frontend-tests`.
 
+### Distribution link plans (B12)
+
+Create a distribution with the optional `links` array of `{ slot, mode }` entries. Use the handle from the frozen revision's recipient destination inventory as the slot. The default mode is `Direct`. Use `Disabled` to keep the approved label without a hyperlink, or `Unmeasured` to put the same opaque redirect into the shared web document and any new PDF prepared for that distribution. Email and telephone stay direct. Private exports accept direct links only.
+
+Set `DistributionLinks__Origin` to the public HTTPS origin to allow issuing unmeasured redirects. Loopback origins are supported for development. Use a stable origin because a generated PDF contains absolute links. The server takes destinations from the approved bundle. It ignores destination parameters on `GET /l/{reference}` and returns a temporary redirect to the stored approved URL.
+
+Use the owner-authenticated `GET /v1/workspaces/{workspace}/distributions/{id}/links` to read the occurrence IDs, approved destinations and applied modes. A retry with the same request and choices keeps the same map. A new distribution assigns fresh occurrences, including when it uses the same revision. Use `DELETE .../links/{occurrence}` to disable a single unmeasured redirect. Withdrawal and expiry also end redirect access. Previously downloaded PDFs keep their original bytes. Links in those PDFs work through TailorFolio only while their mappings are active.
+
+The migration creates a capability-scoped link table. Existing distributions have no link rows and keep their original bundles and staged PDFs. If downgrading the schema, the migration withdraws distributions issued with changed links before removing the mapping table. Clean copies keep their direct links. The API currently resolves redirects without collecting engagement events.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

@@ -31,6 +31,17 @@ public sealed class DistributionsController(IDistributions distributions) : Cont
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpGet("{id:guid}/links")]
+    public async Task<ActionResult<IReadOnlyList<DistributionLink>>> Links(Guid workspace, Guid id, CancellationToken token)
+    {
+        var links = await distributions.ReadLinksAsync(Current(workspace), id, token);
+        return links is null ? NotFound() : Ok(links);
+    }
+
+    [HttpDelete("{id:guid}/links/{occurrence:guid}")]
+    public async Task<IActionResult> DisableLink(Guid workspace, Guid id, Guid occurrence, CancellationToken token) =>
+        await distributions.DisableLinkAsync(Current(workspace), id, occurrence, token) ? NoContent() : NotFound();
+
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DistributionReference>> Revoke(Guid workspace, Guid id, CancellationToken token)
     {

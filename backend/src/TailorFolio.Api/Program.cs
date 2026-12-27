@@ -24,6 +24,7 @@ var connection = builder.Configuration.GetConnectionString("TailorFolio")
 builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
+builder.Services.AddSingleton(new DistributionLinkOrigin(builder.Configuration["DistributionLinks:Origin"]));
 var pdf = builder.Configuration.GetSection("SharePdf");
 builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
     pdf["Node"], pdf["Script"], pdf["Assets"]));
@@ -59,6 +60,7 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options =>
     {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LinkDelivery>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<Visibility>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<EvidenceSetting>(allowIntegerValues: false));
