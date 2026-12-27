@@ -7,6 +7,7 @@ using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
+using TailorFolio.Application.Proposals;
 using TailorFolio.Persistence.Catalog;
 using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Distribution;
@@ -37,6 +38,7 @@ public static class Registration
         services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
         services.AddScoped<IGrants, GrantStore>();
         services.AddScoped<IEvidenceSearch, GrantStore>();
+        services.AddScoped<IProposalFields, GrantStore>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();

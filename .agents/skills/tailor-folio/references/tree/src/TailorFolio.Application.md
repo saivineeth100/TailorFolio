@@ -33,5 +33,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [InterpretRequirements.cs](../../../../../../backend/src/TailorFolio.Application/Matching/InterpretRequirements.cs) - Validates manual or provider criteria, preserves the job revision and distinguishes unassessed criteria from evidence gaps.
   - [LocalJobParser.cs](../../../../../../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) - Extracts English clauses locally and marks ambiguous priorities for review.
   - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, current and individual evidence settings, exclusions, versioned edits, vocabulary previews and undo.
+- `Proposals/`
+  - [GenerateProposal.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/GenerateProposal.cs) - Sends one source field to a rewriter and rechecks the authorized snapshot before returning a candidate.
 - `Grants/`
   - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check contracts.

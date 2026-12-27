@@ -443,6 +443,8 @@ A provider integration should implement three distinct operations.
 
 Ordinary structured retrieval and ranking can run locally. A provider may assist only when permitted. Changing providers must preserve input restrictions, response schemas, quality evaluation, data processing choices and audit boundaries.
 
+For a delegated rewrite, bind consent to the exact draft and linked application. Use the draft-local item ID in dashed GUID format followed by a slash and the field key, for example `f0fd94da-2736-4189-9dd4-34f0304b3cd4/overview`. The server resolves the master record from the binding.
+
 ### 6.2 Example single-field model request
 
 Mira requests a shorter platform-focused summary. The example assumes an unlocked draft before she applies the approved wording and locks it. If the field is already locked as in the saved F1 example in document 03, skip it without sending this request.
