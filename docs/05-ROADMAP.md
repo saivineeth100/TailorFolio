@@ -402,6 +402,8 @@ Use the [screen guide](design/README.md) and [offline prototype](design/workspac
 
 **Sequence.** Finish E09 first. In register order, take E13, W17, W18, W15, W16, W19 and W20 before E10 when eligible. Follow section 1.2 if an input is blocked. Each task has its own review and commit.
 
+**Seed data.** Load shipped layouts and reusable block definitions at startup. Keep variant names, allowed placements and styling choices in versioned data. The editor reads the catalog and the shared renderer consumes resolved documents. Pin saved versions so a future seed update leaves prior revisions reproducible.
+
 **Cross-screen check.** At 1440, 1024, 768, 390 and 320 CSS pixels, complete the [review walkthrough](design/README.md#review-walkthrough) with synthetic data. Retain desktop and phone captures, keyboard and focus results, a failed save and retry, and a comparison of editor, web and PDF output. Verify that a second account cannot see the first account's previews or activity. Run these checks on the application for T01, T03, T04, T05 and T10.
 
 #### Visual resume design (E13, W15, W16)

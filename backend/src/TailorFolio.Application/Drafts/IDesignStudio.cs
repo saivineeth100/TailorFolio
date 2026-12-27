@@ -14,7 +14,13 @@ public sealed record StudioTheme(string Id, int Version, string Name, ImmutableD
 public sealed record StudioBinding(string Field, bool Editable);
 public sealed record StudioSlot(string Name, bool Required, StudioBinding[] Choices);
 public sealed record StudioPrimitive(string Id, int Version, StudioSlot[] Slots);
-public sealed record StudioRecord(RecordKind Kind, string Component, StudioPrimitive[] Primitives);
+public sealed record StudioVariant(string Id, string Label);
+public sealed record StudioRecord(RecordKind Kind, string Component, StudioPrimitive[] Primitives)
+{
+    public int ComponentVersion { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public ImmutableArray<StudioVariant> Variants { get; init; } = [];
+}
 public sealed record StudioLibrary(StudioTemplate[] Templates, StudioTheme[] Themes, CustomComponentVersion[] Components,
     StudioRecord[] Records, FontFaceKey[] Fonts);
 public sealed record StudioItem(Guid Id, RecordKind? Kind, string[] Fields);

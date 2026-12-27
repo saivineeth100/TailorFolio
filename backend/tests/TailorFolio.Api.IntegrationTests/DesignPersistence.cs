@@ -148,6 +148,10 @@ public sealed class DesignPersistence(IntegrationHost host)
         Assert.Equal(template, await PostAsync<StudioTemplate>(ownerClient, $"{firstPath}/templates/{templateId}", templateRequest));
         var library = await GetAsync<StudioLibrary>(ownerClient, $"{studio}/library");
         Assert.Contains(library.Templates, entry => entry.Id == template.Id);
+        var employment = Assert.Single(library.Records, record => record.Kind == RecordKind.Employment);
+        Assert.Equal(["standard", "compact", "timeline"], employment.Variants.Select(variant => variant.Id));
+        var projects = Assert.Single(library.Records, record => record.Kind == RecordKind.Project);
+        Assert.DoesNotContain(projects.Variants, variant => variant.Id == "timeline");
         Assert.Single(library.Themes, entry => entry.Id == theme.Id);
 
         var (second, secondItem) = await CreateProjectAsync(ownerClient, path, "Second project overview", includeOpening: true);

@@ -10,4 +10,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Designs/starter-layouts.json" LogicalName="starter-layouts.json" />
+  </ItemGroup>
+
 </Project>

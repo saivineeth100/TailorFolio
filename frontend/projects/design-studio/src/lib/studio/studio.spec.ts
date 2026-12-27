@@ -43,3 +43,57 @@ it('restores an unplaced node without changing its placement identity', () => {
   expect(changes[0]?.nodes[0].children).toEqual([{ node: 'project', slot: 5 }]);
   expect(changes[0]?.nodes[1].placement).toBe('place');
 });
+
+it('offers only the variants returned for the selected component version', () => {
+  const fixture = TestBed.createComponent(Studio);
+  const design: DraftDesign = {
+    schema: 1,
+    root: 'root',
+    unplaced: [],
+    nodes: [
+      {
+        id: 'root',
+        component: 'stack',
+        componentVersion: 1,
+        children: [{ node: 'role', slot: 5 }],
+      },
+      {
+        id: 'role',
+        item: 'job',
+        placement: 'placement',
+        component: 'catalog-record',
+        componentVersion: 3,
+        children: [],
+      },
+    ],
+  };
+  const record = {
+    kind: 'Employment',
+    component: 'catalog-record',
+    name: 'Catalog record',
+    primitives: [],
+  };
+  const library: StudioLibrary = {
+    components: [],
+    fonts: [],
+    themes: [],
+    templates: [],
+    records: [
+      { ...record, componentVersion: 2, variants: [{ id: 'old', label: 'Old choice' }] },
+      { ...record, componentVersion: 3, variants: [{ id: 'seed', label: 'Seeded choice' }] },
+    ],
+  };
+  fixture.componentRef.setInput('design', design);
+  fixture.componentRef.setInput('items', [{ id: 'job', kind: 'Employment', fields: [] }]);
+  fixture.componentRef.setInput('library', library);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  const button = [...root.querySelectorAll<HTMLButtonElement>('.tree button')].find((node) =>
+    node.textContent?.includes('Catalog record'),
+  );
+  expect(button).toBeDefined();
+  button?.click();
+  fixture.detectChanges();
+  expect(root.textContent).toContain('Seeded choice');
+  expect(root.textContent).not.toContain('Old choice');
+});

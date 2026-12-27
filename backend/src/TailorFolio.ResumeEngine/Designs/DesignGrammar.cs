@@ -46,6 +46,9 @@ internal static class DesignGrammar
         return inputs.CustomComponents.ContainsKey(key) ? DesignRole.Record : null;
     }
 
+    internal static bool AllowsVariant(ComponentKey component, string? variant) =>
+        variant is null || RecordComponents.Variants(component).Any(choice => choice.Id == variant);
+
     internal static SlotRule[] Slots(DesignRole role, RecordKind? kind, bool custom) => role switch
     {
         DesignRole.Document => [new(DesignSlot.Page, DesignRole.Page, 1, 1)],

@@ -27,6 +27,17 @@ const roles = new Set([
   'Link',
   'Space',
 ]);
+const presentations = new Map([
+  ['Record', 'Article'],
+  ['Timeline', 'Article'],
+  ['RuledBlock', 'Article'],
+  ['DisplayHeading', 'Heading'],
+  ['WrappingRow', 'Group'],
+  ['SpacedRow', 'Group'],
+  ['Stack', 'Group'],
+  ['DateRow', 'Group'],
+  ['Tag', 'Article'],
+]);
 const styleFields = {
   color: ['hex'],
   font: ['face'],
@@ -125,6 +136,7 @@ async function readPackage() {
           'weight',
           'keepWithNext',
           'variant',
+          'presentation',
           'link',
           'style',
         ]) &&
@@ -138,6 +150,7 @@ async function readPackage() {
     styles(element.style);
     check(element.text == null || typeof element.text === 'string');
     check(element.variant == null || typeof element.variant === 'string');
+    check(element.presentation == null || presentations.get(element.presentation) === element.role);
     check(
       element.level == null ||
         (Number.isInteger(element.level) && element.level >= 1 && element.level <= 6),

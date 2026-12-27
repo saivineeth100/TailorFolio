@@ -47,6 +47,18 @@ export const semanticRoles = [
   'Space',
 ] as const;
 
+export const blockPresentations = [
+  'Record',
+  'Timeline',
+  'RuledBlock',
+  'DisplayHeading',
+  'WrappingRow',
+  'SpacedRow',
+  'Stack',
+  'DateRow',
+  'Tag',
+] as const;
+
 export interface DocumentElement {
   readonly handle: string;
   readonly role: (typeof semanticRoles)[number];
@@ -55,6 +67,8 @@ export interface DocumentElement {
   readonly level?: number | null;
   readonly weight?: number | null;
   readonly keepWithNext?: boolean;
+  readonly presentation?: (typeof blockPresentations)[number] | null;
+  readonly variant?: string | null;
   readonly link?: string | null;
   readonly style: StyleMap;
 }
@@ -210,28 +224,34 @@ export class DocumentPreview {
     const values = node.style;
     const heading = node.role === 'Heading';
     const marker = values['BulletMarker'];
+    const ink = heading ? 'HeadingColor' : node.role === 'Link' ? 'LinkColor' : 'BodyColor';
+    const fontSize = length(values[heading ? 'HeadingSize' : 'BodySize']);
+    const inset = length(values['BlockInset']);
+    const tag = node.presentation === 'Tag';
+    const gap = length(
+      values[
+        node.role === 'Columns' ? 'ColumnGap' : node.role === 'Section' ? 'SectionGap' : 'ItemGap'
+      ],
+    );
     const underline = values['LinkDecoration'];
     return {
-      color: color(
-        values[heading ? 'HeadingColor' : node.role === 'Link' ? 'LinkColor' : 'BodyColor'],
-      ),
+      color: color(values[ink]),
       backgroundColor: node.role === 'Page' ? color(values['Surface']) : null,
       fontFamily: font(values[heading ? 'HeadingFont' : 'BodyFont'], this.paperLayout()),
-      fontSize: length(values[heading ? 'HeadingSize' : 'BodySize']),
+      fontSize,
       fontWeight: number(values[heading ? 'HeadingWeight' : 'BodyWeight']),
       lineHeight: number(values['LineHeight']),
-      gap: length(
-        values[
-          node.role === 'Columns' ? 'ColumnGap' : node.role === 'Section' ? 'SectionGap' : 'ItemGap'
-        ],
-      ),
-      borderRadius: node.role === 'Article' ? length(values['BorderRadius']) : null,
+      gap,
+      '--block-accent': node.presentation ? color(values['RuleColor']) : null,
+      '--block-rule': node.presentation ? length(values['RuleWidth']) : null,
+      borderRadius: node.role === 'Article' && !tag ? length(values['BorderRadius']) : null,
       padding:
         node.role === 'Page' && !this.paperLayout()
           ? this.margins()
-          : node.role === 'Article'
-            ? length(values['BlockInset'])
+          : node.role === 'Article' && !tag && node.presentation !== 'Timeline'
+            ? inset
             : null,
+      '--block-inset': node.presentation === 'Timeline' ? inset : null,
       gridTemplateColumns:
         node.role === 'Columns'
           ? node.children

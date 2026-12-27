@@ -124,12 +124,26 @@ export class Studio {
   protected readonly selectedItem = computed(() =>
     this.items().find((item) => item.id === this.selected()?.item),
   );
+  protected readonly variants = computed(() => {
+    const node = this.selected();
+    return (
+      this.library().records.find(
+        (record) =>
+          record.component === node?.component &&
+          record.componentVersion === node?.componentVersion,
+      )?.variants ?? []
+    );
+  });
   protected readonly allowedComponents = computed(() => {
     const item = this.selectedItem();
     if (!item || !this.selected()?.placement || !item.kind) return [];
-    const base = this.library().records.find((record) => record.kind === item.kind);
-    if (!base) return [];
-    const choices = [{ id: base.component, version: 1, name: nameFor(base.component) }];
+    const choices = this.library()
+      .records.filter((record) => record.kind === item.kind)
+      .map((record) => ({
+        id: record.component,
+        version: record.componentVersion,
+        name: record.name,
+      }));
     if (!this.selected()?.children.length) {
       for (const custom of this.library().components) {
         if (custom.archived || custom.definition.recordKind !== item.kind) continue;
@@ -161,9 +175,13 @@ export class Studio {
 
   protected nodeTitle(node: DesignNode) {
     const custom = this.library().components.find((entry) => entry.id === node.component);
+    const record = this.library().records.find(
+      (entry) =>
+        entry.component === node.component && entry.componentVersion === node.componentVersion,
+    );
     const label = custom
       ? custom.definition.name + ' / v' + node.componentVersion
-      : nameFor(node.labelKey ?? node.component);
+      : (record?.name ?? nameFor(node.labelKey ?? node.component));
     const item = node.item ? this.itemNames()[node.item] : undefined;
     return item ? item + ' / ' + label : label;
   }

@@ -15,6 +15,7 @@ using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
+using TailorFolio.ResumeEngine.Designs;
 
 namespace TailorFolio.Persistence;
 
@@ -23,6 +24,8 @@ public static class Registration
     public static IServiceCollection AddCatalog(this IServiceCollection services, string connection)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connection);
+        // Validate the shipped catalog before accepting editor or PDF requests.
+        _ = TemplatePresets.All;
         services.AddDbContext<CatalogContext>(options => options.UseNpgsql(connection));
         services.AddScoped<IComponentCatalog, ComponentCatalog>();
         services.AddScoped<ListComponents>();

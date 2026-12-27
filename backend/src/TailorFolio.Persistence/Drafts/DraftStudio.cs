@@ -85,11 +85,31 @@ public sealed partial class DraftStore : IDesignStudio
             new(root, "document", 1, [new(page, DesignSlot.Page)]),
             new(page, "page-layout", 1, [new(body, DesignSlot.Body)])
         };
-        var components = RecordComponents.Keys.ToDictionary(key => RecordComponents.FindKind(key)!.Value);
+        var components = RecordComponents.Keys.Select(key => RecordComponents.Find(key)!)
+            .GroupBy(record => record.Kind)
+            .ToDictionary(group => group.Key, group => group.MaxBy(record => record.Version)!);
+        var section = new List<DesignChild>();
+        RecordKind? sectionKind = null;
+        void FinishSection()
+        {
+            if (sectionKind is not { } kind || section.Count == 0) return;
+            var id = NewDesignId();
+            nodes.Add(new(id, "section", 1, [.. section]) { LabelKey = kind.ToString().ToLowerInvariant() });
+            children.Add(new(id, DesignSlot.Content));
+            section.Clear();
+        }
+
         foreach (var item in order)
         {
             var selection = inputs.Items[new(draft, item.ToString())];
-            var key = selection.Kind is { } kind ? components[kind] : new ComponentKey("text", 1);
+            var record = selection.Kind is { } kind ? components[kind] : null;
+            var group = record is { Inline: false } ? record.Kind : (RecordKind?)null;
+            if (group != sectionKind)
+            {
+                FinishSection();
+                sectionKind = group;
+            }
+            var key = record is null ? new ComponentKey("text", 1) : new ComponentKey(record.Id, record.Version);
             var id = NewDesignId();
             var nested = Array.Empty<DesignChild>();
             if (selection.Kind == RecordKind.About && selection.Fields.Contains(new("summary")))
@@ -105,8 +125,9 @@ public sealed partial class DraftStore : IDesignStudio
                 Placement = NewDesignId(),
                 Fields = selection.Kind is null ? ImmutableDictionary<string, string>.Empty.Add("text", "text") : null
             });
-            children.Add(new(id, DesignSlot.Content));
+            (sectionKind is null ? children : section).Add(new(id, DesignSlot.Content));
         }
+        FinishSection();
         nodes.Add(new(body, "stack", 1, [.. children]));
         return new(1, root, [.. nodes], []);
     }

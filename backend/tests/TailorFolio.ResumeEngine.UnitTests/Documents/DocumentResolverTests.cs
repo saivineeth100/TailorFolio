@@ -17,6 +17,7 @@ public sealed class DocumentResolverTests
     {
         var styled = Record("project-record", Project, "main") with
         {
+            Variant = "compact",
             Overrides = Tokens((StyleToken.HeadingColor, new StyleColor("#165A54")))
         };
         var tree = Tree(("project", styled),
@@ -102,7 +103,8 @@ public sealed class DocumentResolverTests
         Assert.DoesNotContain("Shared wording", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("master-P1", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("Certifications", rendered, StringComparison.Ordinal);
-        Assert.Equal("Example company", Assert.Single(Flatten(preview.Recipient.Root), item => item.KeepWithNext).Text);
+        Assert.True(Assert.Single(Flatten(preview.Recipient.Root),
+            item => item.Presentation == BlockPresentation.SpacedRow).KeepWithNext);
         Assert.DoesNotContain("sidebar", rendered, StringComparison.OrdinalIgnoreCase);
 
         var paragraph = Assert.Single(Flatten(preview.Recipient.Root), item => item.Text == "Placement wording");
@@ -123,6 +125,43 @@ public sealed class DocumentResolverTests
         Assert.True(assistant.Partial);
         Assert.Equal(["Experience", "Visible project"], Text(assistant.Content));
         Assert.Equal(rendered, JsonSerializer.Serialize(Preview(source).Recipient));
+    }
+
+    [Theory]
+    [InlineData("standard")]
+    [InlineData("compact")]
+    [InlineData("timeline")]
+    public void ProjectsEmploymentPresentationWithoutChangingFactsOrExposingPrivateFields(string variant)
+    {
+        var tree = Tree(("role", Record("employment-record", Employment, "private-placement") with { Variant = variant }));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.SetItem(Employment, Selection(RecordKind.Employment, "title", "employer", "start", "overview"))
+        };
+        var preview = Preview(new(tree, inputs,
+        [
+            Field(Employment, "title", "Engineer"),
+            Field(Employment, "employer", "Example company") with { Hidden = true },
+            Field(Employment, "start", "2024-06"),
+            Field(Employment, "overview", "Kept the service running") with { Locked = true }
+        ]));
+        Assert.Equal(["Engineer", "2024-06", "Kept the service running"], Text(preview.Owner));
+        Assert.Equal(Text(preview.Owner), Text(preview.Recipient));
+        var blocks = Flatten(preview.Recipient.Root).ToArray();
+        Assert.Equal(variant, Assert.Single(blocks, item => item.Role == SemanticRole.Article).Variant);
+        Assert.Equal("2024-06", Assert.Single(blocks, item => item.Presentation == BlockPresentation.DateRow).Children[0].Text);
+        Assert.True(Assert.Single(preview.OwnerReferences, reference =>
+            reference.Handle == Assert.Single(blocks, item => item.Text == "Kept the service running").Handle).Locked);
+        Assert.DoesNotContain("private-placement", JsonSerializer.Serialize(preview.Recipient), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("timeline")]
+    [InlineData("tags")]
+    public void RejectsNewVariantsOnIncompatibleRecords(string variant)
+    {
+        var tree = Tree(("project", Record("project-record", Project, "project") with { Variant = variant }));
+        Assert.Equal("UNSUPPORTED_VARIANT", DocumentResolver.Preview(new(tree, Inputs, [])).Issue?.Code);
     }
 
     [Fact]
@@ -204,6 +243,11 @@ public sealed class DocumentResolverTests
         var rejected = DocumentResolver.Preview(new(tree, Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) }, [wrong]));
         Assert.Equal("SOURCE_KEY_MISMATCH", rejected.Issue?.Code);
         Assert.Null(rejected.Preview);
+
+        var withVariant = tree.Change("project", node => node with { Variant = "standard" });
+        var unsupported = DocumentResolver.Preview(new(withVariant,
+            Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) }, []));
+        Assert.Equal("UNSUPPORTED_VARIANT", unsupported.Issue?.Code);
     }
 
     [Fact]

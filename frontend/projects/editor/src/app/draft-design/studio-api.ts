@@ -16,6 +16,7 @@ import type {
   VersionKey,
 } from 'design-studio';
 import {
+  blockPresentations,
   semanticRoles,
   type DocumentElement,
   type ResumeDocument,
@@ -121,6 +122,12 @@ function library(value: unknown): value is StudioLibrary {
         object(record) &&
         text(record['kind']) &&
         text(record['component']) &&
+        version(record['componentVersion']) &&
+        text(record['name']) &&
+        Array.isArray(record['variants']) &&
+        record['variants'].every(
+          (choice: unknown) => object(choice) && text(choice['id']) && text(choice['label']),
+        ) &&
         Array.isArray(record['primitives']) &&
         record['primitives'].every(
           (primitive: unknown) =>
@@ -227,6 +234,10 @@ function element(value: unknown, depth = 0): value is DocumentElement {
     missing(value['level'], integer) &&
     missing(value['weight'], integer) &&
     missing(value['keepWithNext'], bool) &&
+    missing(value['variant'], text) &&
+    missing(value['presentation'], (candidate): candidate is (typeof blockPresentations)[number] =>
+      blockPresentations.some((kind) => kind === candidate),
+    ) &&
     styles(value['style']) &&
     Array.isArray(value['children']) &&
     value['children'].every((child: unknown) => element(child, depth + 1))

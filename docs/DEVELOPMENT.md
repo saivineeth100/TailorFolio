@@ -530,3 +530,14 @@ return. A retry with the same package bytes reopens and verifies the original fi
 package for the same job or a failed render returns an error. Staging is private and precedes the
 separate authorization and activation work in B10 and B11. Use `scripts/verify.sh pdf-worker`
 to exercise the worker with synthetic A4 and Letter input, links, extraction and replay.
+
+
+### Visual resume blocks (E13)
+
+The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
+
+Open a draft in Design Studio, select an Experience record and choose Standard, Compact or Timeline. Standard stacks the title and employer and aligns the dates. Compact places the title and employer on one line when space permits. Timeline adds a decorative marker to the record heading. Select a skill to try Tags. Use paper preview and the PDF worker to compare the same visible text, links and layout.
+
+New projections carry optional presentation metadata. Owner field mappings stay separate from recipient content. Existing approved rendering packages without the metadata remain readable.
+
+Run `scripts/verify.sh frontend-tests` for the editor and recipient builds and UI tests. Run `scripts/verify.sh backend-tests` for design, eligibility and version tests. Run `scripts/verify.sh pdf-worker` to confirm layout geometry, extraction, links and immutable replay on A4 and Letter.

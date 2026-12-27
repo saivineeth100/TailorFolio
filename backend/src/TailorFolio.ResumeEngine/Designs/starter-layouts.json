@@ -1,0 +1,156 @@
+[
+  {
+    "id": "single-column",
+    "version": 1,
+    "name": "Single column",
+    "recipe": {
+      "layout": "SingleColumn",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "sequential-columns",
+    "version": 1,
+    "name": "Ordered columns",
+    "recipe": {
+      "layout": "SequentialColumns",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "sidebar",
+    "version": 1,
+    "name": "Main and sidebar",
+    "recipe": {
+      "layout": "Sidebar",
+      "regions": [
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              },
+              "variant": "compact"
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

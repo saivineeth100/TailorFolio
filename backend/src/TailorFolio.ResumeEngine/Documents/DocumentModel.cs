@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using TailorFolio.Domain.Catalog;
 using TailorFolio.Domain.Resumes;
 using TailorFolio.ResumeEngine.Designs;
 
@@ -42,6 +43,8 @@ public sealed record SemanticElement(string Handle, SemanticRole Role)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool KeepWithNext { get; init; }
     public string? Variant { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BlockPresentation? Presentation { get; init; }
     public string? Link { get; init; }
     public ImmutableDictionary<StyleToken, StyleValue> Style { get; init; } = ImmutableDictionary<StyleToken, StyleValue>.Empty;
 }

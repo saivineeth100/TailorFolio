@@ -26,4 +26,4 @@ Start here for build targets, import rules, shared styles, dependency versions a
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.
 - [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then validates actual PDF output.
-- [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, multilingual text, links, replay and invalid input.
+- [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, links, replay and invalid input.

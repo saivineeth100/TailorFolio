@@ -1,22 +1,27 @@
-using TailorFolio.Domain.Profiles;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace TailorFolio.ResumeEngine.Designs;
 
-/// <summary>Starter layouts in reading order, using exact versions from the trusted catalog.</summary>
+/// <summary>Seeded starter layouts that pin the exact versions of their record components.</summary>
 public static class TemplatePresets
 {
-    private static readonly TemplateSection Employment = new(RecordKind.Employment, new("employment-record", 1));
-    private static readonly TemplateSection Education = new(RecordKind.Education, new("education-record", 1));
-    private static readonly TemplateSection Projects = new(RecordKind.Project, new("project-record", 1));
-    private static readonly TemplateSection Credentials = new(RecordKind.Certification, new("certification-record", 1));
-    private static readonly TemplateSection Skills = new(RecordKind.Skill, new("skill-record", 1));
+    public sealed record Preset(string Id, int Version, string Name, TemplateRecipe Recipe);
 
-    public static TemplateRecipe SingleColumn { get; } =
-        new(TemplateLayout.SingleColumn, [new([Employment, Projects, Education, Credentials, Skills])]);
+    public static ImmutableArray<Preset> All { get; } = Load();
 
-    public static TemplateRecipe SequentialColumns { get; } =
-        new(TemplateLayout.SequentialColumns, [new([Employment, Projects]), new([Education, Credentials, Skills])]);
-
-    public static TemplateRecipe Sidebar { get; } = new(TemplateLayout.Sidebar,
-        [new([Employment, Projects with { Variant = "compact" }]) { Weight = 2 }, new([Credentials, Skills])]);
+    private static ImmutableArray<Preset> Load()
+    {
+        using var seed = typeof(TemplatePresets).Assembly.GetManifestResourceStream("starter-layouts.json")
+            ?? throw new InvalidOperationException("Missing starter layout seed.");
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        var presets = JsonSerializer.Deserialize<ImmutableArray<Preset>>(seed, options);
+        if (presets.IsDefaultOrEmpty || presets.DistinctBy(preset => preset.Id).Count() != presets.Length ||
+            presets.Any(preset => string.IsNullOrWhiteSpace(preset.Id) || preset.Version <= 0 ||
+                string.IsNullOrWhiteSpace(preset.Name) || TemplateCompiler.Validate(preset.Recipe, new()) is not null))
+            throw new InvalidOperationException("Invalid starter layout seed.");
+        return presets;
+    }
 }

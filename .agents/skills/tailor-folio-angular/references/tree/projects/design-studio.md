@@ -8,7 +8,7 @@ Authors draft layouts, themes and custom components and presents shared previews
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs and private previews, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
       - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Manages layout and style controls, focuses selected properties and preserves the tools scroll position across mobile preview switches.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows design controls, candidate preview status and diagnostics.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied variant choices, design controls, candidate preview status and diagnostics.
       - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Keeps the preview visible during desktop editing and switches between tools and preview on narrow screens.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`
