@@ -74,7 +74,8 @@ public sealed class ComponentCorpusTests
 
         var cycle = tree.Change("project", node => node with { Children = [.. node.Children, new(Id("body"))] });
         AssertRejected(cycle, inputs, "TEMPLATE_CYCLE");
-        var future = tree.Change("project", node => node with { Component = new(node.Component.Id, node.Component.Version + 1) });
+        const int unsupportedVersion = 99;
+        var future = tree.Change("project", node => node with { Component = new(node.Component.Id, unsupportedVersion) });
         AssertRejected(future, inputs, "COMPONENT_UNAVAILABLE");
     }
 

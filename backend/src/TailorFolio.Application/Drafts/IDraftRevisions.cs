@@ -1,4 +1,7 @@
+using System.Text.Json.Serialization;
 using TailorFolio.Application.Operations;
+using TailorFolio.Domain.Catalog;
+using TailorFolio.ResumeEngine.Designs;
 using TailorFolio.ResumeEngine.Documents;
 
 namespace TailorFolio.Application.Drafts;
@@ -7,7 +10,18 @@ public sealed record RevisionField(Guid Item, string Field);
 public sealed record ReviewRevision(RevisionField[]? ApprovedManual = null);
 public sealed record FreezeRevision(Guid RequestId, int ExpectedDraftVersion, int ExpectedDesignVersion, string Approval,
     RevisionField[]? ApprovedManual = null);
-public sealed record RestoreRevision(Guid RequestId, string Title);
+public sealed record RestoreRevision(Guid RequestId, string Title)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UpgradeComponents { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RevisionComponentRepair[]? Repairs { get; init; }
+}
+public sealed record PreviewRevisionRestore(bool UpgradeComponents = true, RevisionComponentRepair[]? Repairs = null);
+public sealed record RevisionComponentRepair(string Node, int Version);
+public sealed record RevisionRestoreIssue(string Code, string Message, string? Node = null, ComponentKey? Component = null);
+public sealed record RevisionRestorePreview(ComponentUpgrade[] Changes, RevisionRestoreIssue? Issue);
 public sealed record RevisionSummary(Guid Id, Guid Draft, int Number, int DraftVersion, int DesignVersion, DateTimeOffset Created);
 public sealed record RevisionResult(RevisionSummary? Saved, string? Error);
 
@@ -30,6 +44,8 @@ public interface IDraftRevisions
     Task<RevisionResult> FreezeAsync(Owner owner, Guid draft, FreezeRevision request, CancellationToken token);
     Task<IReadOnlyList<RevisionSummary>?> ListRevisionsAsync(Owner owner, Guid draft, int? before, CancellationToken token);
     Task<RevisionBundle?> ReadBundleAsync(Owner owner, Guid draft, Guid revision, CancellationToken token);
+    Task<RevisionRestorePreview?> PreviewRestoreAsync(Owner owner, Guid draft, Guid revision, PreviewRevisionRestore request,
+        CancellationToken token);
     Task<DraftResult> RestoreAsync(Owner owner, Guid draft, Guid revision, RestoreRevision request, CancellationToken token);
     Task<IReadOnlyList<RevisionImpact>?> ImpactAsync(Owner owner, Guid record, Guid? after, CancellationToken token);
 }

@@ -26,16 +26,26 @@ internal sealed partial class DocumentProjection
         var explicitFields = ExplicitFields(node);
         var title = titleKey is null || explicitFields.Contains(new(titleKey))
             ? null : Read(id, placement, new(titleKey));
+        var inlineLink = kind == RecordKind.Project ? node.Children.Select(edge => edge.Node)
+            .FirstOrDefault(child => design.Tree.Nodes[child].Component == DesignGrammar.InlineProjectLink) : null;
         var content = ImmutableArray.CreateBuilder<SemanticElement>();
         foreach (var candidate in items[placement.Item])
         {
             var key = candidate.Target.Key;
+            if (inlineLink is not null && key.Value == "links")
+            {
+                var link = Visit(inlineLink, placement, level);
+                if (link is not null) content.Add(link);
+                continue;
+            }
             if (key.Value == titleKey || explicitFields.Contains(key) || key.Value is "context" or "caption" ||
                 kind == RecordKind.About && key.Value == "summary") continue;
             var child = RecordField(id, placement, kind, key);
             if (child is not null) content.Add(child);
         }
-        content.AddRange(Children(node, placement, Math.Min(level + 1, 6)));
+        var childLevel = Math.Min(level + 1, 6);
+        content.AddRange(inlineLink is null ? Children(node, placement, childLevel) :
+            TrimSpacers(node.Children.Where(edge => edge.Node != inlineLink).Select(edge => Visit(edge.Node, placement, childLevel))));
         if (content.Count == 0 && (title is null || kind == RecordKind.Contact)) return null;
         if (audience == DocumentAudience.Owner && titleKey is not null && title is null && RequiresTitle(kind))
         {
