@@ -43,7 +43,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 When upgrading to W11, run the workflow on `main` with the setup input checked to install the hosted page routes and serve the PDF worker with its JavaScript MIME type. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
 
 
-After upgrading to B12, run setup to install the redirect route with capability access logging disabled. To enable issuance of unmeasured redirects, set `DistributionLinks__Origin=https://tailorfolio.saivineeth.com` in a systemd drop-in for `tailorfolio.service`. Reload systemd and restart the service after installing the drop-in. Use a stable public origin so links in previously generated PDFs keep the intended hostname.
+After upgrading to B12, run setup to install the redirect route with capability access logging disabled and set `DistributionLinks__Origin=https://tailorfolio.saivineeth.com` in the installed service unit. The deployment restarts the service with that setting. Keep the public origin stable so links in generated PDFs keep the intended hostname.
 
 ## Updates and recovery
 
