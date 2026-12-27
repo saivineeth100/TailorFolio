@@ -41,7 +41,9 @@ export class DraftDesignEditor implements OnInit {
   readonly title = input.required<string>();
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly dirtyChange = output<boolean>();
-  readonly leave = output<void>();
+  readonly savedVersion = output<number>();
+  readonly busyChange = output<boolean>();
+  readonly readOnly = input(false);
   private readonly account = inject(Account);
   private readonly destroy = inject(DestroyRef);
   private readonly api = computed(() => studioApi(this.account, this.workspace(), this.id()));
@@ -80,6 +82,7 @@ export class DraftDesignEditor implements OnInit {
 
   constructor() {
     effect(() => this.dirtyChange.emit(this.unsaved()));
+    effect(() => this.busyChange.emit(this.busy()));
     effect((onCleanup) => {
       const candidate = this.candidate();
       const delay = this.edited();
@@ -164,7 +167,7 @@ export class DraftDesignEditor implements OnInit {
 
   protected saveDesign() {
     const candidate = this.candidate();
-    if (!candidate || !this.canSave() || this.stale()) return;
+    if (!candidate || !this.canSave() || this.stale() || this.readOnly()) return;
     this.write(
       this.api().writeDesign({ ...candidate, requestId: crypto.randomUUID() }),
       (reference) => {
@@ -183,6 +186,7 @@ export class DraftDesignEditor implements OnInit {
         this.stale.set(false);
         this.history.set([]);
         this.status.set('Design saved to this resume.');
+        this.savedVersion.emit(reference.draftVersion);
       },
     );
   }
@@ -237,15 +241,6 @@ export class DraftDesignEditor implements OnInit {
     this.read(this.api().readComponent(version.id, version.version), (previous) =>
       this.comparison.set(previous),
     );
-  }
-
-  protected exit() {
-    if (
-      !this.busy() &&
-      (!this.unsaved() || window.confirm('Leave the design studio with unsaved changes?'))
-    ) {
-      this.leave.emit();
-    }
   }
 
   protected reloadLibrary() {

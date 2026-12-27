@@ -22,6 +22,10 @@ Use one toolbar for **Content**, **Design** and **Preview**. Preserve the open d
 
 The workspace study defines navigation and control placement. The earlier [single column](single-standard.png), [ordered columns](columns-compact.png) and [sidebar](sidebar-timeline.png) studies illustrate document arrangements. Treat all three layouts as independent of the selected Experience style.
 
+W18 puts one set of view controls above the resume. The desktop editor shows a content outline, page and inspector. On a phone, **Edit content** opens the outline and inspector and **Back to page** returns to the reading surface. **Full page** fits the measured pages to the available width.
+
+Content and Design keep their unsaved state when you change views. Resolve pending changes in the original view before changing the other. Both saves use the same draft version. Preview shows the saved design when a new design is pending.
+
 ## On a phone
 
 | Read and select a section | Change its style |

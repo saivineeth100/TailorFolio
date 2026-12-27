@@ -75,7 +75,10 @@ export class ForkEditor implements OnInit {
   protected readonly content = signal<DraftContent | null>(null);
   protected readonly busy = signal(false);
   protected readonly feedback = signal('');
-  protected readonly mode = signal<'Content' | 'Preview'>('Content');
+  protected readonly mode = signal<'Content' | 'Design' | 'Preview'>('Content');
+  protected readonly toolsOpen = signal(false);
+  private readonly viewScroll = new Map<string, number>();
+  private contentPageScroll = 0;
   protected readonly active = signal('');
   protected readonly past = signal<readonly DraftContent[]>([]);
   protected readonly future = signal<readonly DraftContent[]>([]);
@@ -171,9 +174,15 @@ export class ForkEditor implements OnInit {
       : '';
   });
   protected readonly blocked = computed(
+    () => this.contentUnavailable() || this.designDirty() || this.designBusy(),
+  );
+  protected readonly contentUnavailable = computed(
     () => this.busy() || !!this.attempt() || this.needsLatest() || this.conflicts().length > 0,
   );
-  protected readonly designOpen = signal(false);
+  protected readonly designOpen = computed(() => this.mode() === 'Design');
+  protected readonly designVisited = signal(false);
+  protected readonly designBusy = signal(false);
+  protected readonly designReadOnly = computed(() => this.contentUnavailable() || this.changed());
   protected readonly designDirty = signal(false);
   private readonly unsaved = computed(
     () => this.changed() || this.conflicts().length > 0 || !!this.attempt() || this.designDirty(),
@@ -219,23 +228,26 @@ export class ForkEditor implements OnInit {
     this.refresh();
   }
 
-  protected closeDesign() {
-    this.designOpen.set(false);
-    this.designDirty.set(false);
-    this.refresh();
-    this.focus('[data-title]');
+  protected designSaved(version: number) {
+    // Design writes advance the same draft version without changing content.
+    this.snapshot.update((snapshot) =>
+      snapshot ? { ...snapshot, draft: { ...snapshot.draft, version } } : snapshot,
+    );
+    const draft = this.snapshot()?.draft;
+    if (draft) this.saved.emit(draft);
   }
 
   protected leaveEditor() {
     if (
       !this.busy() &&
+      !this.designBusy() &&
       (!this.unsaved() || window.confirm('Leave this resume and discard unsaved edits?'))
     )
       this.leave.emit();
   }
 
   protected refresh() {
-    if (this.busy() || this.attempt()) return;
+    if (this.busy() || this.attempt() || this.designDirty() || this.designBusy()) return;
     this.busy.set(true);
     this.feedback.set('');
     readDraft(this.account, this.workspace(), this.id())
@@ -270,6 +282,8 @@ export class ForkEditor implements OnInit {
   }
 
   private load(snapshot: DraftSnapshot, content = snapshot.content) {
+    if (snapshot.draft.version !== this.snapshot()?.draft.version && !this.designOpen())
+      this.designVisited.set(false);
     this.snapshot.set(snapshot);
     this.retryPreview();
     this.content.set(content);
@@ -285,7 +299,14 @@ export class ForkEditor implements OnInit {
   }
 
   protected save() {
-    if (this.busy() || this.needsLatest() || this.conflicts().length) return;
+    if (
+      this.busy() ||
+      this.needsLatest() ||
+      this.conflicts().length ||
+      this.designDirty() ||
+      this.designBusy()
+    )
+      return;
     const pending = this.attempt();
     const changes = this.changes();
     const snapshot = this.snapshot();
@@ -382,7 +403,9 @@ export class ForkEditor implements OnInit {
 
   protected select(field: DraftField) {
     this.endTyping();
-    this.mode.set('Content');
+    if (this.mode() === 'Content' && !this.toolsOpen()) this.contentPageScroll = window.scrollY;
+    this.changeView('Content');
+    this.toolsOpen.set(true);
     this.active.set(fieldId(field));
     this.focus('[data-inspector]');
   }
@@ -479,9 +502,45 @@ export class ForkEditor implements OnInit {
     this.feedback.set('Change redone.');
   }
 
-  protected open(mode: 'Content' | 'Preview') {
+  protected open(mode: 'Content' | 'Design' | 'Preview') {
+    if (mode === 'Design') {
+      if (this.busy()) return;
+      this.designVisited.set(true);
+    }
+    const scroll = this.changeView(mode);
+    if (scroll === undefined) return;
+    afterNextRender(() => this.restoreScroll(scroll), { injector: this.injector });
+  }
+
+  protected toggleTools() {
+    if (!this.toolsOpen()) {
+      this.contentPageScroll = window.scrollY;
+      this.toolsOpen.set(true);
+      this.focus('[data-content]');
+      return;
+    }
+    this.toolsOpen.set(false);
+    afterNextRender(
+      () => {
+        this.element.nativeElement
+          .querySelector<HTMLElement>('[data-tools-toggle]')
+          ?.focus({ preventScroll: true });
+        this.restoreScroll(this.contentPageScroll);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private changeView(mode: 'Content' | 'Design' | 'Preview') {
+    if (mode === this.mode()) return undefined;
+    this.endTyping();
+    this.viewScroll.set(this.mode(), window.scrollY);
     this.mode.set(mode);
-    this.focus(mode === 'Content' ? '[data-content]' : '[data-preview]');
+    return this.viewScroll.get(mode) ?? 0;
+  }
+
+  private restoreScroll(top: number) {
+    if (window.scrollY !== top) window.scrollTo({ top });
   }
 
   private focus(selector: string) {

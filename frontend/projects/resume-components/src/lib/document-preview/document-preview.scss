@@ -167,3 +167,10 @@ section:has(> [data-block='Tag']) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+// Fit the finished pages to the editor canvas while keeping measurement dimensions physical.
+@media screen {
+  :host(.fit-paper) .print-pages.fitted > .paper {
+    zoom: min(1, tan(atan2(100cqw - 2px, var(--paper-width))));
+  }
+}

@@ -123,8 +123,11 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
       await page.goto('http://localhost/admin/editor/');
       if (needsSamples) await page.getByRole('button', { name: 'Add sample resumes' }).click();
       await page.getByRole('button', { name: /Studio check/ }).click();
-      await page.getByRole('button', { name: 'Design studio', exact: true }).click();
-      await page.getByText('Selected content', { exact: true }).waitFor({ state: 'attached' });
+      await page.getByRole('button', { name: 'Design', exact: true }).click();
+      await page
+        .locator('app-draft-design')
+        .getByText('Selected content', { exact: true })
+        .waitFor({ state: 'attached' });
       return page;
     }
 
@@ -136,6 +139,10 @@ test('a saved sample resume opens in Design Studio and reopens at the same versi
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
     await phone.getByLabel('Choose a theme').selectOption(theme.id);
     await phone.getByRole('button', { name: 'Apply to this resume' }).tap();
+    await phone.getByRole('button', { name: 'Content', exact: true }).tap();
+    await phone.getByText('Unsaved design changes. Open Design to save or undo them.').waitFor();
+    await phone.getByRole('button', { name: 'Design', exact: true }).tap();
+    await phone.getByRole('heading', { name: 'Company themes' }).waitFor();
     const showPreview = phone.getByRole('button', { name: 'Show preview', exact: true });
     assert.equal(await phone.getByRole('heading', { name: 'Selected content' }).count(), 0);
     await showPreview.tap();
