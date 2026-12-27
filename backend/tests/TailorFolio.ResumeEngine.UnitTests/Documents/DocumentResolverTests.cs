@@ -201,6 +201,11 @@ public sealed class DocumentResolverTests
         var rejected = DocumentResolver.Preview(new(tree, Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) }, [wrong]));
         Assert.Equal("SOURCE_KEY_MISMATCH", rejected.Issue?.Code);
         Assert.Null(rejected.Preview);
+
+        var withVariant = tree.Change("project", node => node with { Variant = "standard" });
+        var unsupported = DocumentResolver.Preview(new(withVariant,
+            Inputs with { CustomComponents = Inputs.CustomComponents.Add(key, recipe) }, []));
+        Assert.Equal("UNSUPPORTED_VARIANT", unsupported.Issue?.Code);
     }
 
     [Fact]
