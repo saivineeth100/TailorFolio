@@ -1,16 +1,39 @@
+:host {
+  display: block;
+  width: min(100%, 68rem);
+  margin-inline: auto;
+  padding-inline: clamp(0.5rem, 3vw, 2rem);
+  box-sizing: border-box;
+}
+
+.masthead {
+  display: block;
+  border: 0;
+  padding: 1.25rem clamp(0.5rem, 3vw, 1.5rem);
+}
+
 main {
-  max-width: 52rem;
-  padding: 1rem;
+  max-width: none;
+  padding: 0;
+  margin: 0 0 2rem;
 }
-header {
-  margin-bottom: 1rem;
+
+[role='status'] {
+  margin: 0;
+  padding: 1.5rem;
 }
+
 @media print {
-  header {
+  :host {
+    width: auto;
+    padding: 0;
+  }
+
+  .masthead {
     display: none;
   }
+
   main {
-    max-width: none;
-    padding: 0;
+    margin: 0;
   }
 }

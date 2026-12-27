@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DocumentPreview, type ResumeDocument } from 'resume-components';
+import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 
 interface PublishedResume {
   readonly formatVersion: number;
-  readonly document: ResumeDocument;
+  readonly document: unknown;
 }
 
 @Component({
@@ -31,7 +31,7 @@ export class App {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (bundle) => {
-          if (bundle?.formatVersion === 1 && bundle.document?.root) {
+          if (bundle?.formatVersion === 1 && isResumeDocument(bundle.document)) {
             this.resume.set(bundle.document);
           } else {
             this.status.set('Could not load the published resume.');
