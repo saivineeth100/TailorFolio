@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Drafts/layout-sample.json" LogicalName="layout-sample.json" />
+    <EmbeddedResource Include="Identity/Migrations/Seeds/*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <PropertyGroup>

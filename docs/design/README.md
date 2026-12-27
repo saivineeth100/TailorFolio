@@ -64,6 +64,8 @@ The W17 shell uses a shared workspace header and role-aware account actions on p
 | Create resume | Group private job details and chosen sources. Distinguish the private name from the visible headline. Keep the full job, tagging and evidence controls available |
 | Review and recipient view | Separate owner review from public reading. Adapt columns to mobile reading order and preserve meaningful link labels. Only the owner's simulation has a return-to-review control |
 
+The public homepage groups the name, headline, location and labeled links. On wider screens, experience and projects appear alongside the supporting sections. On phones and in browser print, the supporting sections follow experience and projects in the same reading order. The [Chromium check](../../frontend/check-public.mjs) exercises the layout and keyboard order with the seeded publication.
+
 ## Review walkthrough
 
 1. Open Northline Studio and change the first achievement. Switch to Design. Change the page layout, then choose Compact for Experience and Timeline for Northline only.

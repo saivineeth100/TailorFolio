@@ -61,3 +61,13 @@ it('shows no publication after withdrawal', () => {
   );
   expect(page.querySelector('tf-document-preview')).toBeNull();
 });
+
+it('shows an error when the publication does not contain a valid resume document', () => {
+  const { view, page, request } = openResume();
+  request.flush({ formatVersion: 1, document: { root: { role: 'Document' } } });
+  view.detectChanges();
+  expect(page.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    'Could not load the published resume.',
+  );
+  expect(page.querySelector('tf-document-preview')).toBeNull();
+});
