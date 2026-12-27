@@ -298,6 +298,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Content').tap();
     assert.equal(await wording.inputValue(), 'Opening text!');
     await button('Undo').tap();
+    await page.getByRole('status').getByText('Change undone.', { exact: true }).waitFor();
     assert.equal(await wording.inputValue(), 'Opening text');
   } finally {
     await browser.close();
