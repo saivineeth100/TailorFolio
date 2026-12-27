@@ -1,9 +1,8 @@
 import { Component, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
-import { DocumentPreview, type ResumeDocument } from 'resume-components';
+import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 import { map } from 'rxjs';
-import { document } from '../draft-design/studio-api';
 import type { DraftReference } from '../fork-editor/draft-api';
 import { object } from '../profile-forms/storage';
 
@@ -29,7 +28,7 @@ export class DraftCover {
             !Number.isSafeInteger(value['version']) ||
             value['version'] < draft.version ||
             !(value['layout'] === null || typeof value['layout'] === 'string') ||
-            !(value['document'] === null || document(value['document']))
+            !(value['document'] === null || isResumeDocument(value['document']))
           ) {
             throw new Error('Unexpected resume preview');
           }
