@@ -1,0 +1,1556 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>TailorFolio | Workspace design study</title>
+    <style>
+      :root {
+        --ink: #152f2a;
+        --muted: #586964;
+        --pine: #09594a;
+        --mint: #e1f1e9;
+        --line: #dde4df;
+        --desk: #f5f6f2;
+        --serif: Georgia, 'Times New Roman', serif;
+        --lift: 0 3px 9px #24382d0b, 0 12px 27px #21332b0a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 Arial,
+          sans-serif;
+        color: var(--ink);
+        background: var(--desk);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      .brand {
+        font-family: var(--serif);
+        font-weight: normal;
+        line-height: 1.14;
+        letter-spacing: -0.04em;
+      }
+      .intro p,
+      .info,
+      .side p {
+        overflow-wrap: anywhere;
+      }
+      .line > div {
+        min-width: 0;
+      }
+      h1 {
+        font-size: clamp(36px, 4vw, 52px);
+      }
+      h2 {
+        font-size: 29px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      p,
+      small,
+      .muted {
+        color: var(--muted);
+      }
+      small {
+        font-size: 13px;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        color: inherit;
+        font: inherit;
+      }
+      button,
+      a {
+        cursor: pointer;
+        transition:
+          background 0.16s,
+          color 0.16s,
+          box-shadow 0.16s;
+      }
+      button,
+      a.btn,
+      .brand,
+      .row,
+      nav,
+      .pill,
+      .bar,
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      button,
+      .btn {
+        border: 1px solid transparent;
+        background: transparent;
+        min-height: 42px;
+        font-weight: 600;
+        font-size: 14px;
+        justify-content: center;
+        padding: 8px 13px;
+        border-radius: 9px;
+        text-decoration: none;
+        color: inherit;
+        line-height: 1.3;
+      }
+      button:hover,
+      .btn:hover {
+        background: #edf3ef;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid #b15e1a;
+        outline-offset: 2px;
+      }
+      .primary {
+        background: var(--pine);
+        color: white;
+        padding-inline: 18px;
+      }
+      .primary:hover {
+        background: #123b31;
+      }
+      .outline {
+        border-color: #cfd9d2;
+        background: white;
+      }
+      .active,
+      [aria-pressed='true'],
+      .btn[aria-current='page'] {
+        background: var(--mint);
+        color: var(--pine);
+      }
+      .line,
+      .bar {
+        justify-content: space-between;
+      }
+      .row {
+        flex-wrap: wrap;
+      }
+      .stack {
+        display: grid;
+        align-content: start;
+        gap: 18px;
+        min-width: 0;
+      }
+      .bar {
+        padding: 0 4%;
+        min-height: 74px;
+        border-bottom: 1px solid var(--line);
+        background: white;
+      }
+      .brand {
+        font-size: 25px;
+        letter-spacing: -1.2px;
+        font-weight: bold;
+        color: #133d33;
+        text-decoration: none;
+        gap: 9px;
+      }
+      svg {
+        display: block;
+        width: 18px;
+        height: 18px;
+        flex: none;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+      }
+      .bar nav {
+        gap: 4px;
+      }
+      .bar nav a {
+        padding: 10px 15px;
+      }
+      .bar nav a:not([aria-current]) {
+        color: var(--muted);
+      }
+      .avatar {
+        background: #f2ddba;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        min-height: 40px;
+        color: #61431d;
+      }
+      .icon {
+        padding: 9px;
+        min-width: 40px;
+      }
+      .wrap {
+        width: min(1160px, 91%);
+        margin: 50px auto 70px;
+      }
+      .intro {
+        margin-bottom: 34px;
+      }
+      .intro p {
+        margin-top: 8px;
+        font-size: 16px;
+      }
+      .kicker {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-flex;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: bold;
+        color: var(--pine);
+        border-radius: 24px;
+        padding: 5px 10px;
+        background: var(--mint);
+      }
+      .pill svg,
+      small svg {
+        width: 14px;
+        height: 14px;
+      }
+      .panel,
+      .tile {
+        background: white;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+      }
+      .panel {
+        padding: 26px;
+      }
+      .panel h2 {
+        font-size: 27px;
+      }
+      .divide {
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px;
+      }
+      .tile {
+        overflow: hidden;
+        text-decoration: none;
+        color: inherit;
+        transition: box-shadow 0.2s;
+      }
+      .tile:hover {
+        box-shadow: var(--lift);
+      }
+      .cover {
+        height: clamp(215px, 21vw, 290px);
+        background: #d9e8df;
+        overflow: hidden;
+        padding: 9% 12% 0;
+        position: relative;
+      }
+      .tile:nth-child(3n + 2) .cover {
+        background: #dfe5f0;
+      }
+      .tile:nth-child(3n + 3) .cover {
+        background: #f2e5d1;
+      }
+      .tile:hover .mini {
+        transform: translateY(-5px);
+      }
+      .mini {
+        transition: transform 0.25s;
+        pointer-events: none;
+        box-shadow: var(--lift);
+      }
+      .caption {
+        padding: 20px;
+      }
+      .caption h3 {
+        font-size: 18px;
+        letter-spacing: -0.4px;
+        margin-bottom: 4px;
+        overflow-wrap: anywhere;
+      }
+      .caption svg {
+        color: var(--pine);
+      }
+      .activity {
+        margin-top: 42px;
+      }
+      .activity h2 {
+        margin-bottom: 20px;
+      }
+      .activity a {
+        overflow-wrap: anywhere;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        text-decoration: none;
+        color: inherit;
+        border-top: 1px solid var(--line);
+        padding: 16px 6px;
+      }
+      .activity a:hover {
+        background: white;
+      }
+      .activity small {
+        margin-left: auto;
+      }
+      .activity .badge {
+        background: #e4ebe3;
+        border-radius: 9px;
+        padding: 11px;
+        color: var(--pine);
+      }
+      input:not([type='checkbox']),
+      select,
+      textarea {
+        display: block;
+        border: 1px solid #c8d4cd;
+        background: white;
+        width: 100%;
+        padding: 11px 12px;
+        border-radius: 8px;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 105px;
+      }
+      label {
+        display: grid;
+        font-weight: 600;
+        font-size: 14px;
+        gap: 7px;
+      }
+      label :is(input, textarea, select) {
+        font-weight: 400;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      input[type='checkbox'] {
+        accent-color: var(--pine);
+        width: 18px;
+        height: 18px;
+        flex: none;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .split > * {
+        min-width: 0;
+      }
+      .info {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 16px;
+        font-size: 14px;
+        background: #edf4ee;
+        color: #285044;
+        border-radius: 10px;
+      }
+      .info svg {
+        margin-top: 2px;
+      }
+      .profile {
+        display: grid;
+        grid-template-columns: 205px minmax(0, 1fr) 260px;
+        align-items: start;
+        gap: 26px;
+      }
+      .list {
+        display: grid;
+        gap: 4px;
+      }
+      .list button {
+        justify-content: flex-start;
+        text-align: left;
+        width: 100%;
+      }
+      .list button small {
+        margin-left: auto;
+      }
+      .list svg {
+        color: var(--muted);
+      }
+      .side {
+        padding: 24px;
+        background: white;
+        min-width: 0;
+      }
+      .side h2 {
+        font-size: 24px;
+      }
+      .deck {
+        display: grid;
+        grid-template-columns: 228px minmax(0, 1fr) 304px;
+        align-items: start;
+        background: #e9eeeb;
+        min-height: calc(100vh - 74px);
+      }
+      .deck > .side {
+        min-height: calc(100vh - 74px);
+        border-inline: 1px solid var(--line);
+      }
+      .deck > .side:first-child {
+        padding: 26px 15px;
+      }
+      .deck .list {
+        gap: 6px;
+      }
+      .editor {
+        padding: 0 22px;
+        position: sticky;
+        top: 0;
+        z-index: 4;
+      }
+      .doc-title {
+        font-weight: bold;
+        max-width: 26vw;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .editor nav {
+        background: #f0f3ef;
+        border-radius: 11px;
+        padding: 4px;
+      }
+      .editor nav .btn {
+        min-height: 35px;
+        padding: 8px 14px;
+      }
+      .editor nav [aria-current='page'] {
+        background: white;
+        box-shadow: 0 1px 4px #233c3022;
+      }
+      .stage {
+        padding: 22px clamp(15px, 2vw, 36px) 52px;
+        min-width: 0;
+      }
+      .canvas {
+        max-width: 790px;
+        margin: auto;
+      }
+      .stage .line {
+        margin-bottom: 16px;
+      }
+      .stage .line button {
+        min-height: 32px;
+        font-size: 13px;
+      }
+      .sheet {
+        container-type: inline-size;
+        background: white;
+        box-shadow:
+          0 2px 3px #102a2314,
+          0 9px 22px #1632280e;
+      }
+      .paper {
+        --tone: #126153;
+        --tint: #eaf3ef;
+        --gap: 3.6cqw;
+        background: white;
+        color: #162c29;
+        padding: 7cqw;
+        min-height: 134cqw;
+        font:
+          2.13cqw/1.48 Arial,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      .paper.blue {
+        --tone: #314d78;
+        --tint: #eaf0fa;
+      }
+      .paper.clay {
+        --tone: #91432f;
+        --tint: #f9eee5;
+      }
+      .paper header {
+        padding-bottom: 3cqw;
+        border-bottom: 0.31cqw solid var(--tone);
+      }
+      .paper h1 {
+        font: normal 7.7cqw/1 var(--serif);
+        letter-spacing: -0.05em;
+        color: var(--tone);
+      }
+      .paper .role {
+        font-size: 2.65cqw;
+        margin: 1.2cqw 0 2cqw;
+        letter-spacing: 0.015em;
+      }
+      .paper .contact {
+        font-size: 1.94cqw;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1cqw 3cqw;
+      }
+      .paper .summary {
+        font: italic 2.58cqw/1.42 var(--serif);
+        margin: 3cqw 0 var(--gap);
+        color: #31443e;
+      }
+      .paper h2 {
+        font:
+          700 1.88cqw/1.4 Arial,
+          sans-serif;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: var(--tone);
+        display: flex;
+        align-items: center;
+        gap: 1.6cqw;
+        margin-bottom: 1.7cqw;
+      }
+      .paper h2:after {
+        content: '';
+        flex: 1;
+        border-bottom: 0.14cqw solid color-mix(in srgb, var(--tone) 35%, white);
+      }
+      .paper .columns {
+        display: grid;
+        gap: var(--gap);
+      }
+      .paper .columns:has(> div:empty) {
+        grid-template-columns: 1fr;
+      }
+      .paper .columns > div:empty {
+        display: none;
+      }
+      .paper header + .columns {
+        margin-top: var(--gap);
+      }
+      .paper section + section {
+        margin-top: var(--gap);
+      }
+      .paper.sidebar .columns {
+        grid-template-columns: 1.95fr 1fr;
+      }
+      .paper.sidebar .secondary {
+        background: var(--tint);
+        padding: 2.6cqw;
+      }
+      .paper.sidebar .main {
+        padding-top: 2.6cqw;
+      }
+      .paper.ordered .columns {
+        grid-template-columns: 1fr 1fr;
+      }
+      .paper.ordered header {
+        text-align: center;
+      }
+      .paper.ordered .contact {
+        justify-content: center;
+      }
+      .paper.ordered .secondary {
+        border-left: 0.17cqw solid #c6d0cd;
+        padding-left: 3cqw;
+      }
+      .paper h3 {
+        font-size: 2.32cqw;
+        line-height: 1.32;
+        letter-spacing: -0.02em;
+      }
+      .paper .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45cqw 1.1cqw;
+        align-items: baseline;
+      }
+      .paper time {
+        margin-left: auto;
+        font-size: 1.91cqw;
+        color: #475f59;
+        white-space: nowrap;
+      }
+      .paper .company {
+        color: var(--tone);
+        width: 100%;
+        order: 2;
+      }
+      .paper .job + .job {
+        margin-top: 2.7cqw;
+      }
+      .paper .compact .company {
+        width: auto;
+        order: 0;
+      }
+      .paper .timeline {
+        padding-left: 2.8cqw;
+        border-left: 0.16cqw solid var(--tone);
+        position: relative;
+      }
+      .paper .timeline:before {
+        content: '';
+        background: var(--tone);
+        width: 1.25cqw;
+        height: 1.25cqw;
+        border-radius: 50%;
+        position: absolute;
+        left: -0.7cqw;
+        top: 0.7cqw;
+      }
+      .paper .timeline time {
+        order: -1;
+        width: 100%;
+        font-weight: bold;
+        color: var(--tone);
+      }
+      .paper ul {
+        margin-top: 0.9cqw;
+        padding-left: 2.55cqw;
+      }
+      .paper li {
+        margin-top: 0.45cqw;
+      }
+      .paper li::marker {
+        color: var(--tone);
+      }
+      .paper p {
+        color: inherit;
+        margin-top: 0.65cqw;
+      }
+      .paper .tags {
+        display: flex;
+        gap: 0.8cqw;
+        flex-wrap: wrap;
+        font-size: 1.96cqw;
+      }
+      .paper .tags span {
+        background: var(--tint);
+        padding: 0.3cqw 1.1cqw;
+        border-radius: 0.5cqw;
+      }
+      .sidebar .tags span {
+        background: white;
+      }
+      .paper [data-part] {
+        cursor: pointer;
+        position: relative;
+      }
+      .paper [data-part]:hover,
+      .paper .picked {
+        outline: 1.5px solid #14725f;
+        outline-offset: 1cqw;
+        background: #edf8f36b;
+      }
+      .paper .picked:before {
+        content: '';
+        position: absolute;
+        top: -1.45cqw;
+        right: -1.45cqw;
+        width: 0.9cqw;
+        height: 0.9cqw;
+        background: white;
+        border: 1.5px solid #14725f;
+      }
+      .preview {
+        max-width: 850px;
+        margin: auto;
+      }
+      .public {
+        width: min(90%, 830px);
+        margin: 38px auto;
+      }
+      .public .sheet {
+        box-shadow: none;
+      }
+      .option {
+        width: 100%;
+        border: 1px solid var(--line);
+        justify-content: flex-start;
+        padding: 12px;
+        font-weight: 500;
+      }
+      .option[aria-pressed='true'] {
+        border-color: var(--pine);
+        background: #f3faf6;
+        color: var(--pine);
+        font-weight: bold;
+      }
+      .option svg:last-child {
+        margin-left: auto;
+      }
+      .sketch {
+        width: 38px;
+        height: 32px;
+        border: 1px solid #a0b2a9;
+        background: white;
+        padding: 6px;
+        display: grid;
+        gap: 3px;
+        flex: none;
+      }
+      .sketch i {
+        height: 2px;
+        background: #aec2bc;
+      }
+      .sketch i:first-child {
+        width: 65%;
+        height: 4px;
+        background: var(--pine);
+      }
+      .compact .sketch i:first-child {
+        width: 95%;
+      }
+      .compact .sketch i:last-child {
+        display: none;
+      }
+      .timeline .sketch {
+        border-left: 4px solid var(--pine);
+      }
+      .layoutpick {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        background: transparent;
+        border: 1px solid var(--line);
+        padding: 6px;
+        font-size: 12px;
+      }
+      .layoutpick .mini {
+        width: 100%;
+        height: 85px;
+        overflow: hidden;
+        box-shadow: none;
+      }
+      .layouts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+      }
+      .layoutpick[aria-pressed='true'] {
+        border-color: var(--pine);
+        box-shadow: inset 0 0 0 1px var(--pine);
+      }
+      .swatch {
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        background: var(--tone);
+        display: block;
+      }
+      .color {
+        padding: 5px;
+        min-height: 40px;
+      }
+      .color[aria-pressed='true'] {
+        border-color: var(--pine);
+        background: white;
+      }
+      .phone,
+      .narrow {
+        display: none;
+      }
+      dialog {
+        width: min(460px, 92%);
+        border: none;
+        border-radius: 16px;
+        color: var(--ink);
+        padding: 28px;
+        box-shadow: var(--lift);
+      }
+      dialog::backdrop {
+        background: #0b211e65;
+      }
+      #notice {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 10px;
+        color: white;
+        background: var(--ink);
+        padding: 12px 18px;
+        z-index: 8;
+        text-align: center;
+      }
+      #notice:empty {
+        display: none;
+      }
+      .sign {
+        max-width: 450px;
+        margin: 9vh auto;
+        padding: 34px;
+      }
+      @media (max-width: 1120px) {
+        .deck {
+          grid-template-columns: 186px minmax(0, 1fr) 263px;
+        }
+        .deck .side {
+          padding: 20px 14px;
+        }
+        .profile {
+          grid-template-columns: 175px 1fr;
+        }
+        .profile aside {
+          grid-column: 2;
+        }
+      }
+      @media (max-width: 940px) {
+        .deck {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          min-height: 0;
+        }
+        .deck > .side {
+          min-height: 0;
+        }
+        .deck > .side:first-child {
+          display: none;
+        }
+        .deck > .stage {
+          order: 2;
+        }
+        .phone {
+          display: flex;
+        }
+        .desktop {
+          display: none !important;
+        }
+        .deck > .side:last-child {
+          display: none;
+        }
+        .deck.tools > .side:last-child {
+          display: grid;
+        }
+        .deck.tools > .stage {
+          display: none;
+        }
+        .editor {
+          padding: 10px 16px;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .editor nav {
+          order: 3;
+          width: 100%;
+          justify-content: center;
+        }
+        .editor nav a {
+          flex: 1;
+        }
+        .doc-title {
+          max-width: 44vw;
+        }
+        .gallery {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .stage {
+          padding: 12px 16px 26px;
+        }
+        .stage .line {
+          margin-bottom: 10px;
+        }
+      }
+      @media (max-width: 700px) {
+        .wide {
+          display: none;
+        }
+        .narrow {
+          display: flex;
+        }
+        .phone label {
+          width: 100%;
+        }
+        .side.stack,
+        .side .stack {
+          gap: 12px;
+        }
+        .side .option {
+          padding: 8px 12px;
+        }
+        .reading .paper .picked {
+          outline-offset: 3px;
+        }
+        .stage .line button {
+          padding: 7px 9px;
+          gap: 6px;
+        }
+        .public .paper .timeline:before,
+        .reading .paper .timeline:before {
+          width: 8px;
+          height: 8px;
+          top: 7px;
+          left: -4px;
+        }
+        :is(.public, .reading) .paper .timeline {
+          border-left-width: 1px;
+        }
+
+        .bar:not(.editor) {
+          padding: 12px 16px;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        .bar:not(.editor) nav {
+          order: 3;
+          width: 100%;
+          justify-content: center;
+        }
+        .bar nav a.btn {
+          padding: 8px;
+          min-height: 44px;
+          font-size: 13px;
+        }
+        .bar nav a svg {
+          display: none;
+        }
+        .wrap {
+          width: 91%;
+          margin: 26px auto 40px;
+        }
+        .intro {
+          align-items: flex-start;
+          flex-direction: column;
+          margin-bottom: 22px;
+          gap: 18px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .gallery,
+        .profile,
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 16px;
+        }
+        .profile aside {
+          grid-column: auto;
+        }
+        .gallery .cover {
+          height: 187px;
+        }
+        .caption {
+          padding: 15px;
+        }
+        .activity {
+          margin-top: 25px;
+        }
+        .panel {
+          padding: 18px;
+        }
+        .activity a {
+          font-size: 13px;
+          gap: 10px;
+        }
+        .editor .row {
+          gap: 4px;
+        }
+        .editor {
+          padding: 8px 11px;
+        }
+        .editor .primary {
+          padding: 8px 12px;
+        }
+        .doc-title {
+          font-size: 14px;
+          max-width: 41vw;
+        }
+        .doc-title + small {
+          font-size: 12px;
+        }
+        button,
+        .btn,
+        .stage .line button,
+        .color {
+          min-height: 44px;
+        }
+        input:not([type='checkbox']),
+        select,
+        textarea {
+          font-size: 16px;
+        }
+        .public {
+          width: 100%;
+          margin: 0;
+        }
+        :is(.public, .reading) .paper {
+          padding: 6vw;
+          font-size: 15px;
+          line-height: 1.55;
+        }
+        :is(.public, .reading) .paper .columns {
+          grid-template-columns: 1fr;
+        }
+        :is(.public, .reading) .paper .secondary {
+          border-left: 0;
+          padding: 14px;
+        }
+        :is(.public, .reading) .paper h1 {
+          font-size: 39px;
+        }
+        :is(.public, .reading) .paper h2 {
+          font-size: 13px;
+          margin: 20px 0 12px;
+        }
+        :is(.public, .reading) .paper h3 {
+          font-size: 16px;
+        }
+        :is(.public, .reading) .paper .summary {
+          font-size: 18px;
+          margin: 16px 0;
+        }
+        :is(.public, .reading) .paper .contact,
+        :is(.public, .reading) .paper time,
+        :is(.public, .reading) .paper .tags {
+          font-size: 14px;
+        }
+        :is(.public, .reading) .paper .role {
+          font-size: 18px;
+          margin: 8px 0;
+        }
+        :is(.public, .reading) .paper ul {
+          padding-left: 20px;
+        }
+        :is(.public, .reading) .paper .job + .job {
+          margin-top: 16px;
+        }
+        :is(.public, .reading) .paper .tags span {
+          padding: 3px 8px;
+        }
+        :is(.public, .reading) .paper .timeline {
+          padding-left: 16px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <dialog id="dialog"></dialog>
+    <div id="notice" role="status"></div>
+    <script>
+      // Offline design study. Only synthetic records live in memory.
+      const app = document.querySelector('#app'),
+        dialog = document.querySelector('dialog');
+      const paths = {
+        home: 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4',
+        user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-1a8 6 0 0 1 16 0v1',
+        plus: 'M12 5v14M5 12h14',
+        right: 'M4 12h16m-6-6 6 6-6 6',
+        back: 'M20 12H4m6-6-6 6 6 6',
+        check: 'm5 12 4 4L19 6',
+        close: 'M6 6l12 12M18 6 6 18',
+        lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+        edit: 'm4 16 13-13 4 4L8 20l-5 1z M14 6l4 4',
+        design: 'M3 3h18v18H3zM3 9h18M15 9v12',
+        eye: 'M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+        brief: 'M3 7h18v13H3zM9 7V4h6v3M3 12l9 2 9-2M12 12v3',
+        book: 'm2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
+        folder: 'M3 5h7l2 3h9v12H3z',
+        layers: 'm2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+        undo: 'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 6 6v3',
+        tools: 'M4 7h4m4 0h8M4 17h8m4 0h4M8 5h4v4H8zM12 15h4v4h-4z',
+        copy: 'M9 9h12v12H9zM15 5V3H3v12h2',
+        star: 'm12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3z',
+        link: 'm10 13 4-4M8 10l-3 3a4 4 0 0 0 6 6l3-3 M16 14l3-3a4 4 0 0 0-6-6l-3 3',
+      };
+      function icon(id) {
+        return id
+          ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`
+          : '';
+      }
+      const mark = `<svg viewBox="0 0 36 36" aria-hidden="true"><rect fill="#09594a" width="36" height="36" rx="10"/><path fill="#fff" d="M6 8h24l-4 6H11zm9 8h6v13h-6z"/><path fill="#cde89b" d="m21 16 6 0-6 7z"/></svg>`;
+      const safe = (s) =>
+        String(s)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      const btn = (action, text, symbol = '', cls = '', attrs = '') =>
+        `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${icon(symbol)}${text}</button>`;
+      const link = (dest, text, symbol = '', cls = '') =>
+        `<a class="btn ${cls}" href="#${dest}" ${page === dest ? 'aria-current="page"' : ''}>${icon(symbol)}${text}</a>`;
+      const brand = `<a class="brand" href="#home">${mark}TailorFolio</a>`;
+      const field = (title, key, value, rows = 0) =>
+        `<label>${title}${rows ? `<textarea name="${key}" rows="${rows}">${safe(value)}</textarea>` : `<input name="${key}" value="${safe(value)}">`}</label>`;
+      function select(title, key, values, value, cls = '') {
+        return `<label class="${cls}">${title}<select name="${key}">${Object.entries(values)
+          .map(([k, v]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${v}</option>`)
+          .join('')}</select></label>`;
+      }
+      const sections = {
+        summary: 'Summary',
+        jobs: 'Experience',
+        projects: 'Projects',
+        education: 'Education',
+        skills: 'Skills',
+      };
+      const symbols = {
+        summary: 'user',
+        jobs: 'brief',
+        projects: 'folder',
+        education: 'book',
+        skills: 'layers',
+      };
+      const fields = {
+        summary: 'Professional summary',
+        jobs: 'First achievement at Northline',
+        projects: 'Open Trails description',
+        education: 'Degree',
+        skills: 'Skills, separated by commas',
+      };
+      const source = {
+        summary:
+          'I design tools that help people plan journeys, from daily commutes to their first trip across the country.',
+        jobs: 'Redesigned ticket checkout, cutting booking time by 32%.',
+        projects: 'A mobile guide to step-free trails, built with local hiking groups.',
+        education: 'BFA, Interaction Design',
+        skills: 'Prototyping, Research, Figma, Accessibility, Design systems',
+      };
+      const stagedSource = { ...source };
+      const layouts = { single: 'Single', ordered: 'Columns', sidebar: 'Sidebar' };
+      const formats = { standard: 'Standard', compact: 'Compact', timeline: 'Timeline' };
+      const colors = { pine: '#126153', blue: '#314d78', clay: '#91432f' };
+      function draft(title, layout, color, style, role, when) {
+        return {
+          title,
+          layout,
+          color,
+          style,
+          role,
+          when,
+          skillsMode: 'Tags',
+          scope: {},
+          text: { ...source },
+          parts: Object.keys(sections),
+        };
+      }
+      const drafts = [
+        draft('Northline Studio', 'sidebar', 'pine', 'timeline', 'Senior product designer', '12 min ago'),
+        draft('Platform design', 'ordered', 'blue', 'compact', 'Design systems lead', 'Yesterday'),
+        draft('Product design', 'single', 'clay', 'standard', 'Product designer', 'Dec 18'),
+      ];
+      let reading = true,
+        current = 0,
+        work,
+        part = 'jobs',
+        scope = 'all',
+        page,
+        tools = false,
+        historyStack = [],
+        profilePart = 'summary',
+        timer;
+      // Keep provisional edits with their own sample when switching between drafts.
+      const pending = new WeakMap();
+      const resume = () => drafts[current];
+      function openDraft(index) {
+        if (work && current === index) return;
+        if (work) pending.set(resume(), work);
+        current = index;
+        work = pending.get(resume()) ?? structuredClone(resume());
+        historyStack = [];
+        part = work.parts.includes('jobs') ? 'jobs' : work.parts[0];
+        scope = 'all';
+        tools = false;
+      }
+      openDraft(0);
+      function workspaceHeader() {
+        return `<header class="bar">${brand}<nav aria-label="Workspace">${link('home', 'My resumes', 'home')}${link('profile', 'Master profile', 'user')}</nav><div class="row"><span class="desktop muted">Mira Shah</span>${btn('account', 'MS', '', 'avatar', 'aria-label="Account and settings"')}</div></header>`;
+      }
+      function intro(title, desc, action = '') {
+        return `<div class="line intro"><div><h1>${title}</h1><p>${desc}</p></div>${action}</div>`;
+      }
+      function paper(d, interactive = false) {
+        const t = d.text,
+          section = (k, content) =>
+            d.parts.includes(k)
+              ? `<section ${interactive ? `data-part="${k}" class="${k === part ? 'picked' : ''}"` : ''}>${k === 'summary' ? '' : `<h2>${sections[k]}</h2>`}${content}</section>`
+              : '';
+        const job = (company, role, period, bullets) =>
+          `<div class="job ${d.scope[company] || d.style}"><div class="meta"><h3>${role}</h3><span class="company">${company}</span><time>${period}</time></div><ul>${bullets.map((b) => `<li>${safe(b)}</li>`).join('')}</ul></div>`;
+        return `<div class="sheet"><article class="paper ${d.layout} ${d.color}">
+<header><h1>Mira Shah</h1><div class="role">${safe(d.role)}</div><div class="contact"><span>Portland, OR</span><span>mira@example.com</span><span>mira.example.com</span></div></header>
+${section('summary', `<p class="summary">${safe(t.summary)}</p>`)}
+<div class="columns"><div class="main">
+${section('jobs', job('Northline', 'Senior product designer', '2022 &ndash; Present', [t.jobs, 'Built a shared library of 48 accessible components for three teams.']) + job('Juniper', 'Product designer', '2019 &ndash; 2022', ['Interviewed 24 riders to test a new trip planner.', 'Introduced offline maps for routes with limited coverage.']))}
+${section('projects', `<h3>Open Trails</h3><p>${safe(t.projects)}</p>`)}
+</div><div class="secondary">
+${section('education', `<h3>${safe(t.education)}</h3><p>Pacific College of Art</p><p>2015 &ndash; 2019</p>`)}
+${section(
+  'skills',
+  d.skillsMode === 'Tags'
+    ? `<div class="tags">${t.skills
+        .split(',')
+        .filter((s) => s.trim())
+        .map((s) => `<span>${safe(s.trim())}</span>`)
+        .join('')}</div>`
+    : safe(t.skills),
+)}
+</div></div></article></div>`;
+      }
+      const mini = (d) => `<div class="mini" aria-hidden="true" inert>${paper(d)}</div>`;
+      function home() {
+        return (
+          workspaceHeader() +
+          `<main class="wrap">
+${intro('My resumes', 'Pick up where you left off or tailor a new resume.', link('new', 'Create resume', 'plus', 'primary'))}
+<div class="gallery">${drafts.map((d, i) => `<a href="#edit" data-draft="${i}" class="tile"><div class="cover">${mini(d)}</div><div class="caption line"><div><h3>${safe(d.title)}</h3><small>${layouts[d.layout]} &middot; Edited ${d.when}</small></div>${icon('right')}</div></a>`).join('')}</div>
+<div class="activity"><h2>Recent activity</h2>${drafts
+            .slice(0, 2)
+            .map(
+              (d, i) =>
+                `<a href="#edit" data-draft="${i}"><span class="badge">${icon('edit')}</span><span>Edited <strong>${safe(d.title)}</strong></span><small>${d.when}</small>${icon('right')}</a>`,
+            )
+            .join('')}</div>
+</main>`
+        );
+      }
+      function list(keys, selected, action) {
+        return `<div class="list">${keys.map((key) => btn(action + ':' + key, sections[key], symbols[key], '', `aria-pressed="${selected === key}"`)).join('')}</div>`;
+      }
+      function profile() {
+        return (
+          workspaceHeader() +
+          `<main class="wrap">${intro('Master profile', 'Keep the facts you reuse across resumes here.', btn('profileSave', 'Save profile', 'check', 'primary'))}
+<div class="profile">
+<div class="desktop stack"><div class="kicker">Profile sections</div>${list(Object.keys(sections), profilePart, 'profilePart')}</div>
+<div class="stack"><div class="phone">${select('Profile section', 'profilePart', sections, profilePart)}</div>
+<div class="panel stack"><h2>${sections[profilePart]}</h2>
+${profilePart === 'jobs' ? '<div><strong>Northline</strong><p>Senior product designer &middot; 2022 &ndash; Present</p></div>' : ''}
+${field(fields[profilePart], 'master', stagedSource[profilePart], 5)}
+<div class="divide stack"><h3>Visibility</h3><p>Only you can see this profile. Choose this entry when you create a resume to include it.</p></div>
+</div></div>
+<aside class="panel stack"><div class="row">${icon('lock')}<strong>Private source</strong></div><p>Saving here keeps your existing resume wording intact.</p>${link('new', 'Create resume', 'plus', 'outline')}</aside>
+</div></main>`
+        );
+      }
+      function create() {
+        return (
+          workspaceHeader() +
+          `<main class="wrap">${intro('Create a resume', 'Start with a role and choose what to bring across from your profile.')}
+<div class="split"><div class="panel stack"><h2>Job details</h2>
+${field('Target role', 'role', 'Senior product designer')}${field('Private resume name', 'title', 'Wayfinder Design')}
+<div class="info">${icon('lock')}Only you see this name. The job title appears on the resume.</div></div>
+<div class="panel stack"><h2>From your profile</h2><p>Choose the sections to include.</p>
+<div>${Object.entries(sections)
+            .map(
+              ([k, v]) =>
+                `<label class="check"><input type="checkbox" name="source" checked value="${k}">${v}</label>`,
+            )
+            .join('')}</div>
+<div class="line divide">${link('home', 'Cancel')}${btn('create', 'Create draft', 'plus', 'primary')}</div></div></div></main>`
+        );
+      }
+
+      function appearance() {
+        const selected = scope === 'all' ? work.style : work.scope[scope] || work.style;
+        const choice = (key, label, active, prefix = '') =>
+          btn(
+            key,
+            prefix + label + (active ? icon('check') : ''),
+            '',
+            'option ' + key.split(':')[1],
+            `aria-pressed="${active}"`,
+          );
+        return `<div class="stack"><h2>Page layout</h2>
+<div class="layouts">${Object.entries(layouts)
+          .map(([k, v]) =>
+            btn(
+              'layout:' + k,
+              mini({ ...work, layout: k }) + v,
+              '',
+              'layoutpick',
+              `aria-pressed="${work.layout === k}"`,
+            ),
+          )
+          .join('')}</div>
+<div class="line"><strong>Accent</strong><div class="row">${Object.entries(colors)
+          .map(([k, v]) =>
+            btn(
+              'color:' + k,
+              `<span class="swatch" style="--tone:${v}"></span>`,
+              '',
+              'color',
+              `aria-label="${k}" aria-pressed="${work.color === k}"`,
+            ),
+          )
+          .join('')}</div></div>
+<div class="divide stack"><h2>${sections[part]}</h2>
+${
+  part === 'jobs'
+    ? `${select('Apply to', 'scope', { all: 'Section default', Northline: 'Northline only', Juniper: 'Juniper only' }, scope)}
+<div class="stack" style="gap:8px">${Object.entries(formats)
+        .map(([k, v]) =>
+          choice(
+            'style:' + k,
+            v,
+            selected === k,
+            '<span class="sketch" aria-hidden="true"><i></i><i></i><i></i></span>',
+          ),
+        )
+        .join('')}</div>
+${scope !== 'all' ? (work.scope[scope] ? btn('inherit', 'Use section default', 'undo', 'outline') : '<small>Using the section default</small>') : '<small>Individual role styles take priority.</small>'}`
+    : part === 'skills'
+      ? ['Tags', 'Text'].map((v) => choice('skills:' + v, v, work.skillsMode === v)).join('')
+      : `<p>Uses the page layout and accent.</p>${link('edit', 'Edit wording', 'edit', 'outline')}`
+}
+</div></div>`;
+      }
+      function editing() {
+        return `<div class="stack"><h2>${sections[part]}</h2>
+${field(fields[part], 'wording', work.text[part], 5)}
+<small>Only this resume will change.</small>
+<div class="stack divide"><strong>Master profile</strong><p>${safe(source[part])}</p>${btn('reset', 'Use profile wording', 'undo', 'outline')}</div></div>`;
+      }
+      const dirty = () => JSON.stringify(work) !== JSON.stringify(resume());
+      function readingControl() {
+        return btn('reading', reading ? 'Full page' : 'Reading view', 'eye', 'outline narrow');
+      }
+      function editor() {
+        const designing = page === 'design',
+          preview = page === 'preview';
+        return `<header class="bar editor">
+<div class="row"><a href="#home" aria-label="My resumes" class="btn icon">${icon('back')}</a><div><div class="doc-title">${safe(work.title)}</div><small id="saved">${dirty() ? 'Unsaved changes' : 'Private draft'}</small></div></div>
+<nav aria-label="Resume views">${link('edit', 'Content', 'edit')}${link('design', 'Design', 'design')}${link('preview', 'Preview', 'eye')}</nav>
+<div class="row">${btn('undo', '', 'undo', 'icon desktop', 'aria-label="Undo" ' + (historyStack.length ? '' : 'disabled'))}${btn('save', 'Save', '', 'outline desktop')}${preview ? btn('review', 'Review', 'check', 'primary') : btn('save', 'Save', '', 'primary phone') + link('review', 'Review', 'right', 'primary desktop')}</div>
+</header>
+${
+  preview
+    ? `<main class="preview stage"><div class="line row">${btn('save', 'Save', '', 'outline phone')}<small class="desktop">Private preview</small>${readingControl()}${btn('recipient', 'Recipient view', 'eye', 'outline')}</div><div class="${reading ? 'reading' : ''}">${paper(work)}</div></main>`
+    : `<main class="deck ${tools ? 'tools' : ''}"><aside class="side stack"><div class="kicker">Resume sections</div>${list(work.parts, part, 'part')}<div class="divide">${btn('copy', 'Make a copy', 'copy', 'outline')}</div></aside>
+<div class="stage"><div class="canvas"><div class="line"><small class="row wide">${icon('lock')}Private preview</small>${readingControl()}${btn('tools', designing ? 'Design tools' : 'Edit content', 'tools', 'phone outline')}<small class="desktop">Fit to width</small></div><div id="live" class="${reading ? 'reading' : ''}">${paper(work, true)}</div></div></div>
+<aside class="side stack"><div class="phone line">${btn('tools', 'Back to page', 'back', 'outline')}${btn('undo', 'Undo', 'undo', '', historyStack.length ? '' : 'disabled')}</div><div class="phone">${select('Section', 'part', Object.fromEntries(work.parts.map((k) => [k, sections[k]])), part)}</div>${designing ? appearance() : editing()}</aside>
+</main>`
+}`;
+      }
+      let paperSize = 'A4';
+      function review() {
+        return `<header class="bar">${link('preview', 'Back to preview', 'back')}<span class="pill">${icon('lock')}Private review</span></header>
+<main class="wrap">${intro('Review resume', work.title ? safe(work.title) : 'Private draft')}
+<div class="split"><div class="reading">${paper(work)}</div><div class="stack">
+<section class="panel stack"><h2>Recipient view</h2><p>Check your wording and layout before sharing.</p>
+${btn('recipient', 'Open recipient view', 'eye', 'primary')}</section>
+<section class="panel stack"><h2>Print settings</h2><p>${paperSize} &middot; Portrait</p>${btn('settings', 'Paper size', 'tools', 'outline')}</section>
+<div class="info">${icon('lock')}Design study only. No link or PDF will be issued.</div>
+</div></div></main>`;
+      }
+      function publicView() {
+        return `<header class="bar">${btn('return', 'Back to review', 'back')}<small>Recipient view</small></header><main class="public">${paper(work)}</main>`;
+      }
+      function signIn() {
+        return `<main class="wrap"><div class="sign panel stack">${brand}<h1>Welcome back</h1><p>Explore a fictional workspace.</p>
+<label>Email<input readonly value="mira@example.com"></label><label>Password<input readonly type="password" value="sample"></label>${link('home', 'Enter demo workspace', 'right', 'primary')}<small>Sample sign-in only. No credentials required.</small></div></main>`;
+      }
+      function admin() {
+        return (
+          workspaceHeader() +
+          `<main class="wrap">${intro('Users and roles', 'Administrator view with sample accounts.')}<div class="panel stack">
+${['Mira Shah', 'Jamie Lee', 'Ravi Patel'].map((name, i) => `<div class="line ${i ? 'divide' : ''}"><div><strong>${name}</strong><p>${i === 2 ? 'Pending verification' : 'Verified'}</p></div><span class="pill">${i ? 'User' : 'Administrator'}</span></div>`).join('')}</div></main>`
+        );
+      }
+      function modal(title, body) {
+        dialog.innerHTML = `<div class="stack"><div class="line"><h2>${title}</h2>${btn('close', '', 'close', 'icon', 'aria-label="Close"')}</div>${body}</div>`;
+        dialog.showModal();
+      }
+      function notify(text) {
+        const n = document.querySelector('#notice');
+        clearTimeout(timer);
+        n.textContent = text;
+        timer = setTimeout(() => (n.textContent = ''), 2400);
+      }
+      const pages = {
+        home,
+        profile,
+        new: create,
+        edit: editor,
+        design: editor,
+        preview: editor,
+        review,
+        recipient: publicView,
+        signin: signIn,
+        admin,
+      };
+      function render() {
+        const before = document.activeElement;
+        const key = before?.dataset.action,
+          selectName = before?.name;
+        app.innerHTML = pages[page]();
+        if (key || selectName)
+          Array.from(app.querySelectorAll('button,select'))
+            .find(
+              (el) =>
+                el.getClientRects().length && (key ? el.dataset.action === key : el.name === selectName),
+            )
+            ?.focus({ preventScroll: true });
+      }
+      function navigate() {
+        if (dialog.open) dialog.close();
+        document.querySelector('#notice').textContent = '';
+        const next = location.hash.slice(1);
+        if (next === 'design' && page !== 'design') reading = false;
+        if (next === 'edit' && page !== 'edit') reading = true;
+        page = Object.hasOwn(pages, next) ? next : 'home';
+        tools = false;
+        render();
+        window.scrollTo(0, 0);
+      }
+      function remember() {
+        historyStack.push(structuredClone(work));
+      }
+      function choose(key, value) {
+        if (key === 'part') part = value;
+        else if (key === 'profilePart') profilePart = value;
+        else if (key === 'scope') scope = value;
+        else {
+          remember();
+          if (key === 'style' && scope !== 'all') work.scope[scope] = value;
+          else if (key === 'inherit') delete work.scope[scope];
+          else if (key === 'skills') work.skillsMode = value;
+          else if (key === 'reset') work.text[part] = source[part];
+          else work[key] = value;
+        }
+        render();
+      }
+      function run(action) {
+        const [key, value] = action.split(':');
+        if (value || ['reset', 'inherit'].includes(key)) return choose(key, value);
+        switch (key) {
+          case 'account':
+            return modal(
+              'Mira Shah',
+              `<small>Fictional workspace &middot; This tab only</small>${btn('settings', 'Print settings', 'tools', 'outline')}${link('admin', 'Administration', 'user', 'outline')}${link('signin', 'Sign out', 'back', 'outline')}`,
+            );
+          case 'settings':
+            dialog.close();
+            return modal(
+              'Print settings',
+              select('Default paper size', 'size', { A4: 'A4', Letter: 'US Letter' }, paperSize) +
+                btn('paper', 'Apply to sample', 'check', 'primary'),
+            );
+          case 'paper':
+            paperSize = dialog.querySelector('select').value;
+            dialog.close();
+            render();
+            return notify('Sample preference updated');
+          case 'close':
+            return dialog.close();
+          case 'create': {
+            const title = app.querySelector('[name=title]').value.trim(),
+              role = app.querySelector('[name=role]').value.trim();
+            const parts = Array.from(app.querySelectorAll('[name=source]:checked'), (el) => el.value);
+            if (!parts.length || !title || !role) return notify('Add a role, name and at least one section.');
+            pending.set(resume(), work);
+            drafts.unshift({ ...draft(title, 'single', 'pine', 'standard', role, 'just now'), parts });
+            work = null;
+            openDraft(0);
+            location.hash = 'edit';
+            break;
+          }
+          case 'profileSave':
+            Object.assign(source, stagedSource);
+            return notify('Profile saved in this tab');
+          case 'save':
+            work.when = 'just now';
+            drafts[current] = structuredClone(work);
+            render();
+            return notify('Resume saved in this tab');
+          case 'copy':
+            pending.set(resume(), work);
+            drafts.unshift({ ...structuredClone(work), title: work.title + ' copy', when: 'just now' });
+            work = null;
+            openDraft(0);
+            render();
+            return notify('Working on a copy');
+          case 'undo':
+            if (historyStack.length) work = historyStack.pop();
+            render();
+            break;
+          case 'reading':
+            reading = !reading;
+            render();
+            break;
+          case 'tools':
+            tools = !tools;
+            render();
+            window.scrollTo(0, 0);
+            break;
+          case 'recipient':
+            location.hash = 'recipient';
+            break;
+          case 'return':
+            location.hash = 'review';
+            break;
+          case 'review':
+            location.hash = 'review';
+            break;
+        }
+      }
+      document.addEventListener('click', (event) => {
+        const target = event.target.closest('[data-action],[data-draft],[data-part]');
+        if (!target) return;
+        if (target.dataset.action) run(target.dataset.action);
+        else if (target.dataset.draft !== undefined) openDraft(Number(target.dataset.draft));
+        else {
+          part = target.dataset.part;
+          tools = matchMedia('(max-width:940px)').matches;
+          render();
+          if (tools) window.scrollTo(0, 0);
+        }
+      });
+      app.addEventListener('change', (event) => {
+        if (event.target.tagName === 'SELECT') choose(event.target.name, event.target.value);
+      });
+      app.addEventListener('focusin', (event) => {
+        if (event.target.name === 'wording') event.target.dataset.start = 'true';
+      });
+      app.addEventListener('input', (event) => {
+        if (event.target.name === 'master') stagedSource[profilePart] = event.target.value;
+        if (event.target.name === 'wording') {
+          if (event.target.dataset.start) {
+            remember();
+            delete event.target.dataset.start;
+          }
+          work.text[part] = event.target.value;
+          document.querySelector('#live').innerHTML = paper(work, true);
+          document.querySelector('#saved').textContent = dirty() ? 'Unsaved changes' : 'Private draft';
+          app.querySelectorAll('[data-action=undo]').forEach((b) => (b.disabled = false));
+        }
+      });
+      window.addEventListener('hashchange', navigate);
+      navigate();
+    </script>
+  </body>
+</html>

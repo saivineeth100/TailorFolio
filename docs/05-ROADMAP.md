@@ -5,7 +5,7 @@
 
 Start with **B01** in the target repository. The first working result is a buildable application skeleton with an enforced boundary between presentation, business rules and persistence. The final result is a verified release in which a candidate can create, tailor, style, send and understand a resume, then correct the master data without changing what someone already received.
 
-This plan assigns 68 tasks to one coding agent. Dependencies and observable results determine the order. There is no delivery calendar, staffing model or effort estimate. This supersedes earlier requests for estimates in the planning handoffs. All twenty product requirements belong to the same release. A working editor, a rendered PDF or an assistant demo is an intermediate checkpoint.
+This plan assigns 72 tasks to one coding agent. Dependencies and observable results determine the order. There is no delivery calendar, staffing model or effort estimate. This supersedes earlier requests for estimates in the planning handoffs. All twenty product requirements belong to the same release. A working editor, a rendered PDF or an assistant demo is an intermediate checkpoint.
 
 **Binding engineering decisions.** Before selecting a task read sections 1.4 and 2. Use ASP.NET Core controllers, Identity, EF Core, the official C# MCP SDK and Angular. Apply the CLI-only dependency and component rules. Every planned pull request ends with a tested local Git commit. The stack and bootstrap instructions here supersede the earlier recommendations in 02 and roadmap 1.0.
 
@@ -15,6 +15,7 @@ Use this roadmap for task definitions. Keep progress, verification results, bloc
 |---|---|
 | How should the agent start and resume work? | [1. Execution rules](#1-execution-rules), [2. Coding standards and first task](#2-coding-standards-and-first-task) |
 | What should the agent build in which order? | [3. Task register](#3-task-register) |
+| What should the new workspace look like? | [Workspace redesign](#workspace-redesign) and [screen references](design/README.md) |
 | How do we catch changes that cross product boundaries? | [4. Regression journeys](#4-regression-journeys) |
 | What proves the product meets all requirements? | [5. Acceptance matrix](#5-acceptance-matrix), [6. Test environment](#6-test-environment) |
 | Which choices are still open? | [7. Decision gates](#7-decision-gates) |
@@ -381,8 +382,12 @@ Read document 03 sections 9-13, 02 sections 10-11 and 04 section 8. Deliver the 
 | B09 - Revision service | B08, E06 | Freeze private restoration data and a separate recipient bundle. Record source impact and exact design dependencies. Restore to a new draft and serialize correction versus freeze. |
 | E09 - PDF worker | E08, Q04, B09 | Render approved packages with isolated asset access, stable staging keys, selectable text and native links. Reopen identical approved bytes and compare text and annotations. |
 | E13 - Visual resume blocks | E09, Q05 | Carry each supported arrangement through document resolution and the shared renderer. Check visible differences in the saved draft, recipient projection and paginated preview using the same fields. |
-| W15 - Resume layout gallery | W08, E13 | Let owners compare whole-page designs in Design Studio, try one on the current resume, review placement changes and save or cancel. Reopen the chosen layout on a phone. |
+| W17 - Workspace shell and visual system | W02, E09 | Scope page widths by screen. Share navigation, typography, actions, focus, save and error states across sign-in, recovery, account controls, print settings and administration. Verify role visibility, zoom and keyboard recovery. |
+| W18 - Resume editing workspace | W17, W08, E13 | Give the page the main area, with an outline and contextual inspector. Keep selection, unsaved edits, source comparison, locks and undo across Content, Design and Preview. Verify phone reading and full-page modes on a long resume. |
+| W15 - Resume layout gallery | W08, E13, W18 | Let owners compare whole-page designs in Design Studio, try one on the current resume, review placement changes and save or cancel. Reopen the chosen layout on a phone. |
 | W16 - Section and block styles | W15 | Let owners select a section or individual block in the preview or tree, compare compatible styles and reset one choice. Save and reopen a mix of styles in one resume. |
+| W19 - Resume library and creation | W17, W03, W04, W05, W18 | Show recognizable private draft previews and an actionable empty state. Simplify profile sections and job and source selection. Create, copy and reopen a draft on a phone. Check incomplete profiles, retries and account switching. |
+| W20 - Public resume presentation | E13, W16, W17 | Apply the shared print and web hierarchy to the public sample. Group identity and links, reflow columns on phones and verify reading order. Keep owner controls, private fields and draft labels out of recipient output. |
 | E10 - Migration and restore | E09, B09 | Migrate a prior component version on a copy. Verify no duplicate link nodes, hidden values or overwritten issued files. Unsupported versions need a repair path. |
 | B10 - Distribution service | B09, Q04 | Authorize a named revision, generate opaque share references, protect assets, check expiry and independently withdraw one share. A lost reply returns the same distribution. |
 | B11 - Artifact lifecycle | B10, E09 | Bind the approved PDF to a distribution. Authorize viewer ranges and deliberate downloads separately. A failed or canceled worker exposes no public artifact. |
@@ -391,11 +396,17 @@ Read document 03 sections 9-13, 02 sections 10-11 and 04 section 8. Deliver the 
 
 **Demonstration.** Freeze R1, issue an unmeasured web share and a clean PDF, correct the source and freeze R2. Reopen the R1 file after changing the current template. Check the stored file identity, extracted text, reading order and destinations. Withdraw one share and verify the other stays available.
 
+#### Workspace redesign
+
+Use the [screen guide](design/README.md) and [offline prototype](design/workspace.html) for navigation, visual hierarchy and mobile behavior. W10 and W11 extend the same design to revision review and hosted sharing when their services are ready.
+
+**Sequence.** Finish E09 first. In register order, take E13, W17, W18, W15, W16, W19 and W20 before E10 when eligible. Follow section 1.2 if an input is blocked. Each task has its own review and commit.
+
+**Cross-screen check.** At 1440, 1024, 768, 390 and 320 CSS pixels, complete the [review walkthrough](design/README.md#review-walkthrough) with synthetic data. Retain desktop and phone captures, keyboard and focus results, a failed save and retry, and a comparison of editor, web and PDF output. Verify that a second account cannot see the first account's previews or activity. Run these checks on the application for T01, T03, T04, T05 and T10.
+
 #### Visual resume design (E13, W15, W16)
 
-**Sequence.** Finish E09 first so the team can verify the new designs against the PDF worker. Then take E13, W15 and W16 in order before E10 under the selection rules in section 1.2. Each has its own review and commit.
-
-**Proposed visual references.** These mockups use the same sample content. Mix any page layout with any supported block style. The examples show the editor and a continuous preview. Only the resume belongs in the exported pages.
+**Proposed visual references.** These mockups use the same sample content. Mix any page layout with any supported block style. Use these examples for the document itself and the workspace guide for the surrounding editor. Only the resume belongs in the exported pages.
 
 ![Design Studio with a wide experience timeline, a tinted skills and education sidebar, and separate layout and style controls](design/sidebar-timeline.png)
 
@@ -466,7 +477,7 @@ Read document 01 sections 11-12, 02 section 13 and 04 sections 13-15. Exercise r
 |---|---|---|
 | B13 - Removal and erasure | B12, I09, I11 | Archive with impact preview, withdraw affected access, invalidate pending work and remove derived copies using an auditable deletion process. Reconcile provider and backup obligations. |
 | B14 - Concurrency and scale | B13, I11, W13 | Exercise mixed saves, searches and public traffic. Tune measured queries and isolate connection budgets. Retest correction races, stale grants and lost replies. |
-| Q10 - Pilot and accessibility | Q09, W13, I12 | Conduct the moderated ten-person tasks, compare accessible reading order and record results for owner review. Associate failures and observations with the build and the affected task. |
+| Q10 - Pilot and accessibility | Q09, W13, I12, W19, W20 | Conduct the moderated ten-person tasks, compare accessible reading order and record results for owner review. Associate failures and observations with the build and the affected task. |
 | W14 - Usability changes | W13, Q10 | Resolve owner-review and accessibility findings from moderated use. Retest recovery, controls, small screens and report interpretation with the same tasks. |
 | Q11 - Recovery exercise | B13, Q08, B14 | Run a timed restore, erasure replay, grant and share reconciliation, migration rollback and worker interruption. Demonstrate isolation before restored traffic resumes. |
 
@@ -585,16 +596,16 @@ The first two columns preserve the test-to-requirement mapping in document 01 se
 
 | Acceptance scenario | Product requirements | Main tasks | Required result and evidence |
 |---|---|---|---|
-| T01 - First resume | PR-01, PR-02, PR-06 | W03, W04, W06, E06, Q10 | Student completes a resume on a phone without dummy employment history. Phone recording, saved profile and keyboard completion path |
+| T01 - First resume | PR-01, PR-02, PR-06 | W03, W04, W06, E06, W17, W18, W19, Q10 | Student completes a resume on a phone without dummy employment history. Phone recording, saved profile and keyboard completion path |
 | T02 - Fork isolation | PR-02, PR-04, PR-05 | B06, B07, B08, W06, Q06 | Two forks retain distinct selections and a local rewrite survives a source edit. Two draft snapshots, a source delta and independent preference results |
-| T03 - Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, W02, I03, I07, E06, Q08 | Private phrase absent from recipient outputs and assistant input. Verify the PR-17 access table, including denial of cross-account reads and loss of admin access after role removal. Retain forbidden-phrase scans, audit of denied reads, two-account access trace and browser test results |
-| T04 - Design reuse | PR-07, PR-08, PR-09 | E02, E03, E04, E05, B08, W07, Q05, Q06, E13, W15, W16, E12 | Same facts render in two designs, saved template reused without copying identity. Design tree, token origins, a custom block reused in two drafts, sanitized template applied to a second profile and R03 visual comparisons of whole layouts and mixed Experience styles |
-| T05 - Output quality | PR-06, PR-11 | E07, E08, E09, E12, E13, W10, W15, W16, Q08 | A4 and Letter samples with correct text, links, page breaks and reading order. Approved files, extracted reading sequence, page images and annotations |
+| T03 - Private fields | PR-03, PR-10, PR-16, PR-17 | B02, Q03, W02, I03, I07, E06, W17, W19, W20, Q08 | Private phrase absent from recipient outputs and assistant input. Verify the PR-17 access table, including denial of cross-account reads and loss of admin access after role removal. Retain forbidden-phrase scans, audit of denied reads, two-account access trace and browser test results |
+| T04 - Design reuse | PR-07, PR-08, PR-09 | E02, E03, E04, E05, B08, W07, Q05, Q06, E13, W15, W16, W18, E12 | Same facts render in two designs, saved template reused without copying identity. Design tree, token origins, a custom block reused in two drafts, sanitized template applied to a second profile and R03 visual comparisons of whole layouts and mixed Experience styles |
+| T05 - Output quality | PR-06, PR-11 | E07, E08, E09, E12, E13, W10, W15, W16, W20, Q08 | A4 and Letter samples with correct text, links, page breaks and reading order. Approved files, extracted reading sequence, page images and annotations |
 | T06 - Revision history | PR-05, PR-10 | B09, B10, B11, E10, W10, Q08 | Original revision unchanged after correction, independent share revocation demonstrated. R1 and R2 identities, restore comparison and separate revocation results |
 | T07 - Measurement controls | PR-11, PR-12, PR-13 | B12, E11, W12, I09, I10, Q09 | Clean, tracked and tracking-disabled behavior verified independently. Destination comparison and network capture in each policy state |
 | T08 - Event counts | PR-12, PR-14 | I10, I11, I12, W13, Q09 | Six-request test reconciles and page plus pixel do not double-count a view. Before and after event tables, session totals and a filtered report |
 | T09 - Assisted draft | PR-04, PR-07, PR-15, PR-16 | B06, I04, I05, I06, I07, W09, Q07 | One editable private draft with source references, unsupported skill omitted and no unauthorized publication. Redacted client trace, custom block discovery and use, retry receipt, editable draft and denied action |
-| T10 - Recovery | PR-01, PR-06, PR-17 | B03, W02, W06, B14, W14, Q11 | Keyboard workflow, failed save, concurrent edits and retry behavior demonstrated. Focus trace, recovered text and a database check for duplicate writes |
+| T10 - Recovery | PR-01, PR-06, PR-17 | B03, W02, W06, B14, W14, W17, W18, W19, Q11 | Keyboard workflow, failed save, concurrent edits and retry behavior demonstrated. Focus trace, recovered text and a database check for duplicate writes |
 | T11 - Context and search | PR-02, PR-18, PR-20 | B05, W05, I04, B07, Q06 | Search by combinations of tags, exclude a domain, merge an alias and find an untagged item by description. Linked achievements appear once. Eligible IDs across vocabulary changes and a deduplicated result set |
 | T12 - Wording isolation | PR-04, PR-05, PR-19 | B06, B07, W06, E06, B09, Q06 | Repeat the two-fork edit, hide, reset and restore test for every record family in PR-19. Compare before and after master values and other drafts. Parameterized field snapshots for every PR-19 family and custom fields |
 | T13 - Reuse and conflicts | PR-05, PR-06, PR-09, PR-19 | B07, E05, E10, W07, I05, Q06, Q07 | Reuse a saved wording option, switch templates, change a source metric and attempt to apply an older suggestion. Existing drafts keep approved wording and require review of changed facts. Saved option comparison, template remap and stale approval denial |
