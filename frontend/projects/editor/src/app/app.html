@@ -129,7 +129,7 @@
             >
               @for (item of savedDrafts(); track item.id) {
                 <option [value]="item.id" [selected]="item.id === forkBase()">
-                  {{ item.title }}
+                  {{ item.title }} - {{ item.created | date: 'medium' }} (#{{ $index + 1 }})
                 </option>
               }
             </select>

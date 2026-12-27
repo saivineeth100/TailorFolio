@@ -7,9 +7,9 @@ Authors draft layouts, themes and custom components and presents shared previews
   - `lib/`
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Manages private layout trials, record and section style scopes, and selection from the tree and page.
+      - Coordinates tool navigation, placement of text-only trials, style scopes and block selection.
       - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied style choices and inheritance, sample thumbnails and measured private layout trials.
-      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Keeps the preview visible during desktop editing and switches between tools and preview on narrow screens.
+      - Places the gallery beside the live preview on desktop and switches between tools and live view on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.
@@ -18,9 +18,9 @@ Authors draft layouts, themes and custom components and presents shared previews
       - [`component-authoring.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.spec.ts) - Verifies that save emits field selectors and keeps synthetic preview text out of the recipe.
     - `style-fields/`
       - [`style-fields.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.ts) - Edits bounded typed theme or page declarations and removes one override at a time.
-      - [`style-fields.html`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.html) - Renders labeled style controls and reset actions.
+      - Displays saved style selections when options load and exposes inheritance resets.
       - [`style-fields.scss`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.scss) - Fits tokens into a responsive control grid.
-      - [`style-fields.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.spec.ts) - Checks scoped reset and page control isolation.
+      - Tests initial saved font selection and resetting a local token.
     - `preview/`
       - [`preview.html`](../../../../../../frontend/projects/design-studio/src/lib/preview/preview.html) - Connects the labeled text field to the change event and passes the current title into `tf-heading`.
       - [`preview.scss`](../../../../../../frontend/projects/design-studio/src/lib/preview/preview.scss) - Styles the input, keyboard focus outline and preview panel. Uses `--resume-ink` for its border.

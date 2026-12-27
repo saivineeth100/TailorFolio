@@ -113,6 +113,16 @@ export class Studio {
     const trial = this.layoutTrial();
     return trial?.design.nodes.filter((node) => trial.design.unplaced.includes(node.id)) ?? [];
   });
+  // A text-only draft has no measurable page until its first item is placed.
+  protected readonly needsInitialPlacement = computed(() => {
+    const design = this.layoutTrial()?.design;
+    return (
+      !!design &&
+      this.trialUnplaced().length > 0 &&
+      design.nodes.every((node) => !node.placement || design.unplaced.includes(node.id)) &&
+      design.nodes.some((node) => ['stack', 'column', 'sidebar'].includes(node.component))
+    );
+  });
   protected readonly trialStyles = computed(
     () => this.layoutTrial()?.review.filter(({ reason }) => reason.endsWith('StyleChanged')) ?? [],
   );
@@ -178,6 +188,19 @@ export class Studio {
     );
   }
 
+  protected selectTool(view: string, navigation: HTMLElement) {
+    this.tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout');
+    this.mobilePreview.set(false);
+    afterNextRender(
+      () => {
+        const studio = navigation.parentElement;
+        if (studio && studio.getBoundingClientRect().top < 0)
+          studio.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected togglePreview(navigation: HTMLElement) {
     const view = navigation.ownerDocument.defaultView;
     const opening = !this.mobilePreview();
@@ -185,7 +208,7 @@ export class Studio {
     this.mobilePreview.set(opening);
     afterNextRender(
       () => {
-        if (opening) navigation.parentElement?.scrollIntoView({ block: 'start' });
+        if (opening) this.focusPanel(this.previewPanel()?.nativeElement);
         else view?.scrollTo({ top: this.toolsScroll });
       },
       { injector: this.injector },

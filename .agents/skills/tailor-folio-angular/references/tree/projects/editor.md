@@ -5,7 +5,7 @@ Checks workspace access before showing administration or the saved profile and p
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Shares the workspace header with account actions and opens saved resumes in the same fork editor.
+    - Lists private resumes and distinguishes copy sources by title, creation time and list position.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Sizes the resume library and styles responsive draft cards and the creation form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
@@ -51,8 +51,8 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-cover.scss`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.scss) - Fits the private paper thumbnail to its library card.
       - [`draft-cover.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.spec.ts) - Checks rendering and cancellation when the workspace changes.
     - `draft-design/`
-      - [`draft-design.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.ts) - Resolves and tracks private layout trials separately from edited designs. Reports busy state, pending edits and saved versions to the workspace.
-      - [`draft-design.html`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.html) - Shows save and recovery actions and passes live preview feedback to the studio.
+      - Coordinates design history, private trials, preview and saves with confirmation for omitted items.
+      - Keeps save, undo, refresh and recovery controls available while editing.
       - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps design actions in normal flow below the workspace navigation.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
       - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, section defaults, owner style targets, reusable library versions and sample renders.
@@ -78,10 +78,10 @@ Checks workspace access before showing administration or the saved profile and p
       - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility and duplicate matching. Uses the shared date validator before comparing date ranges.
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
     - `review-sharing/`
-      - [`review-sharing.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.ts) - Coordinates paper review, revision approval, history, web links and clean PDF export.
+      - Saves a missing default layout before review, checks draft versions and handles approval, history, links and PDF delivery.
       - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions.
       - [`review-sharing.scss`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.scss) - Places the measured preview ahead of controls at phone widths.
-      - [`review-sharing.spec.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.spec.ts) - Checks that history remains available while unsaved edits block approval.
+      - Tests blocked reviews and first review with and without an existing design.
       - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.

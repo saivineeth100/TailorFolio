@@ -252,6 +252,8 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       isMobile: true,
       hasTouch: true,
     });
+    const gallery = await phone.locator('.layout-cards').boundingBox();
+    assert.ok(gallery && gallery.y + gallery.height < 800);
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
     await phone.getByLabel('Choose a theme').selectOption(theme.id);
     await phone.getByRole('button', { name: 'Apply to this resume' }).tap();
@@ -259,7 +261,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByText('Unsaved design changes. Open Design to save or undo them.').waitFor();
     await phone.getByRole('button', { name: 'Design', exact: true }).tap();
     await phone.getByRole('heading', { name: 'Company themes' }).waitFor();
-    const showPreview = phone.getByRole('button', { name: 'Show preview', exact: true });
+    const showPreview = phone.getByRole('button', { name: 'Live view', exact: true });
     assert.equal(await phone.getByRole('heading', { name: 'Selected content' }).count(), 0);
     await showPreview.tap();
     await phone.getByText('Provisional preview of the unsaved design.').waitFor();
@@ -332,6 +334,14 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await reopenedPhone.close();
 
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
+    const layouts = await desktop.locator('.gallery').boundingBox();
+    const canvas = await desktop.locator('#studio-preview-panel').boundingBox();
+    assert.ok(
+      layouts &&
+        canvas &&
+        layouts.x + layouts.width <= canvas.x &&
+        Math.abs(layouts.y - canvas.y) < 10,
+    );
     await desktop.getByRole('button', { name: 'Stack', exact: true }).click();
     const selected = desktop.getByRole('heading', { name: 'Properties for Stack' });
     await selected.and(desktop.locator(':focus')).waitFor();

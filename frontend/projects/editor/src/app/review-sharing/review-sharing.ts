@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
 import { DocumentPreview, type ResumeDocument } from 'resume-components';
@@ -43,6 +44,7 @@ export class ReviewSharing implements OnInit {
   readonly activeView = input(true);
   readonly onePageGoal = input(false);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
+  readonly layoutSaved = output<number>();
   readonly busyChange = output<boolean>();
 
   private readonly rendered = viewChild(DocumentPreview);
@@ -98,6 +100,30 @@ export class ReviewSharing implements OnInit {
     );
   }
 
+  private prepareLayout() {
+    const studio = studioApi(this.account, this.workspace(), this.draft());
+    const expectedVersion = this.draftVersion();
+    return studio.open().pipe(
+      switchMap(({ reference, design }) => {
+        if (reference.draftVersion !== expectedVersion) throw new Error('Draft changed');
+        if (reference.version > 0) return of(reference);
+        if (design.unplaced.length) throw new Error('Placement required');
+        return studio.writeDesign({ design, expectedVersion, requestId: crypto.randomUUID() }).pipe(
+          tap((saved) => {
+            if (
+              saved.draft !== this.draft() ||
+              saved.draftVersion !== expectedVersion + 1 ||
+              saved.version !== 1
+            )
+              throw new Error('Unexpected layout version');
+            this.manualDraftVersion = saved.draftVersion;
+            this.layoutSaved.emit(saved.draftVersion);
+          }),
+        );
+      }),
+    );
+  }
+
   protected reviewDraft() {
     if (this.busy() || this.blocked() || this.pendingFreeze() || this.pendingShare()) return;
     if (this.manualDraftVersion !== this.draftVersion()) {
@@ -110,7 +136,9 @@ export class ReviewSharing implements OnInit {
     this.shares.set([]);
     this.review.set(null);
     this.run(
-      this.api().review(this.paper(), this.approvedManual()),
+      this.prepareLayout().pipe(
+        switchMap(() => this.api().review(this.paper(), this.approvedManual())),
+      ),
       (review) => {
         this.review.set(review);
         const fields = new Map(this.manualFields().map((field) => [this.manualKey(field), field]));

@@ -4,6 +4,7 @@
     <p role="status">{{ busy() ? 'Working...' : message() }}</p>
     <fieldset [disabled]="busy()">
       <legend>Review saved draft</legend>
+      <p>First review saves the default layout if you have not chosen one.</p>
       @if (blocked()) {
         <p>Save or resolve your draft edits before reviewing a new revision.</p>
       }

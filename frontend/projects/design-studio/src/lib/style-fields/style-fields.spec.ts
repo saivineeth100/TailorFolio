@@ -17,3 +17,13 @@ it('removes only the local declaration when resetting an inherited token', () =>
   expect(changes).toEqual([{ Accent: accent }]);
   expect(root.textContent).not.toContain('Margin Top');
 });
+
+it('selects the saved body font when the font options first render', () => {
+  const fixture = TestBed.createComponent(StyleFields);
+  const face = { id: 'serif', version: 1 };
+  fixture.componentRef.setInput('tokens', { BodyFont: { $type: 'font', face } });
+  fixture.componentRef.setInput('fonts', [{ id: 'sans', version: 1 }, face]);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  expect(root.querySelector<HTMLSelectElement>('select[id$="BodyFont"]')?.value).toBe('serif');
+});

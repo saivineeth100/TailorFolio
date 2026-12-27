@@ -1,10 +1,10 @@
-<header class="toolbar">
+<header class="toolbar" [class.design-mode]="designOpen()">
   <button type="button" [disabled]="busy() || designBusy() || reviewBusy()" (click)="leaveEditor()">
     My resumes
   </button>
   <div>
     <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
-    <p role="status">
+    <p role="status" [hidden]="designOpen() && !feedback() && !changed() && !busy()">
       @if (feedback()) {
         {{ feedback() }}
       } @else if (busy()) {
@@ -32,7 +32,7 @@
         Preview
       </button>
       <button type="button" [attr.aria-pressed]="reviewOpen()" (click)="open('Review')">
-        Review and sharing
+        Review<span [class.sr]="designOpen()"> and sharing</span>
       </button>
     </nav>
   }
@@ -76,6 +76,7 @@
       [draftVersion]="current.draft.version"
       [itemNames]="itemNames()"
       [blocked]="reviewBlocked()"
+      (layoutSaved)="designVisited.set(false); designSaved($event)"
       (busyChange)="reviewBusy.set($event)"
     />
   }

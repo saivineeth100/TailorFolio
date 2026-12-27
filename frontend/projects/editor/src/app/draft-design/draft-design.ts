@@ -82,7 +82,9 @@ export class DraftDesignEditor implements OnInit {
         ? 'Provisional preview. Updating the design.'
         : 'Loading design preview.';
     if (this.layoutTrial()) return 'Private layout trial. Your design is unchanged.';
-    return this.edited() ? 'Provisional preview of the unsaved design.' : 'Private design preview.';
+    return this.edited()
+      ? 'Provisional preview of the unsaved design.'
+      : 'Select text to edit its block.';
   });
   private readonly unsaved = computed(
     () => this.edited() || !!this.layoutTrial() || !!this.retry(),
@@ -153,6 +155,7 @@ export class DraftDesignEditor implements OnInit {
       const entry = { design: previous, review: this.review() };
       this.history.update((items) => [...items.slice(-49), entry]);
     }
+    this.status.set('');
     this.design.set(design);
   }
 
@@ -204,6 +207,13 @@ export class DraftDesignEditor implements OnInit {
   protected saveDesign() {
     const candidate = this.candidate();
     if (!candidate || !this.canSave() || this.layoutTrial() || this.stale() || this.readOnly())
+      return;
+    if (
+      candidate.design.unplaced.length &&
+      !window.confirm(
+        'Items still need placement and will be missing from this resume. Save without them?',
+      )
+    )
       return;
     this.write(
       this.api().writeDesign({ ...candidate, requestId: crypto.randomUUID() }),
