@@ -303,9 +303,10 @@
             </label>
             @if (variants().length) {
               <label>
-                {{ blockScopeLabel() }}
+                <span id="studio-block-style-label">{{ blockScopeLabel() }}</span>
                 <select
                   #variant
+                  aria-labelledby="studio-block-style-label"
                   [value]="node.variant ?? ''"
                   (change)="patchNode(node.id, { variant: variant.value || null })"
                 >
@@ -324,9 +325,10 @@
         @if (stylingSection(); as section) {
           @if (sectionRecord(); as record) {
             <label>
-              Section default
+              <span id="studio-section-style-label">Section default</span>
               <select
                 #defaultStyle
+                aria-labelledby="studio-section-style-label"
                 [value]="
                   section.sectionDefault?.component?.id === record.component
                     ? section.sectionDefault?.variant
