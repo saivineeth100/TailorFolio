@@ -19,7 +19,7 @@ frontend_quality() (
   npm ci --no-audit
   node check-boundaries.mjs
   npm run lint
-  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-profile.mjs check-fork.mjs check-studio.mjs check-hosted.mjs eslint.config.mjs ../fixtures/components-v1.json
+  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-resume-output.mjs output-corpus.mjs check-profile.mjs check-fork.mjs check-studio.mjs check-hosted.mjs eslint.config.mjs ../fixtures/components-v1.json
 )
 
 frontend_tests() (
@@ -60,10 +60,12 @@ pdf_worker() (
   (cd backend && dotnet restore --locked-mode src/TailorFolio.RenderWorker &&
     dotnet build --no-restore src/TailorFolio.RenderWorker)
   cd frontend
-  npx --no-install ng build resume-components
+  for project in core ui-kit resume-components design-studio editor recipient; do
+    npx --no-install ng build "$project"
+  done
   npx --no-install ng build editor --configuration production,pdf
-  npx --no-install ng build recipient
   browser_check check-pdf-worker.mjs
+  browser_check check-resume-output.mjs
 )
 
 case "${1:-all}" in

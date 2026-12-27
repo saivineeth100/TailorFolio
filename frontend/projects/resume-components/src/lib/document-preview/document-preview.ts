@@ -99,20 +99,20 @@ function number(value: StyleValue | undefined) {
   return value?.$type === 'number' && Number.isFinite(value.value) ? value.value : null;
 }
 
-const printFallbacks = '"Noto Sans Devanagari Variable", "Noto Sans Telugu Variable"';
+const scriptFallbacks = '"Noto Sans Devanagari Variable", "Noto Sans Telugu Variable"';
 
 function font(value: StyleValue | undefined, paper: boolean) {
   if (paper) {
     const serif = value?.$type === 'font' && value.face.version === 1 && value.face.id === 'serif';
     return serif
-      ? '"Noto Serif Variable", ' + printFallbacks + ', "Noto Sans Variable"'
-      : '"Noto Sans Variable", ' + printFallbacks;
+      ? '"Noto Serif Variable", ' + scriptFallbacks + ', "Noto Sans Variable"'
+      : '"Noto Sans Variable", ' + scriptFallbacks;
   }
   if (value?.$type !== 'font' || value.face.version !== 1) return null;
   return value.face.id === 'serif'
-    ? 'Georgia, serif'
+    ? 'Georgia, ' + scriptFallbacks + ', serif'
     : value.face.id === 'sans'
-      ? 'system-ui, sans-serif'
+      ? 'system-ui, ' + scriptFallbacks + ', sans-serif'
       : null;
 }
 

@@ -584,6 +584,16 @@ The print worker checks each laid-out link against its approved slot. Inline anc
 
 Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs for a clean copy and two independently issued redirect copies. The synthetic fixture covers a wrapping link, two placements with the same approved URL, a disabled label, and direct email and phone actions.
 
+### Output assurance (E12)
+
+Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper preview, a hosted recipient page and the isolated worker's staged PDF. The synthetic output corpus starts from an approved semantic document. It covers the Standard, Compact and Timeline Experience variants, a Skills tag and the rendered leaves of the custom Project recipe. The existing engine tests cover recipe and placement resolution.
+
+The matrix runs Latin, Devanagari, Telugu and mixed-script text in A4 and US Letter with single-column, sequential-column and sidebar layouts. Four extra cases cover a serif fallback, a wrapping URL, an oversized paragraph, and a missing optional section. It checks accessible heading and link order, text extraction and page boundaries, link annotations, visible styles, narrow-screen width, and embedded font subsets with Unicode maps.
+
+The recipient build carries the locked Noto Devanagari and Telugu font files and OFL notices. Chromium checks the actual faces used by the browser because PDF Type 3 subset names can be shared by different source faces. This removes the recipient page's dependency on those faces being installed on the machine. The column layout top-aligns its tracks so short sections do not stretch their tags to match a taller column.
+
+The suite records case results and captures the first editor and PDF page and the recipient view for one mixed-script case in each layout. Find the local assets under `frontend/artifacts/output-assurance/` or the CI artifact named **output-assurance**. The recipient view uses a 360px viewport for reflow checks and 960px for the reference images.
+
 ### Visual resume blocks (E13)
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.

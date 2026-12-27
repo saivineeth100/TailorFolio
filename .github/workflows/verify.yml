@@ -122,7 +122,7 @@ jobs:
   print:
     name: Isolated print staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     # This disposable runner has no deployment environment, services or release artifacts.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,13 +146,21 @@ jobs:
         run: scripts/verify.sh print
       - name: Check component output, styles and accessibility
         run: scripts/verify.sh components
-      - name: Render and reopen private PDFs through the isolated worker
+      - name: Verify staged PDFs and the cross-script output matrix
         run: scripts/verify.sh pdf-worker
       - name: Save the checked synthetic component reference
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: component-reference
           path: frontend/artifacts/component-check/ordinary.png
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Save synthetic output assurance evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: output-assurance
+          path: frontend/artifacts/output-assurance/
           retention-days: 7
           if-no-files-found: error
 

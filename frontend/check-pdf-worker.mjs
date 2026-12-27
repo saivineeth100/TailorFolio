@@ -219,7 +219,7 @@ test('preserves wrapped and repeated link slots across web, clean PDF and separa
       }
       if (url.pathname === bundlePath) return route.fulfill({ json: input });
       const path = url.pathname === sharePath ? 'index.html' : url.pathname.slice(1);
-      if (!/^[a-zA-Z0-9_.-]+$/.test(path) || path.includes('..')) {
+      if (!/^(?:media\/)?[a-zA-Z0-9_.-]+$/.test(path) || path.includes('..')) {
         fileRequests.push(url.pathname);
         return route.abort();
       }

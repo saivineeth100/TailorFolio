@@ -6,7 +6,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`.gitignore`](../../../../../frontend/.gitignore) - Excludes local npm dependencies, Angular caches, compiled output, coverage and editor artifacts.
 - [`.nvmrc`](../../../../../frontend/.nvmrc) - Selects Node.js 26.15.1 for local version managers and the verification workflow.
 - [`.prettierrc`](../../../../../frontend/.prettierrc) - Sets the 100-column format, single quotes and Angular template parser used in the Prettier check.
-- [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the editor base URL to `/admin/` and packages its pinned paper fonts and license notices. The private PDF configuration compiles a separate renderer bundle. The recipient build also stages the local PDF viewer worker and WASM assets.
+- [`angular.json`](../../../../../frontend/angular.json) - Maps the two apps and four libraries to build and test targets. Sets the editor base URL to `/admin/` and packages its pinned paper fonts and license notices. The private PDF configuration compiles a separate renderer bundle. The recipient build stages the local PDF viewer worker, WASM assets, and Devanagari and Telugu fallback fonts with notices.
 - [`aspire.proxy.cjs`](../../../../../frontend/aspire.proxy.cjs) - Forwards requests from the public dev origin to the private app under `/admin/` and to the API under `/v1/`.
 - [`check-boundaries.mjs`](../../../../../frontend/check-boundaries.mjs) - Parses TypeScript imports and exports, checks strict settings and rejects deep imports, cross-project relative paths and owner libraries in the recipient app.
 - [`check-components.mjs`](../../../../../frontend/check-components.mjs) - Exercises component output and measures physical columns and font fallbacks in isolated Chromium. Verifies pagination and extracted PDF reading order on both paper sizes.
@@ -27,4 +27,6 @@ Start here for build targets, import rules, shared styles, dependency versions a
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.
 - [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then verifies page geometry, text and each actual PDF annotation against its approved link slot.
+- [check-resume-output.mjs](../../../../../frontend/check-resume-output.mjs) - Compares editor review, hosted recipient and staged PDF output, and records synthetic visual and semantic evidence.
+- [output-corpus.mjs](../../../../../frontend/output-corpus.mjs) - Builds approved synthetic document fixtures across the supported scripts, layouts and paper sizes.
 - [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, replay and invalid input. Compares web links and annotated rectangles across clean and separate redirect copies.

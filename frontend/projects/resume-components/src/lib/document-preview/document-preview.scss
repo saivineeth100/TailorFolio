@@ -2,6 +2,7 @@
   display: block;
   overflow-wrap: anywhere;
   container-type: inline-size;
+  font-family: system-ui, 'Noto Sans Devanagari Variable', 'Noto Sans Telugu Variable', sans-serif;
 }
 div,
 section,
@@ -166,6 +167,11 @@ section:has(> [data-block='Tag']) {
 .space {
   border-top-style: solid;
 }
+.columns {
+  // Keep short tracks at content height so their sections and tags do not stretch.
+  align-items: start;
+}
+
 @container (max-width: 26rem) {
   :host(:not(.paper-layout)) .columns {
     grid-template-columns: minmax(0, 1fr) !important;
