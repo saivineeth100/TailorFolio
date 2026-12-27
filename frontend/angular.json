@@ -79,6 +79,18 @@
               ],
               "outputHashing": "all"
             },
+            "pdf": {
+              "browser": "projects/editor/src/app/print-worker/main.ts",
+              "index": "projects/editor/src/app/print-worker/index.html",
+              "baseHref": "/",
+              "tsConfig": "projects/editor/src/app/print-worker/tsconfig.json",
+              "outputPath": "dist/print-worker",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": false
+              }
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

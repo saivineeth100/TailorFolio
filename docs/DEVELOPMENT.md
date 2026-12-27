@@ -491,3 +491,34 @@ Run `scripts/verify.sh components` after the locked frontend install with the sa
 Chromium checks headings and link names in reading order, visible keyboard focus, heading contrast, independent colors and reflow at 360px and 960px. Poppler compares selectable A4 text in order. Empty and restricted cases must produce the same pixels as the ordinary case with the same approved values. Negative controls deliberately change pixels, weaken contrast, hide a link from accessibility and inject a private marker into a print. The backend checks cyclic and recursive inputs and refuses unavailable field bindings.
 
 The print job retains the approved synthetic `ordinary.png` reference for seven days. Pixel comparisons use captures from the same run. The component fixture projects approved fields and draws the custom recipe's leaves. E06 covers document resolution and E12 covers the wider layout and PDF output matrix.
+
+## Render an approved PDF (E09)
+
+The standalone render worker receives the exact format-1 recipient bundle from a reviewed,
+frozen revision on stdin. It uses the same Angular print layout and pagination as the editor.
+Build the private entry with `ng build editor --configuration production,pdf` after building
+`resume-components`. Its output lives in `frontend/dist/print-worker/browser`, outside the
+editor and recipient site bundles.
+
+Run the worker on Linux x64 with the pinned Node and .NET versions, the locked frontend install,
+and Poppler's `pdfinfo` and `pdftotext` in `/usr/bin`. The broker supplies a unique UUID,
+a staging directory owned by the worker with mode 0700, absolute paths to the trusted Node binary,
+worker script and asset bundle, and the frozen recipient JSON on stdin.
+
+```sh
+dotnet backend/src/TailorFolio.RenderWorker/bin/Debug/net11.0/TailorFolio.RenderWorker.dll \
+  JOB_UUID PRIVATE_STAGE /absolute/path/to/node \
+  frontend/render-pdf.mjs frontend/dist/print-worker/browser < approved-bundle.json
+```
+
+The process starts Chromium with a fresh private home, offline access and a fixed locale and time
+zone. The synthetic print origin serves only the approved document and the built scripts, styles
+and fonts. The browser starts with a clean environment and its own temporary directory.
+The worker verifies actual PDF page sizes, the planned page count, text order, fonts and native
+link targets before it stages an output.
+
+The broker can reopen `PRIVATE_STAGE/<job UUID without hyphens>/resume.pdf` after a successful
+return. A retry with the same package bytes reopens and verifies the original file. A different
+package for the same job or a failed render returns an error. Staging is private and precedes the
+separate authorization and activation work in B10 and B11. Use `scripts/verify.sh pdf-worker`
+to exercise the worker with synthetic A4 and Letter input, links, extraction and replay.
