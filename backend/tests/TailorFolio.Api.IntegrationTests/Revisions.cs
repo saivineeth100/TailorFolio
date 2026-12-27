@@ -356,17 +356,26 @@ public sealed class Revisions(IntegrationHost host)
         var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1));
         var share = await PostAsync<DistributionReference>(owner, endpoint, request);
         var viewer = "/viewer/" + share.SharePath.Split('/')[^1];
+        var access = "/v1/public/shares/" + share.SharePath.Split('/')[^1] + "/pdf";
         var export = $"{endpoint}/{share.Id}/pdf";
 
         files.StageSucceeds = false;
         await ExpectAsync(owner, export, new { }, HttpStatusCode.ServiceUnavailable);
         using var unavailable = await recipient.GetAsync(viewer + "/file", Token);
         Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        using var unpublishedAccess = await recipient.GetAsync(access, Token);
+        Assert.Equal(HttpStatusCode.NotFound, unpublishedAccess.StatusCode);
 
         files.StageSucceeds = true;
         var pdf = await PostAsync<DistributionPdf>(owner, export, new { });
         Assert.Equal(viewer + "/file", pdf.ViewerPath);
         Assert.Null(pdf.DownloadPath);
+        using var viewerAccess = await recipient.GetAsync(access, Token);
+        viewerAccess.EnsureSuccessStatusCode();
+        Assert.True(viewerAccess.Headers.CacheControl?.NoStore);
+        Assert.False(Assert.IsType<RecipientPdfAccess>(await viewerAccess.Content.ReadFromJsonAsync<RecipientPdfAccess>(Web, Token)).AllowDownload);
+        Assert.Equal(await recipient.GetStringAsync(share.SharePath, Token),
+            await recipient.GetStringAsync("/v1/public/shares/" + share.SharePath.Split('/')[^1], Token));
         Assert.Equal(pdf, await PostAsync<DistributionPdf>(owner, export, new { }));
         Assert.Equal(2, files.Attempts.Count);
         Assert.Single(files.Attempts.Distinct());
@@ -390,6 +399,8 @@ public sealed class Revisions(IntegrationHost host)
             request with { RequestId = Guid.NewGuid(), AllowPdfDownload = true });
         var nextExport = $"{endpoint}/{downloadable.Id}/pdf";
         var second = await PostAsync<DistributionPdf>(owner, nextExport, new { });
+        var secondAccess = "/v1/public/shares/" + downloadable.SharePath.Split('/')[^1] + "/pdf";
+        Assert.True((await GetAsync<RecipientPdfAccess>(recipient, secondAccess)).AllowDownload);
         using var download = await recipient.GetAsync(Assert.IsType<string>(second.DownloadPath), Token);
         download.EnsureSuccessStatusCode();
         Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
@@ -402,6 +413,8 @@ public sealed class Revisions(IntegrationHost host)
             Headers = { Range = new RangeHeaderValue(0, 4) }
         }, Token);
         Assert.Equal(HttpStatusCode.NotFound, afterWithdrawal.StatusCode);
+        using var withdrawnAccess = await recipient.GetAsync(access, Token);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawnAccess.StatusCode);
         Assert.Equal(TestSharePdfFiles.Bytes, await recipient.GetByteArrayAsync(second.ViewerPath, Token));
 
         using var expiredApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -462,6 +475,8 @@ public sealed class Revisions(IntegrationHost host)
         }
         using var privateViewer = await recipient.GetAsync($"/viewer/{secret}/file", Token);
         using var privateWeb = await recipient.GetAsync($"/r/{secret}", Token);
+        using var privateAccess = await recipient.GetAsync($"/v1/public/shares/{secret}/pdf", Token);
+        Assert.Equal(HttpStatusCode.NotFound, privateAccess.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, privateViewer.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, privateWeb.StatusCode);
     }

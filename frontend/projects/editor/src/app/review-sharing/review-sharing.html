@@ -99,6 +99,15 @@
               <option value="30">30 days</option>
             </select>
           </label>
+          <label class="manual-approval">
+            <input
+              #download
+              type="checkbox"
+              [checked]="allowPdfDownload()"
+              (change)="allowPdfDownload.set(download.checked)"
+            />
+            Allow recipient PDF downloads on this link
+          </label>
           <button type="button" class="primary" (click)="createShare(false)">
             Create web link
           </button>
@@ -109,13 +118,25 @@
             @if (share.sharePath) {
               @if (active(share)) {
                 <a [href]="share.sharePath" rel="noreferrer" target="_blank">Open web link</a>
-                <button type="button" (click)="copyLink(share)">Copy link</button>
+                <button type="button" (click)="copyLink(share.sharePath)">Copy link</button>
                 @if (canShareWithDevice) {
-                  <button type="button" (click)="shareLink(share)">Share from device</button>
+                  <button type="button" (click)="shareLink(share.sharePath)">
+                    Share from device
+                  </button>
                 }
                 <button type="button" [disabled]="!!pendingShare()" (click)="withdraw(share)">
                   Withdraw link
                 </button>
+                @if (share.pdfReady) {
+                  <a [href]="viewerPath(share)" rel="noreferrer" target="_blank">Open hosted PDF</a>
+                  <button type="button" (click)="copyLink(viewerPath(share))">
+                    Copy PDF viewer link
+                  </button>
+                } @else {
+                  <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
+                    Prepare hosted PDF
+                  </button>
+                }
                 <p>Expires {{ share.expiresAt | date: 'medium' }}</p>
               } @else {
                 <p>{{ share.revokedAt ? 'Web link withdrawn' : 'Web link expired' }}</p>

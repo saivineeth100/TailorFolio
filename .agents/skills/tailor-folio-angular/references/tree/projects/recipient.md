@@ -6,12 +6,23 @@ Displays the public resume at the site root and adapts the page for printing.
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/recipient/src/app/app.config.ts) - Registers routing and browser error listeners with a public HTTP client.
     - [`app.html`](../../../../../../frontend/projects/recipient/src/app/app.html) - Renders the published bundle through the shared document preview and shows loading and availability states.
-    - [`app.routes.ts`](../../../../../../frontend/projects/recipient/src/app/app.routes.ts) - Defines the recipient's currently empty route list. The publication renders directly in the root component.
+    - [`app.routes.ts`](../../../../../../frontend/projects/recipient/src/app/app.routes.ts) - Routes the homepage and lazily loads the shared web and PDF pages.
     - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Sets the reading width and uses the full printable width without the site header.
     - [`app.spec.ts`](../../../../../../frontend/projects/recipient/src/app/app.spec.ts) - Checks rendering of a published bundle and withdrawal without owner controls.
     - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Loads the versioned homepage publication through the anonymous endpoint.
+    - [`hosted-reference.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-reference.ts) - Validates the opaque reference and builds the share API path.
+    - `hosted-share/`
+      - [`hosted-share.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.ts) - Loads the approved document and rechecks access on return to the tab.
+      - [`hosted-share.html`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.html) and [`hosted-share.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.scss) - Present the shared document and unavailable states.
+      - [`hosted-share.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.spec.ts) - Checks rendering and withdrawal.
+    - `hosted-pdf/`
+      - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders the approved pages using the bundled PDF worker.
+      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.
+      - [`hosted-pdf.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.spec.ts) - Checks that denied access stops PDF loading.
+    - `recipient-shell/`
+      - [`recipient-shell.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.ts) and [`recipient-shell.spec.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.spec.ts) - Provide and check the public router outlet.
   - [`index.html`](../../../../../../frontend/projects/recipient/src/index.html) - Sets the public page title, viewport, base URL and favicon, and provides the `app-root` mount point.
-  - [`main.ts`](../../../../../../frontend/projects/recipient/src/main.ts) - Bootstraps the recipient root with its Angular providers and reports startup errors to the console.
+  - [`main.ts`](../../../../../../frontend/projects/recipient/src/main.ts) - Bootstraps the recipient routing shell with its Angular providers and reports startup errors to the console.
   - [`styles.scss`](../../../../../../frontend/projects/recipient/src/styles.scss) - Owns the public reading width and header layout and sets the type size for the printed resume.
 - [`tsconfig.app.json`](../../../../../../frontend/projects/recipient/tsconfig.app.json) - Includes the recipient application's TypeScript sources and excludes specs and test globals.
 - [`tsconfig.spec.json`](../../../../../../frontend/projects/recipient/tsconfig.spec.json) - Compiles the recipient specs and declaration files with Vitest globals.

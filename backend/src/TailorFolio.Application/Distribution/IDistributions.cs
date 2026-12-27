@@ -21,8 +21,11 @@ public interface IDistributions
     Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token);
 }
 
+public sealed record RecipientPdfAccess(bool AllowDownload);
+
 public interface IRecipientDistributions
 {
     Task<string?> ReadAsync(string reference, CancellationToken token);
+    Task<RecipientPdfAccess?> ReadPdfAccessAsync(string reference, CancellationToken token);
     Task<Stream?> ReadPdfAsync(string reference, bool download, CancellationToken token);
 }

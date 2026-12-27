@@ -1,0 +1,12 @@
+<main>
+  <header>TailorFolio</header>
+  @if (resume(); as shared) {
+    <tf-document-preview [document]="shared" />
+  } @else {
+    <h1>Shared resume</h1>
+    <p role="status">{{ status() }}</p>
+    @if (status() === 'Could not load the shared resume.') {
+      <button type="button" (click)="retry()">Retry</button>
+    }
+  }
+</main>

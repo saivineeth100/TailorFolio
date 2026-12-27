@@ -544,7 +544,7 @@ to exercise the worker with synthetic A4 and Letter input, links, extraction and
 
 Create a distribution with `allowPdfDownload: true` if recipients should see a deliberate download option. The default enables inline viewing once a PDF has been activated. Send an owner-authenticated `POST /v1/workspaces/{workspace}/distributions/{id}/pdf` with the anti-forgery header to render and activate the frozen revision. Retry the same endpoint after a PDF failure. It reuses the private staging job and returns the existing PDF paths after activation. Owner downloads use `GET` on the same owner endpoint.
 
-Recipients use the returned `viewerPath` for inline full or ranged PDF requests. Use `downloadPath` for a separate attachment request when it is present. Each request checks the share reference, expiry and withdrawal. Recipients receive no storage path, and cached byte ranges must never be served without the authorization check.
+The hosted viewer uses the returned `viewerPath` for full or ranged PDF requests. Use `downloadPath` for a separate attachment request when it is present. Each request checks the share reference, expiry and withdrawal. Recipients receive no storage path, and cached byte ranges must never be served without the authorization check.
 
 Configure the broker with absolute paths using `SharePdf__Host`, `SharePdf__Worker`, `SharePdf__Stage`, `SharePdf__Node`, `SharePdf__Script` and `SharePdf__Assets`. The deployed service can read these settings from `/etc/tailorfolio-render.conf`. Point the worker inputs at the trusted E09 build and private print bundle. Use an existing service-owned staging directory with mode 0700 outside the site root, such as a directory under the systemd state directory. Preserve the staged files while shares depend on them. The broker passes the approved bundle on stdin and starts the worker with a cleared environment. The worker starts Chromium offline using its own temporary directory. Check production paths and permissions before enabling the broker.
 
@@ -554,9 +554,17 @@ The migration adds optional job and activation state. Existing web shares remain
 
 Open **Review and sharing** inside a resume with its layout saved. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
 
-Open a numbered revision to see its exact recipient content and delivery links. **Create web link** issues an expiring link for that revision. Copy it, use device sharing where available, or withdraw it. An issued link identifies the original revision after the current draft changes. W11 supplies the interactive hosted recipient views. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
+Open a numbered revision to see its exact recipient content and delivery links. **Create web link** issues an expiring link for that revision. Copy it, use device sharing where available, or withdraw it. An issued link identifies the original revision after the current draft changes. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
 
 The deployment migration adds an owner-only flag and excludes those exports from recipient row access. Revoking them before removing the flag preserves privacy on schema downgrade. Integration tests exercise the selected paper, private export and revision history, and the Chromium fork check exercises the approval and delivery UI at a phone viewport.
+
+### Hosted viewer (W11)
+
+Open the issued `/r/{reference}` link to read the approved resume in a browser. In **Review and sharing**, use **Prepare hosted PDF** on the same share, then open or copy its `/viewer/{reference}` link. Choose **Allow recipient PDF downloads on this link** when issuing the share if the PDF page should offer a **Download PDF** action.
+
+The web page requests the approved bundle at `/v1/public/shares/{reference}`. The PDF page checks `/v1/public/shares/{reference}/pdf` before loading the first page, changing pages and returning to the tab. The web page also checks access when returning to the tab. The PDF viewer uses a local PDF.js worker, displays page text for screen readers, and retrieves PDF bytes through the inline endpoint. The attachment endpoint is used only when a recipient chooses to download. Withdrawal and expiry deny subsequent requests. A recipient may keep a previously saved copy.
+
+The deploy configuration keeps share references out of access logs and applies no-store, no-referrer and noindex headers to the share pages and data. The Chromium check opens a generated two-page PDF, uses keyboard navigation, exercises explicit download, and checks withdrawal. Run it with `scripts/verify.sh frontend-tests`.
 
 ### Visual resume blocks (E13)
 

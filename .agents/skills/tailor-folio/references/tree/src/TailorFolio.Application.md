@@ -3,7 +3,7 @@
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Distribution/`
-  - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, private PDF export and the separate anonymous bundle reader.
+  - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, private PDF export and anonymous bundle, PDF access and PDF delivery contracts.
   - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles and reopens private PDFs by assigned job.
   - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage.
 - `Catalog/`

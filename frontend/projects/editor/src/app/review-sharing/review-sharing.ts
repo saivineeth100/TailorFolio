@@ -59,6 +59,7 @@ export class ReviewSharing implements OnInit {
   protected readonly frozen = signal<ResumeDocument | null>(null);
   protected readonly shares = signal<readonly Share[]>([]);
   protected readonly days = signal(7);
+  protected readonly allowPdfDownload = signal(false);
   protected readonly pendingFreeze = signal<FreezeRequest | null>(null);
   protected readonly pendingShare = signal<ShareRequest | null>(null);
   protected readonly canShareWithDevice = typeof navigator.share === 'function';
@@ -217,6 +218,7 @@ export class ReviewSharing implements OnInit {
       revision: revision.id,
       expiresAt: new Date(Date.now() + this.days() * dayMilliseconds).toISOString(),
       privateExport,
+      allowPdfDownload: !privateExport && this.allowPdfDownload(),
     };
     this.pendingShare.set(request);
     const api = this.api();
@@ -255,9 +257,9 @@ export class ReviewSharing implements OnInit {
       this.api().render(share.id),
       () => {
         this.remember({ ...share, pdfReady: true });
-        this.message.set('Clean PDF ready to download.');
+        this.message.set(share.sharePath ? 'Hosted PDF is ready.' : 'Clean PDF ready to download.');
       },
-      'Could not prepare the clean PDF. Try again.',
+      'Could not prepare the PDF. Try again.',
     );
   }
 
@@ -280,18 +282,22 @@ export class ReviewSharing implements OnInit {
     return this.api().ownerPdf(share.id);
   }
 
-  protected async copyLink(share: Share) {
+  protected viewerPath(share: Share) {
+    return '/viewer/' + share.sharePath.slice('/r/'.length);
+  }
+
+  protected async copyLink(path: string) {
     try {
-      await navigator.clipboard.writeText(new URL(share.sharePath, location.origin).href);
-      this.message.set('Web link copied.');
+      await navigator.clipboard.writeText(new URL(path, location.origin).href);
+      this.message.set('Link copied.');
     } catch {
-      this.message.set('Copy the address from the web link.');
+      this.message.set('Copy the address from the link.');
     }
   }
 
-  protected async shareLink(share: Share) {
+  protected async shareLink(path: string) {
     try {
-      await navigator.share({ url: new URL(share.sharePath, location.origin).href });
+      await navigator.share({ url: new URL(path, location.origin).href });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError'))
         this.message.set('Device sharing is unavailable. Use Copy link.');

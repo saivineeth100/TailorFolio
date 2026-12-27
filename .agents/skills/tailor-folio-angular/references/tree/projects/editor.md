@@ -74,7 +74,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
     - `review-sharing/`
       - [`review-sharing.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.ts) - Coordinates paper review, revision approval, history, web links and clean PDF export.
-      - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions and delivery actions.
+      - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions.
       - [`review-sharing.scss`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.scss) - Places the measured preview ahead of controls at phone widths.
       - [`review-sharing.spec.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.spec.ts) - Checks that history remains available while unsaved edits block approval.
       - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI.

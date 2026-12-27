@@ -29,6 +29,8 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | HTTPS path | Expected result |
 |---|---|
 | [Public resume](https://tailorfolio.saivineeth.com/) | Read-only recipient app |
+| `/r/{reference}` and `/viewer/{reference}` | Hosted web and PDF pages. Document and PDF requests require an active share. |
+| `/viewer/{reference}/file` and `/viewer/{reference}/download` | Authorized inline ranges and the separate optional attachment |
 | [Editor](https://tailorfolio.saivineeth.com/admin/editor/) | Workspace checks for the `User` role |
 | [Administration](https://tailorfolio.saivineeth.com/admin/) | Workspace checks for the `Admin` role |
 | [Users](https://tailorfolio.saivineeth.com/admin/users/) | Admin-only account status and role changes |
@@ -37,7 +39,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
 | `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
 
-Run setup once to install the new Nginx routes when upgrading. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
+When upgrading to W11, run the workflow on `main` with the setup input checked to install the hosted page routes and serve the PDF worker with its JavaScript MIME type. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
 
 ## Updates and recovery
 
