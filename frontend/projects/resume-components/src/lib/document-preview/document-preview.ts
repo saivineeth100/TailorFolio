@@ -148,6 +148,7 @@ export class DocumentPreview {
   private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
   private readonly pages = viewChild<ElementRef<HTMLElement>>('pages');
   protected readonly pagePlan = signal<ReturnType<typeof paginatePaper> | null>(null);
+  readonly measuredPages = computed(() => this.pagePlan()?.pages ?? 0);
   protected readonly pageError = signal<{ code: string; handle?: string } | null>(null);
   protected readonly destinations = computed(
     () =>

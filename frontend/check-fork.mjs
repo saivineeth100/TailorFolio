@@ -10,6 +10,14 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
   try {
     const viewport = { width: 360, height: 800 };
     const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', {
+        value: ({ url }) => {
+          window.syntheticShare = url;
+          return Promise.resolve();
+        },
+      });
+    });
     page.setDefaultTimeout(5000);
     const draft = {
       id: '08360b71-32f6-4eb1-9f85-a95813a46fbb',
@@ -41,6 +49,43 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       [second, original(second, 'Closing text')],
     ]);
     let order = [first, second];
+    const revisions = resource + '/revisions';
+    const distributions = '/v1/workspaces/w/distributions';
+    const revisionId = '48887ab9-a490-449a-a940-29dd07eaac35';
+    const webPath = '/r/' + 'a'.repeat(64);
+    const exports = [];
+    let frozen = null;
+    let freezeRequest = null;
+    let reviewedPaper = 0;
+    let reviewedManual = [];
+    const approvedDocument = () => ({
+      formatVersion: 1,
+      document: {
+        root: {
+          handle: 'root',
+          role: 'Document',
+          style: {},
+          children: [
+            {
+              handle: 'page',
+              role: 'Page',
+              style: {},
+              children: [
+                {
+                  handle: 'text',
+                  role: 'Text',
+                  text: 'Frozen recipient wording',
+                  style: {},
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+        page: { Paper: { $type: 'paper', size: reviewedPaper } },
+        destinations: [],
+      },
+    });
     const responses = new Map([
       ['/v1/auth/session', { userId: 'owner', roles: ['User'] }],
       ['/v1/auth/csrf', { token: 'fixture' }],
@@ -136,6 +181,74 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
         order = body.itemOrder;
         draft.version++;
         return route.fulfill({ json: { id: draft.id, version: draft.version } });
+      }
+      if (pathname === revisions + '/review') {
+        const body = request.postDataJSON();
+        reviewedPaper = body.paper;
+        reviewedManual = body.approvedManual;
+        return route.fulfill({
+          json: {
+            reference: { draft: draft.id, draftVersion: draft.version, version: 1 },
+            recipient: approvedDocument(),
+            approval: 'A'.repeat(64),
+            error: null,
+            diagnostics: reviewedManual.length
+              ? []
+              : [
+                  {
+                    code: 'RECIPIENT_APPROVAL_REQUIRED',
+                    field: { item: { value: first }, key: { value: 'text' } },
+                  },
+                ],
+          },
+        });
+      }
+      if (pathname === revisions && request.method() === 'GET') {
+        return route.fulfill({ json: frozen ? [frozen] : [] });
+      }
+      if (pathname === revisions) {
+        const body = request.postDataJSON();
+        assert.equal(body.paper, 1);
+        assert.equal(body.expectedDraftVersion, 2);
+        assert.deepEqual(body.approvedManual, [{ item: first, field: 'text' }]);
+        if (!frozen) {
+          freezeRequest = body;
+          frozen = {
+            id: revisionId,
+            draft: draft.id,
+            number: 1,
+            draftVersion: 2,
+            designVersion: 1,
+            created: draft.created,
+          };
+          return route.abort();
+        }
+        assert.deepEqual(body, freezeRequest);
+        return route.fulfill({ json: frozen });
+      }
+      if (pathname === revisions + '/' + revisionId + '/recipient')
+        return route.fulfill({ json: approvedDocument() });
+      if (pathname === distributions && request.method() === 'GET')
+        return route.fulfill({ json: exports });
+      if (pathname === distributions) {
+        const body = request.postDataJSON();
+        assert.equal(body.revision, revisionId);
+        const share = {
+          id: body.requestId,
+          revision: revisionId,
+          sharePath: body.privateExport ? '' : webPath,
+          expiresAt: body.expiresAt,
+          revokedAt: null,
+          pdfReady: false,
+        };
+        exports.push(share);
+        return route.fulfill({ json: share });
+      }
+      if (pathname.startsWith(distributions + '/') && pathname.endsWith('/pdf')) {
+        const share = exports.find((item) => pathname === distributions + '/' + item.id + '/pdf');
+        assert.equal(share.sharePath, '');
+        share.pdfReady = true;
+        return route.fulfill({ json: { viewerPath: '', downloadPath: null } });
       }
       return responses.has(pathname)
         ? route.fulfill({ json: responses.get(pathname) })
@@ -300,6 +413,42 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Undo').tap();
     await page.getByRole('status').getByText('Change undone.', { exact: true }).waitFor();
     assert.equal(await wording.inputValue(), 'Opening text');
+    await button('Review and sharing').tap();
+    const review = page.locator('app-review-sharing');
+    await review.getByLabel('Paper size').selectOption('1');
+    await review.getByText('Frozen recipient wording').last().waitFor();
+    await review.getByRole('checkbox').check();
+    await review
+      .getByRole('button', { name: 'Approve and save revision' })
+      .click({ timeout: 20000 });
+    await review.getByRole('button', { name: 'Retry saving revision' }).click();
+    await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await review.getByRole('button', { name: 'Create web link' }).click();
+    assert.equal(
+      await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
+      webPath,
+    );
+    await review.getByRole('button', { name: 'Share from device' }).click();
+    assert.equal(await page.evaluate(() => window.syntheticShare), 'http://localhost' + webPath);
+    await review.getByRole('button', { name: 'Prepare clean PDF' }).click();
+    const clean = review.getByRole('link', { name: 'Download clean PDF' });
+    await clean.waitFor();
+    assert.equal(
+      await clean.getAttribute('href'),
+      distributions + '/' + exports.find((item) => !item.sharePath).id + '/pdf',
+    );
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await page.reload();
+    await page.getByRole('button', { name: /Test resume/ }).tap();
+    await button('Review and sharing').tap();
+    await review.getByRole('button', { name: /Revision 1/ }).click();
+    await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    assert.equal(
+      await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
+      webPath,
+    );
+    await clean.waitFor();
   } finally {
     await browser.close();
   }

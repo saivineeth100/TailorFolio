@@ -13,7 +13,7 @@ internal sealed record RevisionSourceRow(Guid WorkspaceId, Guid RevisionId, Guid
     string Field, bool Recipient);
 
 internal sealed record RevisionRestoration(int FormatVersion, Guid? Application, int? ApplicationVersion,
-    DraftPreferences Preferences, DraftFieldRow[] Fields, RevisionDependencies Dependencies);
+    DraftPreferences Preferences, DraftFieldRow[] Fields, RevisionDependencies Dependencies, PaperSize? Paper = null);
 
 internal sealed record RevisionDependencies(ComponentKey[] Components, ThemeKey[] Themes);
 

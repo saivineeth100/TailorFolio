@@ -67,7 +67,7 @@ public sealed partial class DraftStore
             return BlockRestore("SOURCE_UNAVAILABLE", "Review the current source permissions before restoring this revision.");
 
         var stored = await Designs(owner, id).SingleAsync(row => row.Version == saved.DesignVersion, token);
-        var original = ReadDocument(stored);
+        var original = WithReviewPaper(ReadDocument(stored), restoration.Paper);
         var draftId = new DraftId(owner.Workspace.ToString(), id.ToString());
         if (original.ToTree(draftId) is not { } originalTree)
             return BlockRestore("INVALID_DESIGN", "Open the approved output while the historical design is repaired.");

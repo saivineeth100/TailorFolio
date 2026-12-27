@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227071723_DistributionPdf";
+    public override string LastMigrationId => "20261227073243_PrivatePdfExports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -371,6 +371,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<bool>("PdfReady")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("PrivateExport")
                     .HasColumnType("boolean");
 
                 b.Property<string>("Reference")

@@ -243,7 +243,7 @@ function element(value: unknown, depth = 0): value is DocumentElement {
     value['children'].every((child: unknown) => element(child, depth + 1))
   );
 }
-function document(value: unknown): value is ResumeDocument {
+export function document(value: unknown): value is ResumeDocument {
   return (
     object(value) &&
     element(value['root']) &&
