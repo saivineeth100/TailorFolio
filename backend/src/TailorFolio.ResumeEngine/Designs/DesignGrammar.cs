@@ -16,6 +16,7 @@ internal readonly record struct SlotRule(DesignSlot Slot, DesignRole Roles, int 
 internal static class DesignGrammar
 {
     internal const int MaxColumnWeight = 12;
+    internal static ComponentKey InlineProjectLink { get; } = new("link", 2);
 
     private const DesignRole Inline = DesignRole.Primitive | DesignRole.Record | DesignRole.Summary;
     private const DesignRole Flow = Inline | DesignRole.Section | DesignRole.Stack | DesignRole.Columns;
@@ -38,7 +39,7 @@ internal static class DesignGrammar
             "link" => DesignRole.Link,
             _ => (DesignRole?)null
         };
-        if (role is not null) return key.Version == 1 ? role : null;
+        if (role is not null) return key.Version == 1 || key == InlineProjectLink ? role : null;
         if (RecordComponents.FindKind(key) is not null) return DesignRole.Record;
         if (BuiltIns.FindSlots(key) is not null) return DesignRole.Primitive;
         if (BuiltIns.CanRender(new ComponentKey(key.Id, 1))) return null;

@@ -20,7 +20,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [IDesignStudio.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDesignStudio.cs) - Defines the owner studio library, typed component palette, candidate preview and layout operations.
   - [DraftDesigns.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDesigns.cs) - Defines the draft-local document, placement captions, version commands and conversion to a draft-scoped engine tree.
   - [DraftDocumentPreview.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDocumentPreview.cs) - Defines private preview queries tied to the active draft and design versions.
-  - [IDraftRevisions.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDraftRevisions.cs) - Defines review, freeze, history, recipient bundle, restore and reverse source lookup contracts.
+  - [IDraftRevisions.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDraftRevisions.cs) - Defines review, freeze, history, recipient bundle, restore, component upgrade preview and reverse source lookup contracts.
   - [DraftEdits.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftEdits.cs) - Defines atomic draft commands, item order, source reviews, wording options and fork preferences.
 - `Profiles/`
   - [IProfiles.cs](../../../../../../backend/src/TailorFolio.Application/Profiles/IProfiles.cs) - Defines editor writes, page size, scoped reads, history and exact source references.

@@ -102,10 +102,14 @@ public sealed partial class DraftStore : IDraftDesigns
         return new(reference, ReadDocument(stored));
     }
 
+    private sealed record DesignField(Guid Item, string Key, Guid? SourceRecord);
+
     private async Task<(DesignInputs Inputs, HashSet<(DraftItemId Item, string Field)> Wording)> DesignInputsAsync(
-        Owner owner, Guid id, DesignTree tree, CancellationToken token, bool includePreviouslySelected = false, TemplateRecipe? recipe = null)
+        Owner owner, Guid id, DesignTree tree, CancellationToken token, bool includePreviouslySelected = false,
+        TemplateRecipe? recipe = null, DesignField[]? restoredFields = null)
     {
-        var fields = await Fields(owner, id).Select(row => new { row.Item, row.Key, row.SourceRecord }).ToArrayAsync(token);
+        var fields = restoredFields ?? await Fields(owner, id)
+            .Select(row => new DesignField(row.Item, row.Key, row.SourceRecord)).ToArrayAsync(token);
         var sources = fields.Where(row => row.SourceRecord.HasValue).Select(row => row.SourceRecord.GetValueOrDefault())
             .Distinct().ToArray();
         var records = await db.Set<ProfileRecord>().AsNoTracking()

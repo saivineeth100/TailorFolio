@@ -5,7 +5,6 @@ using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Resumes;
 using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Operations;
-using TailorFolio.ResumeEngine.Designs;
 using TailorFolio.ResumeEngine.Documents;
 
 namespace TailorFolio.Persistence.Drafts;
@@ -134,49 +133,6 @@ public sealed partial class DraftStore : IDraftRevisions
             .Select(group => new RevisionSourceRow(revision.WorkspaceId, revision.Id, group.Key.SourceRecord.GetValueOrDefault(),
                 group.Key.SourceVersion.GetValueOrDefault(), group.Key.Key,
                 group.Any(row => recipient.Contains(new(new(draft, row.Item.ToString()), new(row.Key))))));
-    }
-
-    public async Task<DraftResult> RestoreAsync(Owner owner, Guid id, Guid revision, RestoreRevision request, CancellationToken token)
-    {
-        if (id == Guid.Empty || revision == Guid.Empty || request.RequestId == Guid.Empty || !Text(request.Title, MaxTitleLength))
-            return new(null, "INVALID_DRAFT");
-
-        return await WriteAsync(owner, request.RequestId, new { Draft = id, Revision = revision, Restore = request }, async (fingerprint, ct) =>
-        {
-            var saved = await Revisions(owner).Where(row => row.DraftId == id && row.Id == revision)
-                .Select(row => new { row.DraftVersion, row.DesignVersion, row.Restoration }).SingleOrDefaultAsync(ct);
-            if (saved is null) return new(null, "NOT_FOUND");
-            var restoration = JsonSerializer.Deserialize<RevisionRestoration>(saved.Restoration, RevisionJson);
-            if (restoration is not { FormatVersion: RestorationFormat }) return new(null, "REVISION_FORMAT_UNSUPPORTED");
-            var sources = restoration.Fields.Where(row => row.SourceRecord.HasValue).ToArray();
-            var records = sources.Select(row => row.SourceRecord.GetValueOrDefault()).Distinct().ToArray();
-            var current = await EligibleFields(LatestVersions(owner, records)).Select(row => new { row.Id, row.Key }).ToArrayAsync(ct);
-            var eligible = current.Select(row => (row.Id, row.Key)).ToHashSet();
-            if (sources.Any(row => !eligible.Contains((row.SourceRecord.GetValueOrDefault(), row.Key))))
-                return new(null, "SOURCE_UNAVAILABLE");
-
-            var stored = await Designs(owner, id).SingleAsync(row => row.Version == saved.DesignVersion, ct);
-            var document = ReadDocument(stored);
-            if (document.ToTree(new(owner.Workspace.ToString(), id.ToString())) is not { } tree)
-                return new(null, "INVALID_DESIGN");
-            var (inputs, _) = await DesignInputsAsync(owner, id, tree, ct);
-            if (DesignResolver.Resolve(tree, inputs).Issue is { } issue) return new(null, issue.Code);
-
-            var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, restoration.Application,
-                restoration.ApplicationVersion, id, saved.DraftVersion, clock.GetUtcNow(), fingerprint)
-            {
-                StartingRevision = revision,
-                DesignVersion = 1,
-                Pinned = restoration.Preferences.Pinned,
-                Preferred = restoration.Preferences.Preferred,
-                Excluded = restoration.Preferences.Excluded
-            };
-            var items = restoration.Fields.Select(field => field.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
-            db.Add(draft);
-            db.AddRange(restoration.Fields.Select(row => row with { DraftId = draft.Id, Item = items[row.Item] }));
-            await CopyDesignVersionAsync(owner, stored, draft, items, document, ct);
-            return Saved(draft);
-        }, token);
     }
 
     public async Task<IReadOnlyList<RevisionSummary>?> ListRevisionsAsync(Owner owner, Guid id, int? before, CancellationToken token)

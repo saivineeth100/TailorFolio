@@ -437,6 +437,14 @@ Post a request ID and title to `{revision}/restore` to copy the preserved bindin
 
 Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and the packaged deployment checks. The revision migration is additive. Rolling back the application can retain the schema. Downgrading the migration removes revision history, source impact data and the starting revision pointer on restored drafts.
 
+### Preview and restore a component upgrade (E10)
+
+Post `{}` to `{revision}/restore-preview` with the owner session and anti-forgery token. The response lists component versions and any added link node by historical node ID. For an unavailable dependency, `issue` identifies the affected node and its pinned version where available. To preview a supported version of the same component, send `repairs` with entries such as `{"node":"project","version":1}`. Use `upgradeComponents: false` to preview only the requested repairs.
+
+Pass the reviewed `repairs` and `upgradeComponents` choices to `{revision}/restore` along with a request ID and title. The server rechecks permissions and the design before creating the copy. Restore defaults to its original pinned-version behavior when the upgrade flag is omitted. Open the returned draft in Design Studio to review its rendered output. The existing revision remains available through `{revision}/recipient` under the owner's session.
+
+Project version 2 can retain an explicit link node in the original field's reading position. The upgrade uses the revision's frozen field selection and keeps the destination, placement captions, visibility and locks. Existing link nodes are carried over. The built-in creation palette continues to use version 1. Applying a template can carry the explicit node into either project version.
+
 ### Document previews (E06)
 
 Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.
