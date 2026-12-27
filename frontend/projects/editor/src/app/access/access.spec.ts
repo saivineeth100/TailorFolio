@@ -46,9 +46,18 @@ it.each([
   });
   if (page === 'editor' && status === 204) {
     expect(root.querySelector('app-editor')).not.toBeNull();
+    const header = root.querySelector('.workspace-bar')!;
+    const actions = Array.from(header.querySelectorAll('button'), (button) =>
+      button.textContent.trim(),
+    );
+    expect(actions).toContain('My resumes');
+    expect(actions).toContain('Print settings');
+    expect(actions).toContain('Sign out');
+    expect(actions).not.toContain('Administration');
   } else {
     expect(root.querySelector('app-editor')).toBeNull();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/');
+    expect(root.textContent).not.toContain('Print settings');
   }
 });
 

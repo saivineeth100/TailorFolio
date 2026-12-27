@@ -5,9 +5,9 @@ Checks workspace access before showing administration or the saved profile and p
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Offers saved sample resumes in an empty workspace and opens all drafts in the same fork editor.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Shares the workspace header with account actions and opens saved resumes in the same fork editor.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
-    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Wraps long names on responsive draft cards and styles the profile entry point and creation form.
+    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Sizes the resume library and styles responsive draft cards and the creation form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, refreshes profile and resume cards after sample creation, saves profile parents before children and handles private resume copying and reopening.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
@@ -23,8 +23,8 @@ Checks workspace access before showing administration or the saved profile and p
     - `access/`
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Allows only known private routes after a fresh access and session check.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.
-      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, email verification, recovery and private views with pending edit tracking.
-      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the account form, status messages and dashboard navigation.
+      - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, verification and recovery. Projects role-aware account actions and print settings into the workspace header.
+      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the focused access and recovery panel and account status messages.
       - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry, sign-out warnings and removal of private forms on account switching.
       - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks, sign-out warnings and same-account focus and edit recovery.
     - `users/`
@@ -76,6 +76,6 @@ Checks workspace access before showing administration or the saved profile and p
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.
   - [`main.ts`](../../../../../../frontend/projects/editor/src/main.ts) - Bootstraps the routing shell with its Angular providers and reports startup errors to the console.
-  - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Adds editor-only form, focus and button styles to the shared defaults.
+  - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Defines workspace colors, typography, navigation, form controls and focus treatment.
 - [`tsconfig.app.json`](../../../../../../frontend/projects/editor/tsconfig.app.json) - Includes the editor application's TypeScript sources and excludes specs and test globals.
 - [`tsconfig.spec.json`](../../../../../../frontend/projects/editor/tsconfig.spec.json) - Compiles the editor specs and declaration files with Vitest globals.

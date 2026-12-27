@@ -13,7 +13,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { exhaustMap, filter, finalize, interval } from 'rxjs';
 import { Account, type AuthAction } from 'core';
 import { TextField } from 'ui-kit';
@@ -32,7 +33,7 @@ type Mode = keyof typeof titles;
 
 @Component({
   selector: 'app-access',
-  imports: [App, Users, RouterLink, TextField, PrintSettings],
+  imports: [App, Users, RouterLink, TextField, PrintSettings, NgTemplateOutlet],
   templateUrl: './access.html',
   styleUrl: './access.scss',
   host: {
@@ -43,6 +44,7 @@ type Mode = keyof typeof titles;
 })
 export class Access {
   private readonly account = inject(Account);
+  private readonly router = inject(Router);
   protected readonly session = this.account.session;
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -103,6 +105,11 @@ export class Access {
     this.settingsOpen.set(false);
     this.settingsVisited.set(false);
   }
+  protected openAdministration() {
+    if (!this.unsaved() || window.confirm('Leave the workspace and discard unsaved changes?'))
+      void this.router.navigateByUrl('/');
+  }
+
   protected suspend() {
     this.account.suspend();
   }

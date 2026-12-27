@@ -2,9 +2,59 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --workspace-canvas: #f5f6f2;
+  --workspace-surface: #fff;
+  --workspace-ink: #152f2a;
+  --workspace-muted: #586964;
+  --workspace-action: #09594a;
+  --workspace-selected: #e1f1e9;
+  --workspace-focus: #a55317;
+  --workspace-border: #dce3dc;
+  --workspace-panel-radius: 1rem;
+}
 body {
-  background: #f6f6ef;
-  color: #1b352d;
+  background: var(--workspace-canvas);
+  color: var(--workspace-ink);
+}
+.workspace-bar,
+.account-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  background: var(--workspace-surface);
+  border-bottom: 1px solid var(--workspace-border);
+  padding: 0.4rem clamp(0.75rem, 4vw, 3rem);
+}
+.workspace-bar nav,
+.account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.account-actions {
+  margin-inline-start: auto;
+}
+.account-actions a {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+}
+.brand {
+  font:
+    700 1.55rem Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+h1 {
+  margin-block: 1.5rem 1rem;
+}
+p {
+  color: var(--workspace-muted);
 }
 button,
 input,
@@ -25,11 +75,11 @@ button {
 button:hover,
 button[aria-current='page'],
 button[aria-pressed='true'] {
-  background: #dfeae1;
+  background: var(--workspace-selected);
   border-radius: 0.65rem;
 }
 button.primary {
-  background: #164e40;
+  background: var(--workspace-action);
   color: white;
   border-radius: 0.65rem;
   padding-inline: 1.3rem;
@@ -38,7 +88,7 @@ button.primary:hover {
   background: #09382c;
 }
 :focus-visible {
-  outline: 3px solid #90651f;
+  outline: 3px solid var(--workspace-focus);
   outline-offset: 3px;
 }
 label {
@@ -67,4 +117,12 @@ small {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #49675a;
+}
+
+@media (max-width: 42rem) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
 }

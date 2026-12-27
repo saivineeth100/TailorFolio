@@ -46,6 +46,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       ['/v1/auth/csrf', { token: 'fixture' }],
       ['/v1/workspaces/current', { id: 'w' }],
       ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
+      ['/v1/workspaces/w/print-defaults', { paper: 'a4', orientation: 'portrait', version: 1 }],
     ]);
     await page.route('**/*', (route) => {
       const request = route.request();
@@ -118,6 +119,26 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
 
     await page.goto('http://localhost/admin/editor/');
     const button = (name) => page.getByRole('button', { name, exact: true });
+    const printSettings = button('Print settings');
+    const paperSize = page.getByLabel('Paper size');
+    await printSettings.press('Enter');
+    await paperSize.waitFor();
+    assert.equal(await printSettings.getAttribute('aria-expanded'), 'true');
+    assert.equal(
+      await printSettings.evaluate((element) => element === document.activeElement),
+      true,
+    );
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      assert.equal(
+        await page.evaluate((limit) => document.documentElement.scrollWidth <= limit, width),
+        true,
+        `workspace shell fits ${width}px`,
+      );
+    }
+    await page.setViewportSize(viewport);
+    await printSettings.press('Enter');
+    await paperSize.waitFor({ state: 'hidden' });
     const moveDown = page
       .locator('.content-list ol > li')
       .first()
