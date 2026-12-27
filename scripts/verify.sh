@@ -62,6 +62,7 @@ pdf_worker() (
   cd frontend
   npx --no-install ng build resume-components
   npx --no-install ng build editor --configuration production,pdf
+  npx --no-install ng build recipient
   browser_check check-pdf-worker.mjs
 )
 

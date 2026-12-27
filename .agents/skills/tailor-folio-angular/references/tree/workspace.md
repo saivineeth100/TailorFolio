@@ -26,5 +26,5 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`tsconfig.json`](../../../../../frontend/tsconfig.json) - Enables strict TypeScript and template checks, maps library imports to built public entry points and lists the project configurations.
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.
-- [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then validates actual PDF output.
-- [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, links, replay and invalid input.
+- [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then verifies page geometry, text and each actual PDF annotation against its approved link slot.
+- [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, replay and invalid input. Compares web links and annotated rectangles across clean and separate redirect copies.
