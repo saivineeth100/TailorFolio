@@ -7,6 +7,7 @@ User=tailorfolio_api
 WorkingDirectory=/opt/tailorfolio/current/api
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:15101
+Environment="DistributionLinks__Origin=https://tailorfolio.saivineeth.com"
 Environment="ConnectionStrings__TailorFolio=Host=/var/run/postgresql;Port=5432;Database=tailorfolio;Username=tailorfolio_api"
 Environment=HOME=/var/lib/tailorfolio
 EnvironmentFile=-/etc/tailorfolio-mail.conf
