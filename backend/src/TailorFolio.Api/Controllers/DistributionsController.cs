@@ -31,5 +31,21 @@ public sealed class DistributionsController(IDistributions distributions) : Cont
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpPost("{id:guid}/pdf")]
+    public async Task<ActionResult<DistributionPdf>> RenderPdf(Guid workspace, Guid id, CancellationToken token)
+    {
+        var result = await distributions.RenderPdfAsync(Current(workspace), id, token);
+        if (result.Pdf is { } pdf) return Ok(pdf);
+        return result.Error == "NOT_FOUND" ? NotFound() : Problem(statusCode: 503,
+            extensions: new Dictionary<string, object?> { ["code"] = result.Error });
+    }
+
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> DownloadPdf(Guid workspace, Guid id, CancellationToken token)
+    {
+        var pdf = await distributions.ReadOwnerPdfAsync(Current(workspace), id, token);
+        return pdf is null ? NotFound() : File(pdf, "application/pdf", "resume.pdf");
+    }
+
     private Owner Current(Guid workspace) => new(User.FindFirstValue(ClaimTypes.NameIdentifier)!, workspace, "web");
 }

@@ -540,6 +540,16 @@ separate authorization and activation work in B10 and B11. Use `scripts/verify.s
 to exercise the worker with synthetic A4 and Letter input, links, extraction and replay.
 
 
+### Activate a PDF for a share (B11)
+
+Create a distribution with `allowPdfDownload: true` if recipients should see a deliberate download option. The default enables inline viewing once a PDF has been activated. Send an owner-authenticated `POST /v1/workspaces/{workspace}/distributions/{id}/pdf` with the anti-forgery header to render and activate the frozen revision. Retry the same endpoint after a PDF failure. It reuses the private staging job and returns the existing PDF paths after activation. Owner downloads use `GET` on the same owner endpoint.
+
+Recipients use the returned `viewerPath` for inline full or ranged PDF requests. Use `downloadPath` for a separate attachment request when it is present. Each request checks the share reference, expiry and withdrawal. Recipients receive no storage path, and cached byte ranges must never be served without the authorization check.
+
+Configure the broker with absolute paths using `SharePdf__Host`, `SharePdf__Worker`, `SharePdf__Stage`, `SharePdf__Node`, `SharePdf__Script` and `SharePdf__Assets`. The deployed service can read these settings from `/etc/tailorfolio-render.conf`. Point the worker inputs at the trusted E09 build and private print bundle. Use an existing service-owned staging directory with mode 0700 outside the site root, such as a directory under the systemd state directory. Preserve the staged files while shares depend on them. The broker passes the approved bundle on stdin and starts the worker with a cleared environment. The worker starts Chromium offline using its own temporary directory. Check production paths and permissions before enabling the broker.
+
+The migration adds optional job and activation state. Existing web shares remain readable and start without a PDF. Application rollback may retain activated job pointers and files. Downgrading the migration removes the pointers, requiring operator reconciliation of the private files.
+
 ### Visual resume blocks (E13)
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using TailorFolio.Api;
 using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Matching;
 using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
@@ -23,6 +24,9 @@ var connection = builder.Configuration.GetConnectionString("TailorFolio")
 builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
+var pdf = builder.Configuration.GetSection("SharePdf");
+builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
+    pdf["Node"], pdf["Script"], pdf["Assets"]));
 builder.Services.AddSingleton<IJobParser, LocalJobParser>();
 builder.Services.AddScoped<InterpretRequirements>();
 builder.Services.AddSingleton(TimeProvider.System);

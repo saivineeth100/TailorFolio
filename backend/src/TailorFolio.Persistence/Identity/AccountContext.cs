@@ -31,9 +31,11 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.ConfigureDrafts();
         builder.ConfigureDesigns();
         builder.ConfigureRevisions();
-        var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions");
+        var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions", table =>
+            table.HasCheckConstraint("distribution_pdf_ready_requires_job", """NOT "PdfReady" OR "PdfJob" IS NOT NULL"""));
         shares.HasKey(row => new { row.WorkspaceId, row.Id });
         shares.HasIndex(row => row.Reference).IsUnique();
+        shares.HasIndex(row => row.PdfJob).IsUnique();
         shares.Property(row => row.Reference).HasMaxLength(64);
         shares.Property(row => row.Bundle).HasColumnType("jsonb");
         shares.HasOne<RevisionRow>().WithMany()

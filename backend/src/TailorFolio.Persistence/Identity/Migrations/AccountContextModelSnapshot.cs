@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227052357_ResumeDistributions";
+    public override string LastMigrationId => "20261227071723_DistributionPdf";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -357,12 +357,21 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<bool>("AllowPdfDownload")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("Bundle")
                     .IsRequired()
                     .HasColumnType("jsonb");
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("PdfJob")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("PdfReady")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Reference")
                     .IsRequired()
@@ -377,12 +386,18 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("WorkspaceId", "Id");
 
+                b.HasIndex("PdfJob")
+                    .IsUnique();
+
                 b.HasIndex("Reference")
                     .IsUnique();
 
                 b.HasIndex("WorkspaceId", "Revision");
 
-                b.ToTable("ResumeDistributions");
+                b.ToTable("ResumeDistributions", t =>
+                    {
+                        t.HasCheckConstraint("distribution_pdf_ready_requires_job", "NOT \"PdfReady\" OR \"PdfJob\" IS NOT NULL");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Distribution.PublishedResume", b =>
