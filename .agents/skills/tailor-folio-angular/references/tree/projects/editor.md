@@ -11,7 +11,7 @@ Checks workspace access before showing administration or the saved profile and p
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, refreshes profile and resume cards after sample creation, saves profile parents before children and handles private resume copying and reopening.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
-    - [`sample-profile.fixture.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.fixture.ts) - Builds role-specific draft snapshots from public resume records for the projection tests.
+    - [`sample-profile.fixture.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.fixture.ts) - Builds synthetic draft snapshots for projection tests.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
     - `checks/component-corpus/`
       - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.

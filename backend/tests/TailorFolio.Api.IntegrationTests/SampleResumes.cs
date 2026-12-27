@@ -43,8 +43,12 @@ public sealed class SampleResumes(IntegrationHost host)
         var saved = await GetAsync<DraftsController.Page>(client, root + "/resumes");
         Assert.Equal(drafts.Select(draft => draft.Id).Order(), saved.Drafts.Select(draft => draft.Id).Order());
         var profile = await GetAsync<ProfilesController.Page>(client, root + "/profile");
-        Assert.Equal(6, profile.Entries.Count);
         var about = Assert.Single(profile.Entries, entry => entry.Kind == RecordKind.About);
+        Assert.Contains(about.Fields, field => field is { Key: "displayName", Value: "Sai Vineeth Tallapudi" });
+        Assert.DoesNotContain(profile.Entries.SelectMany(entry => entry.Fields), field => field.Key is "email" or "phone");
+        var tally = Assert.Single(profile.Entries, entry => entry.Kind == RecordKind.Project &&
+            entry.Fields.Any(field => field is { Key: "name", Value: "TallyConnector" }));
+        Assert.Contains(profile.Entries, entry => entry.Kind == RecordKind.Achievement && entry.ParentId == tally.Id);
         Assert.Empty((await GetAsync<DraftsController.Page>(stranger, $"/v1/workspaces/{other.Workspace}/resumes")).Drafts);
 
         var summaries = new List<DraftField>();
@@ -59,6 +63,9 @@ public sealed class SampleResumes(IntegrationHost host)
             var preview = await PostAsync<ResolvedPreview>(client, studio + "/preview",
                 new StudioCandidate(design.Reference.DraftVersion, design.Design));
             Assert.Contains(summary.Text, JsonSerializer.Serialize(preview.Owner), StringComparison.Ordinal);
+            Assert.Contains("Sai Vineeth Tallapudi", JsonSerializer.Serialize(preview.Recipient), StringComparison.Ordinal);
+            Assert.Contains(preview.Recipient.Destinations, destination =>
+                destination.Destination == "https://github.com/Accounting-Companion/TallyConnector");
         }
         Assert.NotEqual(summaries[0].Text, summaries[1].Text);
         var path = $"{root}/resumes/{drafts[0].Id}";

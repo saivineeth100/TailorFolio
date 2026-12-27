@@ -5,8 +5,7 @@ import { Account } from 'core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { fork, master, project } from './workflow';
-import { examples, sampleProfile } from './sample-profile.fixture';
-import { sampleResume } from 'resume-components';
+import { exampleDraft, sampleProfile } from './sample-profile.fixture';
 
 function demo() {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
@@ -64,7 +63,7 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
         fields: [
           {
             key: 'displayName',
-            value: 'Mira Rao',
+            value: 'Name returned by API',
             visibility: 'Eligible',
             manualOnly: false,
             descriptive: false,
@@ -88,7 +87,7 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   view.detectChanges();
   expect(root.querySelector('.cards')?.textContent).toContain('.NET SDK Developer');
   expect(root.querySelector('.cards')?.textContent).toContain('FinTech Systems Architect');
-  expect(root.querySelector('.profile')?.textContent).toContain('Mira Rao');
+  expect(root.querySelector('.profile')?.textContent).toContain('Name returned by API');
   view.destroy();
 
   const reloaded = TestBed.createComponent(App);
@@ -220,17 +219,16 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   expect(page?.querySelector('h2')).toBeNull();
   expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
 });
-it('projects the public profile fixture in record order', () => {
-  const resume = sampleResume();
+it('projects profile records in their supplied order', () => {
   const initial = project(sampleProfile);
-  expect(initial.name).toBe(resume.name);
-  expect(initial.recordSections?.map(({ records }) => records.map(({ fields }) => fields))).toEqual(
-    resume.recordSections?.map(({ records }) => records.map(({ fields }) => fields)),
+  expect(initial.name).toBe('Example applicant');
+  expect(initial.recordSections?.flatMap(({ records }) => records.map(({ kind }) => kind))).toEqual(
+    ['About', 'Project', 'Achievement', 'Education'],
   );
 });
 
 it('keeps the accepted version and edits when projecting a copy after profile changes', () => {
-  const copy = fork(examples[0], 3, 'Copy', 'Employer', 'Internal description');
+  const copy = fork(exampleDraft, 3, 'Copy', 'Employer', 'Internal description');
   const updated = master(
     sampleProfile.entries.map((entry) => ({
       ...entry,
@@ -244,17 +242,17 @@ it('keeps the accepted version and edits when projecting a copy after profile ch
   );
   expect(copy.version).toBe(sampleProfile.version);
   const projected = project(updated, copy);
-  expect(projected).toEqual(project(sampleProfile, examples[0]));
+  expect(projected).toEqual(project(sampleProfile, exampleDraft));
   expect(projected.name).toBe(sampleProfile.selection.values.name);
   const records = projected.recordSections?.flatMap((section) => section.records);
   expect(records?.find((item) => item.kind === 'About')?.fields['summary']).toBe(
-    examples[0].edits.summary,
+    exampleDraft.edits.summary,
   );
   expect(records?.find((item) => item.kind === 'Project')?.fields['overview']).toBe(
-    examples[0].edits.project,
+    exampleDraft.edits.project,
   );
   expect(records?.find((item) => item.kind === 'Achievement')?.fields['text']).toBe(
-    examples[0].edits.achievement,
+    exampleDraft.edits.achievement,
   );
   expect(records?.find((item) => item.kind === 'Education')?.fields['credential']).toBe(
     sampleProfile.selection.values.education,

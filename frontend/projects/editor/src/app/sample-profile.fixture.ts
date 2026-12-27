@@ -1,45 +1,31 @@
-import { sampleResume } from 'resume-components';
-import { fork, master, type Draft } from './workflow';
-import type { Entry, Policy } from './profile-forms/records';
+import { fork, master } from './workflow';
+import type { Entry, Kind, Policy } from './profile-forms/records';
 
-const resume = sampleResume();
 const eligible: Policy = { visibility: 'Eligible', manualOnly: false };
+function entry(kind: Kind, fields: Record<string, string>): Entry {
+  return {
+    id: kind,
+    kind,
+    fields,
+    policies: Object.fromEntries(Object.keys(fields).map((key) => [key, eligible])),
+  };
+}
 
-// Rebuild the public copy as profile records for projection tests.
-const entries: Entry[] = (resume.recordSections ?? []).flatMap(({ records }) =>
-  records.map(({ kind, fields }, index) => {
-    const values = kind === 'About' ? { displayName: resume.name, ...fields } : fields;
-    return {
-      id: kind + '-' + index,
-      kind,
-      fields: values,
-      policies: Object.fromEntries(Object.keys(values).map((key) => [key, eligible])),
-    };
-  }),
+export const sampleProfile = master(
+  [
+    entry('About', { displayName: 'Example applicant', summary: 'I develop accounting tools.' }),
+    entry('Project', { name: 'Ledger SDK', overview: 'Built a typed ledger SDK.' }),
+    entry('Achievement', { text: 'Published the SDK on a public registry.' }),
+    entry('Education', { credential: 'Example qualification' }),
+  ],
+  1,
 );
-export const sampleProfile = master(entries, 1);
 
-export const examples: readonly Draft[] = [
-  {
-    ...fork(sampleProfile, 1, '.NET SDK Developer'),
-    edits: {
-      summary:
-        'I build .NET SDKs and developer tools for accounting systems. I created TallyConnector to give C# developers typed access to Tally data.',
-      project:
-        'Used Roslyn incremental source generators to generate TDL reports and XML serializers at build time, removing runtime reflection and supporting Native AOT.',
-      achievement:
-        'Published and maintain TallyConnector packages with 24,000+ downloads on NuGet.',
-    },
+export const exampleDraft = {
+  ...fork(sampleProfile, 1, 'SDK Developer'),
+  edits: {
+    summary: 'I build SDKs for accounting systems.',
+    project: 'Created typed import and validation APIs.',
+    achievement: 'Released the SDK on a public registry.',
   },
-  {
-    ...fork(sampleProfile, 2, 'FinTech Systems Architect'),
-    edits: {
-      summary:
-        'I combine three years of audit experience with software engineering to build local accounting tools, ledger integrations and SQL replication systems.',
-      project:
-        'Built TallyConnector to let .NET applications work with TallyPrime and Tally ERP 9 through typed C# models instead of raw XML.',
-      achievement:
-        'TallyConnector, my open-source accounting SDK, has reached 24,000+ NuGet downloads.',
-    },
-  },
-];
+};
