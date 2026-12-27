@@ -203,6 +203,30 @@
     "name": "Project record"
   },
   {
+    "id": "project-record",
+    "version": 2,
+    "kind": "Project",
+    "section": "Projects",
+    "titleField": "name",
+    "requiresTitle": true,
+    "variants": [
+      {
+        "id": "standard",
+        "label": "Standard"
+      },
+      {
+        "id": "compact",
+        "label": "Compact",
+        "gapScale": 0.5
+      }
+    ],
+    "sectionAliases": [
+      "projects"
+    ],
+    "name": "Project record",
+    "upgradeOnly": true
+  },
+  {
     "id": "contribution-record",
     "version": 1,
     "kind": "Contribution",

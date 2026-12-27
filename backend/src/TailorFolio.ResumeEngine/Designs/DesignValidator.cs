@@ -81,6 +81,9 @@ internal sealed class DesignValidator(DesignTree tree, DesignInputs inputs, Desi
         {
             issue = Visit(edge.Node, depth + 1, active, context, out var child);
             if (issue is not null) return issue;
+            if (nodes[edge.Node].Component == DesignGrammar.InlineProjectLink &&
+                (RecordComponents.FindKind(node.Component) != RecordKind.Project || nodes[edge.Node].LinkKey != "links"))
+                return Issue("ILLEGAL_SLOT", "Put inline project links directly under a project.", edge.Node);
             if (role == DesignRole.Theme && edge.Slot is null)
             {
                 effectiveRole = child;

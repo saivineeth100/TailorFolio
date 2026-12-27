@@ -15,7 +15,8 @@ public sealed class BuiltInsTests
     [InlineData("spacer", 1, true)]
     [InlineData("text", 1, true)]
     [InlineData("heading", 2, false)]
-    [InlineData("project-record", 2, false)]
+    [InlineData("project-record", 2, true)]
+    [InlineData("project-record", 3, false)]
     [InlineData("script", 1, false)]
     public void RequiresExactRegistration(string id, int version, bool supported) =>
         Assert.Equal(supported, BuiltIns.CanRender(new ComponentKey(id, version)));

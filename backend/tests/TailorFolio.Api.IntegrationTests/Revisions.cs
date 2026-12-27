@@ -134,6 +134,67 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
+    public async Task PreviewsAnUpgradeAndRestoresAFrozenSelectionWithoutChangingTheApprovedBundle()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var first = await PostAsync<RevisionSummary>(client, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var revision = $"{fixture.Revisions}/{first.Id}";
+        var approved = await client.GetStringAsync($"{revision}/recipient", Token);
+        var original = await client.GetStringAsync($"{fixture.Workspace}/resumes/{fixture.Draft.Id}/design", Token);
+
+        var plan = await PostAsync<RevisionRestorePreview>(client, $"{revision}/restore-preview", new PreviewRevisionRestore());
+        Assert.Null(plan.Issue);
+        Assert.Equal(new[] { "main", "spare" }, plan.Changes.Select(change => change.Node));
+        Assert.All(plan.Changes, change =>
+        {
+            Assert.Equal(1, change.From.Version);
+            Assert.Equal(2, change.To.Version);
+            Assert.NotNull(change.AddedLink);
+        });
+        var unavailable = new[] { new RevisionComponentRepair("main", 99) };
+        var blocked = await PostAsync<RevisionRestorePreview>(client, $"{revision}/restore-preview", new PreviewRevisionRestore(Repairs: unavailable));
+        var issue = Assert.IsType<RevisionRestoreIssue>(blocked.Issue);
+        Assert.Equal("COMPONENT_UNAVAILABLE", issue.Code);
+        Assert.Equal("main", issue.Node);
+        Assert.Equal(99, issue.Component?.Version);
+        var repaired = await PostAsync<RevisionRestorePreview>(client, $"{revision}/restore-preview",
+            new PreviewRevisionRestore(UpgradeComponents: false, Repairs: [new("main", 2)]));
+        Assert.Null(repaired.Issue);
+        Assert.Equal(2, Assert.Single(repaired.Changes).To.Version);
+        var request = new RestoreRevision(Guid.NewGuid(), "Upgraded copy") { UpgradeComponents = true };
+        await ExpectAsync(client, $"{revision}/restore", request with { Repairs = unavailable }, HttpStatusCode.UnprocessableEntity);
+        using (var missing = await client.GetAsync($"{fixture.Workspace}/resumes/{request.RequestId}", Token))
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+
+        var next = Project(fixture.Record, 1, OldFact);
+        var nextFields = next.Fields.Select(field => field.Key == "links"
+            ? field with { Value = "https://example.test/project\nhttps://example.test/added-later" } : field).ToArray();
+        await PostAsync<SavedProfile>(client, $"{fixture.Workspace}/profile", next with { Fields = nextFields });
+        var restored = await PostAsync<DraftReference>(client, $"{revision}/restore", request);
+        Assert.Equal(restored, await PostAsync<DraftReference>(client, $"{revision}/restore", request));
+        await ExpectAsync(client, $"{revision}/restore", request with { UpgradeComponents = false }, HttpStatusCode.Conflict);
+        var copy = $"{fixture.Workspace}/resumes/{restored.Id}";
+        var design = await GetAsync<DraftDesignSnapshot>(client, $"{copy}/design");
+        Assert.Equal(2, design.Design.Nodes.Count(node => node is { Component: "project-record", ComponentVersion: 2 }));
+        Assert.Equal(2, design.Design.Nodes.Count(node => node is { Component: "link", ComponentVersion: 2, LinkKey: "links" }));
+        Assert.True(Assert.Single(design.Design.Captions).Hidden);
+        var restoredReview = await PostAsync<RevisionReview>(client, $"{copy}/revisions/review", new ReviewRevision());
+        var restoredBundle = Assert.IsType<RevisionBundle>(restoredReview.Recipient);
+        Assert.Equal("https://example.test/project", Assert.Single(restoredBundle.Document.Destinations).Destination);
+        Assert.DoesNotContain(HiddenCaption, JsonSerializer.Serialize(restoredBundle), StringComparison.Ordinal);
+        Assert.Equal(approved, await client.GetStringAsync($"{revision}/recipient", Token));
+        Assert.Equal(original, await client.GetStringAsync($"{fixture.Workspace}/resumes/{fixture.Draft.Id}/design", Token));
+
+        using var stranger = Accounts.Client(host);
+        await accounts.Register(stranger);
+        await ExpectAsync(stranger, $"{revision}/restore-preview", new PreviewRevisionRestore(), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task ReviewBindsManualApprovalAndTheExactSavedDesign()
     {
         using var client = Accounts.Client(host);

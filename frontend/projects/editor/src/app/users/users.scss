@@ -17,9 +17,9 @@ section,
 section {
   margin-bottom: 0.65rem;
   padding: 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid #dfe3da;
-  background: white;
+  border-radius: var(--workspace-panel-radius);
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-surface);
   overflow-wrap: anywhere;
 }
 p {
@@ -28,7 +28,7 @@ p {
 }
 .confirm {
   width: 100%;
-  border-top: 1px solid #dfe3da;
+  border-top: 1px solid var(--workspace-border);
   padding-top: 1rem;
 }
 button:disabled {

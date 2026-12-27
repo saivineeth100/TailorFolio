@@ -28,12 +28,20 @@ internal sealed partial class DocumentProjection
         var titleKey = record.TitleField;
         var title = titleKey is null || explicitFields.Contains(new(titleKey))
             ? null : Read(id, placement, new(titleKey));
+        var inlineLink = record.Kind == RecordKind.Project ? node.Children.Select(edge => edge.Node)
+            .FirstOrDefault(child => design.Tree.Nodes[child].Component == DesignGrammar.InlineProjectLink) : null;
         var content = ImmutableArray.CreateBuilder<SemanticElement>();
         var identity = ImmutableArray.CreateBuilder<SemanticElement>();
         var details = ImmutableArray.CreateBuilder<SemanticElement>();
         foreach (var candidate in items[placement.Item])
         {
             var key = candidate.Target.Key;
+            if (inlineLink is not null && key.Value == "links")
+            {
+                var link = Visit(inlineLink, placement, level);
+                if (link is not null) content.Add(link);
+                continue;
+            }
             if (key.Value == titleKey || explicitFields.Contains(key) || key.Value is "context" or "caption" ||
                 record.SeparateFields.Contains(key.Value)) continue;
             var isHeading = record.HeadingFields.Contains(key.Value);
@@ -43,7 +51,9 @@ internal sealed partial class DocumentProjection
             else if (record.DetailFields.Contains(key.Value)) details.Add(child);
             else content.Add(child);
         }
-        content.AddRange(Children(node, placement, Math.Min(level + 1, 6)));
+        var childLevel = Math.Min(level + 1, 6);
+        content.AddRange(inlineLink is null ? Children(node, placement, childLevel) :
+            TrimSpacers(node.Children.Where(edge => edge.Node != inlineLink).Select(edge => Visit(edge.Node, placement, childLevel))));
         if (content.Count + identity.Count + details.Count == 0 && (title is null || record.RequiresDetails))
             return null;
         if (audience == DocumentAudience.Owner && titleKey is not null && title is null && record.RequiresTitle)

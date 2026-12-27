@@ -1,32 +1,53 @@
 @let state = session();
-@if (
-  state.page === 'admin' ||
-  state.page === 'users' ||
-  state.page === 'forbidden' ||
-  state.page === 'editor'
-) {
-  <div class="session">
+<ng-template #accountActions>
+  <div class="account-actions" aria-label="Account">
     @if (state.page === 'editor') {
       <button
         (click)="settingsVisited.set(true); settingsOpen.set(!settingsOpen())"
         [attr.aria-expanded]="settingsOpen()"
+        aria-controls="workspace-print-settings"
       >
         Print settings
       </button>
+      @if (state.roles.includes('Admin')) {
+        <button (click)="openAdministration()">Administration</button>
+      }
+    } @else if (
+      (state.page === 'admin' || state.page === 'users') && state.roles.includes('User')
+    ) {
+      <a routerLink="/editor">My resumes</a>
     }
-    <span role="alert">{{ message() }}</span>
     <button [disabled]="pending()" (click)="send('logout')">Sign out</button>
   </div>
+</ng-template>
+@if (state.page === 'admin' || state.page === 'users' || state.page === 'forbidden') {
+  <header class="account-bar">
+    <span class="brand">TailorFolio</span>
+    <ng-container [ngTemplateOutlet]="accountActions" />
+  </header>
+}
+@if (
+  (state.page === 'admin' ||
+    state.page === 'users' ||
+    state.page === 'editor' ||
+    state.page === 'forbidden') &&
+  message()
+) {
+  <p class="account-message" role="alert" tabindex="-1">{{ message() }}</p>
 }
 <ng-template #slot />
 <ng-template #editor>
-  @if (settingsVisited()) {
-    @defer (on immediate) {
-      <app-print-settings [hidden]="!settingsOpen()" />
-    }
-  }
   @defer (on immediate) {
-    <app-editor (unsaved)="unsaved.set($event)" />
+    <app-editor (unsaved)="unsaved.set($event)">
+      <ng-container workspace-account [ngTemplateOutlet]="accountActions" />
+      <div workspace-settings id="workspace-print-settings" [hidden]="!settingsOpen()">
+        @if (settingsVisited()) {
+          @defer (on immediate) {
+            <app-print-settings />
+          }
+        }
+      </div>
+    </app-editor>
   }
 </ng-template>
 @if (state.page === 'users') {
@@ -37,8 +58,8 @@
   <p class="waiting" role="status">Checking access...</p>
 } @else if (state.page !== 'editor') {
   <main>
-    <header>TailorFolio</header>
     @if (state.page === 'login') {
+      <header class="brand">TailorFolio</header>
       @let action = mode();
       <h1 tabindex="-1">{{ titles[action] }}</h1>
       <form #form (submit)="submit($event, form)">

@@ -46,7 +46,17 @@ public sealed class RevisionsController(IDraftRevisions revisions, IOptions<Json
         return result is null ? NotFound() : Document(result);
     }
 
+    [HttpPost("{revision:guid}/restore-preview")]
+    [RequestSizeLimit(128 * 1024)]
+    public async Task<ActionResult<RevisionRestorePreview>> PreviewRestore(Guid workspace, Guid id, Guid revision,
+        PreviewRevisionRestore request, CancellationToken token)
+    {
+        var result = await revisions.PreviewRestoreAsync(Current(workspace), id, revision, request, token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("{revision:guid}/restore")]
+    [RequestSizeLimit(128 * 1024)]
     public async Task<ActionResult<DraftReference>> Restore(Guid workspace, Guid id, Guid revision, RestoreRevision request,
         CancellationToken token)
     {

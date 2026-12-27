@@ -1,3 +1,14 @@
+<header class="workspace-bar">
+  <span class="brand">TailorFolio</span>
+  @if (ready() && !picking() && !savedDraft() && screen() === 'home') {
+    <nav aria-label="Workspace" [inert]="sampleBusy()">
+      <button aria-current="page" (click)="navigate('home')">My resumes</button>
+      <button (click)="navigate('profile')">Master profile</button>
+    </nav>
+  }
+  <ng-content select="[workspace-account]" />
+</header>
+<ng-content select="[workspace-settings]" />
 @if (!ready()) {
   <main role="status">
     @if (busy()) {
@@ -33,15 +44,6 @@
     (leave)="navigate('home')"
   />
 } @else {
-  <nav aria-label="Main" [inert]="sampleBusy()">
-    <button class="brand" (click)="navigate('home')">
-      <span aria-hidden="true">T</span>TailorFolio
-    </button>
-    <button (click)="navigate('home')" [attr.aria-current]="screen() === 'home' ? 'page' : null">
-      My resumes
-    </button>
-    <button (click)="navigate('profile')">Master profile</button>
-  </nav>
   <main>
     @switch (screen()) {
       @case ('home') {

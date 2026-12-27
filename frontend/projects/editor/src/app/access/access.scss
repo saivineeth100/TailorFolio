@@ -2,12 +2,10 @@ a {
   color: inherit;
   text-underline-offset: 0.2em;
 }
-.session {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+.account-message {
+  margin: 0 auto;
   padding-inline: 1rem;
-  background: #dfeae1;
+  max-width: 72.5rem;
 }
 form {
   margin-bottom: 1.5rem;
@@ -23,17 +21,18 @@ fieldset {
   margin: 0;
 }
 main {
-  background: white;
-  border: 1px solid #dfe3da;
-  border-radius: 1.4rem;
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
   margin: clamp(1rem, 8vh, 6rem) auto;
-  width: min(92%, 36rem);
+  width: min(calc(100% - 2rem), 34rem);
+  padding: clamp(1rem, 5vw, 3rem);
   box-shadow: 0 12px 42px #173a3010;
 }
 .manage {
   display: flex;
   justify-content: space-between;
-  background: #164e40;
+  background: var(--workspace-action);
   color: white;
   text-decoration: none;
   padding: 1rem;

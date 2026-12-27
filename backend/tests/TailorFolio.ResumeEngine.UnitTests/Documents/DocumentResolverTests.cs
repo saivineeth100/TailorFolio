@@ -13,6 +13,48 @@ namespace TailorFolio.ResumeEngine.UnitTests.Documents;
 public sealed class DocumentResolverTests
 {
     [Fact]
+    public void UpgradesImplicitProjectLinksWithoutChangingApprovedOutputOrDuplicatingExistingLinks()
+    {
+        var styled = Record("project-record", Project, "main") with
+        {
+            Variant = "compact",
+            Overrides = Tokens((StyleToken.HeadingColor, new StyleColor("#165A54")))
+        };
+        var tree = Tree(("project", styled),
+            ("repeat", Record("project-record", Project, "repeat", "existing")),
+            ("existing", Node("link") with { LinkKey = "links" }),
+            ("hidden", Record("project-record", Project, "hidden")))
+            .Change("body", _ => Node("stack", "project", "repeat", "hidden"));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.SetItem(Project,
+                Selection(RecordKind.Project, "name", "links", "overview") with { Links = ["links"] })
+        };
+        var snapshot = new DocumentSnapshot(tree, inputs,
+            [Field(Project, "name", "Project"), Field(Project, "links", "https://example.invalid/a\nhttps://example.invalid/b"),
+             Field(Project, "overview", "Description")])
+        {
+            Captions = [new(Placement("hidden"), new("links"), "https://example.invalid/private", true, true)]
+        };
+        var before = Preview(snapshot);
+        var (upgraded, changes) = ProjectLinkMigration.Apply(tree, inputs);
+        var after = Preview(snapshot with { Tree = upgraded });
+
+        Assert.Equal(JsonSerializer.Serialize(before.Recipient), JsonSerializer.Serialize(after.Recipient));
+        Assert.Equal(before.RecipientOrigins.Where(origin => origin.LinkSlot is not null).Select(origin => (origin.LinkSlot, origin.Source)),
+            after.RecipientOrigins.Where(origin => origin.LinkSlot is not null).Select(origin => (origin.LinkSlot, origin.Source)));
+        Assert.Equal(4, after.Recipient.Destinations.Length);
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(after.Owner), StringComparison.Ordinal);
+        Assert.Equal(3, changes.Length);
+        Assert.Null(Assert.Single(changes, change => change.Node == "repeat").AddedLink);
+        Assert.Equal(2, changes.Count(change => change.AddedLink is not null));
+        Assert.All(changes, change => Assert.Equal(1, tree.Nodes[Id(change.Node)].Component.Version));
+        var replay = ProjectLinkMigration.Apply(upgraded, inputs);
+        Assert.Same(upgraded, replay.Tree);
+        Assert.Empty(replay.Changes);
+    }
+
+    [Fact]
     public void BuildsSeparatePreviewsInTreeOrderWithOnlyOneSourcePerFragment()
     {
         var tree = Tree(("about", Record("about-record", About, "identity", "summary")),

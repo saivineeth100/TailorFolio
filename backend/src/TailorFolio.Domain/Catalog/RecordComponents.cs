@@ -8,6 +8,9 @@ namespace TailorFolio.Domain.Catalog;
 
 public static class RecordComponents
 {
+    public static ComponentKey Project { get; } = new("project-record", 1);
+    public static ComponentKey ProjectWithExplicitLinks { get; } = new("project-record", 2);
+
     public sealed record Variant(string Id, string Label)
     {
         public BlockPresentation? Presentation { get; init; }
@@ -21,6 +24,7 @@ public static class RecordComponents
         public bool RequiresTitle { get; init; }
         public bool RequiresDetails { get; init; }
         public bool Inline { get; init; }
+        public bool UpgradeOnly { get; init; }
         public int? TitleLevel { get; init; }
         public decimal TitleScale { get; init; } = 1;
         public BlockPresentation? Presentation { get; init; }
@@ -42,7 +46,9 @@ public static class RecordComponents
             .Select(key => KeyValuePair.Create(key, value.Section)))
         .ToFrozenDictionary();
 
-    public static IReadOnlyCollection<ComponentKey> Keys => Registrations.Keys;
+    // Upgrade targets remain available to saved designs and the renderer.
+    public static IReadOnlyCollection<ComponentKey> Keys { get; } =
+        Registrations.Where(pair => !pair.Value.UpgradeOnly).Select(pair => pair.Key).ToImmutableArray();
 
     public static Definition? Find(ComponentKey key) => Registrations.GetValueOrDefault(key);
 
