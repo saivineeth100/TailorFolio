@@ -281,7 +281,15 @@ export class Account {
   studio(
     workspace: string,
     route:
-      'library' | 'draft' | 'preview' | 'layout' | 'template' | 'theme' | 'component' | 'design',
+      | 'library'
+      | 'draft'
+      | 'preview'
+      | 'layout'
+      | 'template'
+      | 'theme'
+      | 'component'
+      | 'design'
+      | 'cover',
     ids: { draft?: string; asset?: string; version?: number } = {},
     body?: unknown,
   ) {
@@ -307,6 +315,7 @@ export class Account {
         component:
           base + '/designs/' + ids.asset + '/versions' + (ids.version ? '/' + ids.version : ''),
         design: base + '/resumes/' + ids.draft + '/design',
+        cover: this.draftPath(workspace, ids.draft) + '/design/cover',
       };
       return body === undefined
         ? this.http.get<unknown>(paths[route])

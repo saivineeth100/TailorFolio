@@ -11,6 +11,38 @@ namespace TailorFolio.Persistence.Drafts;
 
 public sealed partial class DraftStore : IDraftDocuments
 {
+    public async Task<DraftCover?> CoverAsync(Owner owner, Guid id, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
+        if (draft is null) return null;
+        var draftId = new DraftId(owner.Workspace.ToString(), id.ToString());
+
+        DocumentSnapshot? snapshot;
+        string? layout = null;
+        if (draft.DesignVersion is { } version)
+        {
+            var document = ReadDocument(await Designs(owner, id).SingleAsync(row => row.Version == version, token));
+            snapshot = document.ToTree(draftId) is { } tree ? await LoadDocumentAsync(owner, id, document, tree, token) : null;
+            if (document.Template is { } template)
+                layout = TemplatePresets.All.FirstOrDefault(preset => preset.Id == template.Id && preset.Version == template.Version)?.Name
+                    ?? (await FindTemplateAssetAsync(owner, template, token))?.Name;
+        }
+        else
+        {
+            var blank = InitialDesign(draftId, [], new()).ToTree(draftId)!;
+            var (inputs, wording) = await DesignInputsAsync(owner, id, blank, token, includePreviouslySelected: true);
+            var ordered = await OrderedDraftItemsAsync(owner, id, token);
+            var design = InitialDesign(draftId, ordered, inputs).ToTree(draftId);
+            var fields = await ReadDocumentFieldsAsync(owner, id, draftId, wording, token);
+            snapshot = design is null ? null : new(design, inputs, [.. fields]);
+        }
+
+        var content = snapshot is null ? null : DocumentResolver.ResolveOwner(snapshot);
+        return new(draft.Version, layout, content is null ? null : content with { Destinations = [] });
+    }
+
     public async Task<DraftDocumentPreview?> PreviewAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);

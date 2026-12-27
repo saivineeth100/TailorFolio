@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Account } from 'core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,6 +8,7 @@ import { type Entry } from './profile-forms/records';
 import { ProfileForms } from './profile-forms/profile-forms';
 import { Component, signal, computed, inject, DestroyRef, output, effect } from '@angular/core';
 import { SourcePicker } from './source-picker/source-picker';
+import { DraftCover } from './draft-cover/draft-cover';
 import { ForkEditor } from './fork-editor/fork-editor';
 import {
   addSampleResumes,
@@ -20,7 +22,7 @@ type Screen = 'home' | 'profile' | 'fork';
 @Component({
   selector: 'app-editor',
   host: { '(window:beforeunload)': 'warn($event)' },
-  imports: [ForkEditor, ProfileForms, SourcePicker],
+  imports: [DatePipe, DraftCover, ForkEditor, ProfileForms, SourcePicker],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

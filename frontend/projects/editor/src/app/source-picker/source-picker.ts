@@ -183,6 +183,8 @@ export class SourcePicker implements OnInit {
   protected readonly evidencePanel = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   protected readonly tagDirty = signal(false);
   protected readonly jobDirty = signal(false);
+  protected readonly withoutJob = signal(false);
+  protected readonly draftTitle = signal('');
   protected readonly originalText = signal('');
   protected readonly creation = signal<(CreateDraft & { requestId: string }) | null>(null);
   protected readonly pending = computed(
@@ -192,13 +194,14 @@ export class SourcePicker implements OnInit {
       !!this.editing() ||
       !!this.preview() ||
       !!this.originalText() ||
+      !!this.draftTitle().trim() ||
       !!this.creation(),
   );
   constructor() {
     effect(() => this.dirty.emit(this.pending()));
   }
   protected back() {
-    if (!this.pending() || window.confirm('Discard unsaved job and context changes?'))
+    if (!this.pending() || window.confirm('Leave and discard this resume setup?'))
       this.leave.emit();
   }
   private readonly attempts = new Map<string, { key: string; id: string }>();
@@ -347,11 +350,17 @@ export class SourcePicker implements OnInit {
   protected exclude(id: string) {
     this.excluded.update((ids) => toggle(ids, id));
     this.message.set('');
-    this.form.markAsDirty();
-    this.jobDirty.set(true);
+    if (!this.withoutJob()) {
+      this.form.markAsDirty();
+      this.jobDirty.set(true);
+    }
   }
+  protected validSetup() {
+    return this.withoutJob() ? !!this.draftTitle().trim() : this.form.valid;
+  }
+
   protected start() {
-    if (this.busy() || this.form.invalid) return;
+    if (this.busy() || !this.validSetup()) return;
     const attempt = this.creation();
     if (attempt) {
       this.run(
@@ -377,6 +386,16 @@ export class SourcePicker implements OnInit {
       this.message.set('Choose up to 500 fields for this resume.');
       return;
     }
+    const content = { selections, originalText };
+    if (this.withoutJob()) {
+      this.run(
+        this.createResume({ title: this.draftTitle().trim(), application: null, ...content }),
+        (saved) => this.create.emit(saved),
+        '',
+        (error) => this.creationError(error),
+      );
+      return;
+    }
     const value = this.currentJob();
     const savedJob =
       this.job().version && !this.jobDirty()
@@ -386,23 +405,25 @@ export class SourcePicker implements OnInit {
           );
     this.run(
       savedJob.pipe(
-        switchMap((version) => {
-          const request = {
-            requestId: crypto.randomUUID(),
+        switchMap((version) =>
+          this.createResume({
             title: value.label,
             application: value.id,
             expectedApplicationVersion: version,
-            selections,
-            originalText,
-          };
-          this.creation.set(request);
-          return createDraft(this.account, this.workspace(), request);
-        }),
+            ...content,
+          }),
+        ),
       ),
       (saved) => this.create.emit(saved),
       '',
       (error) => this.creationError(error),
     );
+  }
+
+  private createResume(draft: CreateDraft) {
+    const request = { ...draft, requestId: crypto.randomUUID() };
+    this.creation.set(request);
+    return createDraft(this.account, this.workspace(), request);
   }
 
   private confirmJob(value: Job, version: number) {
@@ -415,7 +436,7 @@ export class SourcePicker implements OnInit {
     if ([404, 409, 412, 422].includes(status)) {
       this.creation.set(null);
       return status === 422
-        ? 'Check the job and selected content before creating this resume.'
+        ? 'Check the resume title and selected content before creating this resume.'
         : 'A source or job changed. Reopen the editor to load the latest profile and job before creating this resume.';
     }
     return this.creation()

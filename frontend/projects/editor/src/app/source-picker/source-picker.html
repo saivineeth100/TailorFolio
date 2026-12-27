@@ -9,7 +9,7 @@
   </div>
   <button
     class="primary"
-    [disabled]="busy() || !ready() || form.invalid || !!editing() || !!preview() || tagDirty()"
+    [disabled]="busy() || !ready() || !validSetup() || !!editing() || !!preview() || tagDirty()"
     (click)="start()"
   >
     {{ creation() ? 'Retry creation' : 'Create draft' }}
@@ -23,49 +23,84 @@
   <main [inert]="busy() || !!creation()">
     <aside>
       <h1>Create a resume</h1>
-      <p>Drafts and job details are saved to your private workspace.</p>
-      @if (jobs().length) {
-        <label
-          >Saved job<select #saved [disabled]="form.dirty" (change)="openJob(saved)">
-            <option value="" [selected]="!job().version">New job</option>
-            @for (j of jobs(); track j.id) {
-              <option [value]="j.id" [selected]="job().value.id === j.id">
-                {{ j.label }} - {{ j.date }}
-              </option>
-            }
-          </select></label
-        >
-      }
-      <div [formGroup]="form">
-        <label
-          >Target role<input
-            formControlName="role"
-            maxlength="160"
-            placeholder="Platform engineer"
-            required
-        /></label>
-        <label
-          >Private label<input
-            formControlName="label"
-            maxlength="160"
-            placeholder="Defaults to role"
-        /></label>
-        <label>Company (optional)<input formControlName="company" maxlength="160" /></label>
-        <label>Application date<input formControlName="date" type="date" required /></label>
-        <label
-          >Private job description<textarea
-            formControlName="description"
-            rows="5"
-            maxlength="100000"
-          ></textarea>
+      <fieldset class="creation-mode">
+        <legend>Resume type</legend>
+        <label class="check">
+          <input
+            type="radio"
+            name="resume-type"
+            [checked]="!withoutJob()"
+            (change)="withoutJob.set(false)"
+          />
+          For a job
         </label>
-        <button class="primary" [disabled]="form.invalid" (click)="saveJob()">
-          Save private job
-        </button>
-        @if (form.dirty) {
-          <button (click)="resetJob(job())">Discard job edits</button>
+        <label class="check">
+          <input
+            type="radio"
+            name="resume-type"
+            [checked]="withoutJob()"
+            (change)="withoutJob.set(true)"
+          />
+          General resume
+        </label>
+      </fieldset>
+      @if (withoutJob()) {
+        <label for="general-resume-title">Resume title</label>
+        <input
+          id="general-resume-title"
+          #generalTitle
+          maxlength="160"
+          required
+          [value]="draftTitle()"
+          (input)="draftTitle.set(generalTitle.value)"
+        />
+      } @else {
+        @if (jobs().length) {
+          <label
+            >Saved job<select #saved [disabled]="form.dirty" (change)="openJob(saved)">
+              <option value="" [selected]="!job().version">New job</option>
+              @for (j of jobs(); track j.id) {
+                <option [value]="j.id" [selected]="job().value.id === j.id">
+                  {{ j.label }} - {{ j.date }}
+                </option>
+              }
+            </select></label
+          >
         }
-      </div>
+        <div [formGroup]="form">
+          <label
+            >Target role<input
+              formControlName="role"
+              maxlength="160"
+              placeholder="Platform engineer"
+              required
+          /></label>
+          <details>
+            <summary>Job details</summary>
+            <label
+              >Private label<input
+                formControlName="label"
+                maxlength="160"
+                placeholder="Defaults to role"
+            /></label>
+            <label>Company (optional)<input formControlName="company" maxlength="160" /></label>
+            <label>Application date<input formControlName="date" type="date" required /></label>
+            <label
+              >Private job description<textarea
+                formControlName="description"
+                rows="5"
+                maxlength="100000"
+              ></textarea>
+            </label>
+          </details>
+          <button class="primary" [disabled]="form.invalid" (click)="saveJob()">
+            Save private job
+          </button>
+          @if (form.dirty) {
+            <button (click)="resetJob(job())">Discard job edits</button>
+          }
+        </div>
+      }
       <label
         >Resume-only text (optional)<textarea
           rows="3"
@@ -77,11 +112,9 @@
       </label>
     </aside>
     <section>
-      <small>Master profile / {{ included().length }} of {{ rows().length }} selected</small>
       <h2>Choose sources</h2>
-      <p>
-        Only eligible fields appear. Manual-only items can be selected here. Tags and job text stay
-        private. Exclusions override selections.
+      <p aria-live="polite">
+        {{ included().length }} of {{ rows().length }} profile entries selected.
       </p>
       <div class="counts">
         @for (c of counts(); track c.kind) {
@@ -103,39 +136,42 @@
           }
         }
       </datalist>
-      <div class="filters">
-        <label
-          >Section<select #family (change)="kind.set(family.value)">
-            <option value="">All sections</option>
-            @for (k of kinds; track k) {
-              <option [value]="k">{{ catalog[k].title }}</option>
-            }
-          </select></label
-        >
-        <label
-          >Evidence<select #type (change)="scope.set(type.value)">
-            <option value="">All settings</option>
-            @for (s of settings; track s) {
-              <option [value]="s">{{ s }}</option>
-            }
-          </select></label
-        >
-        <label
-          >Employer, role or project<select #link (change)="related.set(link.value)">
-            <option value="">Any relationship</option>
-            @for (r of roles().concat(projects()); track r.id) {
-              <option [value]="r.id">{{ r.text.slice(0, 65) }}</option>
-            }
-          </select></label
-        >
-        <label
-          >Date begins with<input
-            placeholder="YYYY or YYYY-MM"
-            #when
-            (input)="date.set(when.value)"
-        /></label>
-      </div>
       <details>
+        <summary>Filter by section, date or evidence</summary>
+        <div class="filters">
+          <label
+            >Section<select #family (change)="kind.set(family.value)">
+              <option value="">All sections</option>
+              @for (k of kinds; track k) {
+                <option [value]="k">{{ catalog[k].title }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Evidence<select #type (change)="scope.set(type.value)">
+              <option value="">All settings</option>
+              @for (s of settings; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Employer, role or project<select #link (change)="related.set(link.value)">
+              <option value="">Any relationship</option>
+              @for (r of roles().concat(projects()); track r.id) {
+                <option [value]="r.id">{{ r.text.slice(0, 65) }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Date begins with<input
+              placeholder="YYYY or YYYY-MM"
+              #when
+              (input)="date.set(when.value)"
+          /></label>
+        </div>
+      </details>
+      <details data-source-tags>
         <summary>Review tags and aliases</summary>
         <p>
           Changes apply to the master profile. Check records below to attach an owner-entered tag.
@@ -311,14 +347,21 @@
               [disabled]="!r.saved"
               [checked]="excluded().includes(r.id)"
               (change)="exclude(r.id)"
-            />Exclude for this job</label
+            />{{ withoutJob() ? 'Exclude from this resume' : 'Exclude for this job' }}</label
           >
           <button [disabled]="!!editing() || !r.saved" (click)="edit(r)">
             Edit evidence and links
           </button>
         </article>
       } @empty {
-        <p>No eligible sources match. Check filters or set field visibility in Master profile.</p>
+        @if (rows().length) {
+          <p>No sources match these filters.</p>
+        } @else {
+          <p>
+            No eligible profile entries yet. You can add resume-only text or change visibility in
+            Master profile.
+          </p>
+        }
       }
     </section>
   </main>

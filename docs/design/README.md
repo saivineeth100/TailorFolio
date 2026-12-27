@@ -10,6 +10,8 @@
 
 Keep **My resumes**, **Master profile** and the account menu in one header. Put **Create resume** beside the page title. Use authorized thumbnails of the saved design, a private name, a layout and a last-edited time when available. Keep actions accessible by keyboard. Hide activity if reliable, authorized data is unavailable. On first use show a short choice between building a profile and trying clearly labeled sample resumes. An empty workspace should never suggest the owner already has activity.
 
+The library shows a preview of each visible draft from its authorized saved content. A saved layout name appears when available. Start a general resume without a job, or use job details and selected profile entries. On narrow screens, use the **Profile section** menu to move directly to a record type.
+
 ## Work on the page
 
 ![Design mode with section navigation, a large page and an inspector for Experience](editor.png)

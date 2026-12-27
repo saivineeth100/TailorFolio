@@ -1,0 +1,10 @@
+<div class="thumbnail" aria-hidden="true" inert>
+  @if (cover.hasValue() && cover.value().page; as page) {
+    <tf-document-preview [document]="page" [paperLayout]="true" [fitPaper]="true" />
+  } @else if (!cover.isLoading()) {
+    <span>No preview available</span>
+  }
+</div>
+@if (cover.hasValue() && cover.value().layout; as layout) {
+  <p class="layout">{{ layout }}</p>
+}

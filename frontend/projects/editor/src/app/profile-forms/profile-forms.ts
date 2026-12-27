@@ -123,6 +123,11 @@ export class ProfileForms implements OnInit {
   protected keepBoth() {
     this.accepted.update((keys) => new Set([...keys, this.duplicate()]));
   }
+  protected chooseSection(value: string) {
+    const section = kinds.find((kind) => kind === value);
+    if (section) this.open(section, undefined, false);
+  }
+
   protected open(kind: Kind, id?: string, focus = true) {
     const entry = this.profile().entries.find((e) => e.kind === kind && (!id || e.id === id));
     this.kind.set(kind);

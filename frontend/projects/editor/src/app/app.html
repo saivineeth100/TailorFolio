@@ -49,30 +49,17 @@
       @case ('home') {
         <div class="intro">
           <div>
-            <small>Personal workspace</small>
             <h1>My resumes</h1>
           </div>
           <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
             <span aria-hidden="true">+</span> Create a resume
           </button>
         </div>
-        <p class="notice">
-          Your saved resumes are private to this workspace.
-          @if (!savedDrafts().length && !listBusy() && !listError()) {
-            Create a saved resume to open Design Studio.
-          }
-          @if (changes().length) {
-            <strong
-              >{{ changes().length }} unsaved entries. Save to enable tags and evidence
-              links.</strong
-            >
-          }
-        </p>
         @if (sampleMessage()) {
           <p role="status">{{ sampleMessage() }}</p>
         }
-        @if (savedDrafts().length) {
-          <button (click)="beginCopy()">Copy a draft</button>
+        @if (changes().length) {
+          <p role="status">{{ changes().length }} profile entries have unsaved changes.</p>
         }
         @if (listBusy()) {
           <p role="status">Loading saved resumes...</p>
@@ -82,33 +69,50 @@
             Could not load saved resumes. <button (click)="loadDrafts()">Retry</button>
           </p>
         }
-        <div class="cards">
-          @for (item of savedDrafts(); track item.id) {
-            <button class="card" (click)="openSaved(item.id)">
-              <span class="cover" aria-hidden="true"
-                ><span class="paper"><i></i><b></b><i></i><i></i></span
-              ></span>
-              <span class="caption"
-                ><strong>{{ item.title }}</strong
-                ><span>Private resume</span></span
-              >
-            </button>
-          }
-          <button class="card profile" [disabled]="sampleBusy()" (click)="navigate('profile')">
-            <span class="cover" aria-hidden="true"><span class="folder"></span></span>
-            <span class="caption"
-              ><strong>Build my profile</strong
-              ><span
-                >{{ profile().selection.values.name || 'Add details' }} - Master profile</span
-              ></span
-            >
-          </button>
-        </div>
-        @if (!profile().entries.length && !savedDrafts().length && !listBusy() && !listError()) {
-          <p>Add two private sample resumes based on the public resume.</p>
-          <button class="link" [disabled]="sampleBusy()" (click)="addSamples()">
-            Add sample resumes
-          </button>
+        @if (savedDrafts().length) {
+          <div class="library-tools">
+            <p>
+              {{ savedDrafts().length }} private
+              {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}
+            </p>
+            <button (click)="beginCopy()">Copy a draft</button>
+          </div>
+          <ul class="cards" aria-label="Private resumes">
+            @for (item of savedDrafts(); track item.id) {
+              <li class="card">
+                @defer (on viewport) {
+                  <app-draft-cover [workspace]="workspace" [draft]="item" />
+                } @placeholder {
+                  <div class="cover-placeholder" aria-hidden="true"></div>
+                }
+                <div class="caption">
+                  <button type="button" class="open-draft" (click)="openSaved(item.id)">
+                    {{ item.title }}
+                  </button>
+                  <time [dateTime]="item.created"
+                    >Created {{ item.created | date: 'mediumDate' }}</time
+                  >
+                </div>
+              </li>
+            }
+          </ul>
+        } @else if (!listBusy() && !listError()) {
+          <section class="empty-library" aria-labelledby="empty-library">
+            <h2 id="empty-library">Create your first resume</h2>
+            @if (profile().entries.length) {
+              <p>Choose saved profile entries or add text for this resume.</p>
+            } @else {
+              <p>Start with your profile or write content directly in a private resume.</p>
+            }
+            <div class="empty-actions">
+              <button [disabled]="sampleBusy()" (click)="navigate('profile')">
+                Build my profile
+              </button>
+              @if (!profile().entries.length) {
+                <button [disabled]="sampleBusy()" (click)="addSamples()">Add sample resumes</button>
+              }
+            </div>
+          </section>
         }
       }
       @case ('fork') {

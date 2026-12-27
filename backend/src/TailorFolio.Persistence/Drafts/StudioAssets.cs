@@ -132,11 +132,14 @@ public sealed partial class DraftStore
         if (version.Version <= 0 || string.IsNullOrWhiteSpace(version.Id)) return null;
         var preset = TemplatePresets.All.FirstOrDefault(preset => preset.Id == version.Id);
         if (preset is not null) return preset.Version == version.Version ? preset.Recipe : null;
-        if (!Guid.TryParseExact(version.Id, "D", out var id)) return null;
-        var row = await Assets(owner).SingleOrDefaultAsync(row =>
-            row.Kind == TemplateAsset && row.Id == id && row.Version == version.Version, token);
+        var row = await FindTemplateAssetAsync(owner, version, token);
         return row is null ? null : JsonSerializer.Deserialize<TemplateRecipe>(row.Body, DesignJson);
     }
+
+    private Task<StudioAssetRow?> FindTemplateAssetAsync(Owner owner, StudioVersion version, CancellationToken token) =>
+        Guid.TryParseExact(version.Id, "D", out var id)
+            ? Assets(owner).SingleOrDefaultAsync(row => row.Kind == TemplateAsset && row.Id == id && row.Version == version.Version, token)
+            : Task.FromResult<StudioAssetRow?>(null);
 
     private static StudioTemplate ToTemplate(StudioAssetRow row) => new(row.Id.ToString(), row.Version, row.Name)
     {

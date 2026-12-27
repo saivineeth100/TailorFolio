@@ -238,6 +238,42 @@ public sealed class DesignPersistence(IntegrationHost host)
     }
 
     [Fact]
+    public async Task ReadsPrivateDraftCoversBeforeAndAfterSavingALayout()
+    {
+        using var client = Accounts.Client(host);
+        using var stranger = Accounts.Client(host);
+        var owner = await accounts.Register(client);
+        var other = await accounts.Register(stranger);
+        var path = $"/v1/workspaces/{owner.Workspace}";
+        var (draft, _) = await CreateProjectAsync(client, path, "Synthetic cover marker");
+        var studio = $"{path}/design-studio";
+        var design = $"{path}/resumes/{draft.Id}/design";
+        var initial = await GetAsync<DraftCover>(client, $"{design}/cover");
+        Assert.Equal(draft.Version, initial.Version);
+        Assert.Contains("Synthetic cover marker", JsonSerializer.Serialize(initial.Document, Web));
+        Assert.Null(initial.Layout);
+
+        var stored = await GetAsync<StudioDraft>(client, $"{studio}/drafts/{draft.Id}");
+        var template = TemplatePresets.All.Last();
+        var layout = await PostAsync<StudioLayout>(client, $"{studio}/drafts/{draft.Id}/layout",
+            new ApplyStudioTemplate(draft.Version, stored.Design, new(template.Id, template.Version), false));
+        var saved = await PostAsync<DraftDesignVersion>(client, design,
+            new SaveDraftDesign(Guid.NewGuid(), draft.Version, layout.Design));
+        using var response = await client.GetAsync($"{design}/cover", Token);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var cover = Assert.IsType<DraftCover>(await response.Content.ReadFromJsonAsync<DraftCover>(Web, Token));
+        Assert.Equal(template.Name, cover.Layout);
+        Assert.Equal(saved.DraftVersion, cover.Version);
+        Assert.Contains("Synthetic cover marker", JsonSerializer.Serialize(cover.Document, Web));
+        Assert.Empty(Assert.IsType<DocumentContent>(cover.Document).Destinations);
+
+        using var denied = await stranger.GetAsync($"{design}/cover", Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var missing = await stranger.GetAsync($"/v1/workspaces/{other.Workspace}/resumes/{draft.Id}/design/cover", Token);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
     public async Task SavesAndReopensSectionDefaultsSeparatelyFromABlockOverride()
     {
         using var client = Accounts.Client(host);
