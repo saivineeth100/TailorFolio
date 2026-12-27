@@ -9,9 +9,10 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { DocumentPreview, type StyleMap } from 'resume-components';
+import { DocumentPreview, type DocumentElement, type StyleMap } from 'resume-components';
 import {
   ComponentAuthoring,
   type ComponentWrite,
@@ -29,6 +30,7 @@ import {
   type DraftDesign,
   type LayoutTrial,
   type PlacementReview,
+  type RecordChoice,
   type StudioLibrary,
   type StudioPreview,
   type StudioTemplate,
@@ -53,6 +55,7 @@ export interface ThemeWrite extends NamedWrite {
 })
 export class Studio {
   readonly design = input.required<DraftDesign>();
+  readonly styleTarget = input<{ item: string } | null>(null);
   readonly items = input.required<readonly DesignItem[]>();
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly library = input.required<StudioLibrary>();
@@ -116,6 +119,15 @@ export class Studio {
 
   constructor() {
     effect(() => {
+      const target = this.styleTarget();
+      if (!target) return;
+      const row = untracked(() => this.rows().find(({ node }) => node.item === target.item));
+      if (!row) return;
+      this.tab.set('Layout');
+      this.mobilePreview.set(false);
+      untracked(() => this.inspect(row.node.id));
+    });
+    effect(() => {
       if (!this.layoutTrial()) return;
       this.mobilePreview.set(true);
       afterNextRender(() => this.focusPanel(this.previewPanel()?.nativeElement), {
@@ -153,16 +165,14 @@ export class Studio {
 
   private focusPanel(target?: HTMLElement) {
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'start' });
+    target?.scrollIntoView?.({ block: 'start' });
   }
 
   protected inspect(id: string) {
     this.active.set(id);
     afterNextRender(
       () => {
-        const heading = this.properties()?.nativeElement;
-        heading?.focus({ preventScroll: true });
-        heading?.scrollIntoView({ block: 'start' });
+        this.focusPanel(this.properties()?.nativeElement);
       },
       { injector: this.injector },
     );
@@ -195,15 +205,176 @@ export class Studio {
   protected readonly selectedItem = computed(() =>
     this.items().find((item) => item.id === this.selected()?.item),
   );
-  protected readonly variants = computed(() => {
+  protected readonly variants = computed(() => this.recordChoice(this.selected())?.variants ?? []);
+  private readonly parents = computed(
+    () => new Map(this.rows().map(({ node, parent }) => [node.id, parent])),
+  );
+  protected readonly stylingSection = computed(() => {
+    let node = this.selected();
+    while (node) {
+      if (node.component === 'section') return node;
+      node = this.parents().get(node.id);
+      if (node?.item) return undefined;
+    }
+    return undefined;
+  });
+  protected readonly sectionRecord = computed(() => {
+    const section = this.stylingSection();
+    if (!section) return undefined;
+    const selected = this.styleRecord(this.selected());
+    if (selected) return selected;
+    const current = section.sectionDefault?.component;
+    if (current) {
+      return this.library().records.find(
+        (record) => record.component === current.id && record.componentVersion === current.version,
+      );
+    }
+    return designRows(this.design(), section.id)
+      .map(({ node }) => this.styleRecord(node))
+      .find((record) => record && record.variants.length > 0);
+  });
+  protected readonly inheritedChoice = computed(() => {
     const node = this.selected();
+    const choice = this.stylingSection()?.sectionDefault;
     return (
-      this.library().records.find(
-        (record) =>
-          record.component === node?.component &&
-          record.componentVersion === node?.componentVersion,
-      )?.variants ?? []
+      this.variants().find(
+        ({ id }) => choice?.component.id === node?.component && choice?.variant === id,
+      ) ?? this.variants()[0]
     );
+  });
+  private readonly previewNodes = computed(
+    () =>
+      new Map(
+        this.preview()?.ownerReferences.flatMap(({ handle, node }) =>
+          node && this.parents().has(node.value) ? [[handle, node.value] as const] : [],
+        ),
+      ),
+  );
+  protected readonly previewHighlight = computed(() => {
+    const root = this.preview()?.owner.root;
+    const selected = this.active();
+    const nodes = this.previewNodes();
+    const container = (element: DocumentElement): string | undefined => {
+      if (
+        nodes.get(element.handle) === selected &&
+        (element.role === 'Article' || element.role === 'Section')
+      )
+        return element.handle;
+      for (const child of element.children) {
+        const handle = container(child);
+        if (handle) return handle;
+      }
+      return undefined;
+    };
+    const handle =
+      (root && container(root)) ??
+      [...this.previewButtons().keys()].find((candidate) => nodes.get(candidate) === selected);
+    return new Set(handle ? [handle] : []);
+  });
+  protected readonly previewButtons = computed(() => {
+    const labels = new Map<string, string>();
+    const seen = new Set<string>();
+    const root = this.preview()?.owner.root;
+    const visit = (element: DocumentElement) => {
+      const id = this.previewNodes().get(element.handle);
+      if (
+        id &&
+        !seen.has(id) &&
+        element.text &&
+        (element.role === 'Heading' ||
+          element.role === 'Text' ||
+          element.role === 'Detail' ||
+          element.role === 'Label')
+      ) {
+        labels.set(element.handle, 'Style');
+        seen.add(id);
+      }
+      element.children.forEach(visit);
+    };
+    if (root) visit(root);
+    return labels;
+  });
+
+  private recordChoice(node?: DesignNode) {
+    return this.library().records.find(
+      (record) =>
+        record.component === node?.component && record.componentVersion === node?.componentVersion,
+    );
+  }
+
+  private styleRecord(node?: DesignNode) {
+    const native = this.recordChoice(node);
+    if (native || !node?.item) return native;
+    const item = this.items().find(({ id }) => id === node.item);
+    return this.library().records.find((record) => record.kind === item?.kind);
+  }
+
+  protected resetBlockStyle(node: DesignNode) {
+    if (this.recordChoice(node)) {
+      if (node.variant) this.patchNode(node.id, { variant: null });
+      return;
+    }
+    const record = this.styleRecord(node);
+    if (record) this.component(node, this.componentKey(record.component, record.componentVersion));
+  }
+
+  protected canResetBlockStyle(node: DesignNode) {
+    return !!node.variant || (!this.recordChoice(node) && !!this.styleRecord(node));
+  }
+
+  protected changeSectionStyle(section: DesignNode, record: RecordChoice, variant: string) {
+    if (variant && !record.variants.some((option) => option.id === variant)) return;
+    this.patchNode(section.id, {
+      sectionDefault: variant
+        ? { component: { id: record.component, version: record.componentVersion }, variant }
+        : null,
+    });
+  }
+
+  protected inspectPreview(handle: string) {
+    const id = this.previewNodes().get(handle);
+    if (!id) return;
+    this.tab.set('Layout');
+    this.mobilePreview.set(false);
+    this.inspect(id);
+  }
+
+  protected readonly currentStyleLabel = computed(() => {
+    const node = this.selected();
+    if (!node) return '';
+    const variant = node.item
+      ? (this.variants().find(({ id }) => id === node.variant) ?? this.inheritedChoice())
+      : this.sectionRecord()?.variants.find(({ id }) => id === node.sectionDefault?.variant);
+    return (
+      variant?.label ?? this.allowedComponents().find(({ id }) => id === node.component)?.name ?? ''
+    );
+  });
+  protected readonly blockScopeLabel = computed(
+    () => this.styleRecord(this.selected())?.styleScopeLabel || 'This block',
+  );
+  protected readonly styleControls = computed(() => {
+    const node = this.selected();
+    if (!node?.item && node?.component !== 'section') return null;
+    const typography = [
+      'BodyFont',
+      'BodyColor',
+      'BodySize',
+      'BodyWeight',
+      'LineHeight',
+      'HeadingFont',
+      'HeadingColor',
+      'HeadingSize',
+      'HeadingWeight',
+    ];
+    if (node.component === 'section') return [...typography, 'SectionGap'];
+    const variant = this.variants().find(({ id }) => id === node.variant) ?? this.inheritedChoice();
+    return [
+      ...typography,
+      'ItemGap',
+      'BlockInset',
+      'BorderRadius',
+      ...(variant?.hasRule ? ['RuleColor', 'RuleWidth'] : []),
+    ];
   });
   protected readonly allowedComponents = computed(() => {
     const item = this.selectedItem();
@@ -217,7 +388,11 @@ export class Studio {
       }));
     if (!this.selected()?.children.length) {
       for (const custom of this.library().components) {
-        if (custom.archived || custom.definition.recordKind !== item.kind) continue;
+        if (
+          custom.archived ||
+          custom.definition.recordKind.toLowerCase() !== item.kind.toLowerCase()
+        )
+          continue;
         if (
           custom.definition.blocks.every((block) =>
             Object.values(block.slots).every((binding) => item.fields.includes(binding.field)),

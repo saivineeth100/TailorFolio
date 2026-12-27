@@ -88,6 +88,7 @@
     [id]="id()"
     [title]="snapshot()?.draft?.title ?? 'Private resume'"
     [itemNames]="itemNames()"
+    [styleTarget]="styleTarget()"
     [readOnly]="designReadOnly()"
     (dirtyChange)="designDirty.set($event)"
     (busyChange)="designBusy.set($event)"
@@ -277,6 +278,7 @@
     <section class="inspector" aria-label="Edit in this resume">
       @if (selected(); as field) {
         <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
+        <button type="button" [disabled]="busy()" (click)="openStyle(field)">Style</button>
         <p class="scope">
           This resume only /
           {{

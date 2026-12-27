@@ -158,6 +158,7 @@ public sealed partial class DraftStore : IDesignStudio
                 Fields = node.Fields.ToImmutableDictionary(field => field.Key, field => field.Value.Value),
                 LinkKey = node.LinkKey,
                 Variant = node.Variant,
+                SectionDefault = node.SectionDefault,
                 LabelKey = node.LabelKey,
                 ColumnWeight = node.ColumnWeight,
                 Scope = node.Scope,

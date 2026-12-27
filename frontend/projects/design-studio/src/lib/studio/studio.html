@@ -279,6 +279,7 @@
         <h2 #properties id="studio-properties" tabindex="-1">
           Properties for {{ nodeTitle(node) }}
         </h2>
+        <h3>Style</h3>
         @if (selectedItem(); as item) {
           @if (item.kind) {
             <label
@@ -302,18 +303,43 @@
             </label>
             @if (variants().length) {
               <label>
-                Variant
+                {{ blockScopeLabel() }}
                 <select
                   #variant
-                  [value]="node.variant ?? variants()[0].id"
-                  (change)="patchNode(node.id, { variant: variant.value })"
+                  [value]="node.variant ?? ''"
+                  (change)="patchNode(node.id, { variant: variant.value || null })"
                 >
+                  <option value="">Inherit {{ inheritedChoice()?.label }}</option>
                   @for (option of variants(); track option.id) {
                     <option [value]="option.id">{{ option.label }}</option>
                   }
                 </select>
               </label>
             }
+            @if (canResetBlockStyle(node)) {
+              <button type="button" (click)="resetBlockStyle(node)">Reset to inherited</button>
+            }
+          }
+        }
+        @if (stylingSection(); as section) {
+          @if (sectionRecord(); as record) {
+            <label>
+              Section default
+              <select
+                #defaultStyle
+                [value]="
+                  section.sectionDefault?.component?.id === record.component
+                    ? section.sectionDefault?.variant
+                    : ''
+                "
+                (change)="changeSectionStyle(section, record, defaultStyle.value)"
+              >
+                <option value="">Use component default</option>
+                @for (option of record.variants; track option.id) {
+                  <option [value]="option.id">{{ option.label }}</option>
+                }
+              </select>
+            </label>
           }
         }
         @if (node.component === 'column' || node.component === 'sidebar') {
@@ -361,6 +387,7 @@
           <summary>Local style overrides</summary>
           <tf-style-fields
             [tokens]="node.overrides || {}"
+            [allowed]="styleControls()"
             [fonts]="library().fonts"
             (valuesChange)="patchNode(node.id, { overrides: $event })"
           />
@@ -378,6 +405,9 @@
   >
     <h2 id="studio-preview">{{ layoutTrial()?.name || 'Design preview' }}</h2>
     <p role="status">{{ previewMessage() }}</p>
+    @if (!layoutTrial() && currentStyleLabel()) {
+      <p>Previewing {{ currentStyleLabel() }}</p>
+    }
     @if (layoutTrial()) {
       @if (trialUnplaced().length) {
         <h3>Needs placement</h3>
@@ -418,7 +448,12 @@
           [fitPaper]="true"
         />
       } @else {
-        <tf-document-preview [document]="current.owner" />
+        <tf-document-preview
+          [document]="current.owner"
+          [inspectionLabels]="previewButtons()"
+          [highlighted]="previewHighlight()"
+          (inspected)="inspectPreview($event)"
+        />
       }
       @if (diagnostics().length) {
         <h3>Preview diagnostics</h3>

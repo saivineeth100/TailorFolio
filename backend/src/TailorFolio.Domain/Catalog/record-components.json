@@ -79,6 +79,7 @@
     "version": 1,
     "kind": "Employment",
     "section": "Experience",
+    "styleScopeLabel": "This role",
     "titleField": "title",
     "requiresTitle": true,
     "variants": [
@@ -195,6 +196,11 @@
         "id": "compact",
         "label": "Compact",
         "gapScale": 0.5
+      },
+      {
+        "id": "inline-links",
+        "label": "Inline links",
+        "linkPresentation": "WrappingRow"
       }
     ],
     "sectionAliases": [
@@ -218,6 +224,11 @@
         "id": "compact",
         "label": "Compact",
         "gapScale": 0.5
+      },
+      {
+        "id": "inline-links",
+        "label": "Inline links",
+        "linkPresentation": "WrappingRow"
       }
     ],
     "sectionAliases": [

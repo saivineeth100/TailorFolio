@@ -28,6 +28,8 @@ Content and Design keep their unsaved state when you change views. Resolve pendi
 
 In Design, choose a layout from the gallery and select **Try**. Starter thumbnails share one fictional resume. The trial uses your selected content and keeps your theme unless you choose the template's theme. Review the measured pages, style changes and items that need placement. Cancel returns to the previous design. Apply adds one undoable change, and **Save design to resume** keeps the chosen layout.
 
+Select **Style** beside a field, choose a section or block in the page preview, or use the layout tree. A section default applies to compatible roles unless they have their own style. **Reset to inherited** clears the block choice. The preview shows the effect on the current resume before you save.
+
 ## On a phone
 
 | Read and select a section | Change its style |

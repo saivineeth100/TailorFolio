@@ -130,7 +130,8 @@ internal sealed partial class DocumentProjection(DocumentSnapshot snapshot, Reso
             style = design.Styles[node].Tokens.ToImmutableDictionary(token => token.Key, token => token.Value.Value);
             styles.Add(node, style);
         }
-        if (audience != DocumentAudience.Assistant && role != SemanticRole.Space && placement is not null)
+        if (audience != DocumentAudience.Assistant && role != SemanticRole.Space && (placement is not null ||
+            audience == DocumentAudience.Owner && role is SemanticRole.Section or SemanticRole.Heading))
             References.Add(new(handle, node, placement?.Id, wording?.Field.Target, wording?.Field.Binding?.Source, wording?.Locked == true));
         return new(handle, role) { Style = style };
     }

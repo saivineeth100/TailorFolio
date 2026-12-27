@@ -42,6 +42,7 @@ export class DraftDesignEditor implements OnInit {
   readonly workspace = input.required<string>();
   readonly id = input.required<string>();
   readonly title = input.required<string>();
+  readonly styleTarget = input<{ item: string } | null>(null);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly dirtyChange = output<boolean>();
   readonly savedVersion = output<number>();

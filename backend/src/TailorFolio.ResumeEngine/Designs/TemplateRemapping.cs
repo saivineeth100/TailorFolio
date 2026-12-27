@@ -123,6 +123,7 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
             var placed = new Dictionary<DraftItemId, PlacementId>();
             var children = ImmutableArray.CreateBuilder<DesignEdge>();
             var overrides = section.Overrides;
+            var sectionDefault = section.Variant is { } variant ? new RecordStyleDefault(section.Component, variant) : null;
             var matching = selections.Where(selection => selection.Kind == section.Kind &&
                 selection.Purpose == section.Purpose && !used.Contains(selection.Root));
             foreach (var selection in matching)
@@ -142,20 +143,26 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
                     continue;
                 }
                 if (children.Count == 0 && selection.Section is { } oldSection)
-                    overrides = overrides.SetItems(design.Nodes[oldSection].Overrides);
+                {
+                    var previous = design.Nodes[oldSection];
+                    overrides = overrides.SetItems(previous.Overrides);
+                    if (previous.SectionDefault is { } chosen && chosen.Component.Id == section.Component.Id &&
+                        DesignGrammar.AllowsVariant(section.Component, chosen.Variant))
+                        sectionDefault = new(section.Component, chosen.Variant);
+                }
                 placed.Add(item, placement);
                 activePlacements.TryAdd(item, placement);
                 used.Add(selection.Root);
                 Copy(selection.Root, selection.Record, record with
                 {
                     Component = section.Component,
-                    Variant = section.Variant,
+                    Variant = DesignGrammar.AllowsVariant(section.Component, record.Variant) ? record.Variant : null,
                     Overrides = section.BlockOverrides.SetItems(record.Overrides)
                 });
                 children.Add(new(selection.Root, DesignSlot.Content));
             }
             if (children.Count > 0)
-                sections.Add(new(Add("section", children.ToImmutable(), overrides, label: section.Label), DesignSlot.Content));
+                sections.Add(new(Add("section", children.ToImmutable(), overrides, label: section.Label, sectionDefault: sectionDefault), DesignSlot.Content));
         }
         return sections.ToImmutable();
     }
@@ -197,7 +204,7 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
     }
 
     private NodeId Add(string component, ImmutableArray<DesignEdge> children, ImmutableDictionary<StyleToken, StyleValue> overrides,
-        string? label = null, int? weight = null)
+        string? label = null, int? weight = null, RecordStyleDefault? sectionDefault = null)
     {
         var id = new NodeId(current.Draft, Guid.NewGuid().ToString("N"));
         nodes.Add(id, new(new ComponentKey(component, 1))
@@ -205,6 +212,7 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
             Children = children,
             Overrides = overrides,
             LabelKey = label,
+            SectionDefault = sectionDefault,
             ColumnWeight = weight
         });
         return id;

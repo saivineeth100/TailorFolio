@@ -10,6 +10,8 @@ public enum DesignSlot { Page, Body, Header, Footer, Columns, Content, Records, 
 
 public sealed record DesignEdge(NodeId Node, DesignSlot? Slot = null);
 
+public sealed record RecordStyleDefault(ComponentKey Component, string Variant);
+
 public sealed record DesignNode(ComponentKey Component)
 {
     public ImmutableArray<DesignEdge> Children { get; init; } = [];
@@ -18,6 +20,7 @@ public sealed record DesignNode(ComponentKey Component)
     public ImmutableDictionary<string, FieldKey> Fields { get; init; } = ImmutableDictionary<string, FieldKey>.Empty;
     public string? LinkKey { get; init; }
     public string? Variant { get; init; }
+    public RecordStyleDefault? SectionDefault { get; init; }
     public string? LabelKey { get; init; }
     public int? ColumnWeight { get; init; }
     public ThemeScope? Scope { get; init; }
@@ -66,7 +69,13 @@ public sealed record ValidatedDesign(
     ImmutableDictionary<NodeId, DesignNode> Nodes,
     ImmutableArray<NodeId> ActiveOrder,
     ImmutableDictionary<PlacementId, NodeId> Placements,
-    ImmutableDictionary<LinkSlotId, NodeId> Links);
+    ImmutableDictionary<LinkSlotId, NodeId> Links)
+{
+    public ImmutableDictionary<NodeId, string> InheritedVariants { get; init; } =
+        ImmutableDictionary<NodeId, string>.Empty;
+
+    public string? VariantFor(NodeId id) => Nodes[id].Variant ?? InheritedVariants.GetValueOrDefault(id);
+}
 
 public sealed record ResolvedDesign(
     ValidatedDesign Tree,

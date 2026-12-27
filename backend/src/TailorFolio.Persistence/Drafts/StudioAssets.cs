@@ -152,7 +152,11 @@ public sealed partial class DraftStore
         {
             ComponentVersion = record.Version,
             Name = record.Name,
-            Variants = [.. record.Variants.Select(variant => new StudioVariant(variant.Id, variant.Label))]
+            StyleScopeLabel = record.StyleScopeLabel,
+            Variants = [.. record.Variants.Select(variant => new StudioVariant(variant.Id, variant.Label)
+            {
+                HasRule = (variant.Presentation ?? record.Presentation) is BlockPresentation.Timeline or BlockPresentation.RuledBlock
+            })]
         })];
 
     private static StudioPrimitive[] Primitives(RecordKind kind) => [.. BuiltIns.PrimitiveKeys
