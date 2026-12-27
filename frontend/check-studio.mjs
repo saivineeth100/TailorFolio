@@ -81,7 +81,19 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
           componentVersion: 1,
           children: [{ node: 'body', slot: 1 }],
         },
-        { id: 'body', component: 'stack', componentVersion: 1, children: [] },
+        {
+          id: 'body',
+          component: 'stack',
+          componentVersion: 1,
+          children: [{ node: 'long-section', slot: 5 }],
+        },
+        {
+          id: 'long-section',
+          component: 'section',
+          componentVersion: 1,
+          labelKey: 'project' + 'x'.repeat(70),
+          children: [],
+        },
       ],
       unplaced: [],
       theme: null,
@@ -311,6 +323,12 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       hasTouch: true,
     });
     await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
+    await reopenedPhone.getByRole('button', { name: /Projectx{70}/ }).waitFor();
+    assert.ok(
+      await reopenedPhone.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    );
     await reopenedPhone.close();
 
     const desktop = await open({ viewport: { width: 1200, height: 850 } });

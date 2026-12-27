@@ -34,6 +34,12 @@ p {
   padding-inline-start: min(calc(var(--depth) * 0.7rem), 3rem);
   border-bottom: 1px solid #dce1d9;
 }
+.tree li > button,
+.unplaced > button {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 .check {
   display: flex;
   align-items: center;
