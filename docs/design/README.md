@@ -43,6 +43,8 @@ Show the page first. **Reading view** reflows text for reading. **Full page** pr
 
 Scope these choices to the application. Render the document with its pinned theme and print fonts. In particular, scope the shared 38rem main width to appropriate reading surfaces. Keep the editor free to use the available width.
 
+The W17 shell uses a shared workspace header and role-aware account actions on private screens. The library, account forms and user management each set their own reading width. The fork editor uses the available viewport. The recipient app owns its reading width and print defaults. The [Chromium check](../../frontend/check-fork.mjs) exercises the workspace header and print settings at phone, tablet and desktop widths.
+
 ## Other screens
 
 | Prototype view | What to review |

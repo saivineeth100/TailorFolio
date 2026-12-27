@@ -6,24 +6,6 @@ body {
     1rem/1.55 system-ui,
     sans-serif;
 }
-main {
-  max-width: 38rem;
-  margin: 6vh auto;
-  padding: clamp(1.5rem, 5vw, 4rem);
-}
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 750;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #bccdc4;
-}
-header span {
-  font-size: 0.8rem;
-  font-weight: 500;
-}
 h1 {
   font:
     500 clamp(2.2rem, 6vw, 3.1rem)/1.1 Georgia,
@@ -38,8 +20,5 @@ p {
 @media print {
   body {
     background: white;
-  }
-  main {
-    margin: 0;
   }
 }
