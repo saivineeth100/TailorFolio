@@ -129,7 +129,9 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
     diagnostics: [],
   });
   reloaded.detectChanges();
-  expect(editor.querySelector('h1')?.textContent).toContain('Design for .NET SDK Developer');
+  expect(editor.querySelector('app-draft-design h1')?.textContent).toContain(
+    'Design for .NET SDK Developer',
+  );
   expect(editor.querySelector('tf-document-preview')?.textContent).toContain('Sample wording');
 });
 
@@ -212,7 +214,7 @@ it('creates from incomplete data without exposing notes or job instructions', ()
     statusText: 'Offline',
   });
   const design = root.querySelector<HTMLButtonElement>('[data-open-design]');
-  expect(design?.textContent?.trim()).toBe('Design studio');
+  expect(design?.textContent?.trim()).toBe('Design');
   expect(design?.disabled).toBe(false);
   const page = root.querySelector('.preview tf-resume-page');
   expect(page?.querySelector('h1')?.textContent).toBe('Student');

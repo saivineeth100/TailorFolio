@@ -1,5 +1,4 @@
 <header class="toolbar">
-  <button type="button" [disabled]="busy()" (click)="exit()">Back to content</button>
   <div>
     <h1>Design for {{ title() }}</h1>
     <p role="status">
@@ -17,7 +16,7 @@
       <button
         type="button"
         class="primary"
-        [disabled]="busy() || !canSave() || !!retry() || stale()"
+        [disabled]="readOnly() || busy() || !canSave() || !!retry() || stale()"
         (click)="saveDesign()"
       >
         Save design to resume
@@ -35,7 +34,10 @@
   @if (snapshot(); as source) {
     @if (library(); as resources) {
       <main>
-        <fieldset [disabled]="busy() || !!retry() || stale()">
+        @if (readOnly()) {
+          <p role="status">Save or undo the content changes before editing the design.</p>
+        }
+        <fieldset [disabled]="readOnly() || busy() || !!retry() || stale()">
           <legend>Private resume design</legend>
           <tf-studio
             [design]="current"

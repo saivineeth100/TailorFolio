@@ -132,7 +132,7 @@ function destination(value: string) {
 @Component({
   selector: 'tf-document-preview',
   imports: [NgTemplateOutlet],
-  host: { '[class.paper-layout]': 'paperLayout()' },
+  host: { '[class.paper-layout]': 'paperLayout()', '[class.fit-paper]': 'fitPaper()' },
   templateUrl: './document-preview.html',
   styleUrl: './document-preview.scss',
 })
@@ -140,6 +140,7 @@ export class DocumentPreview {
   readonly document = input.required<ResumeDocument>();
   readonly paperLayout = input(false);
   readonly paginate = input(false);
+  readonly fitPaper = input(false);
   readonly onePageGoal = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
@@ -167,6 +168,7 @@ export class DocumentPreview {
     const { width, height, top, right, bottom, left } = printGeometry(this.document().page);
     return {
       width: `${width}mm`,
+      '--paper-width': `${width}mm`,
       minHeight: `${height}mm`,
       padding: `${top}mm ${right}mm ${bottom}mm ${left}mm`,
     };
@@ -178,6 +180,7 @@ export class DocumentPreview {
       const pages = this.pages()?.nativeElement;
       const document = this.document();
       if (!source || !pages) return;
+      pages.classList.remove('fitted');
       pages.replaceChildren();
       this.pagePlan.set(null);
       this.pageError.set(null);
@@ -191,6 +194,7 @@ export class DocumentPreview {
           this.pagePlan.set(
             paginatePaper(document.root, source, pages, printGeometry(document.page)),
           );
+          pages.classList.add('fitted');
         })
         .catch((error: unknown) => {
           if (cancelled || this.document() !== document) return;

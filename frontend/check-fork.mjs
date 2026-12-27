@@ -46,6 +46,10 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       ['/v1/auth/csrf', { token: 'fixture' }],
       ['/v1/workspaces/current', { id: 'w' }],
       ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
+      [
+        '/v1/workspaces/w/design-studio/library',
+        { templates: [], themes: [], records: [], fonts: [], components: [] },
+      ],
       ['/v1/workspaces/w/print-defaults', { paper: 'a4', orientation: 'portrait', version: 1 }],
     ]);
     await page.route('**/*', (route) => {
@@ -84,13 +88,34 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                 handle: 'root',
                 role: 'Document',
                 style: {},
-                children: order.map((item) => ({
-                  handle: item,
-                  role: 'Text',
-                  text: fields.get(item).baseText,
-                  style: {},
-                  children: [],
-                })),
+                children: [
+                  {
+                    handle: 'columns',
+                    role: 'Columns',
+                    style: {},
+                    children: order.map((item) => ({
+                      handle: 'column-' + item,
+                      role: 'Column',
+                      style: {},
+                      children: [
+                        {
+                          handle: item,
+                          role: 'Text',
+                          text: fields.get(item).baseText,
+                          style: {},
+                          children: [],
+                        },
+                      ],
+                    })),
+                  },
+                  ...Array.from({ length: 76 }, (_, index) => ({
+                    handle: 'line-' + index,
+                    role: 'Text',
+                    text: 'Long resume entry ' + index,
+                    style: {},
+                    children: [],
+                  })),
+                ],
               },
               page: {},
               destinations: [],
@@ -144,6 +169,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .first()
       .getByRole('button', { name: 'Move down' });
     await page.getByRole('button', { name: /Test resume/ }).tap();
+    await button('Edit content').tap();
     await moveDown.press('Enter');
     await page
       .getByRole('status')
@@ -189,15 +215,46 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.equal(draft.version, 2);
     await page.getByText('Selected content is unplaced. Review it in the design studio.').waitFor();
 
-    const paperLayout = button('Paper layout');
+    const columnPositions = (container) =>
+      container.locator('.columns > div').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const rect = node.getBoundingClientRect();
+          return { x: rect.x, y: rect.y };
+        }),
+      );
+    const readingColumns = await columnPositions(canvas);
+    assert.equal(readingColumns[0].x, readingColumns[1].x);
+    assert.ok(readingColumns[0].y < readingColumns[1].y);
+
+    const paperLayout = button('Full page');
     await paperLayout.tap();
     const paper = canvas.locator('[data-print-surface]');
-    await paper.waitFor();
-    assert.equal(await paperLayout.getAttribute('aria-pressed'), 'true');
+    // Measurement can load print fonts before pagination. Surface layout errors in the test.
+    await page.waitForFunction(
+      () => {
+        const preview = document.querySelector('tf-document-preview');
+        return preview?.querySelector('.print-pages:not(.planning), [data-print-issue]');
+      },
+      undefined,
+      { timeout: 20000 },
+    );
+    assert.equal(
+      await canvas.locator('[data-print-issue]').count(),
+      0,
+      await canvas.locator('.print-status').innerText(),
+    );
+    await paper.first().waitFor();
+    assert.ok((await paper.count()) > 1);
+    assert.equal(await button('Reading view').getAttribute('aria-pressed'), 'true');
+    const pageBounds = await paper.first().boundingBox();
+    const previewBounds = await canvas.boundingBox();
+    assert.ok(pageBounds && previewBounds && pageBounds.width <= previewBounds.width);
     assert.deepEqual(
-      (await paper.locator('p').allTextContents()).map((text) => text.trim()),
+      (await paper.locator('p').allTextContents()).slice(0, 2).map((text) => text.trim()),
       ['Closing text', 'Opening text'],
     );
+    const paperColumns = await columnPositions(paper.first());
+    assert.ok(paperColumns[0].x < paperColumns[1].x);
     assert.equal(await paper.getByRole('button').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -208,8 +265,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
         ),
       ),
     );
-    await paperLayout.tap();
-    await paper.waitFor({ state: 'detached' });
+    await button('Reading view').tap();
+    await paper.first().waitFor({ state: 'detached' });
 
     // 200% effective viewport for a 640 by 800 CSS-pixel window.
     await page.setViewportSize({ width: 320, height: 400 });
@@ -235,6 +292,13 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.equal(await wording.inputValue(), 'Opening text!');
     assert.equal(await wording.evaluate((node) => document.activeElement === node), true);
     assert.deepEqual(await position(), beforeTyping);
+    await button('Design').tap();
+    await page.getByText('Save or undo the content changes before editing the design.').waitFor();
+    assert.equal(await button('Save design to resume').isDisabled(), true);
+    await button('Content').tap();
+    assert.equal(await wording.inputValue(), 'Opening text!');
+    await button('Undo').tap();
+    assert.equal(await wording.inputValue(), 'Opening text');
   } finally {
     await browser.close();
   }
