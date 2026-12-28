@@ -409,7 +409,14 @@ export class ForkEditor implements OnInit {
 
   protected itemTitle(id: string) {
     const field = this.byItem().get(id)?.[0];
-    return field?.source ? this.recordTitle(field.source.record) : 'Resume-only text';
+    if (field?.source) return this.recordTitle(field.source.record);
+    const index = this.content()?.order.indexOf(id) ?? -1;
+    return 'Text block ' + (index + 1);
+  }
+
+  protected selectById(id: string) {
+    const field = this.fields().get(id);
+    if (field) this.select(field);
   }
 
   protected select(field: DraftField) {

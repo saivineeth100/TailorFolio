@@ -203,12 +203,26 @@ export class App {
   protected chooseBase(id: string) {
     this.forkBase.set(id);
     const title = this.savedDrafts().find((draft) => draft.id === id)?.title;
-    this.forkTitle.set(title ? title.slice(0, 155) + ' copy' : '');
+    if (!title) {
+      this.forkTitle.set('');
+      return;
+    }
+    const names = new Set(this.savedDrafts().map((draft) => draft.title));
+    const original = title.replace(/ copy(?: [0-9]+)?$/, '') || title;
+    let name = original.slice(0, 155) + ' copy';
+    for (let number = 2; names.has(name); number++) {
+      const suffix = ' copy ' + number;
+      name = original.slice(0, 160 - suffix.length) + suffix;
+    }
+    this.forkTitle.set(name);
   }
 
-  protected beginCopy() {
+  protected readonly copySource = computed(() =>
+    this.savedDrafts().find((item) => item.id === this.forkBase()),
+  );
+  protected beginCopy(source = this.savedDrafts()[0]?.id ?? '') {
     this.copyMessage.set('');
-    this.chooseBase(this.savedDrafts()[0]?.id ?? '');
+    this.chooseBase(source);
     this.navigate('fork');
   }
 

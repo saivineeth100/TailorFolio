@@ -168,3 +168,38 @@ tf-studio .preview tf-document-preview button.inspect {
     text-decoration: underline dotted;
   }
 }
+app-editor .workspace-bar {
+  padding: 0.3rem clamp(0.7rem, 3vw, 2rem);
+  .brand {
+    font-size: 1.3rem;
+  }
+  button {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 40rem) {
+  app-editor .workspace-bar {
+    gap: 0;
+    nav {
+      order: 3;
+      width: 100%;
+      border-top: 1px solid var(--workspace-border);
+      padding-top: 0.2rem;
+      button {
+        flex: 1;
+      }
+    }
+    button {
+      font-size: 0.78rem;
+      padding-inline: 0.45rem;
+    }
+    .brand {
+      font-size: 1.05rem;
+    }
+  }
+}
+app-editor button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}

@@ -124,3 +124,79 @@ time {
   padding: 0.7rem 0;
   z-index: 1;
 }
+.intro h1 {
+  font-size: clamp(1.85rem, 4vw, 2.7rem);
+}
+.library-tools {
+  margin: 0.65rem 0;
+}
+.library-tools p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.card-copy {
+  position: relative;
+  z-index: 1;
+  float: right;
+  background: var(--workspace-selected);
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  color: var(--workspace-action);
+}
+.open-draft {
+  max-width: calc(100% - 4.6rem);
+}
+.sheet {
+  border: 1px solid var(--workspace-border);
+  background: white;
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.sheet h1 {
+  font-size: 2rem;
+  margin: 0 0 0.75rem;
+}
+.sheet p {
+  font-size: 0.92rem;
+  margin-bottom: 1rem;
+}
+.sheet .destination {
+  background: white;
+  position: static;
+}
+.source-info {
+  padding: 0.8rem 1rem;
+  background: #edf6f1;
+  margin-bottom: 1rem;
+  border-radius: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.sheet select {
+  max-width: 100%;
+}
+.cancel {
+  margin-left: 0.25rem;
+}
+@media (max-width: 34rem) {
+  .intro button,
+  .library-tools button {
+    padding-inline: 0.7rem;
+    font-size: 0.85rem;
+  }
+  main {
+    padding: 0 0.7rem;
+    margin: 0.8rem auto;
+  }
+  .intro {
+    gap: 0.5rem;
+  }
+  .intro h1 {
+    font-size: 1.65rem;
+  }
+  .library-tools {
+    gap: 0.25rem;
+  }
+  .library-tools p {
+    font-size: 0.84rem;
+  }
+}

@@ -9,7 +9,7 @@ Checks workspace access before showing administration or the saved profile and p
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Sizes the resume library and styles responsive draft cards and the creation form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
-    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Loads the workspace, refreshes profile and resume cards after sample creation, saves profile parents before children and handles private resume copying and reopening.
+    - Loads the workspace, saves profile parents before children and suggests distinct names for private copies.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
     - [`sample-profile.fixture.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.fixture.ts) - Builds synthetic draft snapshots for projection tests.
     - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
@@ -59,15 +59,15 @@ Checks workspace access before showing administration or the saved profile and p
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps draft edits, selection and undo history across workspace views. Coordinates content and design writes against the same draft version.
-      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Puts the draft canvas between the content outline and inspector, with shared Content, Design and Preview navigation.
+      - Tracks draft edits, selection by field identity and undo history across views. Coordinates content and design writes against the same draft version.
+      - Presents field navigation, wording edits and a responsive outline alongside the resume.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the canvas and inspector to phone tools and preserves stable save and scope labels.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`
-      - [`source-picker.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.ts) - Loads private context, filters records, saves jobs, evidence and private resumes, and checks preview versions before applying bulk edits.
-      - [`source-picker.html`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.html) - Presents the job form, search filters, counts, evidence links, independent selections and tag review.
+      - Separates manual text blocks from profile selections, filters records and manages job, tag and evidence writes.
+      - Offers writing from scratch, general and job drafts, with independent text blocks and bulk selection.
       - [`source-picker.scss`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.scss) - Keeps draft actions in view and stacks the job and sources on phones.
-      - [`source-picker.spec.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/source-picker.spec.ts) - Tests approved aliases, hidden fields, separate bullets, tag merging, exclusions, replay, preview and undo.
+      - Checks manual block isolation, aliases, visibility, separate bullets, tag merging, exclusions, replay, preview and undo.
       - [`context.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/context.ts) - Validates private API data and merges tags while preserving distinct links.
       - [`sources.ts`](../../../../../../frontend/projects/editor/src/app/source-picker/sources.ts) - Filters fields before search and supplies versioned field IDs for independently selected records.
     - `profile-forms/`
@@ -80,7 +80,7 @@ Checks workspace access before showing administration or the saved profile and p
     - `review-sharing/`
       - Saves a missing default layout before review, checks draft versions and handles approval, history, links and PDF delivery.
       - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions.
-      - [`review-sharing.scss`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.scss) - Places the measured preview ahead of controls at phone widths.
+      - Shows review controls first on phones until a measured preview is available.
       - Tests blocked reviews and first review with and without an existing design.
       - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI.
     - `shell/`

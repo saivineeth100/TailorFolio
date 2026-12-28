@@ -36,7 +36,9 @@
       (change)="chooseSection(mobileSection.value)"
     >
       @for (group of kinds; track group) {
-        <option [value]="group">{{ catalog[group].title }} ({{ counts().get(group) ?? 0 }})</option>
+        <option [value]="group" [selected]="kind() === group">
+          {{ catalog[group].title }} ({{ counts().get(group) ?? 0 }})
+        </option>
       }
     </select>
   </div>
@@ -49,11 +51,10 @@
     }
   </nav>
   <div class="body">
-    <small>Personal workspace</small>
     <h1>Master profile</h1>
     <p class="hint">
-      Use sample details on shared accounts. All fields are optional. New fields are private. Choose
-      what can appear in a resume under Visibility.
+      New fields are private. Set Visibility to Eligible to use them in resumes. Use fictional
+      details on shared accounts.
     </p>
     <section class="panel">
       <div class="line">

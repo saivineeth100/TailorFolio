@@ -212,6 +212,13 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
     await page.getByRole('radio', { name: 'General resume' }).check();
     await page.getByLabel('Resume title', { exact: true }).fill('Graduate resume');
     await page.getByLabel('Resume-only text (optional)').fill(original);
+    await page.getByRole('radio', { name: 'Write from scratch' }).check();
+    assert.equal(await page.getByLabel('Text block 1').inputValue(), original);
+    await button('+ Add text block').tap();
+    await page.getByLabel('Text block 2', { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await button('Remove text block 2').tap();
+    await page.getByRole('radio', { name: 'General resume' }).check();
     await button('Create draft').tap();
     await button('Retry creation').tap();
     await page
@@ -223,6 +230,9 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
       .getByRole('button', { name: 'My resumes', exact: true })
       .tap();
     await page.locator('.thumbnail').getByText(original).waitFor();
+    await button('Copy draft 1').tap();
+    assert.equal(await page.getByLabel('New resume title').inputValue(), 'Graduate resume copy');
+    await button('Cancel').tap();
     await button('Copy a draft').tap();
     await button('Create copy').tap();
     await button('Retry copy').tap();

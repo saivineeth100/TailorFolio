@@ -32,7 +32,7 @@
         Preview
       </button>
       <button type="button" [attr.aria-pressed]="reviewOpen()" (click)="open('Review')">
-        Review<span [class.sr]="designOpen()"> and sharing</span>
+        Review<span class="sharing-label"> and sharing</span>
       </button>
     </nav>
   }
@@ -278,8 +278,22 @@
     </section>
     <section class="inspector" aria-label="Edit in this resume">
       @if (selected(); as field) {
+        <label class="field-picker"
+          >Edit field
+          <select #jump (change)="selectById(jump.value)">
+            @for (item of items(); track item.id) {
+              @for (choice of item.fields; track fieldId(choice)) {
+                <option [value]="fieldId(choice)" [selected]="fieldId(choice) === active()">
+                  {{ item.title }} - {{ label(choice) }}{{ choice.hidden ? ' (hidden)' : '' }}
+                </option>
+              }
+            }
+          </select></label
+        >
         <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
-        <button type="button" [disabled]="busy()" (click)="openStyle(field)">Style</button>
+        <button class="style-field" type="button" [disabled]="busy()" (click)="openStyle(field)">
+          Style
+        </button>
         <p class="scope">
           This resume only /
           {{
@@ -305,7 +319,7 @@
             (blur)="endTyping()"
           ></textarea>
         } @else {
-          <p>Profile fact</p>
+          <p>Profile fact. Update this in Master profile.</p>
           <p class="value">{{ wording(field) }}</p>
         }
         <div class="actions">
