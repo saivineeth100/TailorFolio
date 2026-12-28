@@ -39,8 +39,8 @@ internal static class Discovery
 
     internal static async ValueTask<ListPromptsResult> PromptsAsync(RequestContext<ListPromptsRequestParams> request,
         CancellationToken token) => new()
-    {
-        Prompts = (await ActionsAsync(Http(request), token)).Contains(TailoringTools.Search)
+        {
+            Prompts = (await ActionsAsync(Http(request), token)).Contains(TailoringTools.Search)
             ? [new Prompt
             {
                 Name = ExplainEvidence,
@@ -48,7 +48,7 @@ internal static class Discovery
                 Description = "Explain evidence gaps and uncertainty for an authorized application."
             }]
             : []
-    };
+        };
 
     internal static async ValueTask<GetPromptResult> PromptAsync(RequestContext<GetPromptRequestParams> request,
         CancellationToken token)

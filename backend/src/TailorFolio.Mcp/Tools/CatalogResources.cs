@@ -17,19 +17,19 @@ internal static class CatalogResources
 
     internal static async ValueTask<ListResourcesResult> ListAsync(RequestContext<ListResourcesRequestParams> request,
         CancellationToken token) => new()
-    {
-        Resources = await CatalogTools.CanListAsync(Discovery.Http(request), token)
+        {
+            Resources = await CatalogTools.CanListAsync(Discovery.Http(request), token)
             ? [new Resource { Uri = Catalog, Name = "components", MimeType = Json }]
             : []
-    };
+        };
 
     internal static async ValueTask<ListResourceTemplatesResult> TemplatesAsync(
         RequestContext<ListResourceTemplatesRequestParams> request, CancellationToken token) => new()
-    {
-        ResourceTemplates = await CatalogTools.CanListAsync(Discovery.Http(request), token)
+        {
+            ResourceTemplates = await CatalogTools.CanListAsync(Discovery.Http(request), token)
             ? [new ResourceTemplate { UriTemplate = Catalog + "/{id}/{version}", Name = "component", MimeType = Json }]
             : []
-    };
+        };
 
     internal static async ValueTask<ReadResourceResult> ReadAsync(RequestContext<ReadResourceRequestParams> request,
         CancellationToken token)
