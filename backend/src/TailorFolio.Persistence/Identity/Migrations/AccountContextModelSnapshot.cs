@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228175522_WebPageVisibility";
+    public override string LastMigrationId => "20261228182602_WebPageSession";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -558,6 +558,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 b.Property<Guid>("Revision")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Session")
                     .HasColumnType("uuid");
 
                 b.Property<DateTimeOffset?>("VisibleAt")

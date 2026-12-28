@@ -178,3 +178,29 @@ it('stops waiting at proof expiry if the raw page request spent time in flight',
     vi.useRealTimers();
   }
 });
+
+it('keeps a different share session out of the consent request', () => {
+  const key = 'tailorfolio.web-measurement-session';
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({ scope: '11936ac2-9cd6-4825-bfda-01a8f031cc6e', handle: 'other', expiresAt }),
+  );
+
+  try {
+    const { fixture, http, click } = setup();
+    http.expectOne({ method: 'GET', url }).flush({
+      ...notice,
+      sessionScope: 'acef23ae-7f8e-4588-9c40-93b40ff1aaab',
+    });
+    fixture.detectChanges();
+    http.expectNone({ method: 'POST', url });
+
+    click('Allow measurement');
+    const choice = http.expectOne({ method: 'POST', url });
+    expect(choice.request.body).toEqual({ challenge: 'offer', accepted: true });
+    choice.flush(null, { status: 404, statusText: 'Not Found' });
+    http.verify();
+  } finally {
+    sessionStorage.removeItem(key);
+  }
+});

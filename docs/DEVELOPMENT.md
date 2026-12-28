@@ -770,7 +770,7 @@ event creation to this endpoint.
 Intake checks the proof and revalidates the share and collection version before
 writing. PostgreSQL checks the live share again under the API role's insert
 policy. Each raw request is stored with server-issued identifiers, server time
-and policy deadlines. the worker deletes raw rows after their detail deadline,
+and policy deadlines. The worker deletes raw rows after their detail deadline,
 which can be earlier than the share expiry. This signal measures a request.
 The recipient UI (I10.c) offers the choice once on an eligible web share. The
 reader can continue without measurement or explicitly allow a raw page request.
@@ -787,8 +787,23 @@ per navigation. It stops waiting at proof expiry or when the share view closes.
 
 The API rechecks the live share, requires a matching page request at least one
 second old, and stamps the first accepted signal with server time. Replays keep
-that timestamp. The signal records observed foreground state. Session
-correlation and classification are later work.
+that timestamp. The signal records observed foreground state. Classification
+is later work.
+
+### Web session correlation (I10.e)
+
+After a raw page request is recorded, its 204 response includes an opaque
+`X-TailorFolio-Session` handle and `X-TailorFolio-Session-Expires` timestamp.
+The handle expires 30 minutes after the recorded request or at share expiry,
+whichever comes first. A retry uses the original request time. A later eligible
+navigation renews the window while keeping the same server-issued session ID.
+
+The recipient client keeps one scoped handle in tab session storage. On a
+reload, the browser sends it only after a fresh opt-in to the same share.
+Declining clears the matching handle. A navigation with an expired, mismatched
+or unavailable handle starts a separate session when its consented request is
+recorded. The stored ID groups eligible navigations for reporting within that
+share.
 
 ### Web and PDF link parity (E11)
 

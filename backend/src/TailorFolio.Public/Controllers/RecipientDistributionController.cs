@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TailorFolio.Application.Distribution;
@@ -30,12 +31,13 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     }
 
     [HttpPost("/v1/public/shares/{reference}/measurement")]
+    [RequestSizeLimit(16384)]
     [IgnoreAntiforgeryToken] // An explicit share challenge authorizes this anonymous POST.
     public async Task<ActionResult<WebMeasurementConsent>> ChooseMeasurement(string reference, WebMeasurementChoice choice, CancellationToken token)
     {
         PreventDisclosure();
         if (!choice.Accepted) return NoContent();
-        var consent = await measurement.AcceptAsync(reference, choice.Challenge, token);
+        var consent = await measurement.AcceptAsync(reference, choice.Challenge, choice.Session, token);
         return consent is null ? NotFound() : Ok(consent);
     }
 
@@ -46,7 +48,16 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     {
         PreventDisclosure();
         var consent = await measurement.VerifyAsync(reference, signal.Proof, token);
-        return consent is not null && await requests.RecordAsync(reference, consent, token) ? NoContent() : NotFound();
+        if (consent is null) return NotFound();
+        var receipt = await requests.RecordAsync(reference, consent, token);
+        if (receipt is null) return NotFound();
+
+        if (measurement.ContinueSession(consent.Scope, receipt) is { } session)
+        {
+            Response.Headers["X-TailorFolio-Session"] = session.Handle;
+            Response.Headers["X-TailorFolio-Session-Expires"] = session.ExpiresAt.ToString("O", CultureInfo.InvariantCulture);
+        }
+        return NoContent();
     }
 
     [HttpPost("/v1/public/shares/{reference}/measurement/page-visible")]

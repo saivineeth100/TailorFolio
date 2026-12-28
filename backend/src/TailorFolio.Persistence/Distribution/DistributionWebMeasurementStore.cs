@@ -38,9 +38,9 @@ internal sealed partial class DistributionStore
         return accepted;
     }
 
-    public async Task<bool> RecordAsync(string reference, WebNavigationConsent consent, CancellationToken token)
+    public async Task<WebPageRequestReceipt?> RecordAsync(string reference, WebNavigationConsent consent, CancellationToken token)
     {
-        if (!measurementPolicy.Available || !ValidReference(reference) || consent.Navigation == Guid.Empty) return false;
+        if (!measurementPolicy.Available || !ValidReference(reference) || consent.Navigation == Guid.Empty) return null;
         var scope = consent.Scope;
         var observedAt = DatabaseTime(clock.GetUtcNow());
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -54,34 +54,42 @@ internal sealed partial class DistributionStore
                     row.CollectionVersion, row.MeasurementDisabledAt, row.ExpiresAt, row.RevokedAt)
             }).SingleOrDefaultAsync(token);
         var now = clock.GetUtcNow();
-        if (share is null || consent.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return false;
+        if (share is null || consent.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return null;
 
         var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
             MeasurementSurface.Web, MeasurementSignals.WebActivity, NoticeSatisfied: true, ChoiceSatisfied: true,
             SignalVerified: true, IsPreview: false, observedAt);
         var retention = MeasurementRules.Evaluate(measurementPolicy, State(share.Measurement, now),
             share.Measurement.ExpiresAt, context, now);
-        if (retention is null) return false;
+        if (retention is null) return null;
 
+        var session = consent.Session is { } continuation && continuation.ExpiresAt > observedAt
+            ? continuation.Id : consent.Navigation;
         var request = db.Add(new WebPageRequest(share.WorkspaceId, scope.Distribution, consent.Navigation, scope.Revision,
-            scope.PolicyVersion, scope.CollectionVersion, observedAt, retention.DetailUntil, retention.AggregateUntil));
+            scope.PolicyVersion, scope.CollectionVersion, observedAt, retention.DetailUntil, retention.AggregateUntil,
+            Session: session));
         try
         {
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
-            return true;
+            return new(session, observedAt);
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_WebPageRequests" })
         {
-            // The protected navigation is the replay key, so concurrent retries keep the first observation.
-            return true;
+            // Correlate retries to the session and observation time of the winning insert.
+            await db.SetScopeAsync("app.web_navigation", consent.Navigation.ToString(), token);
+            return await db.Set<WebPageRequest>().Where(row => row.WorkspaceId == share.WorkspaceId &&
+                row.Distribution == scope.Distribution && row.Navigation == consent.Navigation &&
+                row.Revision == scope.Revision && row.PolicyVersion == scope.PolicyVersion &&
+                row.CollectionVersion == scope.CollectionVersion && row.DetailUntil > now)
+                .Select(row => new WebPageRequestReceipt(row.Session, row.ObservedAt)).SingleOrDefaultAsync(token);
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         { SqlState: PostgresErrorCodes.InsufficientPrivilege })
         {
             // The database can reject the insert if the share changed since the live read.
-            return false;
+            return null;
         }
         finally
         {

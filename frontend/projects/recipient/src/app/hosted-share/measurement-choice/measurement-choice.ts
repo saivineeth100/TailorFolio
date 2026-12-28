@@ -25,11 +25,12 @@ import {
   switchMap,
   take,
   takeUntil,
+  tap,
   timer,
 } from 'rxjs';
 import { hostedBundlePath } from '../../hosted-reference';
 
-type Notice = { text: string; challenge: string; expiresAt: string };
+type Notice = { text: string; challenge: string; expiresAt: string; sessionScope?: string };
 type Choice =
   | { kind: 'hidden' }
   | { kind: 'available'; notice: Notice }
@@ -43,6 +44,7 @@ const anonymousRequest = {
 } as const;
 const unavailable = 'Activity measurement is unavailable.';
 const maxTokenLength = 4096;
+const sessionStorageKey = 'tailorfolio.web-measurement-session';
 const minForegroundMs = 1_000;
 const maxNavigationMs = 30 * 60 * 1_000;
 
@@ -80,7 +82,9 @@ export class MeasurementChoice implements OnInit {
   }
 
   protected decline() {
-    if (this.choice().kind === 'available') {
+    const current = this.choice();
+    if (current.kind === 'available') {
+      this.storeSession(current.notice.sessionScope, null, null);
       this.choice.set({ kind: 'finished', message: 'Activity measurement is off for this visit.' });
     }
   }
@@ -95,8 +99,14 @@ export class MeasurementChoice implements OnInit {
 
     this.choice.set({ kind: 'sending' });
     const url = this.measurementPath();
+    const { challenge, sessionScope } = current.notice;
+    const session = this.readSession(sessionScope);
     this.http
-      .post<unknown>(url, { challenge: current.notice.challenge, accepted: true }, anonymousRequest)
+      .post<unknown>(
+        url,
+        { challenge, accepted: true, ...(session ? { session } : {}) },
+        anonymousRequest,
+      )
       .pipe(
         switchMap((response) => {
           if (!hasCurrentExpiry(response) || !('proof' in response) || !isToken(response.proof)) {
@@ -105,8 +115,20 @@ export class MeasurementChoice implements OnInit {
           const signal = { proof: response.proof };
           return concat(
             this.http
-              .post<void>(url + '/page-request', signal, anonymousRequest)
-              .pipe(map(() => 'Activity measurement allowed for this visit.')),
+              .post<void>(url + '/page-request', signal, {
+                ...anonymousRequest,
+                observe: 'response',
+              })
+              .pipe(
+                tap(({ headers }) =>
+                  this.storeSession(
+                    sessionScope,
+                    headers.get('X-TailorFolio-Session'),
+                    headers.get('X-TailorFolio-Session-Expires'),
+                  ),
+                ),
+                map(() => 'Activity measurement allowed for this visit.'),
+              ),
             this.waitForForeground(Date.parse(response.expiresAt)).pipe(
               switchMap(() =>
                 this.http.post<void>(url + '/page-visible', signal, anonymousRequest),
@@ -167,10 +189,52 @@ export class MeasurementChoice implements OnInit {
               text: response.notice,
               challenge: response.challenge,
               expiresAt: response.expiresAt,
+              sessionScope:
+                'sessionScope' in response &&
+                typeof response.sessionScope === 'string' &&
+                /^[a-f0-9-]{36}$/.test(response.sessionScope)
+                  ? response.sessionScope
+                  : undefined,
             },
           });
         }
       });
+  }
+
+  private readSession(scope?: string) {
+    if (!scope) return null;
+    try {
+      const storage = this.document.defaultView?.sessionStorage;
+      const saved = storage?.getItem(sessionStorageKey);
+      if (!saved) return null;
+      const session: unknown = JSON.parse(saved);
+      if (
+        !hasCurrentExpiry(session) ||
+        !('scope' in session) ||
+        !('handle' in session) ||
+        !isToken(session.handle)
+      ) {
+        storage?.removeItem(sessionStorageKey);
+        return null;
+      }
+      return session.scope === scope ? session.handle : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private storeSession(scope: string | undefined, handle: string | null, expiresAt: string | null) {
+    if (!scope) return;
+    try {
+      const storage = this.document.defaultView?.sessionStorage;
+      if (isToken(handle) && hasCurrentExpiry({ expiresAt })) {
+        storage?.setItem(sessionStorageKey, JSON.stringify({ scope, handle, expiresAt }));
+      } else if (this.readSession(scope)) {
+        storage?.removeItem(sessionStorageKey);
+      }
+    } catch {
+      // Recipients with storage disabled can still record an independent navigation.
+    }
   }
 
   private measurementPath() {

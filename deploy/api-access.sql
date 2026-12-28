@@ -96,7 +96,7 @@ BEGIN
         target := format('public.%I', rule.relation)::regclass;
         readable := CASE WHEN rule.relation = 'WebPageRequests' THEN
             ARRAY['WorkspaceId','Distribution','Navigation','Revision','PolicyVersion','CollectionVersion',
-                'ObservedAt','DetailUntil','VisibleAt'] ELSE ARRAY[]::text[] END;
+                'ObservedAt','DetailUntil','VisibleAt','Session'] ELSE ARRAY[]::text[] END;
         IF repair THEN
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
             EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);

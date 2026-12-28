@@ -96,12 +96,20 @@ test('hosted recipient pages check access and keep viewing separate from downloa
               notice: 'Allow optional measurement.',
               challenge: 'offer',
               expiresAt,
+              sessionScope: 'acef23ae-7f8e-4588-9c40-93b40ff1aaab',
             }),
           );
         } else if (path === measurement) {
           response
             .writeHead(200, { 'Content-Type': 'application/json' })
             .end(JSON.stringify({ proof: 'consent', expiresAt }));
+        } else if (path === measurement + '/page-request') {
+          response
+            .writeHead(204, {
+              'X-TailorFolio-Session': 'opaque-session-handle',
+              'X-TailorFolio-Session-Expires': expiresAt,
+            })
+            .end();
         } else {
           response.writeHead(204).end();
         }
@@ -185,6 +193,28 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         { method: 'POST', path: measurement + '/page-visible', body: { proof: 'consent' } },
       ],
     );
+    await page.reload();
+    const reloadedVisible = page.waitForResponse(
+      (response) =>
+        response.url() === origin + measurement + '/page-visible' && response.status() === 204,
+    );
+    await accept.waitFor();
+    assert.deepEqual(
+      observed.slice(5).map(({ method }) => method),
+      ['GET'],
+    );
+    await accept.press('Enter');
+    await reloadedVisible;
+    assert.deepEqual(observed[6].body, {
+      challenge: 'offer',
+      accepted: true,
+      session: 'opaque-session-handle',
+    });
+
+    await page.reload();
+    await decline.press('Enter');
+    await page.getByText('Activity measurement is off for this visit.').waitFor();
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     assert.ok(observed.every(({ cookie, referer }) => !cookie && !referer));
 
     await page.goto(origin + viewer);
@@ -223,7 +253,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
-    assert.equal(observed.length, 5);
+    assert.equal(observed.length, 10);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

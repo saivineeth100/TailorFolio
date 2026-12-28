@@ -542,7 +542,7 @@ public sealed class Revisions(IntegrationHost host)
         using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
         disabled.EnsureSuccessStatusCode();
         await ExpectAsync(anonymous, intake, new WebMeasurementSignal(unusedConsent.Proof), HttpStatusCode.NotFound);
-        Assert.False(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>().RecordAsync(reference, stale, Token));
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>().RecordAsync(reference, stale, Token));
         Assert.Equal(observed, await observations.SingleAsync(Token));
         Assert.Equal(bundle, await anonymous.GetStringAsync(share.SharePath, Token));
 
@@ -632,6 +632,86 @@ public sealed class Revisions(IntegrationHost host)
             SELECT "VisibleAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
             """).SingleAsync(Token);
         Assert.Equal(firstVisible, observed);
+    }
+
+    [Fact]
+    public async Task WebSessionsReuseEligibleReloadsAndExpireFromTheLastAcceptedRequest()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(3),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var other = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var otherUrl = $"/v1/public/shares/{other.SharePath[3..]}/measurement";
+
+        async Task<WebMeasurementConsent> Accept(string path, string? session = null)
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(anonymous, path);
+            return await PostAsync<WebMeasurementConsent>(anonymous, path,
+                new WebMeasurementChoice(notice.Challenge, true, session));
+        }
+
+        async Task<(string Handle, DateTimeOffset Expires)> Record(string path, WebMeasurementConsent consent)
+        {
+            using var response = await anonymous.PostAsJsonAsync(path + "/page-request",
+                new WebMeasurementSignal(consent.Proof), Web, Token);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(response.Headers.Contains("Set-Cookie"));
+            return (Assert.Single(response.Headers.GetValues("X-TailorFolio-Session")),
+                DateTimeOffset.Parse(Assert.Single(response.Headers.GetValues("X-TailorFolio-Session-Expires")),
+                    System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        var firstConsent = await Accept(url);
+        var first = await Record(url, firstConsent);
+        Assert.Equal(clock.Now.AddMinutes(30), first.Expires);
+        clock.Now = first.Expires.AddMinutes(-1);
+        var duplicate = await Record(url, firstConsent);
+        Assert.Equal(first.Expires, duplicate.Expires);
+
+        var reload = await Record(url, await Accept(url, first.Handle));
+        Assert.Equal(clock.Now.AddMinutes(30), reload.Expires);
+        clock.Now = first.Expires.AddMinutes(1);
+        var secondReload = await Record(url, await Accept(url, reload.Handle));
+        Assert.Equal(clock.Now.AddMinutes(30), secondReload.Expires);
+        await Record(otherUrl, await Accept(otherUrl, secondReload.Handle));
+
+        clock.Now = secondReload.Expires.AddSeconds(-1);
+        var delayed = await Accept(url, secondReload.Handle);
+        clock.Now = secondReload.Expires;
+        await Record(url, delayed);
+
+        var operations = new Operations(host);
+        await using var admin = operations.Independent("postgres");
+        var sessionIds = await admin.Database.SqlQuery<Guid?>($"""
+            SELECT "Session" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            ORDER BY "ObservedAt"
+            """).ToListAsync(Token);
+        Assert.Equal(4, sessionIds.Count);
+        Assert.All(sessionIds, id => Assert.NotNull(id));
+        Assert.Equal(sessionIds[0], sessionIds[1]);
+        Assert.Equal(sessionIds[0], sessionIds[2]);
+        Assert.NotEqual(sessionIds[0], sessionIds[3]);
+        var otherSession = await admin.Database.SqlQuery<Guid?>($"""
+            SELECT "Session" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {other.Id}
+            """).SingleAsync(Token);
+        Assert.NotNull(otherSession);
+        Assert.NotEqual(sessionIds[0], otherSession);
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

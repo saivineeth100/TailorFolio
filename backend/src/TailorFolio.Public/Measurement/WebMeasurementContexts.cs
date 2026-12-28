@@ -5,11 +5,13 @@ using TailorFolio.Application.Distribution;
 
 namespace TailorFolio.Public.Measurement;
 
-public sealed record WebMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt);
-public sealed record WebMeasurementChoice(string? Challenge, bool Accepted);
+public sealed record WebMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt, Guid SessionScope);
+public sealed record WebMeasurementChoice(string? Challenge, bool Accepted, string? Session = null);
 public sealed record WebMeasurementConsent(string Proof, DateTimeOffset ExpiresAt);
 
 public sealed record WebMeasurementSignal(string? Proof);
+
+public sealed record WebMeasurementSession(string Handle, DateTimeOffset ExpiresAt);
 
 public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataProtectionProvider protection, TimeProvider clock)
 {
@@ -17,6 +19,9 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
     private static readonly TimeSpan NoticeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan NavigationLifetime = TimeSpan.FromMinutes(30);
 
+    private static readonly TimeSpan SessionInactivity = TimeSpan.FromMinutes(30);
+
+    private readonly IDataProtector sessions = protection.CreateProtector("TailorFolio.WebMeasurement.Session.v1");
     private readonly IDataProtector offers = protection.CreateProtector("TailorFolio.WebMeasurement.Offer.v1");
     private readonly IDataProtector consents = protection.CreateProtector("TailorFolio.WebMeasurement.Consent.v1");
 
@@ -27,19 +32,30 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         if (scope is null || scope.ExpiresAt <= now) return null;
         var expiry = Earlier(scope.ExpiresAt, now.Add(NoticeLifetime));
         var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry);
-        return new("Allow optional measurement of visits to this shared resume.",
-            offers.Protect(JsonSerializer.Serialize(ticket)), expiry);
+        return new("Allow optional measurement of visits to this shared resume. Reloads in this tab can be grouped for 30 minutes after the last recorded visit.",
+            offers.Protect(JsonSerializer.Serialize(ticket)), expiry, scope.Distribution);
     }
 
-    public async Task<WebMeasurementConsent?> AcceptAsync(string reference, string? challenge, CancellationToken token)
+    public async Task<WebMeasurementConsent?> AcceptAsync(string reference, string? challenge, string? session, CancellationToken token)
     {
         var ticket = await ReadCurrentAsync(reference, challenge, offers, token);
         if (ticket is null) return null;
 
         // Keep retries for the same challenge on the same navigation and expiry.
         var expiry = Earlier(ticket.Scope.ExpiresAt, ticket.ExpiresAt.Add(NavigationLifetime - NoticeLifetime));
-        var consent = ticket with { ExpiresAt = expiry };
+        var previous = Unprotect<SessionTicket>(session, sessions);
+        var continuation = previous is not null && previous.Scope == ticket.Scope &&
+            previous.Session.ExpiresAt > clock.GetUtcNow() ? previous.Session : null;
+        var consent = ticket with { ExpiresAt = expiry, Session = continuation };
         return new(consents.Protect(JsonSerializer.Serialize(consent)), expiry);
+    }
+
+    public WebMeasurementSession? ContinueSession(WebMeasurementScope scope, WebPageRequestReceipt receipt)
+    {
+        var expiry = Earlier(scope.ExpiresAt, receipt.ObservedAt.Add(SessionInactivity));
+        if (receipt.Session is not { } session || expiry <= clock.GetUtcNow()) return null;
+        var ticket = new SessionTicket(scope, new WebSessionContinuation(session, expiry));
+        return new(sessions.Protect(JsonSerializer.Serialize(ticket)), expiry);
     }
 
     /// <summary>Checks current recipient choice. Callers still need to verify the signal at intake.</summary>
@@ -49,21 +65,26 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
     private async Task<WebNavigationConsent?> ReadCurrentAsync(string reference, string? value,
         IDataProtector protector, CancellationToken token)
     {
+        var ticket = Unprotect<WebNavigationConsent>(value, protector);
+        if (ticket is null || ticket.ExpiresAt <= clock.GetUtcNow()) return null;
+        var current = await scopes.ReadWebScopeAsync(reference, token);
+        return current == ticket.Scope && clock.GetUtcNow() < ticket.ExpiresAt ? ticket : null;
+    }
+
+    private static T? Unprotect<T>(string? value, IDataProtector protector) where T : class
+    {
         if (value is not { Length: > 0 and <= MaxProofLength }) return null;
-        WebNavigationConsent? ticket;
         try
         {
-            ticket = JsonSerializer.Deserialize<WebNavigationConsent>(protector.Unprotect(value));
+            return JsonSerializer.Deserialize<T>(protector.Unprotect(value));
         }
         catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
         {
             return null;
         }
-
-        if (ticket is null || ticket.ExpiresAt <= clock.GetUtcNow()) return null;
-        var current = await scopes.ReadWebScopeAsync(reference, token);
-        return current == ticket.Scope && clock.GetUtcNow() < ticket.ExpiresAt ? ticket : null;
     }
+
+    private sealed record SessionTicket(WebMeasurementScope Scope, WebSessionContinuation Session);
 
     private static DateTimeOffset Earlier(DateTimeOffset left, DateTimeOffset right) => left < right ? left : right;
 }
