@@ -39,13 +39,19 @@ install_runtime "$base" "$base/system"
 [[ $(readlink "$base/dotnet") == "$base/aspnetcore-11.0.1/dotnet" ]]
 has_runtime "$base/dotnet"
 echo 'Verified stable system runtime selection and private runtime reuse.'
-# Never provision a worker on push or reuse an existing identity.
+# Normal releases reconcile only an enabled worker with a matching identity.
 (
   source ./worker.sh
   systemctl() {
     case "$1" in
       is-enabled|is-active) [[ -f $base/enabled ]] ;;
-      show) if [[ $4 == Result ]]; then echo "${result:-success}"; else echo 100; fi ;;
+      show)
+        case "$4" in
+          User) echo "${worker_user:-tailorfolio_worker}" ;;
+          Result) echo "${result:-success}" ;;
+          ExecMainExitTimestampMonotonic) echo 100 ;;
+          *) exit 1 ;;
+        esac ;;
       cat) return 1 ;;
       daemon-reload|start) : ;;
       enable) touch "$base/enabled" ;;
@@ -54,12 +60,20 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   }
   runuser() {
     if [[ $2 == postgres ]]; then
-      if [[ $* == *-Atq* ]]; then echo "${collision:-}"; else cat >/dev/null; fi
+      if [[ $* == *-Atq* ]]; then
+        echo "${collision:-}"
+      elif [[ $4 == createuser ]]; then
+        echo login >>actions
+      else
+        cmp - deploy/worker.sql || exit 1
+        echo access >>actions
+        [[ ${access_error:-false} == false ]]
+      fi
     else
       [[ $2 == tailorfolio_worker && ${!#} == --check-worker ]]
     fi
   }
-  id() { return 1; }
+  id() { [[ -f $base/created ]]; }
   getent() { return 2; }
   useradd() { touch "$base/created"; }
   install() { test -f "$base/created"; }
@@ -68,16 +82,24 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   cd "$base"
   check_worker false >report
   grep -q '::warning::' report
-  [[ ! -f created ]]
+  [[ ! -f created && ! -f actions ]]
   if collision='tailorfolio_worker||{}' install_worker; then exit 1; fi
   if collision='public|worker_finished|view|postgres' install_worker; then exit 1; fi
-  [[ ! -f created ]]
+  [[ ! -f created && ! -f actions ]]
   check_worker true
   test -f enabled
   check_worker false >report
   grep -q 'last batch and database views verified' report
-  result=failed check_worker false >report
+  # Repeated pushes never recreate the login or enable a disabled worker.
+  worker_user=unrelated check_worker false >report
   grep -q '::warning::' report
+  mv enabled disabled
+  check_worker false >report
+  mv disabled enabled
+  diff -u <(printf '%s\n' login access access) actions
+  if access_error=true check_worker false >report; then exit 1; fi
+  if result=failed check_worker false >report 2>&1; then exit 1; fi
+  grep -q 'did not become ready' report
 )
 
 # Test the SSH trust decision without contacting the production server.

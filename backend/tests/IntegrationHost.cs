@@ -83,6 +83,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             CREATE ROLE audit_reader;
             GRANT SELECT ON "Workspaces", "Defaults", "Receipts", "Events", "Audits" TO audit_reader;
             CREATE ROLE tailorfolio_api;
+            CREATE ROLE tailorfolio_worker LOGIN;
             """, token);
         var deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
         foreach (var script in new[] { "api-access.sql", "worker.sql" })

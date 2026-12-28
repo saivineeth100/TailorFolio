@@ -67,16 +67,24 @@ apply_grants sql postgres
 check_schema
 
 runtime="$connection;Password=$password"
+# A database reset leaves the cluster login intact. Restore both views and grants.
+sql postgres <<< "CREATE ROLE tailorfolio_worker LOGIN PASSWORD '$password';"
 sql postgres < deploy/worker.sql
-sql postgres <<< "ALTER ROLE tailorfolio_worker PASSWORD '$password';"
 check_worker_access() {
   ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" dotnet api/TailorFolio.Api.dll --check-worker
 }
 check_worker_access
 sql postgres <<< 'REVOKE SELECT ON worker_finished FROM tailorfolio_worker;'
 if check_worker_access 2>failure; then exit 1; fi
-sql postgres <<< 'GRANT SELECT ON worker_finished TO tailorfolio_worker;'
+sql postgres <<< 'DROP VIEW worker_schedule; REVOKE SELECT ON "Receipts" FROM tailorfolio_worker;'
+sql postgres < deploy/worker.sql
+sql postgres < deploy/worker.sql
 check_worker_access
+sql tailorfolio_worker <<< 'SELECT 1 FROM "Receipts" LIMIT 0;'
+sql postgres <<< 'ALTER ROLE tailorfolio_worker NOLOGIN;'
+if sql postgres < deploy/worker.sql 2>failure; then exit 1; fi
+grep -Fq 'Expected a restricted worker login' failure
+sql postgres <<< 'ALTER ROLE tailorfolio_worker LOGIN;'
 mkdir objects
 STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" \
   dotnet api/TailorFolio.Api.dll --queue-once
