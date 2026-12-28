@@ -2,13 +2,14 @@ using System.Text.Json;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Profiles;
+using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
 
 namespace TailorFolio.Persistence.Identity;
 
-public sealed partial class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server) : IGrants
+public sealed partial class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server, DraftStore drafts) : IGrants
 {
     private const int MaxPermissions = 500;
     private static readonly TimeSpan ReviewWindow = TimeSpan.FromMinutes(10);

@@ -28,7 +28,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     private static bool Text(string? value, int limit) =>
         !string.IsNullOrWhiteSpace(value) && value.Length <= limit && !value.Contains('\0');
 
-    private static bool Valid(CreateDraft request) =>
+    internal static bool Valid(CreateDraft request) =>
         request.RequestId != Guid.Empty && Text(request.Title, MaxTitleLength) && request.Application != Guid.Empty &&
         (request.ExpectedApplicationVersion is null || request.Application.HasValue && request.ExpectedApplicationVersion > 0) &&
         request.Selections is { Length: <= MaxFields } && request.OriginalText is { Length: <= MaxFields } &&
@@ -42,26 +42,31 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     public Task<DraftResult> CreateAsync(Owner owner, CreateDraft request, CancellationToken token)
     {
         if (!Valid(request)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
-        return WriteAsync(owner, request.RequestId, new { Create = request }, async (fingerprint, ct) =>
-        {
-            int? applicationVersion = null;
-            if (request.Application is { } application)
-            {
-                applicationVersion = await db.Set<JobVersion>().Where(j => j.WorkspaceId == owner.Workspace && j.Id == application)
-                    .MaxAsync(j => (int?)j.Version, ct);
-                if (applicationVersion is null) return new(null, "NOT_FOUND");
-                if (request.ExpectedApplicationVersion is { } expected && applicationVersion != expected)
-                    return new(null, "VERSION_MISMATCH");
-            }
+        return WriteAsync(owner, request.RequestId, new { Create = request }, (fingerprint, ct) =>
+            StageCreateAsync(owner, request.RequestId, request, fingerprint, ct), token);
+    }
 
-            var error = await ValidateSourcesAsync(owner, request.Selections, ct);
-            if (error != null) return new(null, error);
-            var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, request.Application,
-                applicationVersion, null, null, clock.GetUtcNow(), fingerprint);
-            db.Add(draft);
-            db.AddRange(CreateFields(draft, request));
-            return Saved(draft);
-        }, token);
+    // Both adapters validate consent before staging, inside the transaction that saves the draft.
+    internal async Task<DraftResult> StageCreateAsync(Owner owner, Guid id, CreateDraft request, string fingerprint,
+        CancellationToken token)
+    {
+        int? applicationVersion = null;
+        if (request.Application is { } application)
+        {
+            applicationVersion = await db.Set<JobVersion>().Where(j => j.WorkspaceId == owner.Workspace && j.Id == application)
+                .MaxAsync(j => (int?)j.Version, token);
+            if (applicationVersion is null) return new(null, "NOT_FOUND");
+            if (request.ExpectedApplicationVersion is { } expected && applicationVersion != expected)
+                return new(null, "VERSION_MISMATCH");
+        }
+
+        var error = await ValidateSourcesAsync(owner, request.Selections, token);
+        if (error != null) return new(null, error);
+        var draft = new DraftRow(owner.Workspace, id, 1, request.Title, request.Application,
+            applicationVersion, null, null, clock.GetUtcNow(), fingerprint);
+        db.Add(draft);
+        db.AddRange(CreateFields(draft, request));
+        return Saved(draft);
     }
 
     private IQueryable<ProfileVersion> LatestVersions(Owner owner, Guid[] ids)
@@ -149,7 +154,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         return result;
     }
 
-    private static string Fingerprint<T>(T request) =>
+    internal static string Fingerprint<T>(T request) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 
     private static DraftResult Saved(DraftRow row) => new(new(row.Id, row.Version), null);

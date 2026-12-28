@@ -9,4 +9,5 @@ Start here for the `/mcp` transport, bearer authentication and the `list_compone
   - [`CatalogTools.cs`](../../../../../../backend/src/TailorFolio.Mcp/Tools/CatalogTools.cs) - Publishes the read-only `list_components` tool, checks the live grant before and after the shared `ListComponents` query and returns structured `ComponentList` data for the workspace bound to the grant.
   - [`CatalogResources.cs`](../../../../../../backend/src/TailorFolio.Mcp/Tools/CatalogResources.cs) - Exposes the authorized component index and exact listed versions through SDK resources.
   - [`TailoringTools.cs`](../../../../../../backend/src/TailorFolio.Mcp/Tools/TailoringTools.cs) - Calls shared delegated evidence search and single-field proposal generation and returns a filtered proposal receipt.
+  - [`DraftTools.cs`](../../../../../../backend/src/TailorFolio.Mcp/Tools/DraftTools.cs) - Adapts private draft creation, permitted source reads and receipt recovery to MCP.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Mcp/packages.lock.json) - Locks JWT validation, cryptography, the MCP server SDK, transport packages and transitive host dependencies.

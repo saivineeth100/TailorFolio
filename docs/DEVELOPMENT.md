@@ -360,6 +360,25 @@ The SDK integration suite uses a disposable database and a local signing fixture
 `dotnet test tests/TailorFolio.Mcp.IntegrationTests --no-build` from `backend/` after building.
 The external issuer and client trial remains I07.
 
+### Delegated private drafts (I06.b)
+
+`create_resume` requires `drafts.create` and `{ "action": "create_resume", "resource": "<job id>" }`.
+Submit a `request` containing a fresh `requestId`, `application`, `expectedApplicationVersion`, `title`
+and versioned `selections`. Each selection names a master record, its current version and exact fields
+granted for `search_evidence` on that application. Creation takes the owner lock, rechecks current
+eligibility, and saves the private draft, audit entry and receipt together. Use the same request ID
+and payload for a retry.
+
+`get_resume` requires `drafts.read` and explicit consent for the draft ID. To authorize reads of
+drafts created under this grant for a job, use `{ "action": "get_resume", "resource": "<job id>",
+"application": "<job id>" }`. Reads include only currently permitted bound master wording and flag
+source corrections for owner review. Private draft-only wording is kept in the editor.
+
+`get_operation` requires `operations.read`, the original grant, and consent for the operation ID or
+for the job using the same `resource` and `application` pattern. The creation receipt is opaque
+unless the caller has draft read access. A downgrade removes delegated receipt linkage while
+preserving the private drafts.
+
 ### Authorized evidence search (I04)
 
 Use an owner session and antiforgery header to POST to `/v1/workspaces/{workspace}/context/jobs/{id}/evidence/search`. Send the current job version and reviewed criteria. For example, an untagged project describing PostgreSQL is searchable through the approved Postgres alias.
