@@ -9,6 +9,10 @@ DECLARE
     field text;
     expected boolean;
 BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tailorfolio_api' AND rolcanlogin
+        AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)) THEN
+        RAISE EXCEPTION 'Expected a restricted API login';
+    END IF;
     IF repair THEN
         EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
         EXECUTE format('GRANT CONNECT ON DATABASE %I TO tailorfolio_api', current_database());

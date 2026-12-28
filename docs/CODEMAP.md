@@ -81,14 +81,15 @@ The recipient app serves the published database snapshot at `/` through an anony
   - [`README.md`](../deploy/README.md) - Covers Linux setup, Actions settings, verification and rollback.
   - [adopt-baseline.sh](../deploy/adopt-baseline.sh) - Checks both prior histories and adopts the generated baselines on a verified, paused combined database.
   - [`publish.sh`](../deploy/publish.sh) - Publishes the host with compiled migrations. The optional adoption package also includes a generated EF script.
-  - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages and separate setup and worker flags over SSH on port 222.
-  - [`setup.sh`](../deploy/setup.sh) - Provisions PostgreSQL, the restricted login, systemd unit and HTTPS virtual host on explicit setup.
-  - [`api-access.sql`](../deploy/api-access.sql) - Reconciles the PostgreSQL API privilege list as postgres and checks effective table, column and row restrictions as the API role.
+  - [`send.sh`](../deploy/send.sh) - Verifies the trusted RSA fingerprint and streams packages over the configured SSH port.
+  - [`setup.sh`](../deploy/setup.sh) - Reconciles native packages, PostgreSQL, the API, Nginx and TLS on every deployment.
+  - [`identity.sh`](../deploy/identity.sh) - Creates missing Linux accounts and restricted PostgreSQL logins for peer authentication.
+  - [`api-access.sql`](../deploy/api-access.sql) - Checks login restrictions, reconciles the PostgreSQL API privilege list as postgres and checks effective table, column and row restrictions as the API role.
   - [`test-package.sh`](../deploy/test-package.sh) - Compares the full seeded homepage and tests first startup on a missing database, migration replay, grant rollback and repair for tags and draft positions, append-only design and revision storage, schema rejection, recovery of missing worker views and grants, refusal of disabled logins, a worker batch, administrator bootstrap and revision publication controls in a disposable database.
-  - [`worker.sh`](../deploy/worker.sh) - Restores [worker access](../deploy/worker.sql) for enabled installations and checks the EF view probe. Explicit installation creates the peer login and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
+  - [`worker.sh`](../deploy/worker.sh) - Reconciles the worker identity and [database access](../deploy/worker.sql), checks the EF view probe and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
-  - [`release.sh`](../deploy/release.sh) - Runs the API migration-only startup, applies permissions in a separate transaction, checks schema readiness, switches versions, restores and verifies enabled worker access, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
-  - [`test.sh`](../deploy/test.sh) - Checks role and view collisions, worker installation and automatic repair controls, runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
+  - [`release.sh`](../deploy/release.sh) - Runs host setup and API migration-only startup, applies permissions in a separate transaction, checks schema readiness, switches versions, restores and verifies enabled worker access, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
+  - [`test.sh`](../deploy/test.sh) - Checks fresh provisioning, missing account and unit recovery, worker identity collisions, runtime selection, SSH host key pinning, activation and rollback with simulated network and service commands.
   - [`tailorfolio.service`](../deploy/tailorfolio.service) - Runs the API, MCP and public routes on one loopback socket.
   - [`tailorfolio-http.conf`](../deploy/tailorfolio-http.conf) - Serves ACME challenges and redirects other requests.
   - [`tailorfolio-https.conf`](../deploy/tailorfolio-https.conf) - Serves static assets and hosted share pages and proxies the backend and MCP resource metadata routes.

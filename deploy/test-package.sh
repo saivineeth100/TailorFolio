@@ -27,6 +27,8 @@ expect_failure() {
   grep -Fq "$1" failure
 }
 source deploy/release.sh
+source deploy/identity.sh
+postgres_tool() { docker exec -i -u postgres "$database" "$@"; }
 port=$(docker port "$database" 5432/tcp | cut -d: -f2)
 connection="Host=127.0.0.1;Port=$port;Database=tailorfolio"
 migrate() {
@@ -38,8 +40,14 @@ migrate() {
 # database and both histories. A grant failure must leave the schema safe to retry.
 migrate
 if apply_grants sql postgres 2>failure; then exit 1; fi
-grep -Fq 'role "tailorfolio_api" does not exist' failure
-sql postgres <<< "CREATE ROLE tailorfolio_api LOGIN PASSWORD '$password';"
+grep -Fq 'Expected a restricted API login' failure
+ensure_login tailorfolio_api
+ensure_login tailorfolio_api
+sql postgres <<< 'ALTER ROLE tailorfolio_api NOLOGIN;'
+ensure_login tailorfolio_api
+if apply_grants sql postgres 2>failure; then exit 1; fi
+grep -Fq 'Expected a restricted API login' failure
+sql postgres <<< "ALTER ROLE tailorfolio_api LOGIN PASSWORD '$password';"
 migrate
 apply_grants sql postgres
 check_schema
@@ -68,7 +76,9 @@ check_schema
 
 runtime="$connection;Password=$password"
 # A database reset leaves the cluster login intact. Restore both views and grants.
-sql postgres <<< "CREATE ROLE tailorfolio_worker LOGIN PASSWORD '$password';"
+ensure_login tailorfolio_worker
+ensure_login tailorfolio_worker
+sql postgres <<< "ALTER ROLE tailorfolio_worker PASSWORD '$password';"
 sql postgres < deploy/worker.sql
 check_worker_access() {
   ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" dotnet api/TailorFolio.Api.dll --check-worker
