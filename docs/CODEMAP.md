@@ -111,6 +111,7 @@ The recipient app serves the published database snapshot at `/` through an anony
   - [`03-RESUME-ENGINE.md`](03-RESUME-ENGINE.md) - Specifies bindings, layouts, design tokens and rendering behavior.
   - [`04-INTEGRATIONS.md`](04-INTEGRATIONS.md) - Specifies matching, MCP, delivery and analytics contracts.
   - [`05-ROADMAP.md`](05-ROADMAP.md) - Orders implementation work and defines dependency and evidence requirements.
+  - [`06-CLEANUP-PLAN.md`](06-CLEANUP-PLAN.md) - Reviews the purpose of each mapped table, code reuse, C# seed ownership, SQL dependencies and the path to fresh EF migrations.
   - [`DEVELOPMENT.md`](DEVELOPMENT.md) - Covers local Aspire setup, standalone apps, database migrations, verification, CI and deployment.
   - `CODEMAP.md` - Connects tasks to implementation files, tests and this maintenance workflow.
 
