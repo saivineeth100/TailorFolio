@@ -19,7 +19,9 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       });
     });
     page.setDefaultTimeout(5000);
+    const application = 'b230c9b2-a59b-4f77-a73c-4b4909989944';
     const draft = {
+      application,
       id: '08360b71-32f6-4eb1-9f85-a95813a46fbb',
       version: 1,
       title: 'Test resume',
@@ -92,6 +94,21 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       ['/v1/auth/csrf', { token: 'fixture' }],
       ['/v1/workspaces/current', { id: 'w' }],
       ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
+      [
+        '/v1/workspaces/w/context/jobs/' + application,
+        {
+          version: 1,
+          value: {
+            id: application,
+            label: 'Platform',
+            role: 'Engineer',
+            date: '2026-12-20',
+            company: null,
+            description: null,
+            excludedRecords: [],
+          },
+        },
+      ],
       [
         '/v1/workspaces/w/design-studio/library',
         { templates: [], themes: [], records: [], fonts: [], components: [] },
@@ -288,6 +305,19 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .first()
       .getByRole('button', { name: 'Move down' });
     await page.getByRole('button', { name: /Test resume/ }).tap();
+    await button('Tailoring').press('Enter');
+    const tailoringHeading = page.getByRole('heading', { name: 'Tailoring review', exact: true });
+    await tailoringHeading.waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'tailoring-heading');
+    const requirement = 'Deployment tooling, operational documentation and cross-team mentoring';
+    const topic = page.getByLabel('Add a requirement');
+    await topic.fill(requirement);
+    await topic.press('Enter');
+    await page.getByRole('group', { name: requirement }).waitFor();
+    await page.setViewportSize({ width: 320, height: viewport.height });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize(viewport);
+    await button('Content').tap();
     await button('Edit content').tap();
     await moveDown.press('Enter');
     await page

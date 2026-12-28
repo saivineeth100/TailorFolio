@@ -10,6 +10,7 @@ export interface DraftReference {
 export interface DraftSummary extends DraftReference {
   readonly title: string;
   readonly created: string;
+  readonly application?: string | null;
 }
 
 export const preferenceKeys = ['pinned', 'preferred', 'excluded'] as const;
@@ -88,7 +89,9 @@ function reference(value: unknown): DraftReference {
 function summary(value: unknown): DraftSummary {
   if (!object(value) || typeof value['title'] !== 'string' || typeof value['created'] !== 'string')
     return invalid();
-  return { ...reference(value), title: value['title'], created: value['created'] };
+  const application = value['application'];
+  if (application !== undefined && application !== null && !guid(application)) return invalid();
+  return { ...reference(value), title: value['title'], created: value['created'], application };
 }
 function ids(value: unknown): string[] {
   if (!Array.isArray(value) || !value.every(guid) || new Set(value).size !== value.length)
