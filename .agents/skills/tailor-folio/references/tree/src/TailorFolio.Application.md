@@ -38,4 +38,4 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [ProposalWorkflow.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/ProposalWorkflow.cs) - Defines proposal requests, retry-safe generation, private review and owner decision contracts.
   - [LocalFieldRewriter.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/LocalFieldRewriter.cs) - Offers a deterministic concise English edit when the requested focus and length are supported.
 - `Grants/`
-  - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check contracts.
+  - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check and discovery contracts.

@@ -135,6 +135,21 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         return candidates.Where(c => Visible(c.Permission)).ToArray();
     }
 
+    public async Task<IReadOnlyList<string>> DiscoverAsync(Delegation caller, IReadOnlySet<string> actions,
+        CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var row = await LiveAsync(caller, token);
+        if (row is null) return [];
+        var candidates = Describe(row).Consent.Permissions.Where(p => actions.Contains(p.Action))
+            .Select(p => new Command(p)).ToArray();
+        var allowed = await AllowedAsync(caller, row, candidates, token);
+        var now = clock.GetUtcNow();
+        return caller.Expires > now && row.Expires > now
+            ? allowed.Select(c => c.Permission.Action).Distinct(StringComparer.Ordinal).ToArray()
+            : [];
+    }
+
     public async Task<IReadOnlyList<Command>> FilterAsync(Delegation caller, Command[] commands, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
