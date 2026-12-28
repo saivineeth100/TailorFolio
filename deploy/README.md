@@ -1,30 +1,33 @@
 # Deploy TailorFolio on Linux
 
-The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and tests the application on GitHub. After **CI Passed**, a push to `main` or a manual run on `main` can deploy those same packages through SSH on port **222**. Pull requests never run the deployment job.
+The [Verify TailorFolio workflow](../.github/workflows/verify.yml) builds and tests the application on GitHub. After **CI Passed**, a push to `main` or a manual run on `main` can deploy those same packages through SSH on port **222** by default. Pull requests never run the deployment job.
 
 ## First installation
 
-1. Point `tailorfolio.saivineeth.com` to the server. Check any AAAA record too. Ports 80 and 443 must reach Nginx, including the HTTP challenge path. The GitHub runner must be able to reach SSH on port 222.
-2. Use a Debian or Ubuntu server with systemd, Bash, Python 3, curl, GNU tar and a running Nginx that includes `/etc/nginx/sites-enabled/*`. Setup uses the existing Certbot account for the shared server or a certificate already under `/etc/letsencrypt/live/tailorfolio.saivineeth.com`.
+1. Point `tailorfolio.saivineeth.com` to the server, including any AAAA record. Allow inbound HTTP and HTTPS on ports 80 and 443 and SSH from the GitHub runner.
+2. Use a Debian or Ubuntu server with systemd, APT, Bash, tar, gzip, util-linux and key-based SSH access. The deployment needs root or passwordless sudo and outbound access to package mirrors, Microsoft and Let's Encrypt. No application packages or manual database commands are required.
 3. In [Actions settings](https://github.com/saivineeth100/TailorFolio/settings/secrets/actions), configure the values below. Prefer a protected `production` environment restricted to `main`. The deployment key has administrative access. Review changes to the workflow and deployment scripts before merging.
-4. Once this workflow is on `main`, open [Verify TailorFolio workflow](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml), select **Run workflow**, choose **main** and check **Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS**. Run it once. A normal push before initialization will stop at the setup check.
-5. Confirm **Deploy TailorFolio** passes. Check both site names externally. The workflow checks HTTPS at the origin, then checks public liveness from the GitHub runner.
+4. Push to `main` or run [Verify TailorFolio](https://github.com/saivineeth100/TailorFolio/actions/workflows/verify.yml) on `main`. Both paths run setup, migrate, deploy and start the private queue worker without setup switches.
+5. Check the **Deploy TailorFolio** job. It verifies the origin and checks public HTTPS from the GitHub runner.
 
 | Actions setting | Value |
 |---|---|
 | Secret `SERVER_IP` | Server IP only |
 | Secret `SSH_KEY` | Multiline private deployment key usable in batch mode |
 | Secret or variable `SSH_USER` | Linux account that can run `sudo -n bash`, or root |
+| Variable `SSH_PORT` | Defaults to 222. Set to 22 for a standard SSH server. |
+| Variable `SSH_HOST_FINGERPRINT` | Trusted RSA SHA256 fingerprint for a replacement host. Defaults to the original production pin. |
+| Variable `LETSENCRYPT_AGREE_TOS` | Set to `true` only after accepting the [subscriber agreement](https://letsencrypt.org/repository/). Allows Certbot to register a new account without email. Existing certificates or a registered account need no opt-in. |
 
-The workflow pins the public RSA fingerprint as `SSH_HOST_FINGERPRINT`. Before login the runner checks the server key against this pin and uses that exact key for strict SSH verification. The old `SSH_HOST_KEY` setting is unused. For a planned key rotation, run `ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_rsa_key.pub` in a trusted server console and update the fingerprint through a reviewed change to the workflow. Never use an unverified connection as the source of a new pin.
+Before login the runner verifies the server key against the pin and uses it for strict SSH verification. For a new server, run `ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_rsa_key.pub` in a trusted server console and set the fingerprint variable. Never trust a key obtained over an unverified connection.
 
-Setup uses `/usr/bin/dotnet` when it provides stable .NET and ASP.NET Core 11. Otherwise it installs the ASP.NET Core 11.0.1 runtime under `/opt/tailorfolio` on x64 or Arm64 and verifies the Microsoft archive against its pinned SHA-512 before extraction. Only TailorFolio uses the resulting `/opt/tailorfolio/dotnet` link. To patch the private runtime, update the version and both hashes in `runtime.sh` from [Microsoft release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) and rerun setup.
+Setup uses `/usr/bin/dotnet` when it provides stable .NET and ASP.NET Core 11. Otherwise it installs the ASP.NET Core 11.0.1 runtime under `/opt/tailorfolio` on x64 or Arm64 and verifies the Microsoft archive against its pinned SHA-512 before extraction. Only TailorFolio uses the resulting `/opt/tailorfolio/dotnet` link. To patch the private runtime, update the version and both hashes in `runtime.sh` from [Microsoft release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json) and deploy again.
 
-Setup installs missing PostgreSQL and Certbot packages through APT. It uses a local PostgreSQL cluster on port 5432 with peer authentication over `/var/run/postgresql`. A stopped or nonstandard installation needs operator review. Setup refuses to adopt an existing database or role with the target names. It provisions the restricted `tailorfolio_api` login with `createuser`. EF creates the `tailorfolio` database on first startup. Back up this database separately.
+Setup installs missing Nginx, PostgreSQL, Certbot and supporting packages through APT. It starts the local cluster on port 5432 and uses peer authentication over the Unix socket. It checks actual Linux accounts and PostgreSQL logins on every deployment, including after a database reset. It creates missing restricted logins with `createuser`. Unmanaged name collisions and disabled or elevated logins stop deployment. EF creates the database when absent. Back up data separately.
 
 ## Routing and verification
 
-Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The server blocks use the exact hostname and their own ACME webroot and certificate. Setup runs `nginx -t` before graceful reloads. Normal releases leave Nginx configuration alone. Setup also records the public origin for distribution redirects in the installed service unit. One native service, `tailorfolio.service`, listens on `127.0.0.1:15101`. The server requires neither Docker nor Node.js.
+Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The server blocks use the exact hostname and their own ACME webroot and certificate. Setup runs `nginx -t` before graceful reloads. Unchanged site files skip the reload. Setup also records the public origin for distribution redirects in the installed service unit. One native service, `tailorfolio.service`, listens on `127.0.0.1:15101`. The server requires neither Docker nor Node.js.
 
 | HTTPS path | Expected result |
 |---|---|
@@ -40,14 +43,14 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
 | `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
 
-When upgrading to W11, run the workflow on `main` with the setup input checked to install the hosted page routes and serve the PDF worker with its JavaScript MIME type. The site serves three page directories directly and returns 404 for missing files and unknown routes. The private editor uses cookie sign-in. CI tests the authenticated profile on disposable PostgreSQL using the published host and setup grants. The existing site's sessions grant no access here.
+Each deployment installs the hosted page routes, PDF worker MIME type and redirect route with capability logging disabled. CI checks the authenticated profile against disposable PostgreSQL.
 
 
-After upgrading to B12, run setup to install the redirect route with capability access logging disabled and set `DistributionLinks__Origin=https://tailorfolio.saivineeth.com` in the installed service unit. The deployment restarts the service with that setting. Keep the public origin stable so links in generated PDFs keep the intended hostname.
+The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname stable for existing PDF links.
 
 ## Updates and recovery
 
-Leave both manual inputs unchecked for normal releases. Pending migrations apply automatically. Before the first deployment of the reset on an existing database follow [baseline adoption](#baseline-adoption). Review the EF migrations, permission scripts and backups before merging. Split incompatible changes across releases.
+Pending migrations apply automatically. Before the first deployment of the reset on an existing database follow [baseline adoption](#baseline-adoption). Review the EF migrations, permission scripts and backups before merging. Split incompatible changes across releases.
 
 Under the deployment lock, [release.sh](release.sh) runs the staged host with `--migrate-only` as local `postgres`. This invokes the same EF initialization as HTTP startup, verifies the heading component and User role, then exits without opening a port. The normal package contains compiled migrations. EF creates the database if missing and applies pending catalog and account migrations in order, including their initial data. Each context commits separately. A failure stops activation. Review the error and retry after fixing it. Earlier committed migrations remain in place.
 
@@ -55,9 +58,9 @@ The systemd web service uses the restricted API login. It reads both histories o
 
 [API access](api-access.sql) is the single privilege list for the combined PostgreSQL database. Run by the release as `postgres`, it reconciles direct access to listed tables and columns in one transaction. Under `tailorfolio_api` it checks effective privileges and forced row security without reading owner data. Unexpected access inherited from another role stops activation. Update the list when access changes. The worker has its own restricted views and privileges.
 
-After a successful web activation the worker check reports timer, last batch and view access. The `--check-worker` command uses EF to verify both scheduling views under the worker identity without reading job data, running migrations or claiming work. A warning on a normal release means queue operation remains unverified.
+After web activation the release installs or repairs the worker and checks a completed batch and access to both views. A failed check fails the deployment job while leaving the new web release active.
 
-CD serializes deployments, rejects stale commits, checks database access, switches `/opt/tailorfolio/current` to a fresh directory and restarts only `tailorfolio.service`. Backend requests may briefly fail during restart. On a failed origin check, CD switches back and restarts the previous release. A failed initial release stops the service. No database changes are reversed.
+CD serializes deployments, rejects stale commits, checks database access, switches `/opt/tailorfolio/current` and restarts the API. A failed origin check switches back to the previous release. A failed initial release stops the service. No database changes are reversed.
 
 Inspect `sudo journalctl -u tailorfolio.service -n 100` and `sudo nginx -t` on failure. For a manual rollback, pause deployments, inspect `readlink -f /opt/tailorfolio/current` and `ls -lt /opt/tailorfolio/releases`, and select a compatible, previously successful directory. Replace `release-XXXXXXXX` below with its actual name.
 
@@ -71,7 +74,7 @@ curl -fsS --resolve tailorfolio.saivineeth.com:443:127.0.0.1 https://tailorfolio
 
 ### Account setup and rollback
 
-Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. Ordinary startup never migrates. Keep migration credentials separate from the runtime role.
+Before activating the account API, configure a root-only `/etc/tailorfolio-mail.conf` with systemd environment entries for `Mail__Host`, `Mail__Port` (default 587), `Mail__From` and optional `Mail__User` and `Mail__Password`. Use an SMTP relay with STARTTLS. The deployment applies migrations before the restricted API starts. Keep migration credentials separate from the runtime role.
 
 The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSeed.cs) installs the [shared User account](../README.md#sign-in-to-the-editor) and one workspace with InitialAccount. The database restricts its role. Never grant this identity administrator access.
 
@@ -97,15 +100,15 @@ Restore the entire database from backup for disaster recovery. Downgrading the b
 
 ## Install the private queue worker (Q04)
 
-After InitialAccount, obtain production approval and dispatch Verify TailorFolio on main with only **Install the private queue worker** selected. Alternatively run `bash deploy/worker.sh true` as root from the matching unpacked release after web activation. The script checks readiness first, refuses to reuse an incomplete installation and creates a fresh system identity, restricted peer login and administrator-owned scheduling views. It runs a batch before enabling the timer. A healthy installation is left in place.
+The first deployment creates the service account, restricted peer login, scheduling views and systemd units. Subsequent deployments restore missing resources and enable the timer. Matching units identify installations from earlier releases. New installations refuse unrelated worker identities, views and state directories.
 
-If worker setup fails the web release remains active. Review `systemctl status tailorfolio-worker.timer`, `journalctl -u tailorfolio-worker.service -n 10`, the service account, [database grants](worker.sql) and installed units before completing a partial installation. Use `bash deploy/worker.sh` to check without provisioning. Preserve existing queue data.
+On failure inspect `systemctl status tailorfolio-worker.timer`, `journalctl -u tailorfolio-worker.service -n 10`, the [database grants](worker.sql) and installed units. The release retries readiness while the timer runs. A disabled login or unexpected view owner blocks repair. Run the workflow again after resolving conflicts. Deleted jobs and documents require a backup.
 
 The service uses the current API binary in a separate process with no HTTP listener, mail settings or web credentials. Each invocation handles up to 100 due owner/client scopes. The timer waits five seconds after each run. Inspect journal counts for depth, oldest unfinished age, expired leases, cumulative terminal failures and activations. Investigate increasing age, repeated expiries or increases in failures. Check PostgreSQL access and available disk space before restarting. A terminal failure needs operator review. Never reset a lease or expose a staged file to recover work.
 
 Keep /var/lib/tailorfolio-worker on persistent local storage outside all document roots. The directory is private to the worker (0700). Back it up with the database. This single-host adapter stores immutable print-defaults manifests, not PDFs. Only a ready Work.Result selects an output. Hourly cleanup deletes losing attempts for terminal jobs. Missing decisions retain files for investigation.
 
-Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.
+Pause deployments before disabling the worker. Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, stop and disable the timer first, then disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.
 
 ## B04 profile storage and B05 matching context
 

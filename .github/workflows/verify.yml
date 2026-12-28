@@ -6,15 +6,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      setup:
-        description: Install ASP.NET Core 11 and PostgreSQL if absent, initialize the catalog and configure systemd, Nginx and TLS
-        type: boolean
-        default: false
-      install_worker:
-        description: Install the private queue worker on a fresh identity after web deployment
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -212,7 +203,7 @@ jobs:
       group: tailorfolio-production
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -227,14 +218,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-      - name: Apply pending migrations, seed API grants and deploy over SSH
+      - name: Provision host, apply migrations and deploy over SSH
         env:
           SERVER_IP: ${{ secrets.SERVER_IP }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
-          SSH_HOST_FINGERPRINT: SHA256:ZdhFfs6svNqWfj6PPoZK57b+EXVRT9w3CxrY4TFVckw
+          SSH_HOST_FINGERPRINT: ${{ vars.SSH_HOST_FINGERPRINT || 'SHA256:ZdhFfs6svNqWfj6PPoZK57b+EXVRT9w3CxrY4TFVckw' }}
+          SSH_PORT: ${{ vars.SSH_PORT || '222' }}
           SSH_USER: ${{ secrets.SSH_USER || vars.SSH_USER }}
-          SETUP: ${{ github.event_name == 'workflow_dispatch' && inputs.setup }}
-          INSTALL_WORKER: ${{ github.event_name == 'workflow_dispatch' && inputs.install_worker }}
+          LETSENCRYPT_AGREE_TOS: ${{ vars.LETSENCRYPT_AGREE_TOS }}
         run: bash deploy/send.sh
       - name: Check public HTTPS liveness
         run: |

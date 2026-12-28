@@ -61,17 +61,7 @@ main() {
   grep -Fq '<base href="/admin/"' site/admin/index.html
   cmp -s site/admin/editor/index.html site/admin/index.html
   for assembly in Api Mcp Public; do test -s "api/TailorFolio.$assembly.dll"; done
-  if [[ $1 == setup ]]; then
-    bash deploy/setup.sh
-  elif [[ ! -f $base/.ready ]]; then
-    echo 'Run Verify TailorFolio on main with first-time setup enabled.' >&2
-    exit 1
-  fi
-  source deploy/runtime.sh
-  if ! has_runtime "$base/dotnet"; then
-    echo 'ASP.NET Core 11 is missing. Run the setup workflow on main.' >&2
-    exit 1
-  fi
+  bash deploy/setup.sh "${1:-false}"
   # The upload directory can be root-only. Stage a readable, root-owned release
   # before running the same EF startup path without a web server or API credentials.
   local release
@@ -89,9 +79,8 @@ main() {
     return 1
   fi
   echo "Profile, matching, client grant and draft tables, API grants and forced row security verified."
-  if [[ $1 == setup ]]; then touch "$base/.ready"; fi
   activate "$release"
-  bash deploy/worker.sh "${2:-false}"
+  bash deploy/worker.sh
   # Keep two prior releases for operator rollback. Never prune the current target.
   find "$base/releases" -mindepth 1 -maxdepth 1 -type d -name 'release-*' \
     ! -samefile "$release" -printf '%T@ %p\n' | sort -rn | tail -n +3 |
