@@ -16,6 +16,7 @@ using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Profiles;
+using TailorFolio.Public.Measurement;
 using TailorFolio.ResumeEngine.Designs;
 
 namespace TailorFolio.Api.IntegrationTests;
@@ -403,6 +404,89 @@ public sealed class Revisions(IntegrationHost host)
         using var revoke = await editor.DeleteAsync($"{endpoint}/{second.Id}", Token);
         revoke.EnsureSuccessStatusCode();
         Assert.Null(await gate.CheckAsync(second.SharePath[3..], context with { Distribution = second.Id }, Token));
+    }
+
+    [Fact]
+    public async Task WebMeasurementChoiceRequiresALiveShareAndAnUnexpiredNotice()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.UtcNow);
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, endpoint, request);
+        var other = await PostAsync<DistributionReference>(editor, endpoint, request with { RequestId = Guid.NewGuid() });
+        var off = await PostAsync<DistributionReference>(editor, endpoint,
+            request with { RequestId = Guid.NewGuid(), Measurement = MeasurementSignals.None });
+        var reference = share.SharePath[3..];
+        var url = $"/v1/public/shares/{reference}/measurement";
+        using var anonymous = Accounts.Client(app);
+        using var offNotice = await anonymous.GetAsync($"/v1/public/shares/{off.SharePath[3..]}/measurement", Token);
+        Assert.Equal(HttpStatusCode.NotFound, offNotice.StatusCode);
+
+        using var noticeResponse = await anonymous.GetAsync(url, Token);
+        noticeResponse.EnsureSuccessStatusCode();
+        Assert.True(noticeResponse.Headers.CacheControl?.NoStore);
+        Assert.Contains("no-referrer", noticeResponse.Headers.GetValues("Referrer-Policy"));
+        Assert.False(noticeResponse.Headers.Contains("Set-Cookie"));
+        var notice = Assert.IsType<WebMeasurementNotice>(await noticeResponse.Content.ReadFromJsonAsync<WebMeasurementNotice>(Web, Token));
+        Assert.Equal(clock.Now.AddMinutes(5), notice.ExpiresAt);
+        var choice = new WebMeasurementChoice(notice.Challenge, true);
+        await ExpectAsync(anonymous, url, choice with { Accepted = false }, HttpStatusCode.NoContent);
+        await ExpectAsync(anonymous, url, choice with { Challenge = null }, HttpStatusCode.NotFound);
+        await ExpectAsync(anonymous, $"/v1/public/shares/{other.SharePath[3..]}/measurement", choice, HttpStatusCode.NotFound);
+
+        using var acceptedResponse = await anonymous.PostAsJsonAsync(url, choice, Web, Token);
+        acceptedResponse.EnsureSuccessStatusCode();
+        Assert.True(acceptedResponse.Headers.CacheControl?.NoStore);
+        Assert.False(acceptedResponse.Headers.Contains("Set-Cookie"));
+        var consent = Assert.IsType<WebMeasurementConsent>(await acceptedResponse.Content.ReadFromJsonAsync<WebMeasurementConsent>(Web, Token));
+        Assert.Equal(clock.Now.AddMinutes(30), consent.ExpiresAt);
+        await using var scope = app.Services.CreateAsyncScope();
+        var contexts = scope.ServiceProvider.GetRequiredService<WebMeasurementContexts>();
+        var verified = Assert.IsType<WebNavigationConsent>(await contexts.VerifyAsync(reference, consent.Proof, Token));
+        Assert.Equal(share.Id, verified.Scope.Distribution);
+        Assert.Equal(frozen.Id, verified.Scope.Revision);
+        Assert.Equal(3, verified.Scope.PolicyVersion);
+        Assert.Null(await contexts.VerifyAsync(reference, notice.Challenge, Token));
+        Assert.Null(await contexts.VerifyAsync(reference, consent.Proof + "!", Token));
+        Assert.Null(await contexts.VerifyAsync(other.SharePath[3..], consent.Proof, Token));
+        var retry = await PostAsync<WebMeasurementConsent>(anonymous, url, choice);
+        Assert.Equal(verified, await contexts.VerifyAsync(reference, retry.Proof, Token));
+
+        clock.Now = notice.ExpiresAt;
+        await ExpectAsync(anonymous, url, choice, HttpStatusCode.NotFound);
+        Assert.Equal(verified, await contexts.VerifyAsync(reference, consent.Proof, Token));
+        clock.Now = consent.ExpiresAt;
+        Assert.Null(await contexts.VerifyAsync(reference, consent.Proof, Token));
+
+        var fresh = await GetAsync<WebMeasurementNotice>(anonymous, url);
+        consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(fresh.Challenge, true));
+        var before = await anonymous.GetStringAsync(share.SharePath, Token);
+        using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        Assert.Null(await contexts.VerifyAsync(reference, consent.Proof, Token));
+        await ExpectAsync(anonymous, url, new WebMeasurementChoice(fresh.Challenge, true), HttpStatusCode.NotFound);
+        using var withdrawnNotice = await anonymous.GetAsync(url, Token);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawnNotice.StatusCode);
+        Assert.Equal(before, await anonymous.GetStringAsync(share.SharePath, Token));
+    }
+
+    private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = start;
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [Fact]

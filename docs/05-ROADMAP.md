@@ -471,6 +471,8 @@ Read document 04 sections 9-13. Separate proof of correct counting from proof of
 | I12 - Classifier evaluation | I11, Q09 | Evaluate independently labeled human, scanner, preview and ambiguous samples by surface. Quantify false first clicks, unknowns and revised counts. Record a decision per channel under D05. |
 | W13 - Report dashboard | W12, I11 | Implement revision, distribution, date, class and link filters. Show first, repeat, automated, unknown, partial, disabled and unavailable states without implying reader identity. |
 
+I10.a implements the recipient web notice and consent proof. The remaining I10 work covers browser and viewer signals, durable event intake, replay protection, stale queued work and supported download and link signals.
+
 **Demonstration.** Replay the fixtures in section 4.5 against the actual ingest and report paths. Exercise out-of-order processing and a date filter. Reconcile totals before and after a classification change. Pause collection and distinguish a missing interval from an observed zero.
 
 ### 3.8 Operational readiness

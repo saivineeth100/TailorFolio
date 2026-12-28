@@ -12,6 +12,7 @@ using TailorFolio.Domain.Profiles;
 using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
+using TailorFolio.Public.Measurement;
 
 if (args is ["--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage", ..])
 {
@@ -50,6 +51,7 @@ builder.Services.AddSingleton<IRewriteEvidence>(services => services.GetRequired
 builder.Services.AddScoped<GenerateProposal>();
 builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<WebMeasurementContexts>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 var mail = builder.Configuration.GetSection("Mail");
