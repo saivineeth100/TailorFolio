@@ -50,9 +50,8 @@ activate() {
   return 1
 }
 
-apply_migrations() {
-  echo 'Applying pending EF Core migrations and API grants.'
-  "$@" -v ON_ERROR_STOP=1 --single-transaction -f - < deploy/migrate.sql
+apply_grants() {
+  "$@" -v ON_ERROR_STOP=1 --single-transaction -f - < deploy/api-grants.sql
 }
 
 main() {
@@ -73,12 +72,17 @@ main() {
     echo 'ASP.NET Core 11 is missing. Run the setup workflow on main.' >&2
     exit 1
   fi
-  apply_migrations runuser -u postgres -- psql -Xq -h /var/run/postgresql -p 5432 -d tailorfolio
-  echo 'Checking the TailorFolio catalog.'
-  runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
-    "SELECT 1 FROM built_in_components WHERE \"Id\" = 'heading' AND \"Version\" = 1" | grep -qx 1
-  runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -Atc \
-    "SELECT 1 FROM \"AspNetRoles\" WHERE \"Id\" = 'User'" | grep -qx 1
+  # The upload directory can be root-only. Stage a readable, root-owned release
+  # before running the same EF startup path without a web server or API credentials.
+  local release
+  release=$(mktemp -d "$base/releases/release-XXXXXXXX")
+  cp -R api site "$release/"
+  chmod -R u=rwX,go=rX "$release"
+  echo 'Applying pending EF Core migrations.'
+  (cd "$release/api" && runuser -u postgres -- env -i HOME=/var/lib/postgresql \
+    'ConnectionStrings__TailorFolio=Host=/var/run/postgresql;Port=5432;Database=tailorfolio;Username=postgres' \
+    "$base/dotnet" TailorFolio.Api.dll --migrate-only)
+  apply_grants runuser -u postgres -- psql -Xq -h /var/run/postgresql -p 5432 -d tailorfolio
   if ! runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
     -v ON_ERROR_STOP=1 -q < deploy/readiness.sql; then
     echo "Profile, matching, grant or draft schema unavailable. Check migration history, grants and row security." >&2
@@ -86,10 +90,6 @@ main() {
   fi
   echo "Profile, matching, client grant and draft tables, API grants and forced row security verified."
   if [[ $1 == setup ]]; then touch "$base/.ready"; fi
-  local release
-  release=$(mktemp -d "$base/releases/release-XXXXXXXX")
-  cp -R api site "$release/"
-  chmod -R u=rwX,go=rX "$release"
   activate "$release"
   bash deploy/worker.sh "${2:-false}"
   # Keep two prior releases for operator rollback. Never prune the current target.

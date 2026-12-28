@@ -30,7 +30,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
 
 - `backend/`
   - `dev/`
-    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) - Orchestrates PostgreSQL for tests and adds migrations, the API and Angular servers for development.
+    - [`TailorFolio.AppHost/`](references/tree/dev/TailorFolio.AppHost.md) - Orchestrates PostgreSQL for tests and starts the API and Angular servers for development.
   - `src/`
     - [`TailorFolio.Api/`](references/tree/src/TailorFolio.Api.md) - Starts one host for owner controllers, public controllers and `/mcp`.
     - [`TailorFolio.Application/`](references/tree/src/TailorFolio.Application.md) - Interprets job requirements, coordinates the shared catalog query and defines matching, batch, receipt and work queue contracts.

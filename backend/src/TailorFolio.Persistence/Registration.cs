@@ -22,6 +22,31 @@ namespace TailorFolio.Persistence;
 
 public static class Registration
 {
+    /// <summary>Apply the independent histories in order, creating the database on first use.</summary>
+    public static async Task InitializeDatabasesAsync(this IServiceProvider services, bool verifyInstallation,
+        CancellationToken token)
+    {
+        var catalog = services.GetRequiredService<CatalogContext>();
+        var accounts = services.GetRequiredService<AccountContext>();
+        await ApplyAsync(catalog, token);
+        await ApplyAsync(accounts, token);
+
+        // Operators check the installation before activating a release. An empty catalog
+        // remains valid for ordinary reads and must never trigger automatic reseeding.
+        if (verifyInstallation && (!await catalog.BuiltIns.AnyAsync(key => key.Id == "heading" && key.Version == 1, token)
+            || !await accounts.Roles.AnyAsync(role => role.Id == "User", token)))
+            throw new InvalidOperationException("Required catalog or Identity data is missing.");
+    }
+
+    private static async Task ApplyAsync(DbContext context, CancellationToken token)
+    {
+        // A current production database only requires read access to the history.
+        // Npgsql creates a missing database and takes its migration lock in MigrateAsync.
+        if (!await context.Database.CanConnectAsync(token) ||
+            (await context.Database.GetPendingMigrationsAsync(token)).Any())
+            await context.Database.MigrateAsync(token);
+    }
+
     public static IServiceCollection AddCatalog(this IServiceCollection services, string connection)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connection);

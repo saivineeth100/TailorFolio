@@ -51,17 +51,14 @@ if (( ${#packages[@]} )); then
 fi
 # Use local peer authentication. Never edit pg_hba.conf or restart an existing cluster.
 pg_isready -h /var/run/postgresql -p 5432 -q
-psql_admin=(runuser -u postgres -- psql -X -h /var/run/postgresql -p 5432 -v ON_ERROR_STOP=1)
 if [[ ! -f $base/.database ]]; then
-  occupied=$("${psql_admin[@]}" -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = 'tailorfolio'
-    UNION SELECT 1 FROM pg_roles WHERE rolname = 'tailorfolio_api'")
-  if [[ -n $occupied ]]; then echo 'Refusing to reuse an existing database or role.' >&2; exit 1; fi
-  "${psql_admin[@]}" -d postgres <<'SQL'
-CREATE DATABASE tailorfolio;
-REVOKE ALL ON DATABASE tailorfolio FROM PUBLIC;
-CREATE ROLE tailorfolio_api LOGIN;
-GRANT CONNECT ON DATABASE tailorfolio TO tailorfolio_api;
-SQL
+  # Do not attach to an unmanaged database. createuser also refuses an existing role.
+  databases=$(runuser -u postgres -- psql -X -h /var/run/postgresql -p 5432 -lAt -F '|')
+  if grep -q '^tailorfolio|' <<< "$databases"; then
+    echo 'Refusing to reuse an existing database.' >&2
+    exit 1
+  fi
+  runuser -u postgres -- createuser -h /var/run/postgresql -p 5432 --no-superuser --no-createdb --no-createrole tailorfolio_api
   touch "$base/.database"
 fi
 id tailorfolio_api &>/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin tailorfolio_api

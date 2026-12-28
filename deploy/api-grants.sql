@@ -1,4 +1,7 @@
 -- Seed API privileges on every release, including when both contexts are current.
+REVOKE ALL ON DATABASE tailorfolio FROM PUBLIC;
+GRANT CONNECT ON DATABASE tailorfolio TO tailorfolio_api;
+GRANT SELECT ON "__EFMigrationsHistory", "__AccountMigrations" TO tailorfolio_api;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO tailorfolio_api;
 GRANT SELECT ON built_in_components TO tailorfolio_api;

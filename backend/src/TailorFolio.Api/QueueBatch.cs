@@ -9,11 +9,11 @@ namespace TailorFolio.Api;
 /// <summary>Independent systemd process. Never start HTTP or fall back to the API credential.</summary>
 internal static class QueueBatch
 {
-    public static async Task<int> RunAsync()
+    public static async Task<int> RunAsync(bool checkOnly)
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Worker");
         var directory = Environment.GetEnvironmentVariable("STATE_DIRECTORY");
-        if (string.IsNullOrWhiteSpace(connection) || !Directory.Exists(directory)) return 1;
+        if (string.IsNullOrWhiteSpace(connection)) return 1;
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = timeout.Token;
         try
@@ -21,6 +21,12 @@ internal static class QueueBatch
             var options = new DbContextOptionsBuilder<AccountContext>().UseNpgsql(connection).Options;
             await using var monitor = new AccountContext(options);
             var schedule = new WorkerSchedule(monitor, TimeProvider.System);
+            if (checkOnly)
+            {
+                await schedule.CheckAccessAsync(token);
+                return 0;
+            }
+            if (!Directory.Exists(directory)) return 1;
             var health = await schedule.MeasureAsync(token);
             Console.WriteLine($"queue depth={health.Depth} expired={health.Expired} failed={health.Failed} oldest_seconds={health.OldestSeconds:F0}");
             var objects = new PrivateObjects(directory);

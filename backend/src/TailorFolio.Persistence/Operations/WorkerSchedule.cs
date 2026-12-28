@@ -10,6 +10,13 @@ public sealed class WorkerSchedule(AccountContext db, TimeProvider clock)
 {
     private const int BatchSize = 100;
 
+    /// <summary>Verify both restricted views without reading or claiming any jobs.</summary>
+    public async Task CheckAccessAsync(CancellationToken token)
+    {
+        await db.Set<ScheduledJob>().Take(0).ToArrayAsync(token);
+        await db.Set<FinishedJob>().Take(0).ToArrayAsync(token);
+    }
+
     public Task<List<Owner>> DueAsync(CancellationToken token)
     {
         var now = clock.GetUtcNow();

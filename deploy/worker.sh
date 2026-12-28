@@ -7,16 +7,17 @@ worker_ready() {
     systemctl is-active --quiet tailorfolio-worker.timer &&
     [[ $(systemctl show tailorfolio-worker.service -p Result --value) == success ]] &&
     [[ $(systemctl show tailorfolio-worker.service -p ExecMainExitTimestampMonotonic --value) =~ ^[1-9][0-9]*$ ]] &&
-    runuser -u tailorfolio_worker -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
-      -v ON_ERROR_STOP=1 -Atq -c 'SELECT "Due" FROM worker_schedule LIMIT 0; SELECT "Result" FROM worker_finished LIMIT 0;'
+    runuser -u tailorfolio_worker -- env -i -C /opt/tailorfolio/current/api \
+      'ConnectionStrings__Worker=Host=/var/run/postgresql;Database=tailorfolio;Username=tailorfolio_worker' \
+      /opt/tailorfolio/dotnet TailorFolio.Api.dll --check-worker
 }
 
 install_worker() {
   local unit path occupied
   local admin=(runuser -u postgres -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio -v ON_ERROR_STOP=1)
-  occupied=$("${admin[@]}" -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'tailorfolio_worker'
-    UNION SELECT 1 WHERE to_regclass('public.worker_schedule') IS NOT NULL
-      OR to_regclass('public.worker_finished') IS NOT NULL")
+  # Inspect cluster roles and relations before creating the OS identity.
+  occupied=$("${admin[@]}" -Atq -F '|' -c '\du' -c '\d' |
+    awk -F '|' '$1 == "tailorfolio_worker" || ($1 == "public" && ($2 == "worker_schedule" || $2 == "worker_finished"))')
   if [[ -n $occupied ]] || id tailorfolio_worker &>/dev/null || getent group tailorfolio_worker >/dev/null; then
     echo 'Existing worker identity or views require operator review.' >&2
     return 1

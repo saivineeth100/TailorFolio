@@ -24,7 +24,7 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 | [Public resume](http://localhost:4200/) | The recipient app reads the published recipient bundle from the API. |
 | [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
-| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog and account migrations before starting the API. It supplies the connection string to the migration and API processes. |
+| PostgreSQL | Aspire starts PostgreSQL 18 and supplies the connection to the API. The API initializes both EF contexts before serving requests. |
 
 The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#run-the-backend) for a persistent development database.
 
@@ -86,17 +86,17 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Signed access token with `catalog.read` and active `list_components` consent |
 
-Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migration sets explicitly and start the shared host.
+Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. Start PostgreSQL first. The development role needs permission to create a missing database and own its schema. From `backend/`, run the shared host.
 
 ```bash
 dotnet tool restore
 dotnet restore --locked-mode
-dotnet ef database update --context CatalogContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
-dotnet ef database update --context AccountContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 ```
 
-Normal host startup never applies migrations. In another terminal, run `curl -i http://127.0.0.1:5101/health/live` and check for HTTP 204.
+[API startup](../backend/src/TailorFolio.Api/Program.cs) applies the catalog and account migrations in order. EF creates missing databases, tables and initial data. Set `ConnectionStrings__Accounts` only for a separate account database. Both histories are checked on restart. Existing demo credentials, owner content and publication decisions survive. Sample drafts are created only when requested. A migration failure stops startup. Correct the connection or permissions and restart. For a pre-reset database, follow [baseline adoption](../deploy/README.md#baseline-adoption) first.
+
+With the API running, check for HTTP 204 with `curl -i http://127.0.0.1:5101/health/live`. For a separate installation check, `dotnet run --project src/TailorFolio.Api -- --migrate-only` applies and verifies the migrations without serving HTTP.
 
 See [MCP grant enforcement](#mcp-grant-enforcement-i03) for issuer configuration and the isolated authorization tests.
 
@@ -250,7 +250,7 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Deployment
 
-For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review the packaged SQL before merging and update the seed when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
+For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review EF migrations and privileged grants before merging. Update grants when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
 
 ## Project references
 
@@ -262,7 +262,7 @@ For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-
 
 ## Account API
 
-Aspire applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Full account creation, recovery and management screens remain W02 work.
+The API applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Full account creation, recovery and management screens remain W02 work.
 
 1. Use a cookie jar. GET `/v1/auth/csrf` and send the returned `token` as `X-CSRF-TOKEN` on unsafe browser requests. Refresh it after login and logout.
 2. POST JSON with `email` and `password` to `/v1/auth/register`. In Development without an SMTP host, read the latest message in the private `.tailorfolio-inbox` directory in your home folder. Never attach these files to reports.

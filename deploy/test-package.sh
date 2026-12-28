@@ -13,33 +13,39 @@ trap cleanup EXIT
 tar -xzf server.tar.gz -C "$stage"
 cd "$stage"
 password=$(openssl rand -hex 24)
-database=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+admin_password=$(openssl rand -hex 24)
+database=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$admin_password" \
   postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5)
 for attempt in {1..60}; do
   if docker exec "$database" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
   sleep 1
 done
-sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d postgres "${@:2}"; }
+sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d tailorfolio "${@:2}"; }
 check_schema() { sql tailorfolio_api < deploy/readiness.sql; }
 expect_failure() {
   if check_schema 2>failure; then echo "Unexpected schema success: $1" >&2; exit 1; fi
   grep -Fq "$1" failure
 }
 source deploy/release.sh
-# A missing API role fails late in the batch. Neither context may be committed.
-if apply_migrations sql postgres 2>failure; then exit 1; fi
+port=$(docker port "$database" 5432/tcp | cut -d: -f2)
+connection="Host=127.0.0.1;Port=$port;Database=tailorfolio"
+migrate() {
+  HOME="$stage" ConnectionStrings__TailorFolio="$connection;Username=postgres;Password=$admin_password" \
+    dotnet api/TailorFolio.Api.dll --migrate-only
+}
+
+# Only the postgres maintenance database exists. Startup creates the application
+# database and both histories. A grant failure must leave the schema safe to retry.
+migrate
+if apply_grants sql postgres 2>failure; then exit 1; fi
 grep -Fq 'role "tailorfolio_api" does not exist' failure
-[[ $(sql postgres -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'") == 0 ]]
 sql postgres <<< "CREATE ROLE tailorfolio_api LOGIN PASSWORD '$password';"
-# Upgrade a populated catalog that predates the account schema.
-sed '/^-- AccountContext$/,$d' deploy/migrate.sql | sql postgres
-[[ $(sql postgres -Atc 'SELECT count(*) FROM built_in_components') -gt 0 ]]
-expect_failure ProfileRecords
-apply_migrations sql postgres
+migrate
+apply_grants sql postgres
 check_schema
 sql postgres <<< 'REVOKE INSERT ON "TagLinks" FROM tailorfolio_api;'
 expect_failure TagLinks
-apply_migrations sql postgres
+apply_grants sql postgres
 check_schema
 sql postgres <<< 'ALTER TABLE "ProfileFields" NO FORCE ROW LEVEL SECURITY;'
 expect_failure ProfileFields
@@ -48,24 +54,31 @@ check_schema
 
 sql postgres <<< 'REVOKE UPDATE ("Position") ON "DraftFields" FROM tailorfolio_api;'
 expect_failure 'Missing draft editing privileges'
-apply_migrations sql postgres
+apply_grants sql postgres
 check_schema
 
 sql postgres <<< 'GRANT UPDATE ON "CustomComponentVersions" TO tailorfolio_api;'
 expect_failure 'append-only resume privileges'
-apply_migrations sql postgres
+apply_grants sql postgres
 check_schema
 
-port=$(docker port "$database" 5432/tcp | cut -d: -f2)
-connection="Host=127.0.0.1;Port=$port;Database=postgres;Password=$password"
+runtime="$connection;Password=$password"
 sql postgres < deploy/worker.sql
 sql postgres <<< "ALTER ROLE tailorfolio_worker PASSWORD '$password';"
+check_worker_access() {
+  ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" dotnet api/TailorFolio.Api.dll --check-worker
+}
+check_worker_access
+sql postgres <<< 'REVOKE SELECT ON worker_finished FROM tailorfolio_worker;'
+if check_worker_access 2>failure; then exit 1; fi
+sql postgres <<< 'GRANT SELECT ON worker_finished TO tailorfolio_worker;'
+check_worker_access
 mkdir objects
-STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$connection;Username=tailorfolio_worker" \
+STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" \
   dotnet api/TailorFolio.Api.dll --queue-once
 
 # Use the public synthetic editor only on this disposable loopback instance.
-HOME="$stage" ConnectionStrings__TailorFolio="$connection;Username=tailorfolio_api" \
+HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
   dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
 host_pid=$!
 for attempt in {1..60}; do
@@ -106,7 +119,7 @@ freeze=$(request "$revisions/review" -H "X-CSRF-TOKEN: $token" --json '{}' | jq 
 revision=$(request "$revisions" -H "X-CSRF-TOKEN: $token" --json "$freeze" | jq -er .id)
 request "$revisions/$revision/recipient" |
   jq -e '.formatVersion == 1 and ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
-echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
+echo 'Verified first startup, grant rollback, migration replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
 
 public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
 public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
@@ -137,5 +150,6 @@ public_resume | jq -e '
   ([keys[]] == ["document", "formatVersion"]) and
   ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
 sql postgres <<< 'DELETE FROM "PublishedResume" WHERE "Id" = 1;'
+migrate
 [[ $(curl -q -4 -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$url/v1/public/resume") == 404 ]]
 echo 'Verified seeded publication, explicit replacement, demo exclusion and withdrawal.'
