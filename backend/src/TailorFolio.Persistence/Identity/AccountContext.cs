@@ -29,6 +29,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         base.OnModelCreating(builder);
         builder.ConfigureProfiles();
         builder.ConfigureDrafts();
+        builder.ConfigureProposals();
         builder.ConfigureDesigns();
         builder.ConfigureRevisions();
         var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions", table =>

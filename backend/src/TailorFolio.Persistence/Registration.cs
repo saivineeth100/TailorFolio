@@ -39,6 +39,7 @@ public static class Registration
         services.AddScoped<IGrants, GrantStore>();
         services.AddScoped<IEvidenceSearch, GrantStore>();
         services.AddScoped<IProposalFields, GrantStore>();
+        services.AddScoped<IProposalStore, GrantStore>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();

@@ -6,6 +6,7 @@ using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Matching;
+using TailorFolio.Application.Proposals;
 using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Infrastructure;
@@ -30,6 +31,11 @@ builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"
     pdf["Node"], pdf["Script"], pdf["Assets"]));
 builder.Services.AddSingleton<IJobParser, LocalJobParser>();
 builder.Services.AddScoped<InterpretRequirements>();
+builder.Services.AddSingleton<LocalFieldRewriter>();
+builder.Services.AddSingleton<IFieldRewriter>(services => services.GetRequiredService<LocalFieldRewriter>());
+builder.Services.AddSingleton<IRewriteEvidence>(services => services.GetRequiredService<LocalFieldRewriter>());
+builder.Services.AddScoped<GenerateProposal>();
+builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
@@ -61,6 +67,7 @@ builder.Services.AddControllersWithViews(options =>
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LinkDelivery>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ProposalState>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<Visibility>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<EvidenceSetting>(allowIntegerValues: false));

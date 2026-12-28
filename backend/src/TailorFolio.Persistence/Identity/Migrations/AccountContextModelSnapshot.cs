@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227222818_PublicResumePresentation";
+    public override string LastMigrationId => "20261227235414_DraftProposals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -751,6 +751,107 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("ClientGrants");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.ProposalRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Actor")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Application")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("AppliedVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Client")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("DesignVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("DraftId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DraftVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid?>("GrantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("GrantVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Item")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("JobVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("PolicyVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("PreviousReplacement")
+                    .HasColumnType("text");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("SourceRecord")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SourceVersion")
+                    .HasColumnType("integer");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "GrantId");
+
+                b.HasIndex("WorkspaceId", "Actor", "Client", "RequestId")
+                    .IsUnique();
+
+                b.HasIndex("WorkspaceId", "DraftId", "Item", "Key");
+
+                b.HasIndex("WorkspaceId", "SourceRecord", "SourceVersion", "Key");
+
+                b.ToTable("DraftProposals", t =>
+                    {
+                        t.HasCheckConstraint("proposal_grant_pair", "(\"GrantId\" IS NULL) = (\"GrantVersion\" IS NULL)");
+
+                        t.HasCheckConstraint("proposal_state", "(\"State\" = 'Accepted') = (\"AppliedVersion\" IS NOT NULL)\nAND (\"AppliedVersion\" IS NOT NULL OR \"PreviousReplacement\" IS NULL)\nAND \"State\" IN ('Pending', 'Accepted', 'Rejected', 'Undone')");
+                    });
+            });
+
         modelBuilder.Entity("TailorFolio.Persistence.Identity.RoleChange", b =>
             {
                 b.Property<Guid>("Id")
@@ -1417,6 +1518,26 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId")
                     .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.ProposalRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.ClientGrant", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "GrantId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("TailorFolio.Persistence.Drafts.DraftFieldRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "DraftId", "Item", "Key")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("TailorFolio.Persistence.Profiles.FieldRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "SourceRecord", "SourceVersion", "Key")
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
             });
 
