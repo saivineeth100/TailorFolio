@@ -292,7 +292,9 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     const control = (name) => phone.getByRole('button', { name, exact: true });
     await control('Layout').tap();
     const card = phone.getByRole('button', { name: /^Fixture sidebar/ });
-    assert.equal(await phone.locator('.layout-thumbnail').getByText('Sample document').count(), 1);
+    const sample = phone.locator('.layout-thumbnail').getByText('Sample document', { exact: true });
+    await sample.waitFor({ state: 'visible' });
+    assert.equal(await sample.count(), 1);
     const saved = phone.getByRole('button', { name: /Saved project template/ });
     await saved.tap();
     await phone.getByLabel("Try the template's theme").waitFor();
