@@ -45,3 +45,21 @@ it('rejects a profile page from a changed session and an unrelated save receipt'
   http.expectOne('/v1/workspaces/w/profile').flush({ id: 'two', version: 3 });
   await expect(save).rejects.toThrow('Unconfirmed save');
 });
+
+it('keeps the revision when requesting another page of shares', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+  const page = firstValueFrom(
+    account.reviewSharing('w', 'draft', 'shares', 'frozen', undefined, undefined, 'last'),
+  );
+  http.expectOne('/v1/workspaces/w/distributions?revision=frozen&after=last').flush([]);
+  expect(await page).toEqual([]);
+  await expect(
+    firstValueFrom(
+      account.reviewSharing('w', 'draft', 'shares', 'frozen', undefined, undefined, '../'),
+    ),
+  ).rejects.toThrow('Invalid share cursor');
+});

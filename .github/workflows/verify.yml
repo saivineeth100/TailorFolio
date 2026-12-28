@@ -41,7 +41,7 @@ jobs:
         run: scripts/verify.sh backend-quality
       - name: Run unit, PostgreSQL, API and MCP tests
         run: scripts/verify.sh backend-tests
-      - name: Publish the shared ASP.NET Core host and baseline SQL
+      - name: Publish the shared ASP.NET Core host with EF migrations
         run: bash deploy/publish.sh
       - name: Verify the packaged schema, authenticated profile and worker against PostgreSQL
         run: bash deploy/test-package.sh

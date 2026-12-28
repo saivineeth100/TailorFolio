@@ -23,7 +23,10 @@ Apply these rules to backend and frontend code, including tests and code reviews
 
 ## Database access
 
-- Use EF Core first for application data access. Keep provider-specific SQL in Persistence and document why EF Core cannot preserve the required behavior. Follow the [persistence and concurrency rules](.agents/skills/tailor-folio/references/aspnet-core.md#persistence-and-jobs).
+- Use EF Core LINQ, mapped relationships and EF writes. Do not add raw SQL to application code or migrations. Preserve the existing PostgreSQL isolation and locking guarantees in PostgresOperations and WorkspacePolicies until a verified provider equivalent exists. Keep privileged provisioning separate.
+- Use the shared EF startup path for database creation, schema updates and installation data. Do not add setup queries, manual table creation, EnsureCreated or a second seeding path. Keep deployment permissions separate from application data.
+- Generate migrations, designers and snapshots only with the pinned `dotnet ef migrations add` command for the affected context. Never write or patch them by hand. Correct the model and regenerate unapplied changes. Review generated scripts and run `dotnet ef migrations has-pending-model-changes` for both contexts.
+- Define demo users, sample resumes and layout examples in typed C# under Persistence/Seeding. Keep owner samples opt-in and never overwrite live publications or reset accounts on startup.
 - Preserve transaction boundaries, workspace isolation and consistent lock order across Identity, API and worker paths. Verify competing operations on independent PostgreSQL connections and isolation on reused connections.
 
 ## Pull request verification

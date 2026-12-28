@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Profiles;
@@ -135,8 +133,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         {
             Pinned = source.Pinned,
             Preferred = source.Preferred,
-            Excluded = source.Excluded,
-            DesignVersion = source.DesignVersion is null ? null : 1
+            Excluded = source.Excluded
         };
         var fields = await Fields(owner, source.Id).ToListAsync(token);
         var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
@@ -151,7 +148,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
-        var fingerprint = Fingerprint(request);
+        var fingerprint = OperationReceipt.FingerprintFor(request);
         var prior = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == id, token);
         if (prior != null) return prior.RequestFingerprint == fingerprint ? new(new(prior.Id, 1), null) : new(null, "KEY_REUSED");
         var result = await write(fingerprint, token);
@@ -160,9 +157,6 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         await tx.CommitAsync(token);
         return result;
     }
-
-    internal static string Fingerprint<T>(T request) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 
     private static DraftResult Saved(DraftRow row) => new(new(row.Id, row.Version), null);
     private static DraftSummary Summary(DraftRow row) => new(row.Id, row.Version, row.Title, row.Application,

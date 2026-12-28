@@ -36,7 +36,6 @@ public sealed partial class DraftStore
                 restoration.ApplicationVersion, id, copy.DraftVersion, clock.GetUtcNow(), fingerprint)
             {
                 StartingRevision = revision,
-                DesignVersion = 1,
                 Pinned = restoration.Preferences.Pinned,
                 Preferred = restoration.Preferences.Preferred,
                 Excluded = restoration.Preferences.Excluded

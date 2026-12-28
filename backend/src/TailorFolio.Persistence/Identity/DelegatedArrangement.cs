@@ -3,6 +3,7 @@ using TailorFolio.Application.Grants;
 using TailorFolio.Application.Proposals;
 using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Operations;
 
 namespace TailorFolio.Persistence.Identity;
 
@@ -37,7 +38,7 @@ public sealed partial class GrantStore
             if (await UsesArchivedComponentAsync(caller, design, token)) return new(null, "COMPONENT_ARCHIVED");
         }
 
-        var fingerprint = DraftStore.Fingerprint(new { parent, request });
+        var fingerprint = OperationReceipt.FingerprintFor(new { parent, request });
         return await WriteDraftOperationAsync(caller, live, ForkResumeAction, request.RequestId, fingerprint,
             ct => drafts.StageForkAsync(caller.Owner, parent, Guid.NewGuid(), request, fingerprint, ct), tx, token);
     }
@@ -86,7 +87,7 @@ public sealed partial class GrantStore
             request.ItemOrder is { } requested && items.Where((item, index) => requested[index] != item).Any(locked.Contains))
             return new(null, "REVIEW_REQUIRED");
 
-        var fingerprint = DraftStore.Fingerprint(new { draft, request });
+        var fingerprint = OperationReceipt.FingerprintFor(new { draft, request });
         return await WriteDraftOperationAsync(caller, live, EditResumeAction, request.RequestId, fingerprint,
             ct => drafts.StageArrangementAsync(caller.Owner, draft, request, locked, ct), tx, token);
     }

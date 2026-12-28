@@ -24,7 +24,7 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 | [Public resume](http://localhost:4200/) | The recipient app reads the published recipient bundle from the API. |
 | [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
-| PostgreSQL | Aspire starts a fresh PostgreSQL 18 container and runs the catalog and account migrations before starting the API. It supplies the connection string to the migration and API processes. |
+| PostgreSQL | Aspire starts PostgreSQL 18 and supplies the connection to the API. The API initializes both EF contexts before serving requests. |
 
 The AppHost builds the four shared Angular libraries at startup. Restart it after changing a library. Press **Ctrl+C** to stop the services and remove the disposable database. Use the [manual backend setup](#run-the-backend) for a persistent development database.
 
@@ -51,7 +51,7 @@ API, or the manual backend setup below. Follow the [deployment guide](../deploy/
 
 The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The guarded shell checks the page decision and session identity before opening the requested route. After sign-out it clears local drafts and rechecks access. A signed-in user without the requested role sees an access notice.
 
-Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply the DemoLogin migration before using the README credentials. The shared account cannot request or redeem password recovery codes.
+Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply InitialAccount before using the README credentials. The shared account cannot request or redeem password recovery codes.
 
 - Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
@@ -86,17 +86,17 @@ One ASP.NET Core process serves the read-only component catalog over HTTP and th
 | `GET /v1/designs?kind=component` | List components for the owner | Application cookie with `catalog.read` |
 | `/mcp` | Call the `list_components` tool | Signed access token with `catalog.read` and active `list_components` consent |
 
-Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. From `backend/`, restore the tools and packages, apply both migration sets explicitly and start the shared host.
+Install .NET SDK 11.0.101 and configure `ConnectionStrings__TailorFolio` outside the repository for a dedicated PostgreSQL development database. Start PostgreSQL first. The development role needs permission to create a missing database and own its schema. From `backend/`, run the shared host.
 
 ```bash
 dotnet tool restore
 dotnet restore --locked-mode
-dotnet ef database update --context CatalogContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
-dotnet ef database update --context AccountContext --project src/TailorFolio.Persistence --startup-project src/TailorFolio.Api
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 ```
 
-Normal host startup never applies migrations. In another terminal, run `curl -i http://127.0.0.1:5101/health/live` and check for HTTP 204.
+[API startup](../backend/src/TailorFolio.Api/Program.cs) applies the catalog and account migrations in order. EF creates missing databases, tables and initial data. Set `ConnectionStrings__Accounts` only for a separate account database. Both histories are checked on restart. Existing demo credentials, owner content and publication decisions survive. Sample drafts are created only when requested. A migration failure stops startup. Correct the connection or permissions and restart. For a pre-reset database, follow [baseline adoption](../deploy/README.md#baseline-adoption) first.
+
+With the API running, check for HTTP 204 with `curl -i http://127.0.0.1:5101/health/live`. For a separate installation check, `dotnet run --project src/TailorFolio.Api -- --migrate-only` applies and verifies the migrations without serving HTTP.
 
 See [MCP grant enforcement](#mcp-grant-enforcement-i03) for issuer configuration and the isolated authorization tests.
 
@@ -263,7 +263,7 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Deployment
 
-Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review the packaged SQL before merging and update the seed when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
+For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-access.sql) before restarting the host. Review EF migrations and privileged grants before merging. Update grants when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
 
 ## Project references
 
@@ -275,7 +275,7 @@ Every deployment on main applies pending EF Core migrations and seeds [API privi
 
 ## Account API
 
-Aspire applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Full account creation, recovery and management screens remain W02 work.
+The API applies both catalog and account migrations. Use HTTPS or localhost for the Secure application cookie. A personal workspace is created on registration. Full account creation, recovery and management screens remain W02 work.
 
 1. Use a cookie jar. GET `/v1/auth/csrf` and send the returned `token` as `X-CSRF-TOKEN` on unsafe browser requests. Refresh it after login and logout.
 2. POST JSON with `email` and `password` to `/v1/auth/register`. In Development without an SMTP host, read the latest message in the private `.tailorfolio-inbox` directory in your home folder. Never attach these files to reports.
@@ -558,6 +558,8 @@ Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and t
 Send an authenticated `POST /v1/workspaces/{workspace}/distributions` with `requestId`, `revision` and a future UTC `expiresAt`. Use the anti-forgery header for the owner request. Retrying the same request ID with the same revision and expiry returns the existing distribution. Use a new request ID to issue another link.
 
 The returned `sharePath` is a bearer capability. Anyone with the URL can read the approved recipient bundle until it expires or the owner withdraws it. The recipient endpoint returns JSON and disables caching, indexing and referrer disclosure. The approved bundle uses existing direct destinations. The hosted viewer, PDF artifacts and measurement have separate roadmap tasks.
+
+List shares with `GET /v1/workspaces/{workspace}/distributions?revision={revision}`. Pages contain up to 50 rows by descending expiry then ascending ID. Pass the last ID as `after` with the same revision. An unknown or unrelated cursor returns 404.
 
 Withdraw one share with `DELETE /v1/workspaces/{workspace}/distributions/{id}`. A repeated withdrawal returns the original withdrawal timestamp. Other shares for the same revision retain their own access settings. The migration adds a share table. Rolling back the application can retain it, while downgrading the migration removes issued share references.
 

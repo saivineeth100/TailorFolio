@@ -306,6 +306,32 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
+    public async Task ShareCursorResolvesTiedExpiriesWithinTheRevision()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(client, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var list = $"{endpoint}?revision={frozen.Id}";
+        var expires = DateTimeOffset.UtcNow.AddHours(1);
+        for (var i = 0; i < 51; i++)
+            await PostAsync<DistributionReference>(client, endpoint,
+                new CreateDistribution(Guid.NewGuid(), frozen.Id, expires, PrivateExport: i == 0));
+        var first = await GetAsync<DistributionReference[]>(client, list);
+        Assert.Equal(50, first.Length);
+        var last = Assert.Single(await GetAsync<DistributionReference[]>(client, $"{list}&after={first[^1].Id}"));
+        Assert.DoesNotContain(first, share => share.Id == last.Id);
+        Assert.Single(first.Append(last), share => share.SharePath.Length == 0);
+        using var withdrawn = await client.DeleteAsync($"{endpoint}/{last.Id}", Token);
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        using var invalid = await client.GetAsync($"{list}&after={Guid.NewGuid()}", Token);
+        Assert.Equal(HttpStatusCode.NotFound, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task SharesKeepTheirApprovedRevisionAndCanBeRevokedOrExpiredIndependently()
     {
         using var client = Accounts.Client(host);

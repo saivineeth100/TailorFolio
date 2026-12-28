@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228053421_DelegatedDraftReceipts";
+    public override string LastMigrationId => "20261228111305_InitialAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -156,6 +156,24 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UserNameIndex");
 
                 b.ToTable("AspNetUsers");
+
+                b.HasData(
+                    new
+                    {
+                        Id = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
+                        AccessFailedCount = 0,
+                        ConcurrencyStamp = "a372dd27-2e48-40cc-8caf-1db262365e14",
+                        Email = "demo@user.com",
+                        EmailConfirmed = true,
+                        LockoutEnabled = true,
+                        NormalizedEmail = "DEMO@USER.COM",
+                        NormalizedUserName = "DEMO@USER.COM",
+                        PasswordHash = "AQAAAAIAAYagAAAAELYsRr8rmNCXqjI9je/TfR+yYRGmzhqgiO7ycdSonmt+xK9xCwdvJAkfnTYpsPqkDA==",
+                        PhoneNumberConfirmed = false,
+                        SecurityStamp = "752f2619-463b-423a-a10d-589628129832",
+                        TwoFactorEnabled = false,
+                        UserName = "demo@user.com"
+                    });
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
@@ -221,6 +239,13 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("shared_editor_user_only", "\"UserId\" <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981' OR \"RoleId\" = 'User'");
                     });
+
+                b.HasData(
+                    new
+                    {
+                        UserId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
+                        RoleId = "User"
+                    });
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
@@ -254,7 +279,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 b.Property<bool>("Archived")
-                    .HasColumnType("boolean");
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
 
                 b.Property<string>("Definition")
                     .IsRequired()
@@ -407,7 +434,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<bool>("AllowPdfDownload")
-                    .HasColumnType("boolean");
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
 
                 b.Property<string>("Bundle")
                     .IsRequired()
@@ -420,10 +449,14 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<bool>("PdfReady")
-                    .HasColumnType("boolean");
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
 
                 b.Property<bool>("PrivateExport")
-                    .HasColumnType("boolean");
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
 
                 b.Property<string>("Reference")
                     .IsRequired()
@@ -472,6 +505,13 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("PublishedResume", t =>
                     {
                         t.HasCheckConstraint("published_resume_site_root", "\"Id\" = 1");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        Bundle = "{\"formatVersion\":1,\"document\":{\"root\":{\"handle\":\"part-69\",\"role\":\"Document\",\"children\":[{\"handle\":\"part-68\",\"role\":\"Page\",\"children\":[{\"handle\":\"public-identity\",\"role\":\"Header\",\"children\":[{\"handle\":\"part-1\",\"role\":\"Heading\",\"children\":[],\"text\":\"Sai Vineeth Tallapudi\",\"level\":1,\"presentation\":\"DisplayHeading\",\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":2.85,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":500},\"LineHeight\":{\"$type\":\"number\",\"value\":1.2}}},{\"handle\":\"part-3\",\"role\":\"Detail\",\"children\":[],\"text\":\"Full Stack Developer \\u0026 FinTech Systems Architect\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"BodySize\":{\"$type\":\"length\",\"value\":1.125,\"unit\":2},\"BodyWeight\":{\"$type\":\"number\",\"value\":600}}},{\"handle\":\"part-4\",\"role\":\"Detail\",\"children\":[],\"text\":\"Hyderabad, India\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"}}},{\"handle\":\"part-11\",\"role\":\"Group\",\"children\":[{\"handle\":\"part-8\",\"role\":\"Link\",\"children\":[],\"text\":\"Accounting Companion\",\"link\":\"link-1\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"BodyWeight\":{\"$type\":\"number\",\"value\":600}}},{\"handle\":\"part-9\",\"role\":\"Link\",\"children\":[],\"text\":\"GitHub\",\"link\":\"link-2\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"BodyWeight\":{\"$type\":\"number\",\"value\":600}}},{\"handle\":\"part-10\",\"role\":\"Link\",\"children\":[],\"text\":\"LinkedIn\",\"link\":\"link-3\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"BodyWeight\":{\"$type\":\"number\",\"value\":600}}}],\"presentation\":\"WrappingRow\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.85,\"unit\":2}}}],\"presentation\":\"RuledBlock\",\"style\":{\"RuleColor\":{\"$type\":\"color\",\"hex\":\"#ABC1B6\"},\"ItemGap\":{\"$type\":\"length\",\"value\":0.32,\"unit\":2},\"RuleWidth\":{\"$type\":\"length\",\"value\":0.065,\"unit\":2}}},{\"handle\":\"part-6\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-2\",\"role\":\"Heading\",\"children\":[],\"text\":\"Summary\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-5\",\"role\":\"Text\",\"children\":[],\"text\":\"I founded Accounting Companion and created TallyConnector. I build .NET tools that let developers query accounting records, reconcile ledgers and sync Tally data with SQL databases. My approach draws on three years of audit and tax work.\",\"style\":{}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}},{\"handle\":\"public-columns\",\"role\":\"Columns\",\"children\":[{\"handle\":\"public-main\",\"role\":\"Column\",\"children\":[{\"handle\":\"part-35\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-20\",\"role\":\"Heading\",\"children\":[],\"text\":\"Experience\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-21-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-21\",\"role\":\"Heading\",\"children\":[],\"text\":\"Founder \\u0026 Principal Full-Stack Architect\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-21-metadata\",\"role\":\"Group\",\"children\":[{\"handle\":\"part-22\",\"role\":\"Detail\",\"children\":[],\"text\":\"Accounting Companion\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-23\",\"role\":\"Date\",\"children\":[],\"text\":\"Apr 2022 \\u2013 Present\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"presentation\":\"DateRow\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.58,\"unit\":2}}},{\"handle\":\"part-25\",\"role\":\"Text\",\"children\":[],\"text\":\"Built local accounting tools for developers and auditors. Designed a query system that retrieves only the requested Tally fields, reducing XML payloads by 95%.\",\"style\":{}}],\"presentation\":\"Record\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-26-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-26\",\"role\":\"Heading\",\"children\":[],\"text\":\"Independent Full-Stack Developer \\u0026 FinTech Systems Consultant\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-26-metadata\",\"role\":\"Group\",\"children\":[{\"handle\":\"part-27\",\"role\":\"Detail\",\"children\":[],\"text\":\"Upwork \\u0026 direct clients\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-28\",\"role\":\"Date\",\"children\":[],\"text\":\"Apr 2021 \\u2013 Present\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"presentation\":\"DateRow\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.58,\"unit\":2}}},{\"handle\":\"part-30\",\"role\":\"Text\",\"children\":[],\"text\":\"Delivered 33\\u002B client projects, including Saudi e-invoicing software and two-way ERP integrations built with Django and React.\",\"style\":{}}],\"presentation\":\"Record\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-31-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-31\",\"role\":\"Heading\",\"children\":[],\"text\":\"CA Articled Assistant\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-31-metadata\",\"role\":\"Group\",\"children\":[{\"handle\":\"part-32\",\"role\":\"Detail\",\"children\":[],\"text\":\"N Tatia \\u0026 Associates\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-33\",\"role\":\"Date\",\"children\":[],\"text\":\"Jul 2017 \\u2013 Jul 2020\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"presentation\":\"DateRow\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.58,\"unit\":2}}},{\"handle\":\"part-34\",\"role\":\"Text\",\"children\":[],\"text\":\"Conducted statutory, internal and tax audits. Automated audit schedules and GST reconciliation with Excel VBA, cutting preparation time by over 60%.\",\"style\":{}}],\"presentation\":\"Record\",\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}},{\"handle\":\"part-48\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-36\",\"role\":\"Heading\",\"children\":[],\"text\":\"Projects\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-37-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-37\",\"role\":\"Heading\",\"children\":[],\"text\":\"TallyConnector\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-38\",\"role\":\"Link\",\"children\":[],\"text\":\"TallyConnector on GitHub\",\"link\":\"link-4\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"}}},{\"handle\":\"part-39\",\"role\":\"Text\",\"children\":[],\"text\":\"Created an open-source .NET SDK that maps TallyPrime and Tally ERP 9 XML responses to typed C# models. Roslyn source generators produce TDL reports and XML serializers at build time.\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-40-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-40\",\"role\":\"Heading\",\"children\":[],\"text\":\"Tally Companion (TACOM)\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-41\",\"role\":\"Link\",\"children\":[],\"text\":\"Tally Companion website\",\"link\":\"link-5\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"}}},{\"handle\":\"part-42\",\"role\":\"Text\",\"children\":[],\"text\":\"Built a local REST API and an MCP server with 27 tools for querying financial records and auditing trial balances without sending books off the device.\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-43-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-43\",\"role\":\"Heading\",\"children\":[],\"text\":\"SyncTally\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-44\",\"role\":\"Link\",\"children\":[],\"text\":\"SyncTally website\",\"link\":\"link-6\",\"style\":{\"LinkColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"}}},{\"handle\":\"part-45\",\"role\":\"Text\",\"children\":[],\"text\":\"Built an incremental sync engine that copies over 1,000 records per second from Tally to PostgreSQL, SQL Server, MySQL or SQLite.\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-46-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-46\",\"role\":\"Heading\",\"children\":[],\"text\":\"ERPNextDotNet and developer extensions\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-47\",\"role\":\"Text\",\"children\":[],\"text\":\"Built a .NET client for the ERPNext REST API and VS Code extensions for TDL and Frappe developers.\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}}],\"weight\":2,\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":1.65,\"unit\":2}}},{\"handle\":\"public-supporting\",\"role\":\"Sidebar\",\"children\":[{\"handle\":\"part-19\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-12\",\"role\":\"Heading\",\"children\":[],\"text\":\"Skills\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-13-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-13\",\"role\":\"Heading\",\"children\":[],\"text\":\"Languages and backend\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-14\",\"role\":\"Text\",\"children\":[],\"text\":\"C#, Python, TypeScript, SQL, TDL, .NET, ASP.NET Core, Entity Framework Core, Django\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-15-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-15\",\"role\":\"Heading\",\"children\":[],\"text\":\"Web, desktop and mobile\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-16\",\"role\":\"Text\",\"children\":[],\"text\":\"Angular, React, WinUI 3, WPF, Electron, .NET MAUI, Flutter\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-17-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-17\",\"role\":\"Heading\",\"children\":[],\"text\":\"Data and accounting\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-18\",\"role\":\"Text\",\"children\":[],\"text\":\"PostgreSQL, SQL Server, MySQL, SQLite, Power BI, TallyPrime, ERPNext, GST, ZATCA e-invoicing\",\"style\":{}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}},{\"handle\":\"part-51\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-49\",\"role\":\"Heading\",\"children\":[],\"text\":\"Achievements\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-50\",\"role\":\"Text\",\"children\":[],\"text\":\"TallyConnector packages have been downloaded more than 24,000 times on NuGet.\",\"style\":{}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}},{\"handle\":\"part-62\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-52\",\"role\":\"Heading\",\"children\":[],\"text\":\"Certifications\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-53-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-53\",\"role\":\"Heading\",\"children\":[],\"text\":\"Financial Business Accounting and MIS Reports\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-54\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issuer: Tally Education and Distribution Services Pvt. Ltd.\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-55\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issued: 2024-05\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-56-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-56\",\"role\":\"Heading\",\"children\":[],\"text\":\"Google IT Automation with Python Professional Certificate\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-57\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issuer: Google\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-58\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issued: 2020-09\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}},{\"handle\":\"part-59-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-59\",\"role\":\"Heading\",\"children\":[],\"text\":\"Getting Started with Google Gemini API\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-60\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issuer: Google DeepMind\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-61\",\"role\":\"Detail\",\"children\":[],\"text\":\"Issued: 2026-05\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}},{\"handle\":\"part-67\",\"role\":\"Section\",\"children\":[{\"handle\":\"part-63\",\"role\":\"Heading\",\"children\":[],\"text\":\"Education\",\"level\":2,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#12604E\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"serif\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1.52,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":600},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-64-entry\",\"role\":\"Article\",\"children\":[{\"handle\":\"part-64\",\"role\":\"Heading\",\"children\":[],\"text\":\"CA IPCC \\u0026 3-Year Audit Articleship\",\"level\":3,\"style\":{\"HeadingColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"HeadingFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"HeadingSize\":{\"$type\":\"length\",\"value\":1,\"unit\":2},\"HeadingWeight\":{\"$type\":\"number\",\"value\":650},\"LineHeight\":{\"$type\":\"number\",\"value\":1.25}}},{\"handle\":\"part-65\",\"role\":\"Detail\",\"children\":[],\"text\":\"Institution: The Institute of Chartered Accountants of India (ICAI)\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}},{\"handle\":\"part-66\",\"role\":\"Detail\",\"children\":[],\"text\":\"2017 - 2020\",\"style\":{\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#435951\"},\"BodySize\":{\"$type\":\"length\",\"value\":0.84,\"unit\":2}}}],\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":0.24,\"unit\":2}}}],\"style\":{\"SectionGap\":{\"$type\":\"length\",\"value\":0.72,\"unit\":2}}}],\"weight\":1,\"style\":{\"ItemGap\":{\"$type\":\"length\",\"value\":1.65,\"unit\":2}}}],\"style\":{\"ColumnGap\":{\"$type\":\"length\",\"value\":2.35,\"unit\":2}}}],\"style\":{\"Surface\":{\"$type\":\"color\",\"hex\":\"#FFFFFF\"},\"BodyColor\":{\"$type\":\"color\",\"hex\":\"#172E28\"},\"BodyFont\":{\"$type\":\"font\",\"face\":{\"id\":\"sans\",\"version\":1}},\"BodySize\":{\"$type\":\"length\",\"value\":0.96,\"unit\":2},\"LineHeight\":{\"$type\":\"number\",\"value\":1.52},\"ItemGap\":{\"$type\":\"length\",\"value\":1.55,\"unit\":2}}}],\"style\":{}},\"page\":{\"MarginTop\":{\"$type\":\"length\",\"value\":1.4,\"unit\":2},\"MarginRight\":{\"$type\":\"length\",\"value\":1.4,\"unit\":2},\"MarginBottom\":{\"$type\":\"length\",\"value\":1.4,\"unit\":2},\"MarginLeft\":{\"$type\":\"length\",\"value\":1.4,\"unit\":2}},\"destinations\":[{\"handle\":\"link-1\",\"destination\":\"https://accountingcompanion.com/\"},{\"handle\":\"link-2\",\"destination\":\"https://github.com/saivineeth100\"},{\"handle\":\"link-3\",\"destination\":\"https://www.linkedin.com/in/saivineeth/\"},{\"handle\":\"link-4\",\"destination\":\"https://github.com/Accounting-Companion/TallyConnector\"},{\"handle\":\"link-5\",\"destination\":\"https://tacom.accountingcompanion.com/\"},{\"handle\":\"link-6\",\"destination\":\"https://synctally.accountingcompanion.com/\"}]}}"
                     });
             });
 
@@ -554,7 +594,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid[]")
-                    .HasDefaultValueSql("'{}'::uuid[]");
+                    .HasDefaultValue(new Guid[0]);
 
                 b.Property<Guid?>("Parent")
                     .HasColumnType("uuid");
@@ -566,13 +606,13 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid[]")
-                    .HasDefaultValueSql("'{}'::uuid[]");
+                    .HasDefaultValue(new Guid[0]);
 
                 b.PrimitiveCollection<Guid[]>("Preferred")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid[]")
-                    .HasDefaultValueSql("'{}'::uuid[]");
+                    .HasDefaultValue(new Guid[0]);
 
                 b.Property<string>("RequestFingerprint")
                     .IsRequired()
@@ -595,6 +635,8 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "StartingRevision");
 
                 b.HasIndex("WorkspaceId", "Application", "ApplicationVersion");
+
+                b.HasIndex("WorkspaceId", "Id", "DesignVersion");
 
                 b.ToTable("Drafts", t =>
                     {
@@ -929,6 +971,14 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Workspaces");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("11a4f616-a05c-48e5-86b8-33ed129ef220"),
+                        OwnerId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
+                        PolicyVersion = 1
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Matching.EvidenceVersion", b =>
@@ -1118,6 +1168,19 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("Audits");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Operations.FinishedJob", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Result")
+                    .HasColumnType("uuid");
+
+                b.ToTable((string)null);
+
+                b.ToView("worker_finished", "public");
+            });
+
         modelBuilder.Entity("TailorFolio.Persistence.Operations.OperationReceipt", b =>
             {
                 b.Property<Guid>("WorkspaceId")
@@ -1215,6 +1278,34 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("WorkspaceId");
 
                 b.ToTable("Defaults");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Operations.ScheduledJob", b =>
+            {
+                b.Property<string>("Actor")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Client")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("Due")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Workspace")
+                    .HasColumnType("uuid");
+
+                b.ToTable((string)null);
+
+                b.ToView("worker_schedule", "public");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Operations.WorkItem", b =>
@@ -1495,6 +1586,12 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Application", "ApplicationVersion")
                     .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("TailorFolio.Persistence.Designs.DraftDesignRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Id", "DesignVersion")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .HasConstraintName("draft_active_design");
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Drafts.RevisionRow", b =>

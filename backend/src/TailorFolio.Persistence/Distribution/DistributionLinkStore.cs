@@ -104,8 +104,7 @@ internal sealed partial class DistributionStore
     {
         if (!ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        // A pooled database connection must lose its anonymous scope when this transaction ends.
-        await db.Database.ExecuteSqlAsync($"""SELECT set_config('app.link_ref', {reference}, true)""", token);
+        await db.SetScopeAsync("app.link_ref", reference, token);
         var now = clock.GetUtcNow();
         var destination = await db.Set<DistributionLinkRow>().AsNoTracking()
             .Where(row => row.Reference == reference && row.Mode == LinkDelivery.Unmeasured &&

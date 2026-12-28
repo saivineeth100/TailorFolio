@@ -18,7 +18,7 @@ public interface IDistributions
     Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token);
     Task<DistributionPdfResult> RenderPdfAsync(Owner owner, Guid id, CancellationToken token);
     Task<Stream?> ReadOwnerPdfAsync(Owner owner, Guid id, CancellationToken token);
-    Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token);
+    Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token, Guid? after = null);
     Task<IReadOnlyList<DistributionLink>?> ReadLinksAsync(Owner owner, Guid id, CancellationToken token);
     Task<bool> DisableLinkAsync(Owner owner, Guid id, Guid occurrence, CancellationToken token);
     Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token);

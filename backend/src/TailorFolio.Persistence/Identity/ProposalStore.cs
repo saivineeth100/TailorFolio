@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Proposals;
@@ -26,9 +24,6 @@ public sealed partial class GrantStore : IProposalStore
             },
             p.GrantId, p.GrantVersion, p.Client, p.Fingerprint, p.State, p.AppliedVersion)).SingleOrDefaultAsync(token);
 
-    private static string ProposalFingerprint<T>(T request) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
-
     public async Task<ProposalResult?> RetryAsync(ProposalCaller caller, Guid draft, RequestProposal request, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -47,7 +42,7 @@ public sealed partial class GrantStore : IProposalStore
 
         var field = await ReadProposalFieldAsync(access, prior.DraftId, prior.Item, prior.Key, token);
         if (field is null || (caller.Delegation is not null && !field.Eligible)) return new(null, "NOT_FOUND");
-        return prior.Fingerprint == ProposalFingerprint(new { draft, request })
+        return prior.Fingerprint == OperationReceipt.FingerprintFor(new { draft, request })
             ? await ViewAsync(prior, field, rows, access, token)
             : new(null, "KEY_REUSED");
     }
@@ -71,7 +66,7 @@ public sealed partial class GrantStore : IProposalStore
         var row = new ProposalRow(owner.Workspace, Guid.NewGuid(), draft, request.Item, request.Key,
             Guid.Parse(candidate.Binding.Source.Field.Record.Value), versions.Source, versions.Draft, versions.Application,
             versions.Job, versions.Design, versions.Policy, owner.Actor, owner.Client, caller.Delegation?.Grant,
-            caller.Delegation?.Version, request.RequestId, ProposalFingerprint(new { draft, request }),
+            caller.Delegation?.Version, request.RequestId, OperationReceipt.FingerprintFor(new { draft, request }),
             candidate.Text, candidate.Reason);
         db.Add(row);
         await db.SaveChangesAsync(token);
@@ -144,9 +139,8 @@ public sealed partial class GrantStore : IProposalStore
         var header = await HeaderAsync(rows, token);
         if (header is null) return new(null, "NOT_FOUND");
 
-        var fingerprint = ProposalFingerprint(new { draft, proposal, request });
-        var prior = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(r => r.WorkspaceId == owner.Workspace &&
-            r.Actor == owner.Actor && r.Client == owner.Client && r.Operation == DecisionOperation && r.Key == request.RequestId, token);
+        var fingerprint = OperationReceipt.FingerprintFor(new { draft, proposal, request });
+        var prior = await db.FindReceiptAsync(owner, DecisionOperation, request.RequestId, token);
         if (prior is not null) return prior.Fingerprint == fingerprint
             ? new(checked((int)prior.Version), null)
             : new(null, "KEY_REUSED");

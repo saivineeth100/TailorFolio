@@ -51,7 +51,7 @@ internal sealed partial class DistributionStore
     {
         if (!ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        await SetShareReferenceAsync(reference, token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
         return await ActiveShare(reference).Where(share => share.PdfReady && share.PdfJob.HasValue)
             .Select(share => new RecipientPdfAccess(share.AllowPdfDownload)).SingleOrDefaultAsync(token);
     }
@@ -60,7 +60,7 @@ internal sealed partial class DistributionStore
     {
         if (!ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        await SetShareReferenceAsync(reference, token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
         var job = await ActiveShare(reference).Where(share => share.PdfReady && (!download || share.AllowPdfDownload))
             .Select(share => share.PdfJob).SingleOrDefaultAsync(token);
         return job is { } assigned ? pdfFiles.Open(assigned) : null;

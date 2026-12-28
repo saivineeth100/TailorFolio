@@ -92,8 +92,7 @@ public sealed partial class DraftStore
 
         var versions = Assets(owner).Where(row => row.Kind == kind && row.Id == id);
         var fingerprint = DesignFingerprint.Create(request);
-        var prior = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(row => row.WorkspaceId == owner.Workspace &&
-            row.Actor == owner.Actor && row.Client == owner.Client && row.Operation == LibraryOperation && row.Key == requestId, token);
+        var prior = await db.FindReceiptAsync(owner, LibraryOperation, requestId, token);
         if (prior is not null)
             return prior.Fingerprint == fingerprint ? new(await versions.SingleAsync(row => row.Version == prior.Version, token), null)
                 : new(null, "KEY_REUSED");

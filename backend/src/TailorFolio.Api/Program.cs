@@ -13,13 +13,20 @@ using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
 
-if (args is ["--queue-once"])
+if (args is ["--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage", ..])
 {
-    Environment.ExitCode = await QueueBatch.RunAsync();
+    Environment.ExitCode = await OperatorCommand.RunAsync(args);
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+if (args is ["--queue-once" or "--check-worker"])
+{
+    Environment.ExitCode = await QueueBatch.RunAsync(checkOnly: args[0] == "--check-worker");
+    return;
+}
+
+var migrateOnly = args is ["--migrate-only"];
+var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
 var connection = builder.Configuration.GetConnectionString("TailorFolio")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:TailorFolio.");
 builder.Services.AddCatalog(connection);
@@ -81,6 +88,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+// Complete database setup before any HTTP endpoint can accept traffic.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.InitializeDatabasesAsync(migrateOnly, app.Lifetime.ApplicationStopping);
+}
+if (migrateOnly)
+{
+    await app.DisposeAsync();
+    return;
+}
+
 app.UseExceptionHandler();
 app.Use(async (context, next) =>
 {
@@ -103,6 +121,6 @@ if (app.Environment.IsDevelopment())
 }
 app.MapControllers();
 app.MapTailorFolioMcp();
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

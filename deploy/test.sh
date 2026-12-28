@@ -54,9 +54,9 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   }
   runuser() {
     if [[ $2 == postgres ]]; then
-      if [[ $* == *-Atc* ]]; then echo "${occupied:-}"; else cat >/dev/null; fi
+      if [[ $* == *-Atq* ]]; then echo "${collision:-}"; else cat >/dev/null; fi
     else
-      [[ $2 == tailorfolio_worker ]]
+      [[ $2 == tailorfolio_worker && ${!#} == --check-worker ]]
     fi
   }
   id() { return 1; }
@@ -69,7 +69,8 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   check_worker false >report
   grep -q '::warning::' report
   [[ ! -f created ]]
-  if occupied=1 install_worker; then exit 1; fi
+  if collision='tailorfolio_worker||{}' install_worker; then exit 1; fi
+  if collision='public|worker_finished|view|postgres' install_worker; then exit 1; fi
   [[ ! -f created ]]
   check_worker true
   test -f enabled

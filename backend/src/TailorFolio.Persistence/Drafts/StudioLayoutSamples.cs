@@ -1,6 +1,4 @@
 using System.Collections.Immutable;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Domain.Catalog;
 using TailorFolio.Domain.Profiles;
@@ -12,17 +10,10 @@ namespace TailorFolio.Persistence.Drafts;
 
 public sealed partial class DraftStore
 {
-    private sealed record LayoutSampleRecord(RecordKind Kind, ImmutableDictionary<string, string> Fields);
-
     // All starter thumbnails use the same isolated sample. No workspace records enter this projection.
     private static StudioTemplate[] BuildStarterTemplates()
     {
-        using var seed = typeof(DraftStore).Assembly.GetManifestResourceStream("layout-sample.json")
-            ?? throw new InvalidOperationException("Missing layout sample seed.");
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
-        var sample = JsonSerializer.Deserialize<LayoutSampleRecord[]>(seed, options);
-        if (sample is not { Length: > 0 }) throw new InvalidOperationException("Invalid layout sample seed.");
+        var sample = LayoutSampleSeed.Create();
 
         var draft = new DraftId("sample", "sample");
         var records = sample.Select(record => (Id: Guid.NewGuid(), Record: record)).ToArray();

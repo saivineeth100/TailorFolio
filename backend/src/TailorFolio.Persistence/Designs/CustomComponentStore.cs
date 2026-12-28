@@ -30,8 +30,7 @@ internal sealed class CustomComponentStore(AccountContext db, TimeProvider clock
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
         var fingerprint = DesignFingerprint.Create(new { id, request });
-        var prior = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(row => row.WorkspaceId == owner.Workspace &&
-            row.Actor == owner.Actor && row.Client == owner.Client && row.Operation == Operation && row.Key == request.RequestId, token);
+        var prior = await db.FindReceiptAsync(owner, Operation, request.RequestId, token);
         if (prior is not null)
         {
             if (prior.Fingerprint != fingerprint) return new(null, "KEY_REUSED");

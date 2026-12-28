@@ -1,0 +1,94 @@
+-- PostgreSQL permissions only. The deployment role reconciles grants atomically.
+-- The API role runs the same policy read-only to verify effective access and RLS.
+DO $policy$
+DECLARE
+    repair boolean := current_user = 'postgres';
+    rule record;
+    target regclass;
+    action text;
+    field text;
+    expected boolean;
+BEGIN
+    IF repair THEN
+        EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
+        EXECUTE format('GRANT CONNECT ON DATABASE %I TO tailorfolio_api', current_database());
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        GRANT USAGE ON SCHEMA public TO tailorfolio_api;
+        REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
+    ELSIF current_user <> 'tailorfolio_api' THEN
+        RAISE EXCEPTION 'Unexpected database role for API access checks';
+    ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Missing homepage publication grant';
+    END IF;
+
+    FOR rule IN SELECT * FROM (VALUES
+        ('__EFMigrationsHistory', 'SELECT', NULL::text[], false),
+        ('__AccountMigrations', 'SELECT', NULL, false),
+        ('built_in_components', 'SELECT', NULL, false),
+        ('PublishedResume', 'SELECT', NULL, false),
+        ('AspNetRoles', 'SELECT', NULL, false),
+        ('AspNetUsers', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
+        ('AspNetUserRoles', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
+        ('Sessions', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
+        ('RoleChanges', 'INSERT', NULL, false),
+        ('Workspaces', 'SELECT, INSERT', NULL, true),
+        ('Defaults', 'SELECT, INSERT, UPDATE', NULL, true),
+        ('Receipts', 'SELECT, INSERT', NULL, true),
+        ('Events', 'INSERT', NULL, true),
+        ('Audits', 'INSERT', NULL, true),
+        ('ProfileRecords', 'SELECT, INSERT', NULL, true),
+        ('ProfileVersions', 'SELECT, INSERT', NULL, true),
+        ('ProfileFields', 'SELECT, INSERT', NULL, true),
+        ('JobVersions', 'SELECT, INSERT', NULL, true),
+        ('EvidenceVersions', 'SELECT, INSERT', NULL, true),
+        ('VocabularyVersions', 'SELECT, INSERT', NULL, true),
+        ('TagTerms', 'SELECT, INSERT', NULL, true),
+        ('TagLinks', 'SELECT, INSERT', NULL, true),
+        ('WordingOptions', 'SELECT, INSERT', NULL, true),
+        ('CustomComponentVersions', 'SELECT, INSERT', NULL, true),
+        ('DraftDesignVersions', 'SELECT, INSERT', NULL, true),
+        ('DraftPlacements', 'SELECT, INSERT', NULL, true),
+        ('DesignLibraryVersions', 'SELECT, INSERT', NULL, true),
+        ('ResumeRevisions', 'SELECT, INSERT', NULL, true),
+        ('RevisionSources', 'SELECT, INSERT', NULL, true),
+        ('ClientGrants', 'SELECT, INSERT', ARRAY['Revoked','Version'], true),
+        ('Drafts', 'SELECT, INSERT', ARRAY['Version','Pinned','Preferred','Excluded','DesignVersion'], true),
+        ('DraftFields', 'SELECT, INSERT', ARRAY['SourceVersion','Replacement','Hidden','Locked','Position'], true),
+        ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
+        ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady'], true),
+        ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
+    ) AS policy(relation, permissions, editable, scoped)
+    LOOP
+        target := format('public.%I', rule.relation)::regclass;
+        IF repair THEN
+            EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
+            EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);
+            FOREACH field IN ARRAY coalesce(rule.editable, ARRAY[]::text[]) LOOP
+                EXECUTE format('GRANT UPDATE (%I) ON TABLE %s TO tailorfolio_api', field, target);
+            END LOOP;
+            CONTINUE;
+        END IF;
+
+        IF rule.scoped AND (NOT row_security_active(target)
+            OR NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid = target)) THEN
+            RAISE EXCEPTION 'Check forced workspace isolation on %', target;
+        END IF;
+        FOREACH action IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] LOOP
+            expected := action = ANY(string_to_array(rule.permissions, ', '));
+            IF has_table_privilege(target, action) <> expected THEN
+                RAISE EXCEPTION 'Unexpected % privilege on %', action, target;
+            END IF;
+            IF NOT expected AND action IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN
+                FOR field IN SELECT attname FROM pg_attribute
+                    WHERE attrelid = target AND attnum > 0 AND NOT attisdropped
+                LOOP
+                    expected := action = 'UPDATE' AND coalesce(field = ANY(rule.editable), false);
+                    IF has_column_privilege(target, field, action) <> expected THEN
+                        RAISE EXCEPTION 'Unexpected % privilege on %.%', action, target, field;
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+    END LOOP;
+END $policy$;

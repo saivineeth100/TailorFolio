@@ -60,6 +60,7 @@ export class ReviewSharing implements OnInit {
   protected readonly moreHistory = signal(false);
   protected readonly selected = signal<Revision | null>(null);
   protected readonly frozen = signal<ResumeDocument | null>(null);
+  protected readonly nextShare = signal<string | undefined>(undefined);
   protected readonly shares = signal<readonly Share[]>([]);
   protected readonly days = signal(7);
   protected readonly allowPdfDownload = signal(false);
@@ -180,6 +181,7 @@ export class ReviewSharing implements OnInit {
     this.confirming.set(null);
     this.selected.set(null);
     this.frozen.set(null);
+    this.nextShare.set(undefined);
     this.shares.set([]);
     this.review.set(null);
     this.run(
@@ -254,6 +256,7 @@ export class ReviewSharing implements OnInit {
             this.selected.set(revision);
             this.frozen.set(review?.recipient?.document ?? null);
             this.review.set(null);
+            this.nextShare.set(undefined);
             this.shares.set([]);
             this.message.set('Revision ' + revision.number + ' saved.');
           }),
@@ -280,10 +283,29 @@ export class ReviewSharing implements OnInit {
         this.selected.set(revision);
         this.review.set(null);
         this.frozen.set(value.document);
-        this.shares.set(value.shares);
+        this.setSharePage(value.shares, false);
       },
       'Could not open this saved revision.',
     );
+  }
+
+  protected loadMoreShares() {
+    const revision = this.selected();
+    const cursor = this.nextShare();
+    if (!revision || !cursor) return;
+    this.run(
+      this.api().shares(revision.id, cursor),
+      (page) => this.setSharePage(page, true),
+      'Could not load more deliveries.',
+    );
+  }
+
+  private setSharePage(page: readonly Share[], append: boolean) {
+    const pageSize = 50;
+    this.nextShare.set(page.length === pageSize ? page.at(-1)?.id : undefined);
+    const existing = append ? this.shares() : [];
+    const known = new Set(existing.map((share) => share.id));
+    this.shares.set([...existing, ...page.filter((share) => !known.has(share.id))]);
   }
 
   protected createShare(privateExport: boolean) {

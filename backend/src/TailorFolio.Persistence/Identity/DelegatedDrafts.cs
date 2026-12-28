@@ -37,7 +37,7 @@ public sealed partial class GrantStore : IDelegatedDrafts
         if ((await AllowedAsync(caller, live, commands, token)).Length != commands.Length)
             return new(null, "NOT_FOUND");
 
-        var fingerprint = DraftStore.Fingerprint(create);
+        var fingerprint = OperationReceipt.FingerprintFor(create);
         return await WriteDraftOperationAsync(caller, live, CreateResumeAction, request.RequestId, fingerprint,
             ct => drafts.StageCreateAsync(caller.Owner, Guid.NewGuid(), create, fingerprint, ct),
             tx, token);

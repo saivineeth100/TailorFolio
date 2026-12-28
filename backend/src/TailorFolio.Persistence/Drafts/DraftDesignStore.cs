@@ -32,8 +32,7 @@ public sealed partial class DraftStore : IDraftDesigns
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
 
         var fingerprint = DesignFingerprint.Create(new { id, request });
-        var prior = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(r => r.WorkspaceId == owner.Workspace &&
-            r.Actor == owner.Actor && r.Client == owner.Client && r.Operation == SaveDesignOperation && r.Key == request.RequestId, token);
+        var prior = await db.FindReceiptAsync(owner, SaveDesignOperation, request.RequestId, token);
         if (prior is not null)
         {
             if (prior.Fingerprint != fingerprint) return new(null, "KEY_REUSED");
@@ -234,6 +233,10 @@ public sealed partial class DraftStore : IDraftDesigns
             })]
         };
         var index = await Placements(owner, row.DraftId, row.Version).ToArrayAsync(token);
+        // Write the fork with a null pointer before inserting the design it references.
+        // WriteAsync owns the surrounding transaction and saves the new pointer.
+        await db.SaveChangesAsync(token);
+        db.Entry(target).Property(d => d.DesignVersion).CurrentValue = 1;
         db.Add(new DraftDesignRow(owner.Workspace, target.Id, 1, target.Version, JsonSerializer.Serialize(copy, DesignJson)));
         db.AddRange(index.Select(entry => entry with
         {

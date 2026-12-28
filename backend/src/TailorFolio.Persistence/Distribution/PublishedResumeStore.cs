@@ -42,9 +42,9 @@ internal sealed class HomepagePublisher(AccountContext db, TimeProvider clock) :
     {
         await using var transaction = await db.Database.BeginTransactionAsync(token);
         if (!await AuthorizedAsync(owner, draft, token)) return null;
-        var publication = await db.Database.SqlQuery<Guid?>(
-            $"""SELECT public.publish_homepage({owner.Workspace}, {draft}, {revision}, {expected}::uuid) AS "Value" """)
-            .SingleAsync(token);
+        var publication = await db.Workspaces.Where(w => w.Id == owner.Workspace && w.OwnerId == owner.Actor)
+            .Select(w => AccountContext.PublishHomepage(w.Id, draft, revision, expected))
+            .SingleOrDefaultAsync(token);
         if (publication is null) return null;
         await transaction.CommitAsync(token);
         return new HomepageState(publication, revision);

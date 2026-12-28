@@ -1,0 +1,42 @@
+using TailorFolio.Persistence.Drafts;
+
+namespace TailorFolio.Persistence.Distribution;
+
+internal static class DistributionRows
+{
+    internal static void ConfigureDistributions(this ModelBuilder builder)
+    {
+        var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions", table =>
+            table.HasCheckConstraint("distribution_pdf_ready_requires_job", """NOT "PdfReady" OR "PdfJob" IS NOT NULL"""));
+        shares.HasKey(row => new { row.WorkspaceId, row.Id });
+        shares.HasIndex(row => row.Reference).IsUnique();
+        shares.HasIndex(row => row.PdfJob).IsUnique();
+        shares.Property(row => row.Reference).HasMaxLength(64);
+        shares.Property(row => row.Bundle).HasColumnType("jsonb");
+        shares.Property(row => row.AllowPdfDownload).HasDefaultValue(false);
+        shares.Property(row => row.PdfReady).HasDefaultValue(false);
+        shares.Property(row => row.PrivateExport).HasDefaultValue(false);
+        shares.HasOne<RevisionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Revision }).OnDelete(DeleteBehavior.NoAction);
+
+        var links = builder.Entity<DistributionLinkRow>().ToTable("DistributionLinks", table =>
+            table.HasCheckConstraint("distribution_link_reference_mode", """
+                ("Mode" = 'Unmeasured') = ("Reference" IS NOT NULL)
+                AND "Mode" IN ('Direct', 'Unmeasured', 'Disabled')
+                """));
+        links.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence });
+        links.HasIndex(row => new { row.WorkspaceId, row.Distribution, row.Slot }).IsUnique();
+        links.HasIndex(row => row.Reference).IsUnique();
+        links.Property(row => row.Slot).HasMaxLength(64);
+        links.Property(row => row.Reference).HasMaxLength(64);
+        links.Property(row => row.Mode).HasConversion<string>().HasMaxLength(16);
+        links.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.NoAction);
+
+        var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
+            table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
+        published.HasData(new PublishedResume(PublishedResume.Homepage, PublishedResumeSeed.Bundle(), null, null));
+        published.Property(row => row.Id).ValueGeneratedNever();
+        published.Property(row => row.Bundle).HasColumnType("jsonb");
+    }
+}

@@ -366,6 +366,7 @@ export class Account {
     resource?: string,
     body?: unknown,
     before?: number,
+    after?: string,
   ) {
     return this.protect('editor', () => {
       const revisions = this.draftPath(workspace, draft) + '/revisions';
@@ -389,7 +390,10 @@ export class Account {
         case 'revision':
           return this.http.get<unknown>(revisions + '/' + resource + '/recipient');
         case 'shares':
-          return this.http.get<unknown>(shares, { params: { revision: resource ?? '' } });
+          if (after !== undefined && !id(after)) throw new Error('Invalid share cursor');
+          return this.http.get<unknown>(shares, {
+            params: { revision: resource ?? '', ...(after ? { after } : {}) },
+          });
         case 'create-share':
           return this.write('POST', shares, body).pipe(map((response) => response.body));
         case 'render':

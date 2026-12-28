@@ -6,15 +6,12 @@ import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
 
-const seed = new URL(
-  '../backend/src/TailorFolio.Persistence/Identity/Migrations/Seeds/published-homepage-presentation.json',
-  import.meta.url,
-);
+const expected = new URL('../fixtures/homepage-v1.json', import.meta.url);
 const assets = new URL('./dist/recipient/browser/', import.meta.url);
 const contentTypes = { html: 'text/html', js: 'application/javascript', css: 'text/css' };
 
 test('public sample preserves recipient reading and keyboard order when its columns reflow', async () => {
-  const bundle = await readFile(seed);
+  const bundle = await readFile(expected);
   const server = createServer(async (request, response) => {
     try {
       const path = request.url === '/' ? '/index.html' : request.url;

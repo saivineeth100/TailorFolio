@@ -9,7 +9,7 @@ namespace TailorFolio.Persistence.Drafts;
 public sealed partial class DraftStore
 {
     // The original sample rows serve as the receipt, even after the owner edits them.
-    private static readonly string SampleFingerprint = Fingerprint(new { SampleResumes = 1 });
+    private static readonly string SampleFingerprint = OperationReceipt.FingerprintFor(new { SampleResumes = 1 });
 
     public async Task<SampleResumesResult> SeedSamplesAsync(Owner owner, CancellationToken token)
     {
@@ -25,7 +25,7 @@ public sealed partial class DraftStore
             return new(null, "WORKSPACE_NOT_EMPTY");
 
         var at = clock.GetUtcNow();
-        var records = PublishedSampleProfile.Create();
+        var records = SampleProfileSeed.Create();
         var about = records.Single(record => record.Kind == RecordKind.About);
 
         foreach (var record in records)
@@ -36,11 +36,7 @@ public sealed partial class DraftStore
 
         var selections = records.Select(record => new DraftSelection(record.Id, 1,
             record.Fields.Select(field => field.Key).ToArray())).ToArray();
-        DraftRow[] samples = [
-            AddSample(".NET SDK Developer",
-                "I build .NET SDKs and developer tools for accounting systems. I created TallyConnector to give C# developers typed access to Tally data."),
-            AddSample("FinTech Systems Architect",
-                "I combine three years of audit experience with software engineering to build local accounting tools, ledger integrations and SQL replication systems.")];
+        var samples = SampleResumeSeed.Create().Select(sample => AddSample(sample.Title, sample.Summary)).ToArray();
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return new(samples.Select(Summary).ToArray(), null);
