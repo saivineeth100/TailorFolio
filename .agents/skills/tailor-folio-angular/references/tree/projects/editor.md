@@ -51,7 +51,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-cover.scss`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.scss) - Fits the private paper thumbnail to its library card.
       - [`draft-cover.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.spec.ts) - Checks rendering and cancellation when the workspace changes.
     - `draft-design/`
-      - Coordinates design history, private trials, preview and saves with confirmation for omitted items.
+      - Coordinates design history, private trials, preview and saves with confirmation for omitted items. Keeps section changes for each starter during comparison until the user applies or cancels the trial.
       - Keeps save, undo, refresh and recovery controls available while editing.
       - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps design actions in normal flow below the workspace navigation.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.

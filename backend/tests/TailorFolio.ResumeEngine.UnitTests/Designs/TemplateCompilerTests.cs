@@ -77,7 +77,7 @@ public sealed class TemplateCompilerTests
     [Theory]
     [InlineData(TemplateLayout.SingleColumn, "about-record,project-record,education-record,certification-record")]
     [InlineData(TemplateLayout.SequentialColumns, "about-record,project-record,education-record,certification-record")]
-    [InlineData(TemplateLayout.Sidebar, "about-record,project-record,certification-record")]
+    [InlineData(TemplateLayout.Sidebar, "about-record,project-record,education-record,certification-record")]
     public void CompilesPinnedPresetsInRegionOrder(TemplateLayout layout, string readingOrder)
     {
         var recipe = layout switch
@@ -102,6 +102,35 @@ public sealed class TemplateCompilerTests
         var portable = TemplateExporter.Export(plan.Tree, inputs, new()).Recipe;
         Assert.Equal(layout, Assert.IsType<TemplateRecipe>(portable).Layout);
         Assert.DoesNotContain(active, node => node.Component.Id == "employment-record");
+    }
+
+    [Fact]
+    public void CurrentStartersKeepContactsAchievementsEducationAndManualText()
+    {
+        var degree = new DraftItemId(Draft, "degree");
+        var contact = new DraftItemId(Draft, "contact");
+        var manual = new DraftItemId(Draft, "text");
+        var tree = Tree(("degree", Record("education-record", degree, "school")),
+            ("contact", Record("contact-record", contact, "website")),
+            ("achievement", Record("achievement-record", Achievement, "achievement")),
+            ("text", Record("text", manual, "text") with
+            {
+                Fields = ImmutableDictionary<string, FieldKey>.Empty.Add("text", new("text"))
+            }));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.Add(degree, Selection(RecordKind.Education, "credential"))
+                .Add(contact, Selection(RecordKind.Contact, "website")).Add(manual, Selection(null, "text"))
+        };
+        foreach (var starter in TemplatePresets.All)
+        {
+            var plan = Applied(starter.Recipe, tree, inputs);
+            Assert.Empty(plan.Review);
+            Assert.Empty(plan.Tree.Unplaced);
+            Assert.Equal(4, Resolved(plan, inputs).Tree.Placements.Count);
+        }
+        var original = Assert.IsType<TemplatePresets.Preset>(TemplatePresets.Find("sidebar", 1));
+        Assert.Equal(4, Applied(original.Recipe, tree, inputs).Review.Length);
     }
 
     [Fact]
@@ -231,15 +260,33 @@ public sealed class TemplateCompilerTests
     }
 
     [Fact]
+    public void ManualDraftKeepsAnEditableSidebarBeforeAnyItemsAreAssigned()
+    {
+        var manual = new DraftItemId(Draft, "text");
+        var tree = Tree(("text", Record("text", manual, "manual") with
+        {
+            Fields = ImmutableDictionary<string, FieldKey>.Empty.Add("text", new("text"))
+        }));
+        var inputs = Inputs with { Items = Inputs.Items.Add(manual, Selection(null, "text")) };
+        var plan = Applied(Preset(TemplateLayout.Sidebar), tree, inputs);
+        var resolved = Resolved(plan, inputs).Tree;
+        var active = resolved.ActiveOrder.Select(id => resolved.Nodes[id]).ToArray();
+        Assert.Empty(Assert.Single(active, node => node.Component.Id == "sidebar").Children);
+        Assert.Equal(Id("text"), Assert.Single(Assert.Single(active, node => node.Component.Id == "column").Children).Node);
+        Assert.Empty(plan.Tree.Unplaced);
+    }
+
+    [Fact]
     public void CollapsedSidebarKeepsMainStylesOutOfTheIdentityAndExportsTheRemainingLayout()
     {
         var current = Tree(("intro", Record("about-record", About, "intro")),
             ("project", Record("project-record", Project, "project")));
-        var main = Preset(TemplateLayout.Sidebar).Regions[0] with
+        var original = Assert.IsType<TemplatePresets.Preset>(TemplatePresets.Find("sidebar", 1)).Recipe;
+        var main = original.Regions[0] with
         {
             Overrides = Tokens((StyleToken.Accent, new StyleColor("#223344")))
         };
-        var recipe = Preset(TemplateLayout.Sidebar) with { Regions = Preset(TemplateLayout.Sidebar).Regions.SetItem(0, main) };
+        var recipe = original with { Regions = original.Regions.SetItem(0, main) };
         var plan = Applied(recipe, current, Inputs);
         var resolved = Resolved(plan, Inputs);
         Assert.Equal(new StyleColor("#244A82"), resolved.Styles[Id("intro")].Tokens[StyleToken.Accent].Value);

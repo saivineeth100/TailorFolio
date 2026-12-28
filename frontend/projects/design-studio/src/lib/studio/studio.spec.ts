@@ -34,11 +34,10 @@ it('restores an unplaced node without changing its placement identity', () => {
   fixture.componentInstance.designChange.subscribe((value) => changes.push(value));
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelector('.unplaced')?.textContent).toContain('Choose a location');
-  const button = [...root.querySelectorAll('button')].find(
-    (entry) => entry.textContent?.trim() === 'Place item',
-  );
-  button?.click();
+  expect(root.textContent).toContain('Choose a location');
+  const destination = root.querySelector<HTMLSelectElement>('.unplaced select')!;
+  destination.value = 'root';
+  destination.dispatchEvent(new Event('change'));
   expect(changes[0]?.unplaced).toEqual([]);
   expect(changes[0]?.nodes[0].children).toEqual([{ node: 'project', slot: 5 }]);
   expect(changes[0]?.nodes[1].placement).toBe('place');

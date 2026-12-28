@@ -785,6 +785,10 @@ The suite records case results and captures the first editor and PDF page and th
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
 
+Choose a starter in **Design > Layout** to preview the selected draft. Under **Arrange sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. A highlighted item can be placed directly in the preview before applying. Switching between starters keeps each arrangement until you apply or cancel. **Apply layout** updates the editable design. **Save design** keeps it on the draft. **Cancel trial** leaves the previous design intact.
+
+The gallery shows the latest version of each starter. Earlier versions remain available to existing drafts. Version 2 includes active manual text blocks and slots for all standard record types. An empty sidebar stays available as a destination in Studio and takes no space on the printed page.
+
 Open a draft in Design Studio, select an Experience record and choose Standard, Compact or Timeline. Standard stacks the title and employer and aligns the dates. Compact places the title and employer on one line when space permits. Timeline adds a decorative marker to the record heading. Select a skill to try Tags. Use paper preview and the PDF worker to compare the same visible text, links and layout.
 
 New projections carry optional presentation metadata. Owner field mappings stay separate from recipient content. Existing approved rendering packages without the metadata remain readable.

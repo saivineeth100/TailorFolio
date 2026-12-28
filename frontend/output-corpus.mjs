@@ -9,7 +9,7 @@ const scripts = {
   mixed: [printFixture.pages[0][2], printFixture.pages[1][1], printFixture.pages[1][2]],
 };
 const paperSizes = ['a4', 'letter'];
-const layoutIds = layouts.map(({ id }) => id);
+const layoutIds = [...new Set(layouts.map(({ id }) => id))];
 
 export const baseCases = layoutIds.flatMap((layout) =>
   paperSizes.flatMap((paper) => Object.keys(scripts).map((script) => ({ layout, paper, script }))),

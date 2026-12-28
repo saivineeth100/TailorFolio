@@ -22,6 +22,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       children: [],
       ...properties,
     });
+    let longPreview = false;
     const example = (text, hex = '#244A82') => ({
       root: element('document', 'Document', {
         children: [
@@ -30,11 +31,17 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
             text,
             style: { HeadingColor: { $type: 'color', hex } },
           }),
+          ...(longPreview ? [element('intro', 'Text', { text: 'Introduction\n'.repeat(14) })] : []),
           element('columns', 'Columns', {
             children: [
               element('main', 'Column', {
                 weight: 2,
-                children: [element('work', 'Text', { text: 'Operations Analyst' })],
+                children: [
+                  element('work', 'Text', { text: 'Operations Analyst' }),
+                  ...(longPreview
+                    ? [element('project', 'Text', { text: 'Project details\n'.repeat(41) })]
+                    : []),
+                ],
               }),
               element('side', 'Sidebar', {
                 weight: 1,
@@ -56,6 +63,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       sample: example('Sample document'),
     };
     const layoutKey = { id: layout.id, version: layout.version };
+    const alternative = { ...layout, id: 'alternate', name: 'Alternate layout', sample: null };
     let layoutRequests = 0;
     const resumes = '/v1/workspaces/w/resumes';
     const studio = '/v1/workspaces/w/design-studio';
@@ -115,6 +123,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
             themes: [theme],
             templates: [
               layout,
+              alternative,
               {
                 id: 'fb76f759-1977-43d4-86cd-ffa7229e4fc3',
                 version: 1,
@@ -171,7 +180,10 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
           const body = request.postDataJSON();
           assert.equal(body.expectedVersion, draft.version);
           assert.equal(body.applyTheme, false);
-          assert.deepEqual(body.template, layoutKey);
+          assert.deepEqual(
+            body.template,
+            body.template.id === alternative.id ? { id: alternative.id, version: 1 } : layoutKey,
+          );
           assert.deepEqual(body.design.theme, { id: theme.id, version: theme.version });
           assert.equal(body.design.template, undefined);
           layoutRequests++;
@@ -183,7 +195,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
                   ...body.design.nodes,
                   { id: 'education', component: 'section', componentVersion: 1, children: [] },
                 ],
-                template: layoutKey,
+                template: body.template,
                 unplaced: ['education'],
               },
               review: [
@@ -280,28 +292,40 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     const control = (name) => phone.getByRole('button', { name, exact: true });
     await control('Layout').tap();
     const card = phone.getByRole('button', { name: /^Fixture sidebar/ });
-    await card.press('Enter');
-    await card.and(phone.locator('[aria-pressed="true"]')).waitFor();
     assert.equal(await phone.locator('.layout-thumbnail').getByText('Sample document').count(), 1);
     const saved = phone.getByRole('button', { name: /Saved project template/ });
     await saved.tap();
     await phone.getByLabel("Try the template's theme").waitFor();
-    await card.tap();
-    const startTrial = control('Try Fixture sidebar');
     const trial = phone.getByRole('region', { name: layout.name });
     const apply = control('Apply layout');
-    await startTrial.tap();
+    await card.press('Enter');
     await trial.getByText('1 page', { exact: true }).waitFor();
     await trial.getByRole('heading', { name: 'Needs placement' }).waitFor();
     await trial.getByText('This layout changes custom page settings.').waitFor();
-    assert.equal(await control('Save design to resume').isDisabled(), true);
+    assert.equal(await control('Save design to resume').isVisible(), false);
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await trial.locator('.unplaced select').selectOption('body');
+    await trial.getByRole('heading', { name: 'Arrange sections' }).waitFor();
+    await control(alternative.name).tap();
+    await phone
+      .getByRole('region', { name: alternative.name })
+      .locator('.unplaced select')
+      .waitFor();
+    await control(layout.name).tap();
+    await trial.getByRole('heading', { name: 'Arrange sections' }).waitFor();
+    assert.equal(await trial.getByLabel('Place Section', { exact: true }).inputValue(), 'body');
     await control('Cancel trial').tap();
     await phone.getByText('Layout trial canceled.', { exact: true }).waitFor();
     assert.equal(reference.version, 1);
 
-    await startTrial.tap();
-    await trial.getByText('1 page', { exact: true }).waitFor();
+    // The group fits a fresh page, but the first record should use the space below the intro.
+    longPreview = true;
+    await card.tap();
+    await trial.getByText('2 pages', { exact: true }).waitFor();
+    const first = trial.locator('.print-pages > .paper').first();
+    assert.match(await first.innerText(), /Operations Analyst/);
+    assert.doesNotMatch(await first.innerText(), /Process mapping/);
+    longPreview = false;
     await apply.tap();
     await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
     await control('Undo design change').tap();
@@ -310,14 +334,20 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     assert.equal(await card.getByText('Current layout').count(), 0);
     assert.equal(reference.version, 1);
 
-    await startTrial.tap();
+    await card.tap();
     await trial.getByText('1 page', { exact: true }).waitFor();
     await apply.tap();
-    await control('Place item').tap();
+    const placedPreview = phone.waitForResponse(
+      (response) =>
+        response.url().endsWith('/preview') &&
+        response.request().postDataJSON().design.unplaced.length === 0,
+    );
+    await phone.locator('.unplaced select').selectOption('body');
+    await placedPreview;
     await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
     await control('Save design to resume').tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
-    assert.equal(layoutRequests, 3);
+    assert.equal(layoutRequests, 4);
     assert.equal(reference.version, 2);
     const reopenedPhone = await open({
       viewport: { width: 320, height: 800 },
@@ -325,7 +355,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       hasTouch: true,
     });
     await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
-    await reopenedPhone.getByRole('button', { name: /Projectx{70}/ }).waitFor();
+    await reopenedPhone.getByRole('button', { name: /^Projectx{70}/ }).waitFor();
     assert.ok(
       await reopenedPhone.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
