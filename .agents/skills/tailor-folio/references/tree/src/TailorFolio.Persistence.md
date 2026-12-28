@@ -34,6 +34,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [DesignRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Designs/DesignRows.cs) - Maps append-only component and draft design versions and versioned placement rows with workspace keys.
   - [CustomComponentStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Designs/CustomComponentStore.cs) - Validates portable recipes and checks owner access, version and retry keys before appending a version.
 - `Distribution/`
+  - [DistributionMeasurementStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionMeasurementStore.cs) - Reads and disables owner measurement requests and checks current delivery and policy state using the share capability.
   - [DistributionStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionStore.cs) - Copies frozen recipient bundles, records owner-only exports, and handles idempotent issuance, cursor pagination, expiry and withdrawal.
   - [DistributionLinkStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionLinkStore.cs) - Assigns occurrences from the frozen inventory, preserves retry mappings and resolves active opaque redirects.
   - [DistributionPdfStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionPdfStore.cs) - Assigns stable jobs, rechecks authorization after staging, and checks hosted viewer access, and authorizes inline and attachment requests separately.
@@ -65,6 +66,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [InitialCatalog](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261228053125_InitialCatalog.cs) and [designer](../../../../../../backend/src/TailorFolio.Persistence/Catalog/Migrations/20261228053125_InitialCatalog.Designer.cs) - Create the catalog and insert supported initial keys.
 - [InitialAccount](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228111305_InitialAccount.cs) and [designer](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228111305_InitialAccount.Designer.cs) - Create the account schema, initialize Identity and the public page and enforce the design reference.
 - [WorkspacePolicies.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/WorkspacePolicies.cs) - Extends Npgsql migration generation for restricted homepage publication, forced row security, capability reads, revocation triggers and rollback ordering.
+- [DistributionMeasurement migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228120817_DistributionMeasurement.cs) - Adds opt-in signals, policy and collection versions, and disablement. Existing shares default to off.
 - [DistributionRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionRows.cs) - Maps shares, links, defaults, relationships and publication data.
 - `Seeding/`
   - [RoleSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/RoleSeed.cs) - Defines stable Identity roles.

@@ -17,3 +17,5 @@ Checks catalog filtering, cancellation and job interpretation.
 - [`xunit.runner.json`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/xunit.runner.json) - Points to the xUnit runner configuration schema for the Application unit tests. No runner defaults are overridden.
 - [Operations/CommandTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Operations/CommandTests.cs) - Checks normalized ordered changes, invalid batches and fingerprint scope.
 - [AccessTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Grants/AccessTests.cs) - Separates actions with shared scopes, rejects owner-only operations and checks locked batches.
+
+- [Distribution/MeasurementRulesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Distribution/MeasurementRulesTests.cs) - Checks retention bounds, recipient choice, stale versions, trusted signals and preview exclusion.

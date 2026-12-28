@@ -7,7 +7,17 @@ internal static class DistributionRows
     internal static void ConfigureDistributions(this ModelBuilder builder)
     {
         var shares = builder.Entity<DistributionRow>().ToTable("ResumeDistributions", table =>
-            table.HasCheckConstraint("distribution_pdf_ready_requires_job", """NOT "PdfReady" OR "PdfJob" IS NOT NULL"""));
+        {
+            table.HasCheckConstraint("distribution_pdf_ready_requires_job", """NOT "PdfReady" OR "PdfJob" IS NOT NULL""");
+            table.HasCheckConstraint("distribution_measurement_versions", """
+                "MeasurementRequested" BETWEEN 0 AND 15
+                AND ("MeasurementPolicyVersion" IS NULL OR ("MeasurementPolicyVersion" > 0 AND "MeasurementRequested" <> 0))
+                AND (NOT "PrivateExport" OR "MeasurementRequested" = 0)
+                AND (("MeasurementDisabledAt" IS NULL AND "CollectionVersion" = 1)
+                     OR ("MeasurementDisabledAt" IS NOT NULL AND "CollectionVersion" = 2 AND "MeasurementRequested" <> 0))
+                """);
+        });
+        shares.Property(row => row.CollectionVersion).HasDefaultValue(1);
         shares.HasKey(row => new { row.WorkspaceId, row.Id });
         shares.HasIndex(row => row.Reference).IsUnique();
         shares.HasIndex(row => row.PdfJob).IsUnique();

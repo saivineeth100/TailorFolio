@@ -8,9 +8,16 @@ using TailorFolio.Persistence.Operations;
 namespace TailorFolio.Persistence.Distribution;
 
 internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision, string Reference, string Bundle,
-    DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null, bool AllowPdfDownload = false, Guid? PdfJob = null, bool PdfReady = false, bool PrivateExport = false);
+    DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt = null, bool AllowPdfDownload = false, Guid? PdfJob = null, bool PdfReady = false, bool PrivateExport = false)
+{
+    public MeasurementSignals MeasurementRequested { get; init; }
+    public int? MeasurementPolicyVersion { get; init; }
+    public int CollectionVersion { get; init; } = 1;
+    public DateTimeOffset? MeasurementDisabledAt { get; init; }
+}
 
-internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin) : IDistributions, IRecipientDistributions
+internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin,
+    MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility
 {
     private const int PageSize = 50;
     private const int SecretBytes = 32;
@@ -18,8 +25,8 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
     {
         var choices = LinkChoices(request.Links);
-        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty || choices is null ||
-            (request.PrivateExport && (request.AllowPdfDownload || choices.Values.Any(mode => mode != LinkDelivery.Direct))))
+        if (request.RequestId == Guid.Empty || request.Revision == Guid.Empty || choices is null || (request.Measurement & ~MeasurementSignals.All) != 0 ||
+            (request.PrivateExport && (request.AllowPdfDownload || request.Measurement != MeasurementSignals.None || choices.Values.Any(mode => mode != LinkDelivery.Direct))))
             return new(null, "INVALID_DISTRIBUTION");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -29,6 +36,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         var prior = await Owned(owner, request.RequestId).SingleOrDefaultAsync(token);
         if (prior is not null)
             return prior.Revision == request.Revision && prior.ExpiresAt == expires && prior.AllowPdfDownload == request.AllowPdfDownload && prior.PrivateExport == request.PrivateExport &&
+                prior.MeasurementRequested == request.Measurement &&
                 await SameChoicesAsync(owner, request.RequestId, choices, token)
                 ? new(Result(prior), null) : new(null, "KEY_REUSED");
         if (expires <= clock.GetUtcNow()) return new(null, "INVALID_EXPIRY");
@@ -43,7 +51,12 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
             return new(null, "INVALID_LINK_PLAN");
 
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
-            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), plan.Bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport);
+            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), plan.Bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport)
+        {
+            MeasurementRequested = request.Measurement,
+            MeasurementPolicyVersion = request.Measurement != MeasurementSignals.None && measurementPolicy.Available
+                ? measurementPolicy.Version : null
+        };
         db.Add(share);
         db.AddRange(plan.Rows);
         await db.SaveChangesAsync(token);

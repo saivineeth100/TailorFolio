@@ -694,6 +694,36 @@ Use the owner-authenticated `GET /v1/workspaces/{workspace}/distributions/{id}/l
 
 The migration creates a capability-scoped link table. Existing distributions have no link rows and keep their original bundles and staged PDFs. If downgrading the schema, the migration withdraws distributions issued with changed links before removing the mapping table. Clean copies keep their direct links. The API currently resolves redirects without collecting engagement events.
 
+### Measurement eligibility (I09)
+
+The optional `measurement` value on distribution creation defaults to `None`.
+An owner can request `WebActivity`, `ViewerActivity`, `DownloadRequests` and
+`LinkRequests` as a comma-separated enum string. Private exports accept only
+`None`. An enabled deployment pins its current policy version at issuance.
+A request made without approved policy stays ineligible if a deployment later
+enables measurement. Delivery proceeds in either case.
+
+Use the owner-authenticated `GET /v1/workspaces/{workspace}/distributions/{id}/measurement`
+to read requested signals, policy and collection versions, and current status.
+`DELETE` on the same route turns measurement off, advances the collection version
+once and returns the updated state. It leaves the share, approved content, PDF
+and existing link mappings available subject to their own access rules.
+
+A deployment with approved policy supplies a positive `Measurement__PolicyVersion`,
+`Measurement__DetailDays` and `Measurement__AggregateDays`, and sets
+`Measurement__RetentionAvailable=true` only when the corresponding retention
+and deletion controls are operational. The detailed period must be at most the
+aggregate period, and both are bounded to 365 days. Missing or invalid policy
+suppresses eligibility. Update the version when approved policy changes.
+The internal gate verifies active delivery, eligible signals, the current
+versions, server-verified recipient notice and choice, and preview exclusion.
+Retention deadlines are bounded by both the policy and the distribution expiry.
+
+This change adds the eligibility check. The I10 intake and persistence task
+will use it for observations and retention enforcement. Existing B12 redirects
+are unmeasured. The migration defaults existing shares to off. Downgrading
+removes measurement settings while preserving delivery records.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

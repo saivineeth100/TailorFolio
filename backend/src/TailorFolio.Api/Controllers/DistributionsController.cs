@@ -42,6 +42,20 @@ public sealed class DistributionsController(IDistributions distributions) : Cont
     public async Task<IActionResult> DisableLink(Guid workspace, Guid id, Guid occurrence, CancellationToken token) =>
         await distributions.DisableLinkAsync(Current(workspace), id, occurrence, token) ? NoContent() : NotFound();
 
+    [HttpGet("{id:guid}/measurement")]
+    public async Task<ActionResult<MeasurementState>> Measurement(Guid workspace, Guid id, CancellationToken token)
+    {
+        var state = await distributions.ReadMeasurementAsync(Current(workspace), id, token);
+        return state is null ? NotFound() : Ok(state);
+    }
+
+    [HttpDelete("{id:guid}/measurement")]
+    public async Task<ActionResult<MeasurementState>> DisableMeasurement(Guid workspace, Guid id, CancellationToken token)
+    {
+        var state = await distributions.DisableMeasurementAsync(Current(workspace), id, token);
+        return state is null ? NotFound() : Ok(state);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DistributionReference>> Revoke(Guid workspace, Guid id, CancellationToken token)
     {

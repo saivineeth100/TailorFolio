@@ -33,6 +33,12 @@ builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
 builder.Services.AddSingleton(new DistributionLinkOrigin(builder.Configuration["DistributionLinks:Origin"]));
+var measurement = builder.Configuration.GetSection("Measurement");
+_ = int.TryParse(measurement["PolicyVersion"], out var policyVersion);
+_ = int.TryParse(measurement["DetailDays"], out var detailDays);
+_ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
+_ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
+builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable));
 var pdf = builder.Configuration.GetSection("SharePdf");
 builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
     pdf["Node"], pdf["Script"], pdf["Assets"]));
@@ -73,6 +79,8 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options =>
     {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<MeasurementSignals>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<MeasurementStatus>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LinkDelivery>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ProposalState>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));
