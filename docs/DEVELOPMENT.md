@@ -195,6 +195,19 @@ The response is a read-only review. Criterion IDs are local to that review. Insp
 
 For the implemented catalog, run `scripts/verify.sh backend-quality` followed by `scripts/verify.sh backend-tests`. The MCP integration suite uses the SDK to discover the read-only tool, call it and validate its structured response against the advertised output schema. It uses disposable PostgreSQL and local test credentials.
 
+### Tailoring review (W09)
+
+Open **Tailoring** on a saved resume linked to a job. Interpret the job description or add requirements
+manually. Confirm ambiguous requirements, set their priority and evidence setting, and choose whether to
+include related evidence. **Find evidence** searches using the saved resume preferences and shows the
+reason and credential status for eligible matches.
+
+Select a resume field and request a suggestion. Compare its previous and proposed wording before accepting
+or rejecting it. Locked and restricted fields are skipped. Accepting one suggestion saves only that
+field and advances the resume version. For another pending suggestion, reject it or generate a fresh
+one for the newer version. Use **Undo decision** while an accepted version is current to restore its prior
+wording.
+
 ### Private wording proposals (I05)
 
 Use the owner session and the same CSRF header as draft commands. Submit one suggestion to

@@ -22,6 +22,7 @@ import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { DraftDesignEditor } from '../draft-design/draft-design';
 import { studioApi } from '../draft-design/studio-api';
 import { ReviewSharing } from '../review-sharing/review-sharing';
+import { TailoringReview } from '../tailoring-review/tailoring-review';
 import { caption, catalog, type Entry } from '../profile-forms/records';
 import {
   editDraft,
@@ -47,7 +48,7 @@ import {
   type Conflict,
 } from './draft-content';
 
-type EditorView = 'Content' | 'Design' | 'Preview' | 'Review';
+type EditorView = 'Content' | 'Design' | 'Preview' | 'Review' | 'Tailoring';
 
 const maxCommands = 100;
 const historyLimit = 100;
@@ -58,7 +59,7 @@ type PreviewState =
 
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage, DocumentPreview, DraftDesignEditor, ReviewSharing],
+  imports: [ResumePage, DocumentPreview, DraftDesignEditor, ReviewSharing, TailoringReview],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -82,6 +83,13 @@ export class ForkEditor implements OnInit {
   protected readonly reviewOpen = computed(() => this.mode() === 'Review');
   protected readonly reviewVisited = signal(false);
   protected readonly reviewBusy = signal(false);
+  protected readonly tailoringOpen = computed(() => this.mode() === 'Tailoring');
+  protected readonly tailoringVisited = signal(false);
+  protected readonly tailoringBusy = signal(false);
+  protected readonly panelOpen = computed(
+    () => this.designOpen() || this.reviewOpen() || this.tailoringOpen(),
+  );
+  protected readonly panelBusy = computed(() => this.reviewBusy() || this.tailoringBusy());
   protected readonly reviewBlocked = computed(
     () => this.unsaved() || this.contentUnavailable() || this.designBusy(),
   );
@@ -113,6 +121,9 @@ export class ForkEditor implements OnInit {
   );
   protected readonly itemNames = computed(() =>
     Object.fromEntries(this.items().map(({ id, title }) => [id, title])),
+  );
+  protected readonly recordNames = computed(() =>
+    Object.fromEntries(this.entries().map((entry) => [entry.id, caption(entry)])),
   );
   protected readonly preferenceRecords = computed(() => {
     const ids = new Set(
@@ -203,7 +214,7 @@ export class ForkEditor implements OnInit {
     effect((onCleanup) => {
       const version = this.snapshot()?.draft.version;
       this.previewRequest();
-      if (!version || this.designOpen() || this.reviewOpen()) return;
+      if (!version || this.panelOpen()) return;
       const api = studioApi(this.account, this.workspace(), this.id());
       const request = untracked(() =>
         api
@@ -251,7 +262,7 @@ export class ForkEditor implements OnInit {
     if (
       !this.busy() &&
       !this.designBusy() &&
-      !this.reviewBusy() &&
+      !this.panelBusy() &&
       (!this.unsaved() || window.confirm('Leave this resume and discard unsaved edits?'))
     )
       this.leave.emit();
@@ -520,7 +531,8 @@ export class ForkEditor implements OnInit {
   }
 
   protected open(mode: EditorView) {
-    if (this.reviewBusy()) return;
+    if (this.panelBusy()) return;
+    if (mode === 'Tailoring') this.tailoringVisited.set(true);
     if (mode === 'Review') this.reviewVisited.set(true);
     if (mode === 'Design') {
       if (this.busy()) return;
@@ -530,6 +542,7 @@ export class ForkEditor implements OnInit {
     if (scroll === undefined) return;
     afterNextRender(() => this.restoreScroll(scroll), { injector: this.injector });
     if (mode === 'Review') this.focus('#review-heading');
+    if (mode === 'Tailoring') this.focus('#tailoring-heading');
   }
 
   protected toggleTools() {
