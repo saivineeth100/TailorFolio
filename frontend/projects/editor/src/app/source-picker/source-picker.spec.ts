@@ -163,3 +163,49 @@ it('previews before applying, preserves job retry identity and honors both exclu
   expect(output).toEqual([saved]);
   http.verify();
 });
+
+it('creates separate manual blocks without silently importing selected profile entries', () => {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const http = TestBed.inject(HttpTestingController);
+  TestBed.inject(Account).check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'owner', roles: ['User'] });
+  const fixture = TestBed.createComponent(SourcePicker);
+  fixture.componentRef.setInput('workspace', 'w');
+  fixture.componentRef.setInput('entries', entries);
+  const root: HTMLElement = fixture.nativeElement;
+  fixture.detectChanges();
+  const path = '/v1/workspaces/w/context/';
+  http.expectOne(path + 'jobs').flush([]);
+  http.expectOne(path + 'vocabulary').flush({ version: 1, value: vocabulary });
+  http.expectOne(path + 'evidence').flush([]);
+  fixture.detectChanges();
+  expect(root.textContent).toContain('2 of 2');
+  root.querySelector<HTMLInputElement>('input[type=radio]')?.click();
+  fixture.detectChanges();
+  const fill = (selector: string, text: string) => {
+    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+    if (!field) throw Error(selector);
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  fill('#general-resume-title', 'Manual resume');
+  const create = root.querySelector<HTMLButtonElement>('header .primary');
+  expect(create?.disabled).toBe(true);
+  fill('#block-0', 'First entry');
+  root.querySelector<HTMLButtonElement>('.add-block')?.click();
+  fixture.detectChanges();
+  fill('#block-1', 'Second entry');
+  create?.click();
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  const request = http.expectOne('/v1/workspaces/w/resumes');
+  expect(request.request.body).toMatchObject({
+    title: 'Manual resume',
+    application: null,
+    selections: [],
+    originalText: ['First entry', 'Second entry'],
+  });
+  request.flush({ id: crypto.randomUUID(), version: 1 });
+  http.verify();
+});

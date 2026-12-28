@@ -14,6 +14,10 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
 {
     public const string SharedEditorId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981";
 
+    [DbFunction("publish_homepage", "public")]
+    internal static Guid? PublishHomepage(Guid workspace, Guid draft, Guid revision, Guid? expected) =>
+        throw new NotSupportedException();
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WebSession> Sessions => Set<WebSession>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();

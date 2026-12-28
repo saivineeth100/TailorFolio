@@ -195,6 +195,19 @@ The response is a read-only review. Criterion IDs are local to that review. Insp
 
 For the implemented catalog, run `scripts/verify.sh backend-quality` followed by `scripts/verify.sh backend-tests`. The MCP integration suite uses the SDK to discover the read-only tool, call it and validate its structured response against the advertised output schema. It uses disposable PostgreSQL and local test credentials.
 
+### Tailoring review (W09)
+
+Open **Tailoring** on a saved resume linked to a job. Interpret the job description or add requirements
+manually. Confirm ambiguous requirements, set their priority and evidence setting, and choose whether to
+include related evidence. **Find evidence** searches using the saved resume preferences and shows the
+reason and credential status for eligible matches.
+
+Select a resume field and request a suggestion. Compare its previous and proposed wording before accepting
+or rejecting it. Locked and restricted fields are skipped. Accepting one suggestion saves only that
+field and advances the resume version. For another pending suggestion, reject it or generate a fresh
+one for the newer version. Use **Undo decision** while an accepted version is current to restore its prior
+wording.
+
 ### Private wording proposals (I05)
 
 Use the owner session and the same CSRF header as draft commands. Submit one suggestion to
@@ -319,13 +332,98 @@ Check two independent achievements, a project and a role. Set the fields to Elig
 
 The API acts as a resource server. The integration target for I07 is a separate OpenIddict authorization server using signed, unencrypted access tokens and HTTPS discovery. No external issuer is deployed here. Configure `Mcp__Issuer` with the trusted issuer URL and `Mcp__Resource` with the exact HTTPS MCP endpoint. Missing settings disable bearer access and new approvals. No client secret or token belongs in this repository.
 
-The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The only exposed MCP tool today is `list_components`. Its endpoint requires the matching live permission for discovery and calls. The tool checks again before returning a result.
+The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The MCP endpoint requires a live grant for a registered action. See [MCP discovery and tailoring](#mcp-discovery-and-tailoring-i06a) for the exposed actions and their scope.
 
 Use an authenticated owner session with the User role. The shared editor cannot consent. List grants with `GET /v1/workspaces/{workspace}/grants`. Approve with POST on that route using the owner antiforgery header, a fresh random GUID as `requestId`, the registered `client`, an explicit future `expires` timestamp and a `permissions` array. For catalog access use `[{"action":"list_components"}]`. The request ID doubles as the workspace-local grant ID. Reuse it only for identical retries. Revoke with `DELETE /v1/workspaces/{workspace}/grants/{id}` and the antiforgery header. Revocation advances the version once and retains the revocation time. It cannot recall information already sent to another system.
 
 For new tools, resolve each action, purpose, resource, field, current lock and eligibility on the server. Use `FilterAsync` before exposing handles or counts and recheck when retrieving late or cached output. Evidence checks require the exact application, record and field. Use `ExecuteAsync` for atomic local work with the same scoped context and transaction. Write callbacks must check current object versions and locks under the owner lock. Never perform network calls inside them. Reviewed actions require a specific operation key and SHA-256 digest of the complete intent, with a maximum ten-minute grant. Product-specific review flows and delivery replay belong to later tasks. Client claims cannot confer approval or unlock authority.
 
 Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07 still needs a real authorized client and issuer. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).
+
+### MCP discovery and tailoring (I06.a)
+
+The SDK endpoint uses stateless Streamable HTTP and pins protocol version `2026-07-28`. The bearer
+challenge points to `/.well-known/oauth-protected-resource/mcp` on the configured resource host.
+That document advertises the exact configured resource, issuer and supported scopes.
+
+- `catalog.read` with `list_components` consent exposes the list tool and
+  `tailorfolio://catalog/components`. Append the component ID and exact listed version to read one
+  entry. Custom components are scoped to the caller's workspace.
+- `evidence.search` with `search_evidence` consent exposes the search tool and
+  `review_missing_evidence` prompt. Search uses reviewed criteria and a current application version.
+  Each field requires consent for that exact application, record and key.
+- `proposals.create` with `tailor_resume` consent exposes single-field proposal generation. Supply
+  the same request ID for an identical retry. The receipt identifies a private suggestion and
+  contains its permitted wording for review. Final wording decisions stay in the owner editor.
+
+The SDK integration suite uses a disposable database and a local signing fixture. Use
+`dotnet test tests/TailorFolio.Mcp.IntegrationTests --no-build` from `backend/` after building.
+The external issuer and client trial remains I07.
+
+### Delegated private drafts (I06.b)
+
+`create_resume` requires `drafts.create` and `{ "action": "create_resume", "resource": "<job id>" }`.
+Submit a `request` containing a fresh `requestId`, `application`, `expectedApplicationVersion`, `title`
+and versioned `selections`. Each selection names a master record, its current version and exact fields
+granted for `search_evidence` on that application. Creation takes the owner lock, rechecks current
+eligibility, and saves the private draft, audit entry and receipt together. Use the same request ID
+and payload for a retry.
+
+`get_resume` requires `drafts.read` and explicit consent for the draft ID. To authorize reads of
+drafts created or forked under this grant for a job, use `{ "action": "get_resume", "resource": "<job id>",
+"application": "<job id>" }`. Reads include only currently permitted bound master wording and flag
+source corrections for owner review. Private draft-only wording is kept in the editor.
+
+`get_operation` requires `operations.read`, the original grant, and consent for the operation ID or
+for the job using the same `resource` and `application` pattern. The operation receipt is opaque
+unless the caller has draft read access. A downgrade removes delegated receipt linkage while
+preserving the private drafts.
+
+### Delegated arrangement and design (I06.c)
+
+- `fork_resume` uses `drafts.create` and exact `fork_resume` and `get_resume` consent
+  for the parent. Pass `parent` and a `request` containing `requestId`, `title` and
+  `expectedVersion`. The source bindings must be current, visible and granted for the
+  application. A saved parent design additionally requires catalog and design read consent.
+  The private fork preserves locks and uses new item and placement handles.
+- `edit_resume` uses `drafts.arrange`, `get_resume` consent and separate arrangement
+  consent. Grant `edit_resume` for the draft with a field of `<item id>/<field key>`
+  for each affected field. For drafts created or forked under the same grant, an application
+  descriptor can use `resource` and `application` set to the job ID and `field` set to
+  `arrange`. Pass `draft` and a `request` containing `requestId`, `expectedVersion`, and
+  `itemOrder`, `component` or both. Supply every item ID for a reorder. Saved designs
+  also reorder sibling placements within their existing slot.
+- Include catalog and design read consent when editing a saved design or selecting a
+  component. For a pin, pass `component` with `item`, the catalog ID in `component`,
+  and the exact `version`. Include `placement` to select a specific saved placement
+  when one item has multiple placements. The shared design resolver checks placement
+  compatibility. A failed command rolls back the entire edit.
+- `get_resume_design` and `validate_resume` each use `drafts.read` and their own
+  action consent, plus draft and catalog read access. The design read returns saved
+  placement handles and pinned versions. Validation checks the current design against
+  the shared structural and component rules. Print pagination is verified by the output suite.
+
+Retries use the original request ID and payload. The draft, design, audit and receipt
+commit in one transaction.
+
+### Integration safety checks (Q07)
+
+The proposal deadline is 15 seconds. Rewriters must observe the request token while
+awaiting their provider. During delegated generation the host checks the committed
+grant and user authorization every second with a separate database scope. Revocation
+or role removal cancels the provider, and storage independently rechecks authorization
+and source versions. A provider timeout returns HTTP 504 in the owner API and
+`PROVIDER_TIMEOUT` in MCP. The same request can be retried after a timeout.
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. The SDK
+suite uses a local provider double to verify the exact approved master field, denied
+dispatch without scope, cancellation and the absence of stored proposals. It compares
+both owners' same-name component lists and the editor catalog query. The API integration
+suite checks timeout responses and logs for synthetic secret markers, and private
+preview responses for direct destinations and the absence of a distribution.
+
+The real provider and client trial is tracked in I07. Delivery-specific permission cases
+in R02 depend on the separate I08 delivery tools.
 
 ### Authorized evidence search (I04)
 

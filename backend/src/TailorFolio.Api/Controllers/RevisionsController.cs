@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
 
@@ -15,6 +16,26 @@ namespace TailorFolio.Api.Controllers;
 public sealed class RevisionsController(IDraftRevisions revisions, IOptions<JsonOptions> jsonOptions) : ControllerBase
 {
     private Owner Current(Guid workspace) => new(User.FindFirstValue(ClaimTypes.NameIdentifier)!, workspace, "web");
+
+    public sealed record PublishRequest(Guid? ExpectedPublication);
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("homepage")]
+    public async Task<ActionResult<HomepageState>> Homepage(Guid workspace, Guid id,
+        [FromServices] IHomepagePublisher publisher, CancellationToken token)
+    {
+        var state = await publisher.StateAsync(Current(workspace), id, token);
+        return state is null ? NotFound() : Ok(state);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{revision:guid}/homepage")]
+    public async Task<ActionResult<HomepageState>> Publish(Guid workspace, Guid id, Guid revision, PublishRequest request,
+        [FromServices] IHomepagePublisher publisher, CancellationToken token)
+    {
+        var state = await publisher.PublishAsync(Current(workspace), id, revision, request.ExpectedPublication, token);
+        return state is null ? Conflict() : Ok(state);
+    }
 
     [HttpPost("review")]
     [RequestSizeLimit(128 * 1024)]

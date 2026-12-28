@@ -14,7 +14,7 @@ Open the [hosted resume editor](https://tailorfolio.saivineeth.com/admin/editor/
 |---|---|
 | `demo@user.com` | `Demo@12356` |
 
-Anyone can use this account. Use fictional information for your own edits. Everyone who signs in shares the same saved workspace. The account cannot manage users or roles. Email recovery is disabled for this shared login.
+Anyone can use this account. Use fictional information for your own edits. Everyone who signs in shares the same saved workspace. The account cannot publish the homepage or manage users or roles. Site administrators can [select a default resume](deploy/README.md#publish-the-homepage-resume) from their approved revisions. Email recovery is disabled for this shared login.
 
 ## Open Design Studio
 

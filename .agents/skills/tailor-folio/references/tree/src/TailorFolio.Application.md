@@ -7,7 +7,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [DistributionLinkOrigin.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinkOrigin.cs) - Validates the public origin used to embed links in portable PDFs.
   - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, private PDF export and anonymous bundle, PDF access and PDF delivery contracts.
   - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles and reopens private PDFs by assigned job.
-  - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage.
+  - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage. Defines versioned publication for an approved revision.
 - `Catalog/`
   - [`CustomComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/CustomComponents.cs) - Defines the expected version, operation key and declarative payload for immutable workspace components.
   - [`IComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/IComponentCatalog.cs) - Defines the asynchronous storage contract for reading built-in keys and scoped custom definitions. Persistence implements it in `ComponentCatalog.cs`.
@@ -21,6 +21,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
   - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, sample seeding, fork, list, snapshot, comparison and edit contracts. Explains how effective text and retained replacements relate to the accepted version.
+  - [IDelegatedDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDelegatedDrafts.cs) - Defines versioned private draft creation, forking and arrangement, filtered draft and design reads, structural validation and operation receipt recovery.
   - [IDesignStudio.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDesignStudio.cs) - Defines the owner studio library, sample previews, versioned component palette and candidate layout operations.
   - [DraftDesigns.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDesigns.cs) - Defines the draft-local document, placement captions, version commands and conversion to a draft-scoped engine tree.
   - [DraftDocumentPreview.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDocumentPreview.cs) - Defines private preview queries tied to the active draft and design versions.
@@ -34,8 +35,8 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [LocalJobParser.cs](../../../../../../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) - Extracts English clauses locally and marks ambiguous priorities for review.
   - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, current and individual evidence settings, exclusions, versioned edits, vocabulary previews and undo.
 - `Proposals/`
-  - [GenerateProposal.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/GenerateProposal.cs) - Sends one source field to a rewriter and rechecks the authorized snapshot before returning a candidate.
-  - [ProposalWorkflow.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/ProposalWorkflow.cs) - Defines proposal requests, retry-safe generation, private review and owner decision contracts.
+  - [GenerateProposal.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/GenerateProposal.cs) - Sends one source field to a rewriter with a deadline, cancels delegated calls when access ends and rechecks the authorized snapshot before returning a candidate.
+  - [ProposalWorkflow.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/ProposalWorkflow.cs) - Defines proposal requests, retry-safe generation, safe timeout results, private review and owner decision contracts.
   - [LocalFieldRewriter.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/LocalFieldRewriter.cs) - Offers a deterministic concise English edit when the requested focus and length are supported.
 - `Grants/`
-  - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check contracts.
+  - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check and discovery contracts.

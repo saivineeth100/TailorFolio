@@ -35,7 +35,7 @@ internal static class DistributionRows
 
         var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
             table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
-        published.HasData(new PublishedResume(PublishedResume.Homepage, PublishedResumeSeed.Bundle()));
+        published.HasData(new PublishedResume(PublishedResume.Homepage, PublishedResumeSeed.Bundle(), null, null));
         published.Property(row => row.Id).ValueGeneratedNever();
         published.Property(row => row.Bundle).HasColumnType("jsonb");
     }

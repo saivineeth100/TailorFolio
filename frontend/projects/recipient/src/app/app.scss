@@ -18,6 +18,12 @@ main {
   margin: 0 0 2rem;
 }
 
+tf-document-preview {
+  display: block;
+  background: white;
+  box-shadow: 0 0.35rem 2rem #19322c12;
+}
+
 [role='status'] {
   margin: 0;
   padding: 1.5rem;
@@ -27,6 +33,10 @@ main {
   :host {
     width: auto;
     padding: 0;
+  }
+
+  tf-document-preview {
+    box-shadow: none;
   }
 
   .masthead {

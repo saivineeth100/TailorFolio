@@ -1,13 +1,11 @@
-<nav #toolNavigation aria-label="Design tools">
+<nav #toolNavigation aria-label="Design tools" [hidden]="!!layoutTrial()">
   @for (view of ['Layout', 'Themes', 'Components']; track view) {
     <button
       type="button"
       class="design-tool"
       [disabled]="!!layoutTrial()"
       [attr.aria-pressed]="tab() === view"
-      (click)="
-        tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout')
-      "
+      (click)="selectTool(view, toolNavigation)"
     >
       {{ view }}
     </button>
@@ -15,150 +13,105 @@
   @if (!layoutTrial()) {
     <button
       class="preview-toggle"
+      [attr.aria-label]="mobilePreview() ? 'Back to design tools' : 'Live view'"
       type="button"
       [attr.aria-expanded]="mobilePreview()"
       aria-controls="studio-preview-panel"
       (click)="togglePreview(toolNavigation)"
     >
-      {{ mobilePreview() ? 'Back to design tools' : 'Show preview' }}
+      {{ mobilePreview() ? 'Back to design tools' : 'Live view' }}
     </button>
   }
 </nav>
-@if (tab() === 'Layout') {
-  <section
-    class="gallery"
-    [hidden]="!!layoutTrial() || mobilePreview()"
-    aria-labelledby="studio-layout"
-  >
-    <h2 #layoutGallery tabindex="-1" id="studio-layout">Resume layouts</h2>
-    @if (currentLayout(); as template) {
-      @if (!isCurrent(template)) {
-        <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
-      }
-    } @else {
-      <p>Current layout uses this resume's existing design.</p>
-    }
-    @if (hasSamples()) {
-      <p>Starter thumbnails use the same sample resume.</p>
-    }
-    <div class="layout-cards" role="group" aria-label="Choose a layout">
-      @for (template of library().templates; track template.id) {
-        <article class="layout-card" [class.selected-layout]="pickedTemplate() === template.id">
-          @if (template.sample; as sample) {
-            <div class="layout-thumbnail" aria-hidden="true" inert>
-              <tf-document-preview [document]="sample" [paperLayout]="true" [fitPaper]="true" />
-            </div>
-          }
-          <button
-            type="button"
-            [attr.aria-pressed]="pickedTemplate() === template.id"
-            (click)="chooseTemplate(template.id)"
-          >
-            <strong>{{ template.name }}</strong>
-            <span class="layout-caption">
-              {{ template.saved ? 'Saved template / v' + template.version : 'Starter layout' }}
-              @if (isCurrent(template)) {
-                <span class="current-layout">Current layout</span>
-              }
-            </span>
-          </button>
-        </article>
-      } @empty {
-        <p>No layouts in the design library yet.</p>
-      }
-    </div>
-    @if (picked(); as template) {
-      <div class="gallery-actions">
-        @if (template.hasSuggestedTheme) {
-          <label class="check">
-            <input
-              type="checkbox"
-              #fromTemplate
-              [checked]="templateTheme()"
-              (change)="templateTheme.set(fromTemplate.checked)"
-            />
-            Try the template's theme
-          </label>
-        }
-        <button type="button" class="primary" (click)="tryLayout()">Try {{ template.name }}</button>
-      </div>
-    }
-    <details>
-      <summary>Save a reusable template</summary>
-      <label
-        >Template name
-        <input
-          #templateNameInput
-          maxlength="160"
-          [value]="templateName()"
-          (input)="templateName.set(templateNameInput.value)"
-        />
-      </label>
-      <div class="actions">
-        <button type="button" [disabled]="!templateName().trim()" (click)="saveLayout(false)">
-          Save as new template
-        </button>
-        @if (previousTemplate()) {
-          <button type="button" [disabled]="!templateName().trim()" (click)="saveLayout(true)">
-            Save new template version
-          </button>
-        }
-      </div>
-    </details>
-  </section>
-}
 <div class="studio">
   <div class="tools" [inert]="!!layoutTrial()">
+    @if (tab() === 'Layout') {
+      <section class="gallery" [hidden]="!!layoutTrial()" aria-labelledby="studio-layout">
+        <h2 #layoutGallery tabindex="-1" id="studio-layout">Resume layouts</h2>
+        @if (currentLayout(); as template) {
+          @if (!isCurrent(template)) {
+            <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
+          }
+        } @else {
+          <p>Select a layout to try it.</p>
+        }
+        @if (hasSamples()) {
+          <p>Thumbnails use sample content.</p>
+        }
+        <div class="layout-cards" role="group" aria-label="Choose a layout">
+          @for (template of library().templates; track template.id) {
+            <article class="layout-card" [class.selected-layout]="pickedTemplate() === template.id">
+              @if (template.sample; as sample) {
+                <div class="layout-thumbnail" aria-hidden="true" inert>
+                  <tf-document-preview [document]="sample" [paperLayout]="true" [fitPaper]="true" />
+                </div>
+              }
+              <button
+                type="button"
+                [attr.aria-pressed]="pickedTemplate() === template.id"
+                (click)="chooseTemplate(template.id)"
+              >
+                <strong>{{ template.name }}</strong>
+                <span class="layout-caption">
+                  {{ template.saved ? 'Saved template / v' + template.version : 'Starter layout' }}
+                  @if (isCurrent(template)) {
+                    <span class="current-layout">Current layout</span>
+                  }
+                </span>
+              </button>
+            </article>
+          } @empty {
+            <p>No layouts in the design library yet.</p>
+          }
+        </div>
+        @if (picked(); as template) {
+          <div class="gallery-actions">
+            @if (template.hasSuggestedTheme) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  #fromTemplate
+                  [checked]="templateTheme()"
+                  (change)="templateTheme.set(fromTemplate.checked)"
+                />
+                Try the template's theme
+              </label>
+            }
+            <button type="button" class="primary" (click)="tryLayout()">
+              Try {{ template.name }}
+            </button>
+          </div>
+        }
+        <details>
+          <summary>Save a reusable template</summary>
+          <label
+            >Template name
+            <input
+              #templateNameInput
+              maxlength="160"
+              [value]="templateName()"
+              (input)="templateName.set(templateNameInput.value)"
+            />
+          </label>
+          <div class="actions">
+            <button type="button" [disabled]="!templateName().trim()" (click)="saveLayout(false)">
+              Save as new template
+            </button>
+            @if (previousTemplate()) {
+              <button type="button" [disabled]="!templateName().trim()" (click)="saveLayout(true)">
+                Save new template version
+              </button>
+            }
+          </div>
+        </details>
+      </section>
+    }
     @switch (tab()) {
       @case ('Layout') {
-        <section aria-labelledby="studio-tree">
-          <h2 id="studio-tree">Layout tree</h2>
-          <ol class="tree">
-            @for (entry of rows(); track entry.node.id) {
-              <li [style.--depth]="entry.depth">
-                <button
-                  type="button"
-                  [attr.aria-pressed]="active() === entry.node.id"
-                  (click)="inspect(entry.node.id)"
-                >
-                  {{ nodeTitle(entry.node) }}
-                </button>
-                @if (entry.parent; as parent) {
-                  <div
-                    class="actions"
-                    role="group"
-                    [attr.aria-label]="'Arrange ' + nodeTitle(entry.node)"
-                  >
-                    <button
-                      type="button"
-                      #up
-                      [attr.aria-disabled]="canMove(parent, entry.node, -1) ? null : 'true'"
-                      (click)="move(parent, entry.node, -1, up)"
-                    >
-                      Move up
-                    </button>
-                    <button
-                      type="button"
-                      #down
-                      [attr.aria-disabled]="canMove(parent, entry.node, 1) ? null : 'true'"
-                      (click)="move(parent, entry.node, 1, down)"
-                    >
-                      Move down
-                    </button>
-                    @if (entry.node.placement) {
-                      <button type="button" (click)="moveToUnplaced(parent, entry.node)">
-                        Set aside
-                      </button>
-                    }
-                  </div>
-                }
-              </li>
-            }
-          </ol>
-        </section>
         @if (unplaced().length) {
           <section aria-labelledby="studio-unplaced">
             <h2 #placementHeading tabindex="-1" id="studio-unplaced">Needs placement</h2>
+            <p>These items are missing from the preview. Choose a destination for each one.</p>
             @for (node of unplaced(); track node.id) {
               <div class="unplaced">
                 <button type="button" (click)="inspect(node.id)">{{ nodeTitle(node) }}</button>
@@ -182,6 +135,54 @@
             }
           </section>
         }
+        <section aria-labelledby="studio-tree">
+          <h2 id="studio-tree">Layout tree</h2>
+          <p>Select a block to edit its style or component.</p>
+          <ol class="tree">
+            @for (entry of rows(); track entry.node.id) {
+              <li [style.--depth]="entry.depth">
+                <button
+                  type="button"
+                  [attr.aria-pressed]="active() === entry.node.id"
+                  (click)="inspect(entry.node.id)"
+                >
+                  {{ nodeTitle(entry.node) }}
+                </button>
+                @if (entry.parent; as parent) {
+                  <div
+                    class="actions"
+                    role="group"
+                    [attr.aria-label]="'Arrange ' + nodeTitle(entry.node)"
+                  >
+                    <button
+                      type="button"
+                      #up
+                      title="Move up"
+                      [attr.aria-disabled]="canMove(parent, entry.node, -1) ? null : 'true'"
+                      (click)="move(parent, entry.node, -1, up)"
+                    >
+                      <span aria-hidden="true">&#8593;</span><span class="sr">Move up</span>
+                    </button>
+                    <button
+                      type="button"
+                      #down
+                      title="Move down"
+                      [attr.aria-disabled]="canMove(parent, entry.node, 1) ? null : 'true'"
+                      (click)="move(parent, entry.node, 1, down)"
+                    >
+                      <span aria-hidden="true">&#8595;</span><span class="sr">Move down</span>
+                    </button>
+                    @if (entry.node.placement) {
+                      <button type="button" (click)="moveToUnplaced(parent, entry.node)">
+                        Set aside
+                      </button>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        </section>
       }
       @case ('Themes') {
         <section aria-labelledby="studio-themes">
@@ -198,7 +199,9 @@
             <select #themeChoice [value]="design().theme?.id || ''">
               <option value="">Default</option>
               @for (theme of library().themes; track theme.id) {
-                <option [value]="theme.id">{{ theme.name }} / v{{ theme.version }}</option>
+                <option [value]="theme.id" [selected]="theme.id === design().theme?.id">
+                  {{ theme.name }} / v{{ theme.version }}
+                </option>
               }
             </select>
           </label>
@@ -295,7 +298,12 @@
                   </option>
                 }
                 @for (choice of allowedComponents(); track choice.id) {
-                  <option [value]="componentKey(choice.id, choice.version)">
+                  <option
+                    [value]="componentKey(choice.id, choice.version)"
+                    [selected]="
+                      choice.id === node.component && choice.version === node.componentVersion
+                    "
+                  >
                     {{ choice.name }} / v{{ choice.version }}
                   </option>
                 }
@@ -312,7 +320,9 @@
                 >
                   <option value="">Inherit {{ inheritedChoice()?.label }}</option>
                   @for (option of variants(); track option.id) {
-                    <option [value]="option.id">{{ option.label }}</option>
+                    <option [value]="option.id" [selected]="node.variant === option.id">
+                      {{ option.label }}
+                    </option>
                   }
                 </select>
               </label>
@@ -338,7 +348,15 @@
               >
                 <option value="">Use component default</option>
                 @for (option of record.variants; track option.id) {
-                  <option [value]="option.id">{{ option.label }}</option>
+                  <option
+                    [value]="option.id"
+                    [selected]="
+                      section.sectionDefault?.component?.id === record.component &&
+                      section.sectionDefault?.variant === option.id
+                    "
+                  >
+                    {{ option.label }}
+                  </option>
                 }
               </select>
             </label>
@@ -368,7 +386,9 @@
           >
             <option value="">Inherit</option>
             @for (theme of library().themes; track theme.id) {
-              <option [value]="theme.id">{{ theme.name }} / v{{ theme.version }}</option>
+              <option [value]="theme.id" [selected]="theme.id === node.scope?.preset?.id">
+                {{ theme.name }} / v{{ theme.version }}
+              </option>
             }
           </select>
         </label>
@@ -413,7 +433,7 @@
     @if (layoutTrial()) {
       @if (trialUnplaced().length) {
         <h3>Needs placement</h3>
-        <p>Choose where these items go after applying the layout.</p>
+        <p>Apply the layout, then place these items to include them in the resume.</p>
         <ul>
           @for (node of trialUnplaced(); track node.id) {
             <li>{{ nodeTitle(node) }}</li>
@@ -433,7 +453,11 @@
         <button
           type="button"
           class="primary"
-          [disabled]="previewPending() || !trialPaper()?.measuredPages()"
+          [disabled]="
+            previewPending() ||
+            !preview() ||
+            (!trialPaper()?.measuredPages() && !needsInitialPlacement())
+          "
           (click)="finishTrial(true)"
         >
           Apply layout

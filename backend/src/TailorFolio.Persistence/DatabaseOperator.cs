@@ -50,12 +50,14 @@ public sealed class DatabaseOperator(AccountContext db)
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var format) || format != 1)
             return false;
 
+        var publication = Guid.NewGuid();
         var homepage = db.Set<PublishedResume>();
         var updated = await homepage.Where(row => row.Id == PublishedResume.Homepage)
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Bundle, bundle), token);
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Bundle, bundle)
+                .SetProperty(row => row.RevisionId, revision).SetProperty(row => row.PublicationId, publication), token);
         if (updated == 0)
         {
-            homepage.Add(new PublishedResume(PublishedResume.Homepage, bundle));
+            homepage.Add(new PublishedResume(PublishedResume.Homepage, bundle, revision, publication));
             await db.SaveChangesAsync(token);
         }
         await tx.CommitAsync(token);

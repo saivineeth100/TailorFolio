@@ -270,6 +270,32 @@ export class Account {
     });
   }
 
+  tailor(
+    workspace: string,
+    target:
+      | { job: string; action: 'requirements' }
+      | { draft: string; action: 'evidence/search' | 'suggestions' }
+      | { draft: string; proposal: string; action: 'decision' },
+    body: unknown,
+  ) {
+    return this.protect('editor', () => {
+      let path: string;
+      if ('job' in target) {
+        if (!id(workspace) || !id(target.job)) throw new Error('Invalid job');
+        path = '/v1/workspaces/' + workspace + '/context/jobs/' + target.job + '/requirements';
+      } else {
+        const draft = this.draftPath(workspace, target.draft);
+        if ('proposal' in target) {
+          if (!id(target.proposal)) throw new Error('Invalid suggestion');
+          path = draft + '/suggestions/' + target.proposal + '/decision';
+        } else {
+          path = draft + '/' + target.action;
+        }
+      }
+      return this.write('POST', path, body).pipe(map((response) => response.body));
+    });
+  }
+
   addSampleResumes(workspace: string) {
     return this.protect('editor', () =>
       this.write('POST', this.draftPath(workspace) + '/sample', {}).pipe(
@@ -328,6 +354,8 @@ export class Account {
     draft: string,
     route:
       | 'review'
+      | 'homepage'
+      | 'publish-homepage'
       | 'freeze'
       | 'history'
       | 'revision'
@@ -347,6 +375,12 @@ export class Account {
       switch (route) {
         case 'review':
           return this.write('POST', revisions + '/review', body).pipe(
+            map((response) => response.body),
+          );
+        case 'homepage':
+          return this.http.get<unknown>(revisions + '/homepage');
+        case 'publish-homepage':
+          return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
             map((response) => response.body),
           );
         case 'freeze':

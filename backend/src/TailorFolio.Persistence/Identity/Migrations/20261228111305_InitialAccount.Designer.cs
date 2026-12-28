@@ -12,8 +12,8 @@ using TailorFolio.Persistence.Identity;
 namespace TailorFolio.Persistence.Identity.Migrations;
 
 [DbContext(typeof(AccountContext))]
-[Migration("20261228053128_InitialAccount")]
-partial class _20261228053128_InitialAccount
+[Migration("20261228111305_InitialAccount")]
+partial class _20261228111305_InitialAccount
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -491,6 +491,12 @@ partial class _20261228053128_InitialAccount
                 b.Property<string>("Bundle")
                     .IsRequired()
                     .HasColumnType("jsonb");
+
+                b.Property<Guid?>("PublicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("RevisionId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id");
 
@@ -1196,12 +1202,21 @@ partial class _20261228053128_InitialAccount
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<Guid?>("GrantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("GrantVersion")
+                    .HasColumnType("integer");
+
                 b.Property<Guid>("Key")
                     .HasColumnType("uuid");
 
                 b.Property<string>("Operation")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<Guid?>("ResultId")
+                    .HasColumnType("uuid");
 
                 b.Property<long>("Version")
                     .HasColumnType("bigint");
@@ -1211,7 +1226,10 @@ partial class _20261228053128_InitialAccount
                 b.HasIndex("WorkspaceId", "Actor", "Client", "Operation", "Key")
                     .IsUnique();
 
-                b.ToTable("Receipts");
+                b.ToTable("Receipts", t =>
+                    {
+                        t.HasCheckConstraint("receipt_grant_pair", "(\"GrantId\" IS NULL) = (\"GrantVersion\" IS NULL)\nAND (\"GrantId\" IS NULL OR (\"GrantVersion\" > 0 AND \"ResultId\" IS NOT NULL))");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Operations.OutboxEvent", b =>

@@ -9,6 +9,10 @@ public sealed record PrintDefaults(Guid WorkspaceId, long Version, string Paper,
 public sealed record OperationReceipt(Guid WorkspaceId, Guid Id, string Actor, string Client, string Operation,
     Guid Key, string Fingerprint, long Version, DateTimeOffset At)
 {
+    public Guid? ResultId { get; init; }
+    public Guid? GrantId { get; init; }
+    public int? GrantVersion { get; init; }
+
     internal static string FingerprintFor<T>(T request) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 }
@@ -32,6 +36,10 @@ internal static class OperationRows
     {
         builder.Entity<PrintDefaults>().HasKey(x => x.WorkspaceId);
         builder.Entity<PrintDefaults>().HasOne<Workspace>().WithOne().HasForeignKey<PrintDefaults>(x => x.WorkspaceId);
+        builder.Entity<OperationReceipt>().ToTable(table => table.HasCheckConstraint("receipt_grant_pair", """
+            ("GrantId" IS NULL) = ("GrantVersion" IS NULL)
+            AND ("GrantId" IS NULL OR ("GrantVersion" > 0 AND "ResultId" IS NOT NULL))
+            """));
         builder.Entity<OperationReceipt>().HasKey(x => new { x.WorkspaceId, x.Id });
         builder.Entity<OperationReceipt>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
         builder.Entity<OperationReceipt>().HasIndex(x => new { x.WorkspaceId, x.Actor, x.Client, x.Operation, x.Key }).IsUnique();

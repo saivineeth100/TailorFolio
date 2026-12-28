@@ -20,6 +20,8 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
     {
         var result = operations.ToList();
         var drops = operations.OfType<DropTableOperation>().Select(table => table.Name).ToHashSet();
+        if (drops.Contains("PublishedResume"))
+            result.Insert(0, new SqlOperation { Sql = "DROP FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid);" });
         if (drops.Contains("DistributionLinks"))
             result.Insert(0, new SqlOperation { Sql = """
                 DROP TRIGGER withdraw_distribution_links ON "ResumeDistributions";
@@ -37,6 +39,8 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
 
         foreach (var table in operations.OfType<CreateTableOperation>())
         {
+            if (table.Name == "PublishedResume")
+                result.Add(new SqlOperation { Sql = HomepagePolicy });
             if (table.Name != "Workspaces" && !table.Columns.Any(c => c.Name == "WorkspaceId")) continue;
             var identifier = Dependencies.SqlGenerationHelper.DelimitIdentifier(table.Name);
             var condition = table.Name == "Workspaces"
@@ -66,6 +70,37 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
         }
         return base.Generate(result, model, options);
     }
+
+    // Allow publication of an approved revision without direct API write access.
+    private const string HomepagePolicy = """
+        CREATE FUNCTION public.publish_homepage(workspace_id uuid, draft_id uuid, revision_id uuid, expected uuid)
+        RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $publish$
+        DECLARE
+            actor text := current_setting('app.owner_id', true);
+            publication uuid;
+        BEGIN
+            INSERT INTO public."PublishedResume" AS homepage ("Id", "Bundle", "RevisionId", "PublicationId")
+            SELECT 1, r."Bundle", r."Id", gen_random_uuid()
+            FROM public."ResumeRevisions" r
+            JOIN public."Workspaces" w ON w."Id" = r."WorkspaceId"
+            JOIN public."AspNetUsers" u ON u."Id" = w."OwnerId"
+            WHERE w."Id" = workspace_id AND w."OwnerId" = actor
+                AND actor <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981'
+                AND u."EmailConfirmed" AND (u."LockoutEnd" IS NULL OR u."LockoutEnd" <= now())
+                AND EXISTS (SELECT FROM public."AspNetUserRoles" WHERE "UserId" = actor AND "RoleId" = 'Admin')
+                AND EXISTS (SELECT FROM public."AspNetUserRoles" WHERE "UserId" = actor AND "RoleId" = 'User')
+                AND r."DraftId" = draft_id AND r."Id" = revision_id AND r."Bundle"->>'formatVersion' = '1'
+                AND (expected IS NULL OR EXISTS (SELECT FROM public."PublishedResume" WHERE "PublicationId" = expected))
+            ON CONFLICT ("Id") DO UPDATE
+                SET "Bundle" = EXCLUDED."Bundle", "RevisionId" = EXCLUDED."RevisionId",
+                    "PublicationId" = EXCLUDED."PublicationId"
+                WHERE homepage."PublicationId" IS NOT DISTINCT FROM expected
+            RETURNING "PublicationId" INTO publication;
+            RETURN publication;
+        END;
+        $publish$;
+        REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
+        """;
 
     private const string LinkPolicy = """
         CREATE POLICY recipient_read ON "DistributionLinks" FOR SELECT USING (

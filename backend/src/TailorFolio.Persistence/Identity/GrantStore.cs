@@ -2,13 +2,14 @@ using System.Text.Json;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
 using TailorFolio.Domain.Profiles;
+using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
 
 namespace TailorFolio.Persistence.Identity;
 
-public sealed partial class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server) : IGrants
+public sealed partial class GrantStore(AccountContext db, TimeProvider clock, ResourceServer server, DraftStore drafts) : IGrants
 {
     private const int MaxPermissions = 500;
     private static readonly TimeSpan ReviewWindow = TimeSpan.FromMinutes(10);
@@ -133,6 +134,21 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
                 eligible.Contains((p.Resource!.Value, p.Field!))) &&
             exclusions.TryGetValue(p.Application!.Value, out var blocked) && !blocked.Contains(p.Resource!.Value);
         return candidates.Where(c => Visible(c.Permission)).ToArray();
+    }
+
+    public async Task<IReadOnlyList<string>> DiscoverAsync(Delegation caller, IReadOnlySet<string> actions,
+        CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var row = await LiveAsync(caller, token);
+        if (row is null) return [];
+        var candidates = Describe(row).Consent.Permissions.Where(p => actions.Contains(p.Action))
+            .Select(p => new Command(p)).ToArray();
+        var allowed = await AllowedAsync(caller, row, candidates, token);
+        var now = clock.GetUtcNow();
+        return caller.Expires > now && row.Expires > now
+            ? allowed.Select(c => c.Permission.Action).Distinct(StringComparer.Ordinal).ToArray()
+            : [];
     }
 
     public async Task<IReadOnlyList<Command>> FilterAsync(Delegation caller, Command[] commands, CancellationToken token)

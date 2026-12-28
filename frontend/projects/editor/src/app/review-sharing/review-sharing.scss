@@ -89,3 +89,53 @@ fieldset button {
     grid-row: 1;
   }
 }
+h2,
+h3,
+p {
+  margin: 0.25rem 0 0.65rem;
+  overflow-wrap: anywhere;
+}
+p {
+  font-size: 0.9rem;
+}
+.review {
+  gap: 1rem;
+  padding: 1rem;
+}
+.review-preview {
+  background: white;
+  border: 1px solid var(--workspace-border);
+  border-radius: 1rem;
+  padding: 0.85rem;
+}
+fieldset button {
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.55rem;
+  margin: 0.2rem 0.3rem 0.2rem 0;
+  font-size: 0.88rem;
+}
+@media (max-width: 55rem) {
+  .review {
+    padding: 0.7rem;
+  }
+  .review-preview:not(:has(tf-document-preview)) {
+    grid-row: auto;
+  }
+}
+.publication {
+  border-color: #81ad99;
+  background: #f0faf5;
+}
+.publication a {
+  display: block;
+  color: var(--workspace-action);
+  padding-block: 0.6rem;
+}
+.history strong {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-size: 0.78rem;
+  background: #d5efdf;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.4rem;
+}

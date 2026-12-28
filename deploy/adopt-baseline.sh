@@ -44,6 +44,8 @@ diff -u - "$stage/account" <<'ACCOUNT'
 20261227131217_DistributionLinks
 20261227222818_PublicResumePresentation
 20261227235414_DraftProposals
+20261228000920_HomepageDefault
+20261228053421_DelegatedDraftReceipts
 ACCOUNT
 
 # Reuse only the provider-generated index and two history inserts. Reject any
@@ -52,5 +54,5 @@ grep -F 'CREATE INDEX "IX_Drafts_WorkspaceId_Id_DesignVersion"' migrate.sql > "$
 awk '/INSERT INTO "__/ {print; getline; print}' migrate.sql >> "$stage/adopt"
 [[ $(wc -l < "$stage/adopt") == 5 ]]
 grep -Fq "VALUES ('20261228053125_InitialCatalog', '11.0.1');" "$stage/adopt"
-grep -Fq "VALUES ('20261228053128_InitialAccount', '11.0.1');" "$stage/adopt"
+grep -Fq "VALUES ('20261228111305_InitialAccount', '11.0.1');" "$stage/adopt"
 psql -X -v ON_ERROR_STOP=1 --single-transaction --dbname="$database" --file="$stage/adopt" --file=migrate.sql

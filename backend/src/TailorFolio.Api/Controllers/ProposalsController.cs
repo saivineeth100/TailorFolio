@@ -41,6 +41,7 @@ public sealed class ProposalsController(ProposalWorkflow workflow, IProposalStor
         "VERSION_MISMATCH" => 412,
         "INVALID_PROPOSAL" or "INSUFFICIENT_SOURCE" => 422,
         "INVALID_PROVIDER_RESPONSE" => 502,
+        "PROVIDER_TIMEOUT" => 504,
         _ => 500
     }, extensions: new Dictionary<string, object?> { ["code"] = error });
 }

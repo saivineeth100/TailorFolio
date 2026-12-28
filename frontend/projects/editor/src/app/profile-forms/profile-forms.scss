@@ -253,3 +253,36 @@ fieldset {
   border: 0;
   min-width: 0;
 }
+h1 {
+  font-size: 2.1rem;
+}
+.hint {
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+@media (max-width: 50rem) {
+  header {
+    padding: 0.35rem 0.7rem;
+    gap: 0.25rem;
+  }
+  [role='status'] {
+    display: flex;
+    gap: 0.6rem;
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+  }
+  main {
+    padding: 0.65rem;
+  }
+  .section-picker {
+    margin-bottom: 0.6rem;
+    gap: 0;
+    label {
+      margin: 0;
+      font-size: 0.9rem;
+    }
+  }
+  h1 {
+    font-size: 1.8rem;
+  }
+}

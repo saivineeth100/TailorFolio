@@ -14,8 +14,12 @@ BEGIN
         EXECUTE format('GRANT CONNECT ON DATABASE %I TO tailorfolio_api', current_database());
         REVOKE CREATE ON SCHEMA public FROM PUBLIC;
         GRANT USAGE ON SCHEMA public TO tailorfolio_api;
+        REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
+    ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Missing homepage publication grant';
     END IF;
 
     FOR rule IN SELECT * FROM (VALUES

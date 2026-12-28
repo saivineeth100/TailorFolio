@@ -65,7 +65,8 @@ def check_data_access():
     # Keep the provider-specific operations visible even inside the two legacy boundaries.
     limits = {
         provider / "Operations/PostgresOperations.cs": 5,
-        provider / "Identity/WorkspacePolicies.cs": 6,
+        # Include creation and removal of the restricted homepage function.
+        provider / "Identity/WorkspacePolicies.cs": 8,
     }
     commands = re.compile(
         r"\b(?:FromSql|ExecuteSql|SqlQuery)(?:Raw|Interpolated)?(?:Async)?\b"

@@ -138,6 +138,19 @@ function read<T>(accept: (value: unknown) => value is T) {
   });
 }
 
+export interface Homepage {
+  readonly publicationId: string | null;
+  readonly revisionId: string | null;
+}
+
+function homepage(value: unknown): value is Homepage {
+  return (
+    object(value) &&
+    (value['publicationId'] === null || guid(value['publicationId'])) &&
+    (value['revisionId'] === null || guid(value['revisionId']))
+  );
+}
+
 export function reviewApi(account: Account, workspace: string, draft: string) {
   const draftRevision = (value: unknown): value is Revision =>
     revision(value) && value.draft === draft;
@@ -146,6 +159,16 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
     (value: unknown): value is Share =>
       share(value) && value.revision === id;
   return {
+    homepage: () => account.reviewSharing(workspace, draft, 'homepage').pipe(read(homepage)),
+    publish: (id: string, expectedPublication: string | null) =>
+      account
+        .reviewSharing(workspace, draft, 'publish-homepage', id, { expectedPublication })
+        .pipe(
+          read(
+            (value): value is Homepage =>
+              homepage(value) && value.revisionId === id && !!value.publicationId,
+          ),
+        ),
     review: (paper: Paper, approvedManual: readonly ManualApproval[]) =>
       account
         .reviewSharing(workspace, draft, 'review', undefined, { paper, approvedManual })

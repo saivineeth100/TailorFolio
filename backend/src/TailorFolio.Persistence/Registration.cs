@@ -62,8 +62,10 @@ public static class Registration
     {
         services.AddDbContext<AccountContext>(options => options.UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")));
         services.AddScoped<IGrants, GrantStore>();
+        services.AddScoped<IDelegatedDrafts, GrantStore>();
         services.AddScoped<IEvidenceSearch, GrantStore>();
         services.AddScoped<IProposalFields, GrantStore>();
+        services.AddSingleton<IProposalGrantWatch, ProposalGrantWatch>();
         services.AddScoped<IProposalStore, GrantStore>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
@@ -73,6 +75,7 @@ public static class Registration
         services.AddScoped<IDraftDesigns>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDesignStudio>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IPublishedResume, PublishedResumeStore>();
+        services.AddScoped<IHomepagePublisher, HomepagePublisher>();
         services.AddScoped<DistributionStore>();
         services.AddScoped<IDistributions>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IRecipientDistributions>(provider => provider.GetRequiredService<DistributionStore>());

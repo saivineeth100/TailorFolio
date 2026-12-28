@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228053128_InitialAccount";
+    public override string LastMigrationId => "20261228111305_InitialAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -493,6 +493,12 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Bundle")
                     .IsRequired()
                     .HasColumnType("jsonb");
+
+                b.Property<Guid?>("PublicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("RevisionId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id");
 
@@ -1198,12 +1204,21 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<Guid?>("GrantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int?>("GrantVersion")
+                    .HasColumnType("integer");
+
                 b.Property<Guid>("Key")
                     .HasColumnType("uuid");
 
                 b.Property<string>("Operation")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<Guid?>("ResultId")
+                    .HasColumnType("uuid");
 
                 b.Property<long>("Version")
                     .HasColumnType("bigint");
@@ -1213,7 +1228,10 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "Actor", "Client", "Operation", "Key")
                     .IsUnique();
 
-                b.ToTable("Receipts");
+                b.ToTable("Receipts", t =>
+                    {
+                        t.HasCheckConstraint("receipt_grant_pair", "(\"GrantId\" IS NULL) = (\"GrantVersion\" IS NULL)\nAND (\"GrantId\" IS NULL OR (\"GrantVersion\" > 0 AND \"ResultId\" IS NOT NULL))");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Operations.OutboxEvent", b =>

@@ -43,6 +43,10 @@ sql postgres <<< "CREATE ROLE tailorfolio_api LOGIN PASSWORD '$password';"
 migrate
 apply_grants sql postgres
 check_schema
+sql postgres <<< 'REVOKE EXECUTE ON FUNCTION public.publish_homepage(uuid,uuid,uuid,uuid) FROM tailorfolio_api;'
+expect_failure 'Missing homepage publication grant'
+apply_grants sql postgres
+check_schema
 sql postgres <<< 'REVOKE INSERT ON "TagLinks" FROM tailorfolio_api;'
 expect_failure TagLinks
 apply_grants sql postgres
@@ -158,11 +162,15 @@ grep -Fxq 'Allowed=False' admin.log
 if operator_command --publish-homepage "$workspace" "$revision"; then exit 1; fi
 public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
 operator_command --publish-homepage "$publisher" "$revision"
+publication=$(sql postgres -Atc 'SELECT "PublicationId" FROM "PublishedResume"')
+[[ -n $publication && $(sql postgres -Atc 'SELECT "RevisionId" FROM "PublishedResume"') == "$revision" ]]
 public_resume | jq -e '
   ([keys[]] == ["document", "formatVersion"]) and
   ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
 operator_command --withdraw-homepage
 operator_command --publish-homepage "$publisher" "$revision"
+replacement=$(sql postgres -Atc 'SELECT "PublicationId" FROM "PublishedResume"')
+[[ -n $replacement && $replacement != "$publication" ]]
 public_resume | jq -e '[.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"]' >/dev/null
 operator_command --withdraw-homepage
 migrate

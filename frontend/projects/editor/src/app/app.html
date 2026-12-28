@@ -86,6 +86,14 @@
                   <div class="cover-placeholder" aria-hidden="true"></div>
                 }
                 <div class="caption">
+                  <button
+                    class="card-copy"
+                    type="button"
+                    [attr.aria-label]="'Copy draft ' + ($index + 1)"
+                    (click)="beginCopy(item.id)"
+                  >
+                    Copy
+                  </button>
                   <button type="button" class="open-draft" (click)="openSaved(item.id)">
                     {{ item.title }}
                   </button>
@@ -119,6 +127,17 @@
         <form class="sheet" (submit)="$event.preventDefault(); copyDraft()">
           <small class="destination">New private resume</small>
           <h1>Copy a draft</h1>
+          <p>
+            Edit the new resume independently. Your original draft and master profile stay
+            unchanged.
+          </p>
+          @if (copySource(); as source) {
+            <div class="source-info">
+              <strong>{{ source.title }}</strong><time [dateTime]="source.created"
+                >Created {{ source.created | date: 'medium' }}</time
+              >
+            </div>
+          }
           <label
             >Source resume
             <select
@@ -129,7 +148,7 @@
             >
               @for (item of savedDrafts(); track item.id) {
                 <option [value]="item.id" [selected]="item.id === forkBase()">
-                  {{ item.title }}
+                  {{ $index + 1 }}. {{ item.title }} - {{ item.created | date: 'medium' }}
                 </option>
               }
             </select>
@@ -158,7 +177,9 @@
           >
             {{ copyAttempt() ? 'Retry copy' : 'Create copy' }}
           </button>
-          <button type="button" [disabled]="copyBusy()" (click)="cancelCopy()">Cancel</button>
+          <button class="cancel" type="button" [disabled]="copyBusy()" (click)="cancelCopy()">
+            Cancel
+          </button>
         </form>
       }
     }

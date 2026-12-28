@@ -12,12 +12,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
 import { DocumentPreview, type ResumeDocument } from 'resume-components';
 import { finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   reviewApi,
+  type Homepage,
   type FreezeRequest,
   type ManualApproval,
   type Paper,
@@ -43,6 +45,7 @@ export class ReviewSharing implements OnInit {
   readonly activeView = input(true);
   readonly onePageGoal = input(false);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
+  readonly layoutSaved = output<number>();
   readonly busyChange = output<boolean>();
 
   private readonly rendered = viewChild(DocumentPreview);
@@ -84,7 +87,52 @@ export class ReviewSharing implements OnInit {
     );
   });
 
+  protected readonly admin = computed(() => {
+    const session = this.account.session();
+    return session.page === 'editor' && session.roles.includes('Admin');
+  });
+  protected readonly homepage = signal<Homepage | null>(null);
+  protected readonly confirming = signal<string | null>(null);
+  protected refreshHomepage() {
+    if (!this.admin()) return;
+    this.confirming.set(null);
+    this.api()
+      .homepage()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (state) => this.homepage.set(state),
+        error: () => this.homepage.set(null),
+      });
+  }
+  protected publish() {
+    const revision = this.selected();
+    const state = this.homepage();
+    if (
+      !this.admin() ||
+      !revision ||
+      !state ||
+      this.confirming() !== revision.id ||
+      this.busy() ||
+      this.blocked()
+    )
+      return;
+    this.confirming.set(null);
+    this.run(
+      this.api().publish(revision.id, state.publicationId),
+      (updated) => {
+        this.homepage.set(updated);
+        this.message.set('Revision ' + revision.number + ' is now public on the homepage.');
+      },
+      'Publication could not be confirmed. Check the current homepage before trying again.',
+      () => {
+        this.homepage.set(null);
+        this.refreshHomepage();
+      },
+    );
+  }
+
   ngOnInit() {
+    this.refreshHomepage();
     this.loadHistory();
   }
 
@@ -99,6 +147,30 @@ export class ReviewSharing implements OnInit {
     );
   }
 
+  private prepareLayout() {
+    const studio = studioApi(this.account, this.workspace(), this.draft());
+    const expectedVersion = this.draftVersion();
+    return studio.open().pipe(
+      switchMap(({ reference, design }) => {
+        if (reference.draftVersion !== expectedVersion) throw new Error('Draft changed');
+        if (reference.version > 0) return of(reference);
+        if (design.unplaced.length) throw new Error('Placement required');
+        return studio.writeDesign({ design, expectedVersion, requestId: crypto.randomUUID() }).pipe(
+          tap((saved) => {
+            if (
+              saved.draft !== this.draft() ||
+              saved.draftVersion !== expectedVersion + 1 ||
+              saved.version !== 1
+            )
+              throw new Error('Unexpected layout version');
+            this.manualDraftVersion = saved.draftVersion;
+            this.layoutSaved.emit(saved.draftVersion);
+          }),
+        );
+      }),
+    );
+  }
+
   protected reviewDraft() {
     if (this.busy() || this.blocked() || this.pendingFreeze() || this.pendingShare()) return;
     if (this.manualDraftVersion !== this.draftVersion()) {
@@ -106,13 +178,16 @@ export class ReviewSharing implements OnInit {
       this.manualFields.set([]);
       this.approvedManual.set([]);
     }
+    this.confirming.set(null);
     this.selected.set(null);
     this.frozen.set(null);
     this.nextShare.set(undefined);
     this.shares.set([]);
     this.review.set(null);
     this.run(
-      this.api().review(this.paper(), this.approvedManual()),
+      this.prepareLayout().pipe(
+        switchMap(() => this.api().review(this.paper(), this.approvedManual())),
+      ),
       (review) => {
         this.review.set(review);
         const fields = new Map(this.manualFields().map((field) => [this.manualKey(field), field]));
@@ -200,6 +275,7 @@ export class ReviewSharing implements OnInit {
 
   protected openRevision(revision: Revision) {
     if (this.pendingFreeze() || this.pendingShare()) return;
+    this.confirming.set(null);
     const api = this.api();
     this.run(
       forkJoin({ document: api.revision(revision.id), shares: api.shares(revision.id) }),
