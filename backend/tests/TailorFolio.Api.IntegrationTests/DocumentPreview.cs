@@ -3,9 +3,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
+using TailorFolio.Persistence.Identity;
 using TailorFolio.ResumeEngine.Designs;
 using TailorFolio.ResumeEngine.Documents;
 
@@ -81,7 +84,11 @@ public sealed class DocumentPreview(IntegrationHost host)
         Assert.Contains("Placement-specific wording", before, StringComparison.Ordinal);
         Assert.Contains("Previously visible canary", before, StringComparison.Ordinal);
         Assert.Contains("Demo label", before, StringComparison.Ordinal);
-        Assert.Contains("https://example.invalid/demo", before, StringComparison.Ordinal);
+        using var payload = JsonDocument.Parse(before);
+        var destination = Assert.Single(payload.RootElement.GetProperty("destinations").EnumerateArray());
+        Assert.Equal("https://example.invalid/demo", destination.GetProperty("destination").GetString());
+        Assert.Equal(new[] { "destination", "handle" }, destination.EnumerateObject()
+            .Select(field => field.Name).Order(StringComparer.Ordinal));
         foreach (var secret in new[] { "Manual owner canary", "Private notes canary", "Private matching canary",
             "Private draft title", "private-placement-id", project.ToString(), item.ToString(), "OwnerReferences", "Diagnostics" })
             Assert.DoesNotContain(secret, before, StringComparison.OrdinalIgnoreCase);
@@ -101,6 +108,14 @@ public sealed class DocumentPreview(IntegrationHost host)
         Assert.Contains(reopenedPreview.Diagnostics, issue => issue.Code == "SOURCE_UNAVAILABLE" && issue.Field?.Key.Value == "purpose");
         using var denied = await stranger.GetAsync($"{path}/design/preview/recipient", Token);
         Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(owner.Actor, Token);
+        Assert.Empty(await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" FROM "ResumeDistributions" WHERE "WorkspaceId" = {owner.Workspace}
+            """).ToArrayAsync(Token));
     }
 
     private static async Task<T> PostAsync<T>(HttpClient client, string path, object input)

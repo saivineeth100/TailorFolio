@@ -35,8 +35,8 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [LocalJobParser.cs](../../../../../../backend/src/TailorFolio.Application/Matching/LocalJobParser.cs) - Extracts English clauses locally and marks ambiguous priorities for review.
   - [IMatchingContext.cs](../../../../../../backend/src/TailorFolio.Application/Matching/IMatchingContext.cs) - Defines private jobs, current and individual evidence settings, exclusions, versioned edits, vocabulary previews and undo.
 - `Proposals/`
-  - [GenerateProposal.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/GenerateProposal.cs) - Sends one source field to a rewriter and rechecks the authorized snapshot before returning a candidate.
-  - [ProposalWorkflow.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/ProposalWorkflow.cs) - Defines proposal requests, retry-safe generation, private review and owner decision contracts.
+  - [GenerateProposal.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/GenerateProposal.cs) - Sends one source field to a rewriter with a deadline, cancels delegated calls when access ends and rechecks the authorized snapshot before returning a candidate.
+  - [ProposalWorkflow.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/ProposalWorkflow.cs) - Defines proposal requests, retry-safe generation, safe timeout results, private review and owner decision contracts.
   - [LocalFieldRewriter.cs](../../../../../../backend/src/TailorFolio.Application/Proposals/LocalFieldRewriter.cs) - Offers a deterministic concise English edit when the requested focus and length are supported.
 - `Grants/`
   - [Access.cs](../../../../../../backend/src/TailorFolio.Application/Grants/Access.cs) - Defines exact consent, per-action scopes, reviewed operation constraints, server-resolved commands, delegated caller identity and live check and discovery contracts.
