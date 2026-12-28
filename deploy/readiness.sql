@@ -63,6 +63,9 @@ BEGIN
         RAISE EXCEPTION 'Check distribution link grants and forced isolation';
     END IF;
     target := 'public."PublishedResume"'::regclass;
+    IF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Missing homepage publication grant';
+    END IF;
     IF NOT has_table_privilege(target, 'SELECT')
         OR has_any_column_privilege(target, 'INSERT')
         OR has_any_column_privilege(target, 'UPDATE')

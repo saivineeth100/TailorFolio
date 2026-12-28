@@ -1,10 +1,10 @@
-<header class="toolbar">
+<header class="toolbar" [class.design-mode]="designOpen()">
   <button type="button" [disabled]="busy() || designBusy() || panelBusy()" (click)="leaveEditor()">
     My resumes
   </button>
   <div>
     <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
-    <p role="status">
+    <p role="status" [hidden]="designOpen() && !feedback() && !changed() && !busy()">
       @if (feedback()) {
         {{ feedback() }}
       } @else if (busy()) {
@@ -37,7 +37,7 @@
         </button>
       }
       <button type="button" [attr.aria-pressed]="reviewOpen()" (click)="open('Review')">
-        Review and sharing
+        Review<span class="sharing-label"> and sharing</span>
       </button>
     </nav>
   }
@@ -96,6 +96,7 @@
       [draftVersion]="current.draft.version"
       [itemNames]="itemNames()"
       [blocked]="reviewBlocked()"
+      (layoutSaved)="designVisited.set(false); designSaved($event)"
       (busyChange)="reviewBusy.set($event)"
     />
   }
@@ -180,8 +181,22 @@
       }
       <ol>
         @for (item of items(); track item.id; let position = $index) {
-          <li>
-            <h3>{{ item.title }}</h3>
+          <li
+            [class.drop-here]="dropTarget() === item.id && moving() !== item.id"
+            (dragover)="over($event, item.id)"
+            (drop)="drop($event, position, up)"
+          >
+            <h3>
+              <span
+                class="grip"
+                aria-hidden="true"
+                title="Drag to reorder"
+                [draggable]="!blocked()"
+                (dragstart)="drag($event, item.id)"
+                (dragend)="endDrag()"
+                >&#10303;</span
+              >{{ item.title }}
+            </h3>
             <div class="actions" role="group" [attr.aria-label]="'Reorder ' + item.title">
               <button
                 type="button"
@@ -220,6 +235,48 @@
       </ol>
     </aside>
 
+    <dialog
+      #quickEditor
+      class="quick-editor"
+      aria-labelledby="quick-title"
+      (cancel)="$event.preventDefault(); finishEdit(quickEditor, false)"
+    >
+      @if (quickField(); as field) {
+        <h2 id="quick-title">{{ label(field) }}</h2>
+        @if (field.allowsWording) {
+          <label
+            >Only in this resume
+            <textarea
+              #inline
+              rows="5"
+              maxlength="16000"
+              [value]="quickText()"
+              (input)="quickText.set(inline.value)"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" (click)="finishEdit(quickEditor, false)">Cancel</button>
+            <button
+              type="button"
+              class="primary"
+              [disabled]="!quickDirty() || !quickText().trim() || blocked()"
+              (click)="finishEdit(quickEditor, true)"
+            >
+              Apply wording
+            </button>
+          </div>
+        } @else {
+          <p class="value">{{ wording(field) }}</p>
+          <p>Update this fact in Master profile.</p>
+          <button type="button" (click)="finishEdit(quickEditor, false)">Close</button>
+        }
+        @if (!quickDirty()) {
+          <button type="button" (click)="finishEdit(quickEditor, false); select(field)">
+            More field options
+          </button>
+        }
+      }
+    </dialog>
     <section class="preview" aria-labelledby="preview-title">
       <h2 id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
       @let phase = previewState().phase;
@@ -229,7 +286,11 @@
         } @else if (changed()) {
           Provisional content preview. Save to see your changes in the resume layout.
         } @else if (phase === 'ready') {
-          Private preview. Select underlined text to inspect the field.
+          {{
+            paperLayout()
+              ? 'Print layout'
+              : 'Select text to ' + (mode() === 'Content' ? 'edit this resume.' : 'inspect it.')
+          }}
         } @else if (phase === 'stale') {
           Provisional content preview. A newer version is available.
         } @else if (phase === 'failed') {
@@ -248,13 +309,14 @@
       @if (resolvedPreview(); as preview) {
         <button
           type="button"
+          class="paper-toggle"
           [attr.aria-pressed]="paperLayout()"
           (click)="paperLayout.set(!paperLayout())"
         >
           {{ paperLayout() ? 'Reading view' : 'Full page' }}
         </button>
         @if (paperLayout()) {
-          <label>
+          <label class="page-goal">
             <input
               type="checkbox"
               [checked]="onePageGoal()"
@@ -270,7 +332,7 @@
           [paginate]="true"
           [onePageGoal]="onePageGoal()"
           [inspectionLabels]="inspectionLabels()"
-          (inspected)="inspect($event)"
+          (inspected)="editOnPage($event, quickEditor)"
         />
         @if (diagnostics().length) {
           <section class="diagnostics" aria-labelledby="preview-diagnostics">
@@ -297,8 +359,22 @@
     </section>
     <section class="inspector" aria-label="Edit in this resume">
       @if (selected(); as field) {
+        <label class="field-picker"
+          >Edit field
+          <select #jump (change)="selectById(jump.value)">
+            @for (item of items(); track item.id) {
+              @for (choice of item.fields; track fieldId(choice)) {
+                <option [value]="fieldId(choice)" [selected]="fieldId(choice) === active()">
+                  {{ item.title }} - {{ label(choice) }}{{ choice.hidden ? ' (hidden)' : '' }}
+                </option>
+              }
+            }
+          </select></label
+        >
         <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
-        <button type="button" [disabled]="busy()" (click)="openStyle(field)">Style</button>
+        <button class="style-field" type="button" [disabled]="busy()" (click)="openStyle(field)">
+          Style
+        </button>
         <p class="scope">
           This resume only /
           {{
@@ -324,7 +400,7 @@
             (blur)="endTyping()"
           ></textarea>
         } @else {
-          <p>Profile fact</p>
+          <p>Profile fact. Update this in Master profile.</p>
           <p class="value">{{ wording(field) }}</p>
         }
         <div class="actions">

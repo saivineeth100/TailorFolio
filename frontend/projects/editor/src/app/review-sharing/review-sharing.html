@@ -4,6 +4,7 @@
     <p role="status">{{ busy() ? 'Working...' : message() }}</p>
     <fieldset [disabled]="busy()">
       <legend>Review saved draft</legend>
+      <p>First review saves the default layout if you have not chosen one.</p>
       @if (blocked()) {
         <p>Save or resolve your draft edits before reviewing a new revision.</p>
       }
@@ -22,6 +23,7 @@
       <button
         type="button"
         [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
+        class="primary"
         (click)="reviewDraft()"
       >
         Review saved draft
@@ -71,7 +73,11 @@
               [attr.aria-pressed]="selected()?.id === revision.id"
               (click)="openRevision(revision)"
             >
-              Revision {{ revision.number }} <span>{{ revision.created | date: 'medium' }}</span>
+              Revision {{ revision.number }}
+              @if (homepage()?.revisionId === revision.id) {
+                <strong>Homepage default</strong>
+              }
+              <span>{{ revision.created | date: 'medium' }}</span>
             </button>
           </li>
         }
@@ -84,6 +90,37 @@
     </fieldset>
 
     @if (selected(); as revision) {
+      @if (admin()) {
+        <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
+          <legend>Public homepage</legend>
+          @if (!homepage()) {
+            <button type="button" (click)="refreshHomepage()">Check homepage status</button>
+          } @else if (homepage()?.revisionId === revision.id) {
+            <p>Revision {{ revision.number }} is the default resume. Further edits stay private.</p>
+          } @else if (confirming() === revision.id) {
+            <p>
+              Replace the public homepage with revision {{ revision.number }}? Anyone can view this
+              version, including its contact details. It will remain public until replaced or
+              withdrawn.
+            </p>
+            <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
+              Publish revision {{ revision.number }}
+            </button>
+            <button type="button" (click)="confirming.set(null)">Cancel</button>
+          } @else {
+            <p>Use this approved version as the resume visitors see on the homepage.</p>
+            <button
+              type="button"
+              class="primary"
+              [disabled]="blocked()"
+              (click)="confirming.set(revision.id)"
+            >
+              Set as default resume
+            </button>
+          }
+          <a href="/" target="_blank" rel="noopener noreferrer">View homepage &#8599;</a>
+        </fieldset>
+      }
       <fieldset [disabled]="busy()">
         <legend>Deliver revision {{ revision.number }}</legend>
         @if (pendingShare(); as pending) {

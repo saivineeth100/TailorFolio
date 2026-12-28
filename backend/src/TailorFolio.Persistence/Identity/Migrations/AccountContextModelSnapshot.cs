@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227235414_DraftProposals";
+    public override string LastMigrationId => "20261228000920_HomepageDefault";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -460,6 +460,12 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Bundle")
                     .IsRequired()
                     .HasColumnType("jsonb");
+
+                b.Property<Guid?>("PublicationId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("RevisionId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id");
 

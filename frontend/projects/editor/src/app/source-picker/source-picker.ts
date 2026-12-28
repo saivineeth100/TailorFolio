@@ -5,6 +5,7 @@ import {
   afterNextRender,
   ElementRef,
   viewChild,
+  viewChildren,
   effect,
   computed,
   inject,
@@ -150,6 +151,7 @@ export class SourcePicker implements OnInit {
     }),
   );
   protected readonly included = computed(() => {
+    if (this.manual()) return [];
     const picked = new Set(this.selected());
     const blocked = new Set(this.excluded());
     return this.rows().filter(
@@ -183,9 +185,46 @@ export class SourcePicker implements OnInit {
   protected readonly evidencePanel = viewChild<ElementRef<HTMLElement>>('evidencePanel');
   protected readonly tagDirty = signal(false);
   protected readonly jobDirty = signal(false);
-  protected readonly withoutJob = signal(false);
+  protected readonly mode = signal<'job' | 'general' | 'manual'>('job');
+  protected readonly withoutJob = computed(() => this.mode() !== 'job');
+  protected readonly manual = computed(() => this.mode() === 'manual');
+  protected readonly blocks = signal(['']);
+  protected readonly filledBlocks = computed(() => this.blocks().filter((text) => text.trim()));
+  private readonly editors = viewChildren<ElementRef<HTMLTextAreaElement>>('original');
+  protected editBlock(index: number, text: string) {
+    this.blocks.update((values) =>
+      values.map((value, position) => (position === index ? text : value)),
+    );
+  }
+  protected addBlock() {
+    this.blocks.update((values) => [...values, '']);
+    afterNextRender(() => this.editors().at(-1)?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+  protected removeBlock(index: number) {
+    if (this.blocks()[index]?.trim() && !window.confirm('Remove this text block?')) return;
+    this.blocks.update((values) => values.filter((_, position) => position !== index));
+    afterNextRender(
+      () =>
+        this.editors()
+          .at(Math.max(0, index - 1))
+          ?.nativeElement.focus(),
+      { injector: this.injector },
+    );
+  }
+  protected selectAll(include: boolean) {
+    this.selected.set(
+      include
+        ? this.rows()
+            .filter((row) => !row.context.value.excluded)
+            .map((row) => row.id)
+        : [],
+    );
+  }
+
   protected readonly draftTitle = signal('');
-  protected readonly originalText = signal('');
+
   protected readonly creation = signal<(CreateDraft & { requestId: string }) | null>(null);
   protected readonly pending = computed(
     () =>
@@ -193,7 +232,7 @@ export class SourcePicker implements OnInit {
       this.tagDirty() ||
       !!this.editing() ||
       !!this.preview() ||
-      !!this.originalText() ||
+      !!this.filledBlocks().length ||
       !!this.draftTitle().trim() ||
       !!this.creation(),
   );
@@ -355,7 +394,23 @@ export class SourcePicker implements OnInit {
       this.jobDirty.set(true);
     }
   }
+  protected setupStatus() {
+    if (this.busy()) return 'Working...';
+    if (this.message()) return this.message();
+    if (this.editing() || this.preview() || this.tagDirty())
+      return 'Finish editing profile details to continue.';
+    if (!this.withoutJob() && !this.form.valid)
+      return this.form.controls.role.invalid
+        ? 'Enter a target role to continue.'
+        : 'Check the date in Job details.';
+    if (this.withoutJob() && !this.draftTitle().trim()) return 'Enter a title to continue.';
+    if (this.manual() && !this.filledBlocks().length) return 'Add text to continue.';
+    const count = this.included().length + this.filledBlocks().length;
+    return count === 1 ? '1 item in this draft' : count + ' items in this draft';
+  }
+
   protected validSetup() {
+    if (this.manual() && !this.filledBlocks().length) return false;
     return this.withoutJob() ? !!this.draftTitle().trim() : this.form.valid;
   }
 
@@ -376,7 +431,7 @@ export class SourcePicker implements OnInit {
       this.message.set('Save changes to the selected records in Master profile or deselect them.');
       return;
     }
-    const originalText = this.originalText().trim() ? [this.originalText()] : [];
+    const originalText = this.filledBlocks();
     if (
       selections.reduce(
         (count, selection) => count + selection.fields.length,

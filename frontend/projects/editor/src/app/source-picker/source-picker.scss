@@ -12,8 +12,6 @@ header {
   justify-content: space-between;
   background: white;
   border-bottom: 1px solid #cfded4;
-  gap: 0.6rem;
-  padding: 0.65rem 4%;
 }
 header div {
   text-align: center;
@@ -21,18 +19,16 @@ header div {
 }
 main {
   display: grid;
-  grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
-  gap: 1.5rem;
+
   max-width: 76rem;
-  margin: 2rem auto;
+
   padding: 0 4%;
   align-items: start;
 }
 aside,
 section {
   background: white;
-  border-radius: 1.3rem;
-  padding: clamp(1rem, 3vw, 2rem);
+
   min-width: 0;
 }
 h1,
@@ -40,7 +36,6 @@ h2 {
   font:
     500 2rem Georgia,
     serif;
-  margin: 0.5rem 0;
 }
 p {
   line-height: 1.55;
@@ -73,18 +68,13 @@ summary {
   cursor: pointer;
   font-weight: 600;
 }
-article {
-  border-top: 1px solid #ccdcd4;
-  padding: 1rem 0;
-}
+
 .check {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
 }
-.creation-mode {
-  margin-block: 0.75rem;
-}
+
 input:is([type='checkbox'], [type='radio']) {
   flex: none;
   width: 1.2rem;
@@ -101,17 +91,11 @@ span {
 }
 button:not(.primary) {
   color: #14503d;
-  text-decoration: underline;
-  text-underline-offset: 0.25rem;
 }
 :is(input, button, select, textarea, summary) {
   scroll-margin-top: 10rem;
 }
 @media (max-width: 48rem) {
-  main {
-    grid-template-columns: minmax(0, 1fr);
-    margin: 1rem auto;
-  }
   header {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -124,5 +108,185 @@ button:not(.primary) {
 @media (max-width: 32rem) {
   .filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+main {
+  grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+  margin: 1.25rem auto;
+}
+main.manual {
+  display: block;
+  max-width: 49rem;
+}
+aside,
+section {
+  border: 1px solid var(--workspace-border);
+  border-radius: 1rem;
+  padding: clamp(1rem, 2vw, 1.6rem);
+}
+h1,
+h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.75rem;
+}
+p {
+  font-size: 0.9rem;
+  margin: 0 0 0.8rem;
+}
+header {
+  padding: 0.4rem 3%;
+  gap: 0.25rem;
+}
+header button {
+  font-size: 0.9rem;
+  padding-inline: 0.65rem;
+}
+header div {
+  font-size: 0.84rem;
+}
+button:not(.primary) {
+  text-decoration: none;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.creation-mode {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.8rem;
+}
+.creation-mode label {
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  align-items: center;
+  cursor: pointer;
+  margin: 0;
+  min-height: 44px;
+  font-size: 0.92rem;
+}
+.creation-mode label:has(:checked),
+.add-block,
+.save-job {
+  background: var(--workspace-selected);
+  border-color: #559784;
+}
+.check input {
+  margin: 0;
+}
+label {
+  margin: 0 0 0.8rem;
+  font-size: 0.92rem;
+}
+label[for] {
+  margin: 0;
+}
+.writing {
+  margin-top: 1rem;
+  border-top: 1px solid var(--workspace-border);
+  padding-top: 0.7rem;
+}
+.writing p {
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+}
+.block-title,
+.bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+textarea {
+  margin-bottom: 0.6rem;
+}
+details {
+  padding: 0.65rem 0.85rem;
+  margin: 0.5rem 0;
+  background: var(--workspace-canvas);
+  border-radius: 0.55rem;
+}
+summary {
+  font-size: 0.9rem;
+  padding: 0.15rem 0;
+}
+details[open] summary {
+  margin-bottom: 0.7rem;
+}
+.bulk {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+.bulk button {
+  border: 1px solid var(--workspace-border);
+}
+.counts {
+  margin: 0.5rem 0 0.85rem;
+}
+.counts span {
+  font-size: 0.78rem;
+  background: #ecf3f0;
+}
+article {
+  padding: 0.85rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.7rem;
+  margin: 0.65rem 0;
+}
+article.chosen {
+  border-left: 4px solid var(--workspace-action);
+}
+article .check {
+  margin: 0.45rem 0;
+  font-weight: 500;
+}
+article small {
+  letter-spacing: 0.05em;
+}
+article .check + .check {
+  font-size: 0.83rem;
+  color: var(--workspace-muted);
+}
+section > p[role='status'] {
+  margin: 0.9rem 0 0.35rem;
+}
+@media (min-width: 49rem) {
+  main:not(.manual) aside {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100dvh - 5rem);
+    overflow: auto;
+  }
+}
+@media (max-width: 48rem) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 0.65rem;
+    margin: 0.7rem auto;
+  }
+  header .primary {
+    padding: 0.45rem 0.35rem;
+  }
+  header button:not(.primary) {
+    padding: 0.35rem;
+  }
+  header div {
+    text-align: left;
+  }
+}
+@media (min-width: 38rem) {
+  .manual .creation-mode {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-height: 34rem) {
+  header,
+  main:not(.manual) aside {
+    position: static;
+    max-height: none;
   }
 }

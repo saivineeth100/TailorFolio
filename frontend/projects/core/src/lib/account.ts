@@ -354,6 +354,8 @@ export class Account {
     draft: string,
     route:
       | 'review'
+      | 'homepage'
+      | 'publish-homepage'
       | 'freeze'
       | 'history'
       | 'revision'
@@ -372,6 +374,12 @@ export class Account {
       switch (route) {
         case 'review':
           return this.write('POST', revisions + '/review', body).pipe(
+            map((response) => response.body),
+          );
+        case 'homepage':
+          return this.http.get<unknown>(revisions + '/homepage');
+        case 'publish-homepage':
+          return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
             map((response) => response.body),
           );
         case 'freeze':

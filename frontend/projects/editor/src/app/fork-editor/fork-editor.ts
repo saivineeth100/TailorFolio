@@ -206,7 +206,12 @@ export class ForkEditor implements OnInit {
   protected readonly designDirty = signal(false);
   protected readonly styleTarget = signal<{ item: string } | null>(null);
   private readonly unsaved = computed(
-    () => this.changed() || this.conflicts().length > 0 || !!this.attempt() || this.designDirty(),
+    () =>
+      this.quickDirty() ||
+      this.changed() ||
+      this.conflicts().length > 0 ||
+      !!this.attempt() ||
+      this.designDirty(),
   );
 
   constructor() {
@@ -420,7 +425,14 @@ export class ForkEditor implements OnInit {
 
   protected itemTitle(id: string) {
     const field = this.byItem().get(id)?.[0];
-    return field?.source ? this.recordTitle(field.source.record) : 'Resume-only text';
+    if (field?.source) return this.recordTitle(field.source.record);
+    const index = this.content()?.order.indexOf(id) ?? -1;
+    return 'Text block ' + (index + 1);
+  }
+
+  protected selectById(id: string) {
+    const field = this.fields().get(id);
+    if (field) this.select(field);
   }
 
   protected select(field: DraftField) {
@@ -430,6 +442,88 @@ export class ForkEditor implements OnInit {
     this.toolsOpen.set(true);
     this.active.set(fieldId(field));
     this.focus('[data-inspector]');
+  }
+
+  protected readonly moving = signal<string | null>(null);
+  protected readonly dropTarget = signal<string | null>(null);
+
+  protected drag(event: DragEvent, id: string) {
+    if (this.blocked() || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-tailorfolio-item', id);
+    this.moving.set(id);
+  }
+
+  protected over(event: DragEvent, id: string) {
+    if (!this.moving() || this.blocked()) return;
+    event.preventDefault();
+    this.dropTarget.set(id);
+  }
+
+  protected endDrag() {
+    this.moving.set(null);
+    this.dropTarget.set(null);
+  }
+
+  protected drop(event: DragEvent, position: number, button: HTMLButtonElement) {
+    event.preventDefault();
+    const index = this.items().findIndex((item) => item.id === this.moving());
+    this.endDrag();
+    if (index >= 0 && position !== index) this.move(index, position - index, button);
+  }
+
+  protected readonly quickField = signal<DraftField | null>(null);
+  protected readonly quickText = signal('');
+  protected readonly quickDirty = computed(() => {
+    const field = this.quickField();
+    return !!field && this.quickText() !== wording(field);
+  });
+
+  protected editOnPage(handle: string, dialog: HTMLDialogElement) {
+    const field = this.inspectionTargets().get(handle);
+    if (!field) return;
+    if (this.mode() !== 'Content' || this.blocked() || typeof dialog.showModal !== 'function') {
+      this.inspect(handle);
+      return;
+    }
+    const target = dialog.ownerDocument.activeElement?.getBoundingClientRect();
+    this.active.set(fieldId(field));
+    this.quickField.set(field);
+    this.quickText.set(wording(field));
+    afterNextRender(
+      () => {
+        dialog.showModal();
+        if (target) {
+          dialog.style.setProperty(
+            '--field-top',
+            Math.max(12, Math.min(target.top - 44, window.innerHeight - dialog.offsetHeight - 16)) +
+              'px',
+          );
+          dialog.style.setProperty(
+            '--field-left',
+            Math.max(12, Math.min(target.left - 16, window.innerWidth - dialog.offsetWidth - 16)) +
+              'px',
+          );
+        }
+        dialog.querySelector('textarea')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected finishEdit(dialog: HTMLDialogElement, apply: boolean) {
+    const field = this.quickField();
+    if (apply && field && this.quickDirty()) {
+      if (this.blocked() || !field.allowsWording) return;
+      this.type(field, this.quickText());
+      this.endTyping();
+    }
+    dialog.close();
+    this.quickField.set(null);
+    if (apply) this.focus('[data-preview]');
   }
 
   protected inspect(handle: string) {
@@ -480,8 +574,9 @@ export class ForkEditor implements OnInit {
     const order = [...content.order];
     const [item] = order.splice(index, 1);
     order.splice(index + delta, 0, item);
+    const title = this.itemTitle(item);
     this.stage({ ...content, order });
-    this.feedback.set(this.itemTitle(item) + ' moved to position ' + (index + delta + 1) + '.');
+    this.feedback.set(title + ' moved to position ' + (index + delta + 1) + '.');
     afterNextRender(() => button.focus({ preventScroll: true }), { injector: this.injector });
   }
 

@@ -1,8 +1,8 @@
 <header class="toolbar">
   <div>
-    <h1>Design for {{ title() }}</h1>
+    <h1 class="sr">Design for {{ title() }}</h1>
     <p role="status">
-      {{ status() || (edited() ? 'Unsaved design in this resume' : 'Private design') }}
+      {{ status() || (edited() ? 'Unsaved design' : 'Design studio') }}
     </p>
   </div>
   @if (design()) {
@@ -12,10 +12,10 @@
         [disabled]="busy() || !!retry() || !!layoutTrial() || !history().length"
         (click)="undo()"
       >
-        Undo design change
+        Undo<span class="sr"> design change</span>
       </button>
       <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
-        Refresh preview
+        Refresh<span class="sr"> preview</span>
       </button>
       <button
         type="button"
@@ -23,7 +23,7 @@
         [disabled]="readOnly() || busy() || !!layoutTrial() || !canSave() || !!retry() || stale()"
         (click)="saveDesign()"
       >
-        Save design to resume
+        Save design<span class="sr"> to resume</span>
       </button>
     </div>
   }
