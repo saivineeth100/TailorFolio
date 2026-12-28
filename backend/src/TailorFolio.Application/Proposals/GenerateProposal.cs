@@ -59,7 +59,14 @@ public sealed record RewriteResponse(string Target, RewriteOutcome Outcome, stri
 
 public interface IFieldRewriter
 {
+    /// <summary>Honor cancellation while dispatching and waiting for the provider response.</summary>
     Task<RewriteResponse> RewriteAsync(RewriteRequest request, CancellationToken token);
+}
+
+public interface IProposalGrantWatch
+{
+    /// <summary>Wait for the live grant or user authorization to end, without reading proposal text.</summary>
+    Task WaitForRevocationAsync(Delegation delegation, CancellationToken token);
 }
 
 public interface IRewriteEvidence
@@ -68,7 +75,7 @@ public interface IRewriteEvidence
     bool Supports(RewriteSource source, RewriteResponse candidate);
 }
 
-public enum GenerationStatus { Review, Unavailable, ReviewRequired, InvalidRequest, InvalidResponse, InsufficientSource }
+public enum GenerationStatus { Review, Unavailable, ReviewRequired, InvalidRequest, InvalidResponse, InsufficientSource, ProviderTimeout }
 
 /// <summary>Recheck live authorization and versions before storing, reading or deciding this candidate.</summary>
 public sealed record GeneratedProposal(FieldBinding Binding, ProposalVersions Versions, string Text, string Reason)
@@ -78,8 +85,10 @@ public sealed record GeneratedProposal(FieldBinding Binding, ProposalVersions Ve
 
 public sealed record GenerationResult(GenerationStatus Status, GeneratedProposal? Proposal = null);
 
-public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewriter, IRewriteEvidence evidence)
+public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewriter, IRewriteEvidence evidence,
+    IProposalGrantWatch? grantWatch = null, TimeProvider? clock = null)
 {
+    private static readonly TimeSpan ProviderDeadline = TimeSpan.FromSeconds(15);
     private const int MaxTextLength = 5000;
     private const int MaxReasonLength = 500;
 
@@ -100,8 +109,8 @@ public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewr
         var key = target.Key.Value;
         var source = new RewriteSource(key, before.Binding.Source.Version, before.SourceText);
         var request = new RewriteRequest(Guid.NewGuid().ToString("N"), key, source, intent);
-        token.ThrowIfCancellationRequested();
-        var response = await rewriter.RewriteAsync(request, token);
+        var (response, failure) = await DispatchAsync(caller, request, token);
+        if (failure is { } status) return new(status);
         token.ThrowIfCancellationRequested();
 
         // Discard late results when access or any part of the original snapshot changes.
@@ -109,11 +118,60 @@ public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewr
         token.ThrowIfCancellationRequested();
         if (after is null || after.Binding.Target != target) return new(GenerationStatus.Unavailable);
         if (after != before) return new(GenerationStatus.ReviewRequired);
-        if (!Valid(request, response)) return new(GenerationStatus.InvalidResponse);
+        if (response is null || !Valid(request, response)) return new(GenerationStatus.InvalidResponse);
         if (response.Outcome == RewriteOutcome.InsufficientSource) return new(GenerationStatus.InsufficientSource);
         if (!evidence.Supports(source, response)) return new(GenerationStatus.InvalidResponse);
 
         return new(GenerationStatus.Review, new(before.Binding, before.Versions, response.Text!, response.Reason));
+    }
+
+    private async Task<(RewriteResponse? Response, GenerationStatus? Failure)> DispatchAsync(
+        ProposalCaller caller, RewriteRequest request, CancellationToken token)
+    {
+        using var deadline = new CancellationTokenSource(ProviderDeadline, clock ?? TimeProvider.System);
+        using var revoked = new CancellationTokenSource();
+        using var dispatch = CancellationTokenSource.CreateLinkedTokenSource(token, deadline.Token, revoked.Token);
+        var watch = caller.Delegation is { } delegation && grantWatch is not null
+            ? WatchAsync(grantWatch, delegation, revoked, dispatch.Token)
+            : Task.CompletedTask;
+        try
+        {
+            dispatch.Token.ThrowIfCancellationRequested();
+            var result = await rewriter.RewriteAsync(request, dispatch.Token);
+            dispatch.Token.ThrowIfCancellationRequested();
+            return (result, null);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested && revoked.IsCancellationRequested)
+        {
+            return (null, GenerationStatus.Unavailable);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            return (null, GenerationStatus.ProviderTimeout);
+        }
+        catch (TimeoutException) when (!token.IsCancellationRequested)
+        {
+            return (null, GenerationStatus.ProviderTimeout);
+        }
+        finally
+        {
+            await dispatch.CancelAsync();
+            await watch;
+        }
+    }
+
+    private static async Task WatchAsync(IProposalGrantWatch watch, Delegation delegation,
+        CancellationTokenSource revoked, CancellationToken token)
+    {
+        try
+        {
+            await watch.WaitForRevocationAsync(delegation, token);
+            await revoked.CancelAsync();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The provider completed or its request was canceled.
+        }
     }
 
     internal static bool ValidIntent(RewriteIntent? intent) => intent is { MaxWords: > 0 and <= MaxTextLength } &&

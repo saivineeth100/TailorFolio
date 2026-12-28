@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
@@ -26,6 +29,52 @@ public sealed class ProposalDecisions(IntegrationHost host)
     {
         Converters = { new JsonStringEnumConverter() }
     };
+
+    [Fact]
+    public async Task ProviderTimeoutReturnsASafeErrorAndSameRequestCanBeRetried()
+    {
+        const string canary = "Synthetic timeout credential canary.";
+        using var log = new PrivacyLog([canary, Source, Previous]);
+        await using var app = host.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureLogging(logging => logging.ClearProviders().AddProvider(log));
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IFieldRewriter>();
+                services.AddSingleton<IFieldRewriter>(new OneTimeout(canary));
+            });
+        });
+        using var client = Accounts.Client(app);
+        var owner = await new Operations(host).Register(client);
+        using var scope = app.Services.CreateScope();
+        var setup = await SeedAsync(scope.ServiceProvider, owner);
+        var url = $"/v1/workspaces/{owner.Workspace}/resumes/{setup.Draft}/suggestions";
+        var request = new RequestProposal(Guid.NewGuid(), setup.Item, "overview", Intent);
+        using var response = await client.PostAsJsonAsync(url, request, Web, Token);
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var body = await response.Content.ReadAsStringAsync(Token);
+        Assert.Contains("PROVIDER_TIMEOUT", body, StringComparison.Ordinal);
+        foreach (var secret in new[] { canary, Source, Previous })
+            Assert.False(body.Contains(secret, StringComparison.Ordinal));
+        Assert.False(log.Exposed);
+
+        var retry = await PostAsync<ProposalReview>(client, url, request);
+        Assert.Equal(Candidate, retry.Text);
+        Assert.Equal(retry, await PostAsync<ProposalReview>(client, url, request));
+        Assert.False(log.Exposed);
+    }
+
+    private sealed class OneTimeout(string canary) : IFieldRewriter
+    {
+        private readonly LocalFieldRewriter fallback = new();
+        private int calls;
+
+        public Task<RewriteResponse> RewriteAsync(RewriteRequest request, CancellationToken token) =>
+            Interlocked.Increment(ref calls) == 1
+                ? Task.FromException<RewriteResponse>(new TimeoutException(canary))
+                : fallback.RewriteAsync(request, token);
+    }
 
     [Fact]
     public async Task OwnerReviewsIndependentProposalsAndCanUndoAndReuseAcceptedWording()

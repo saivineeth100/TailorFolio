@@ -406,6 +406,25 @@ preserving the private drafts.
 Retries use the original request ID and payload. The draft, design, audit and receipt
 commit in one transaction.
 
+### Integration safety checks (Q07)
+
+The proposal deadline is 15 seconds. Rewriters must observe the request token while
+awaiting their provider. During delegated generation the host checks the committed
+grant and user authorization every second with a separate database scope. Revocation
+or role removal cancels the provider, and storage independently rechecks authorization
+and source versions. A provider timeout returns HTTP 504 in the owner API and
+`PROVIDER_TIMEOUT` in MCP. The same request can be retried after a timeout.
+
+Run `scripts/verify.sh backend-quality` and `scripts/verify.sh backend-tests`. The SDK
+suite uses a local provider double to verify the exact approved master field, denied
+dispatch without scope, cancellation and the absence of stored proposals. It compares
+both owners' same-name component lists and the editor catalog query. The API integration
+suite checks timeout responses and logs for synthetic secret markers, and private
+preview responses for direct destinations and the absence of a distribution.
+
+The real provider and client trial is tracked in I07. Delivery-specific permission cases
+in R02 depend on the separate I08 delivery tools.
+
 ### Authorized evidence search (I04)
 
 Use an owner session and antiforgery header to POST to `/v1/workspaces/{workspace}/context/jobs/{id}/evidence/search`. Send the current job version and reviewed criteria. For example, an untagged project describing PostgreSQL is searchable through the approved Postgres alias.

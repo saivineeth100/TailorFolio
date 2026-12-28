@@ -115,8 +115,9 @@ public sealed class CatalogTests(IntegrationHost host)
     {
         var token = TestContext.Current.CancellationToken;
         using var http = fixture.CreateClient("other.read catalog.read", grant: await ApproveAsync());
-        var foreign = new Owner(Guid.NewGuid().ToString(), Guid.NewGuid(), "web");
-        await ApproveAsync(foreign);
+        var foreignFixture = new McpFixture(host);
+        var foreign = foreignFixture.Owner;
+        var foreignGrant = await ApproveAsync(foreign);
         using var scope = host.Services.CreateScope();
         var components = scope.ServiceProvider.GetRequiredService<ICustomComponents>();
         var definition = JsonSerializer.Deserialize<JsonElement>("""
@@ -144,6 +145,19 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.Equal(ownId.ToString(), custom.GetProperty("id").GetString());
         Assert.Equal("Shared label", custom.GetProperty("definition").GetProperty("name").GetString());
         Assert.DoesNotContain(items, item => item.GetProperty("id").GetString() == foreignId.ToString());
+        var query = scope.ServiceProvider.GetRequiredService<ListComponents>();
+        var editorComponents = await query.ExecuteAsync(Owner.Actor, null, token);
+        Assert.Equal(editorComponents.Select(row => (row.Key.Id, row.Key.Version)).OrderBy(key => key.Id, StringComparer.Ordinal),
+            items.Select(row => (Id: row.GetProperty("id").GetString()!, Version: row.GetProperty("version").GetInt32()))
+                .OrderBy(key => key.Id, StringComparer.Ordinal));
+        using var foreignHttp = foreignFixture.CreateClient("catalog.read", grant: foreignGrant);
+        await using var foreignClient = await McpFixture.ConnectAsync(foreignHttp);
+        var foreignResult = await foreignClient.CallToolAsync(tool.Name, cancellationToken: token);
+        var foreignItems = Assert.IsType<JsonElement>(foreignResult.StructuredContent).GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(items.Length, foreignItems.Length);
+        Assert.Equal(foreignId.ToString(), Assert.Single(foreignItems, item => item.GetProperty("origin").GetString() == "custom")
+            .GetProperty("id").GetString());
+        Assert.DoesNotContain(foreignItems, item => item.GetProperty("id").GetString() == ownId.ToString());
         const string catalog = "tailorfolio://catalog/components";
         Assert.Equal(catalog, Assert.Single(await client.ListResourcesAsync(cancellationToken: token)).Uri);
         Assert.Equal(catalog + "/{id}/{version}",

@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -42,9 +43,10 @@ internal sealed class McpFixture(IntegrationHost host)
     }
 
     internal HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null, Grant? grant = null,
-        string clientId = "reader", string audience = IntegrationHost.Resource, int version = 1)
+        string clientId = "reader", string audience = IntegrationHost.Resource, int version = 1,
+        WebApplicationFactory<Api.Controllers.DesignsController>? app = null)
     {
-        var client = host.CreateClient();
+        var client = (app ?? host).CreateClient();
         if (scope is null) return client;
         var expires = expiresUtc?.UtcDateTime ?? DateTime.UtcNow.AddMinutes(5);
         var access = new SecurityTokenDescriptor

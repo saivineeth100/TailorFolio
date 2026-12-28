@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Npgsql;
@@ -11,6 +14,7 @@ using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
+using TailorFolio.Application.Proposals;
 using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
@@ -283,6 +287,117 @@ public sealed class DraftTests(IntegrationHost host)
         Assert.Equal(setup.Source, copied.GetProperty("record").GetGuid());
         Assert.True(copied.GetProperty("locked").GetBoolean());
         Assert.Equal(4, (await drafts.ListAsync(owner, null, Token))!.Count);
+    }
+
+    [Theory]
+    [InlineData("revoke", "NOT_FOUND")]
+    [InlineData("role", "NOT_FOUND")]
+    [InlineData("deadline", "PROVIDER_TIMEOUT")]
+    [InlineData("provider", "PROVIDER_TIMEOUT")]
+    public async Task ProposalStopsAtTheProviderBoundaryAndLeavesNoPendingWording(string stop, string code)
+    {
+        const string tailor = "tailor_resume";
+        const string secret = "Synthetic provider credential canary.";
+        const string wording = "Private draft wording canary.";
+        var owner = fixture.Owner;
+        using var scope = host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var setup = await SeedAsync(services);
+        var drafts = services.GetRequiredService<IDrafts>();
+        var saved = Assert.IsType<DraftReference>((await drafts.CreateAsync(owner, new(Guid.NewGuid(), "Safety",
+            setup.Job, [new(setup.Source, 1, ["overview"])], []), Token)).Saved);
+        var field = Assert.Single((await drafts.ReadAsync(owner, saved.Id, Token))!.Fields);
+        var item = Guid.Parse(field.Target.Item.Value);
+        var edited = Assert.IsType<DraftReference>((await drafts.EditAsync(owner, saved.Id, new(Guid.NewGuid(),
+            saved.Version, [new("replace", item, "overview", wording)]), Token)).Saved);
+        var grant = await fixture.GrantAsync(owner, [Permission.Catalog,
+            new(tailor, saved.Id, ProposalTarget.ConsentField(item, "overview"), Application: setup.Job)]);
+        var provider = new CapturingRewriter(stop == "provider" ? secret : null);
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IFieldRewriter>();
+            services.AddSingleton<IFieldRewriter>(provider);
+        }));
+        using var catalogHttp = fixture.CreateClient("catalog.read", grant: grant, app: app);
+        await using var catalog = await McpFixture.ConnectAsync(catalogHttp);
+        var request = new RequestProposal(Guid.NewGuid(), item, "overview", new("tooling", "concise", 5, "en"));
+        var args = Args("draft", saved.Id, request);
+        Assert.DoesNotContain(await catalog.ListToolsAsync(cancellationToken: Token), tool => tool.Name == tailor);
+        Assert.True((await catalog.CallToolAsync(tailor, args, cancellationToken: Token)).IsError);
+        Assert.False(provider.Dispatch.IsCompleted);
+
+        using var http = fixture.CreateClient("proposals.create", grant: grant, app: app);
+        await using var client = await McpFixture.ConnectAsync(http);
+        var call = client.CallToolAsync(tailor, args, cancellationToken: Token).AsTask();
+        var outbound = await provider.Dispatch.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        Assert.Equal(new RewriteSource("overview", 1, SourceText), outbound.Source);
+        Assert.Equal(request.Intent, outbound.Intent);
+        var serialized = JsonSerializer.Serialize(outbound);
+        foreach (var value in new[] { wording, owner.Actor, owner.Workspace.ToString(), saved.Id.ToString(),
+            setup.Source.ToString(), setup.Job.ToString(), grant.Id.ToString() })
+            Assert.False(serialized.Contains(value, StringComparison.OrdinalIgnoreCase));
+
+        if (stop == "revoke")
+            Assert.True(await services.GetRequiredService<IGrants>().RevokeAsync(owner, grant.Id, Token));
+        if (stop == "role")
+        {
+            var users = services.GetRequiredService<UserManager<IdentityUser>>();
+            var user = Assert.IsType<IdentityUser>(await users.FindByIdAsync(owner.Actor));
+            Assert.True((await users.RemoveFromRoleAsync(user, "User")).Succeeded);
+        }
+
+        var failed = await call.WaitAsync(TimeSpan.FromSeconds(25), Token);
+        Assert.True(failed.IsError);
+        var error = Assert.Single(failed.Content.OfType<TextContentBlock>()).Text;
+        Assert.Contains(code, error, StringComparison.Ordinal);
+        Assert.False(error.Contains(secret, StringComparison.Ordinal));
+        Assert.False(error.Contains(SourceText, StringComparison.Ordinal));
+        Assert.False(error.Contains(wording, StringComparison.Ordinal));
+        Assert.Null(failed.StructuredContent);
+        if (stop != "provider")
+            Assert.True(provider.Canceled.IsCompletedSuccessfully);
+        if (stop is "revoke" or "role")
+        {
+            var denied = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                client.CallToolAsync(tailor, args, cancellationToken: Token).AsTask());
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+        Assert.Equal(1, provider.Calls);
+        if (stop != "role")
+            Assert.Equal(edited.Version, (await drafts.ReadAsync(owner, saved.Id, Token))!.Draft.Version);
+        var db = services.GetRequiredService<AccountContext>();
+        await using var tx = await db.Database.BeginTransactionAsync(Token);
+        await db.SetOwnerAsync(owner.Actor, Token);
+        Assert.Empty(await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" FROM "DraftProposals" WHERE "WorkspaceId" = {owner.Workspace} AND "DraftId" = {saved.Id}
+            """).ToArrayAsync(Token));
+    }
+
+    private sealed class CapturingRewriter(string? error) : IFieldRewriter
+    {
+        private readonly TaskCompletionSource<RewriteRequest> dispatch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource canceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int calls;
+        public Task<RewriteRequest> Dispatch => dispatch.Task;
+        public Task Canceled => canceled.Task;
+        public int Calls => Volatile.Read(ref calls);
+
+        public async Task<RewriteResponse> RewriteAsync(RewriteRequest request, CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            dispatch.TrySetResult(request);
+            if (error is not null) throw new TimeoutException(error);
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                throw new InvalidOperationException("The provider should wait for cancellation.");
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                canceled.TrySetResult();
+                throw;
+            }
+        }
     }
 
     private async Task<(Guid Job, Guid Source, Guid Restricted)> SeedAsync(IServiceProvider services)

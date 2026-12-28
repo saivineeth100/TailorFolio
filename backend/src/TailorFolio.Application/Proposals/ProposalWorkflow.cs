@@ -48,6 +48,7 @@ public sealed class ProposalWorkflow(GenerateProposal generate, IProposalStore s
             GenerationStatus.ReviewRequired => "REVIEW_REQUIRED",
             GenerationStatus.InsufficientSource => "INSUFFICIENT_SOURCE",
             GenerationStatus.InvalidRequest => "INVALID_PROPOSAL",
+            GenerationStatus.ProviderTimeout => "PROVIDER_TIMEOUT",
             _ => "INVALID_PROVIDER_RESPONSE"
         });
     }
