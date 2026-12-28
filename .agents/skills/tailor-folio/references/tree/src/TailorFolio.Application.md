@@ -21,7 +21,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [Processor.cs](../../../../../../backend/src/TailorFolio.Application/Operations/Processor.cs) - Dispatches and claims one scoped job and distinguishes failed processing from rejected activation.
 - `Drafts/`
   - [IDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDrafts.cs) - Defines owner draft creation, sample seeding, fork, list, snapshot, comparison and edit contracts. Explains how effective text and retained replacements relate to the accepted version.
-  - [IDelegatedDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDelegatedDrafts.cs) - Defines versioned private draft creation, filtered reads and grant-scoped operation receipt recovery.
+  - [IDelegatedDrafts.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDelegatedDrafts.cs) - Defines versioned private draft creation, forking and arrangement, filtered draft and design reads, structural validation and operation receipt recovery.
   - [IDesignStudio.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/IDesignStudio.cs) - Defines the owner studio library, sample previews, versioned component palette and candidate layout operations.
   - [DraftDesigns.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDesigns.cs) - Defines the draft-local document, placement captions, version commands and conversion to a draft-scoped engine tree.
   - [DraftDocumentPreview.cs](../../../../../../backend/src/TailorFolio.Application/Drafts/DraftDocumentPreview.cs) - Defines private preview queries tied to the active draft and design versions.

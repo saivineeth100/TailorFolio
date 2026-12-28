@@ -15,7 +15,7 @@ namespace TailorFolio.Persistence.Drafts;
 public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
 {
     private const int MaxTitleLength = 160;
-    private const int MaxFields = 500;
+    internal const int MaxFields = 500;
     private const int MaxKeyLength = 80;
     private const int MaxTextLength = 16000;
 
@@ -113,30 +113,37 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         }
     }
 
+    internal static bool ValidFork(Guid parent, ForkDraft request) =>
+        parent != Guid.Empty && request.RequestId != Guid.Empty && request.ExpectedVersion > 0 &&
+        Text(request.Title, MaxTitleLength);
+
     public Task<DraftResult> ForkAsync(Owner owner, Guid parent, ForkDraft request, CancellationToken token)
     {
-        if (parent == Guid.Empty || request.RequestId == Guid.Empty || request.ExpectedVersion <= 0 ||
-            !Text(request.Title, MaxTitleLength)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
-        return WriteAsync(owner, request.RequestId, new { Parent = parent, Fork = request }, async (fingerprint, ct) =>
+        if (!ValidFork(parent, request)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
+        return WriteAsync(owner, request.RequestId, new { Parent = parent, Fork = request }, (fingerprint, ct) =>
+            StageForkAsync(owner, parent, request.RequestId, request, fingerprint, ct), token);
+    }
+
+    internal async Task<DraftResult> StageForkAsync(Owner owner, Guid parent, Guid id, ForkDraft request,
+        string fingerprint, CancellationToken token)
+    {
+        var source = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == parent, token);
+        if (source is null) return new(null, "NOT_FOUND");
+        if (source.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
+        var draft = new DraftRow(owner.Workspace, id, 1, request.Title, source.Application,
+            source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint)
         {
-            var source = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == parent, ct);
-            if (source is null) return new(null, "NOT_FOUND");
-            if (source.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
-            var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, source.Application,
-                source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint)
-            {
-                Pinned = source.Pinned,
-                Preferred = source.Preferred,
-                Excluded = source.Excluded,
-                DesignVersion = source.DesignVersion is null ? null : 1
-            };
-            var fields = await Fields(owner, source.Id).ToListAsync(ct);
-            var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
-            db.Add(draft);
-            db.AddRange(fields.Select(f => f with { DraftId = draft.Id, Item = items[f.Item] }));
-            await CopyDesignAsync(owner, source, draft, items, ct);
-            return Saved(draft);
-        }, token);
+            Pinned = source.Pinned,
+            Preferred = source.Preferred,
+            Excluded = source.Excluded,
+            DesignVersion = source.DesignVersion is null ? null : 1
+        };
+        var fields = await Fields(owner, source.Id).ToListAsync(token);
+        var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
+        db.Add(draft);
+        db.AddRange(fields.Select(f => f with { DraftId = draft.Id, Item = items[f.Item] }));
+        await CopyDesignAsync(owner, source, draft, items, token);
+        return Saved(draft);
     }
 
     private async Task<DraftResult> WriteAsync<T>(Owner owner, Guid id, T request,

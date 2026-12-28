@@ -45,7 +45,7 @@ public sealed class CatalogTests(IntegrationHost host)
         var resource = Assert.IsType<JsonDocument>(document).RootElement;
         Assert.Equal(IntegrationHost.Resource, resource.GetProperty("resource").GetString());
         Assert.Equal(IntegrationHost.Issuer, Assert.Single(resource.GetProperty("authorization_servers").EnumerateArray()).GetString());
-        Assert.Equal(new[] { "catalog.read", "drafts.create", "drafts.read", "evidence.search", "operations.read", "proposals.create" },
+        Assert.Equal(new[] { "catalog.read", "drafts.arrange", "drafts.create", "drafts.read", "evidence.search", "operations.read", "proposals.create" },
             resource.GetProperty("scopes_supported").EnumerateArray().Select(scope => scope.GetString()));
     }
 

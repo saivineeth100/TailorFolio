@@ -370,14 +370,41 @@ eligibility, and saves the private draft, audit entry and receipt together. Use 
 and payload for a retry.
 
 `get_resume` requires `drafts.read` and explicit consent for the draft ID. To authorize reads of
-drafts created under this grant for a job, use `{ "action": "get_resume", "resource": "<job id>",
+drafts created or forked under this grant for a job, use `{ "action": "get_resume", "resource": "<job id>",
 "application": "<job id>" }`. Reads include only currently permitted bound master wording and flag
 source corrections for owner review. Private draft-only wording is kept in the editor.
 
 `get_operation` requires `operations.read`, the original grant, and consent for the operation ID or
-for the job using the same `resource` and `application` pattern. The creation receipt is opaque
+for the job using the same `resource` and `application` pattern. The operation receipt is opaque
 unless the caller has draft read access. A downgrade removes delegated receipt linkage while
 preserving the private drafts.
+
+### Delegated arrangement and design (I06.c)
+
+- `fork_resume` uses `drafts.create` and exact `fork_resume` and `get_resume` consent
+  for the parent. Pass `parent` and a `request` containing `requestId`, `title` and
+  `expectedVersion`. The source bindings must be current, visible and granted for the
+  application. A saved parent design additionally requires catalog and design read consent.
+  The private fork preserves locks and uses new item and placement handles.
+- `edit_resume` uses `drafts.arrange`, `get_resume` consent and separate arrangement
+  consent. Grant `edit_resume` for the draft with a field of `<item id>/<field key>`
+  for each affected field. For drafts created or forked under the same grant, an application
+  descriptor can use `resource` and `application` set to the job ID and `field` set to
+  `arrange`. Pass `draft` and a `request` containing `requestId`, `expectedVersion`, and
+  `itemOrder`, `component` or both. Supply every item ID for a reorder. Saved designs
+  also reorder sibling placements within their existing slot.
+- Include catalog and design read consent when editing a saved design or selecting a
+  component. For a pin, pass `component` with `item`, the catalog ID in `component`,
+  and the exact `version`. Include `placement` to select a specific saved placement
+  when one item has multiple placements. The shared design resolver checks placement
+  compatibility. A failed command rolls back the entire edit.
+- `get_resume_design` and `validate_resume` each use `drafts.read` and their own
+  action consent, plus draft and catalog read access. The design read returns saved
+  placement handles and pinned versions. Validation checks the current design against
+  the shared structural and component rules. Print pagination is verified by the output suite.
+
+Retries use the original request ID and payload. The draft, design, audit and receipt
+commit in one transaction.
 
 ### Authorized evidence search (I04)
 

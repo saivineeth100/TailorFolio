@@ -5,9 +5,11 @@ using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Npgsql;
+using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
+using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
@@ -146,6 +148,143 @@ public sealed class DraftTests(IntegrationHost host)
         Assert.True((await other.CallToolAsync(Recover, Args("operation", operation), cancellationToken: Token)).IsError);
     }
 
+    [Fact]
+    public async Task ArrangesItemsAndPinsOnlyACompatibleWorkspaceComponentVersion()
+    {
+        const string arrange = "edit_resume";
+        const string design = "get_resume_design";
+        const string validate = "validate_resume";
+        var owner = fixture.Owner;
+        using var scope = host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var setup = await SeedAsync(services);
+        var second = Guid.NewGuid();
+        Assert.NotNull((await services.GetRequiredService<IProfiles>().SaveAsync(owner,
+            Profile(second, 0, "Built internal dashboards."), Token)).Saved);
+        var component = Guid.NewGuid();
+        var components = services.GetRequiredService<ICustomComponents>();
+        var definition = JsonSerializer.Deserialize<JsonElement>("""
+            {"schemaVersion":1,"name":"Project overview","recordKind":"project",
+             "blocks":[{"id":"text","version":1,"slots":{"text":{"field":"overview"}}}]}
+            """);
+        Assert.NotNull((await components.SaveAsync(owner, component, new(Guid.NewGuid(), 0, definition), Token)).Saved);
+        var foreign = new Owner(Guid.NewGuid().ToString(), Guid.NewGuid(), "web");
+        await fixture.RegisterAsync(foreign);
+        var foreignComponent = Guid.NewGuid();
+        Assert.NotNull((await components.SaveAsync(foreign, foreignComponent, new(Guid.NewGuid(), 0, definition), Token)).Saved);
+
+        var grant = await fixture.GrantAsync(owner, [new(Create, setup.Job), Permission.Catalog,
+            new("search_evidence", setup.Source, "overview", Application: setup.Job),
+            new("search_evidence", second, "overview", Application: setup.Job),
+            new(Read, setup.Job, Application: setup.Job),
+            new(arrange, setup.Job, "arrange", Application: setup.Job),
+            new(design, setup.Job, Application: setup.Job),
+            new(validate, setup.Job, Application: setup.Job),
+            new(Recover, setup.Job, Application: setup.Job)]);
+        using var http = fixture.CreateClient("catalog.read drafts.arrange drafts.create drafts.read evidence.search operations.read", grant: grant);
+        await using var client = await McpFixture.ConnectAsync(http);
+        var create = new CreateDelegatedDraft(Guid.NewGuid(), setup.Job, 1, "Platform draft",
+            [new(setup.Source, 1, ["overview"]), new(second, 1, ["overview"])]);
+        var draft = Content(await client.CallToolAsync(Create, Args("request", create), cancellationToken: Token))
+            .GetProperty("draft").GetProperty("id").GetGuid();
+        var view = Content(await client.CallToolAsync(Read, Args("draft", draft), cancellationToken: Token));
+        var order = view.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("item").GetGuid()).ToArray();
+        Assert.Equal(2, order.Length);
+        Guid[] reversed = [order[1], order[0]];
+        var pin = new PlaceDraftComponent(order[0], component.ToString(), 1);
+        var request = new ArrangeDelegatedDraft(Guid.NewGuid(), 1, reversed, pin);
+        var badRequests = new[]
+        {
+            request with { Component = pin with { Version = 2 } },
+            request with { Component = pin with { Component = foreignComponent.ToString() } },
+            request with { ItemOrder = [order[0], order[0]] }
+        };
+        foreach (var denied in badRequests)
+            Assert.True((await client.CallToolAsync(arrange, Args("draft", draft, denied), cancellationToken: Token)).IsError);
+
+        var result = Content(await client.CallToolAsync(arrange, Args("draft", draft, request), cancellationToken: Token));
+        Assert.Equal(2, result.GetProperty("draft").GetProperty("version").GetInt32());
+        var operation = result.GetProperty("operationId").GetGuid();
+        Assert.Equal(operation, Content(await client.CallToolAsync(arrange, Args("draft", draft, request), cancellationToken: Token))
+            .GetProperty("operationId").GetGuid());
+        Assert.Equal(operation, Content(await client.CallToolAsync(Recover, Args("operation", operation), cancellationToken: Token))
+            .GetProperty("operationId").GetGuid());
+        Assert.Equal(reversed, Content(await client.CallToolAsync(Read, Args("draft", draft), cancellationToken: Token))
+            .GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("item").GetGuid()));
+        var saved = Content(await client.CallToolAsync(design, Args("draft", draft), cancellationToken: Token));
+        Assert.Equal(1, saved.GetProperty("designVersion").GetInt32());
+        var placement = Assert.Single(saved.GetProperty("placements").EnumerateArray(),
+            row => row.GetProperty("item").GetGuid() == order[0]);
+        Assert.Equal(component.ToString(), placement.GetProperty("component").GetString());
+        Assert.Equal(1, placement.GetProperty("version").GetInt32());
+        Assert.True(placement.GetProperty("active").GetBoolean());
+        Assert.True(Content(await client.CallToolAsync(validate, Args("draft", draft), cancellationToken: Token))
+            .GetProperty("valid").GetBoolean());
+
+        var reorder = new ArrangeDelegatedDraft(Guid.NewGuid(), 2, order);
+        Assert.True((await client.CallToolAsync(arrange, Args("draft", draft, reorder with { ExpectedVersion = 1 }),
+            cancellationToken: Token)).IsError);
+        Assert.Equal(3, Content(await client.CallToolAsync(arrange, Args("draft", draft, reorder), cancellationToken: Token))
+            .GetProperty("draft").GetProperty("version").GetInt32());
+        var rearranged = Content(await client.CallToolAsync(design, Args("draft", draft), cancellationToken: Token));
+        Assert.Equal(2, rearranged.GetProperty("designVersion").GetInt32());
+        Assert.Equal(order, rearranged.GetProperty("placements").EnumerateArray().Select(entry => entry.GetProperty("item").GetGuid()));
+
+        var drafts = services.GetRequiredService<IDrafts>();
+        Assert.NotNull((await drafts.EditAsync(owner, draft, new(Guid.NewGuid(), 3,
+            [new("lock", order[0], "overview")]), Token)).Saved);
+        var reorderLocked = new ArrangeDelegatedDraft(Guid.NewGuid(), 4, reversed);
+        var replaceLocked = new ArrangeDelegatedDraft(Guid.NewGuid(), 4, Component: pin with
+        {
+            Placement = placement.GetProperty("placement").GetString()
+        });
+        foreach (var denied in new[] { reorderLocked, replaceLocked })
+            Assert.True((await client.CallToolAsync(arrange, Args("draft", draft, denied), cancellationToken: Token)).IsError);
+        Assert.Equal(4, (await drafts.ReadAsync(owner, draft, Token))!.Draft.Version);
+    }
+
+    [Fact]
+    public async Task ForksOnlyAnExplicitlyGrantedParentAndPreservesLocks()
+    {
+        const string fork = "fork_resume";
+        var owner = fixture.Owner;
+        using var scope = host.Services.CreateScope();
+        var setup = await SeedAsync(scope.ServiceProvider);
+        var drafts = scope.ServiceProvider.GetRequiredService<IDrafts>();
+        var parent = Assert.IsType<DraftReference>((await drafts.CreateAsync(owner, new(Guid.NewGuid(), "Parent",
+            setup.Job, [new(setup.Source, 1, ["overview"])], []), Token)).Saved);
+        var parentItem = Guid.Parse(Assert.Single((await drafts.ReadAsync(owner, parent.Id, Token))!.Fields).Target.Item.Value);
+        Assert.NotNull((await drafts.EditAsync(owner, parent.Id, new(Guid.NewGuid(), 1,
+            [new("lock", parentItem, "overview")]), Token)).Saved);
+        var restricted = Assert.IsType<DraftReference>((await drafts.CreateAsync(owner, new(Guid.NewGuid(), "Restricted",
+            setup.Job, [new(setup.Restricted, 1, ["overview"])], []), Token)).Saved);
+        var unrelated = Assert.IsType<DraftReference>((await drafts.CreateAsync(owner, new(Guid.NewGuid(), "Unrelated",
+            setup.Job, [new(setup.Source, 1, ["overview"])], []), Token)).Saved);
+        var grant = await fixture.GrantAsync(owner, [new(fork, parent.Id), new(fork, restricted.Id),
+            new(Read, parent.Id), new(Read, restricted.Id), new(Read, unrelated.Id), new(Read, setup.Job, Application: setup.Job),
+            new("search_evidence", setup.Source, "overview", Application: setup.Job),
+            new("search_evidence", setup.Restricted, "overview", Application: setup.Job)]);
+        using var http = fixture.CreateClient("drafts.create drafts.read evidence.search", grant: grant);
+        await using var client = await McpFixture.ConnectAsync(http);
+        var request = new ForkDraft(Guid.NewGuid(), "Fork", 2);
+        foreach (var denied in new[] { restricted.Id, unrelated.Id })
+            Assert.True((await client.CallToolAsync(fork, Args("parent", denied, request with { ExpectedVersion = 1 }),
+                cancellationToken: Token)).IsError);
+
+        var receipt = Content(await client.CallToolAsync(fork, Args("parent", parent.Id, request), cancellationToken: Token));
+        var child = receipt.GetProperty("draft").GetProperty("id").GetGuid();
+        Assert.NotEqual(parent.Id, child);
+        Assert.Equal(receipt.GetProperty("operationId").GetGuid(),
+            Content(await client.CallToolAsync(fork, Args("parent", parent.Id, request), cancellationToken: Token))
+                .GetProperty("operationId").GetGuid());
+        var childView = Content(await client.CallToolAsync(Read, Args("draft", child), cancellationToken: Token));
+        var copied = Assert.Single(childView.GetProperty("fields").EnumerateArray());
+        Assert.NotEqual(parentItem, copied.GetProperty("item").GetGuid());
+        Assert.Equal(setup.Source, copied.GetProperty("record").GetGuid());
+        Assert.True(copied.GetProperty("locked").GetBoolean());
+        Assert.Equal(4, (await drafts.ListAsync(owner, null, Token))!.Count);
+    }
+
     private async Task<(Guid Job, Guid Source, Guid Restricted)> SeedAsync(IServiceProvider services)
     {
         var owner = fixture.Owner;
@@ -166,7 +305,12 @@ public sealed class DraftTests(IntegrationHost host)
         new(Guid.NewGuid(), record, version, RecordKind.Project,
             [new("overview", text, Visibility.Eligible), new("name", "Deployment", Visibility.Eligible)]);
 
-    private static Dictionary<string, object?> Args(string key, object value) => new() { [key] = value };
+    private static Dictionary<string, object?> Args(string key, object value, object? request = null)
+    {
+        var args = new Dictionary<string, object?> { [key] = value };
+        if (request is not null) args.Add("request", request);
+        return args;
+    }
 
     private static JsonElement Content(CallToolResult result)
     {

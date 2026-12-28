@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Grants;
 using TailorFolio.Persistence.Drafts;
@@ -9,6 +10,8 @@ namespace TailorFolio.Persistence.Identity;
 public sealed partial class GrantStore : IDelegatedDrafts
 {
     private const string CreateResumeAction = "create_resume";
+    private const string ForkResumeAction = "fork_resume";
+    private const string EditResumeAction = "edit_resume";
     private const string ReadResumeAction = "get_resume";
     private const string RecoverAction = "get_operation";
 
@@ -34,10 +37,19 @@ public sealed partial class GrantStore : IDelegatedDrafts
         if ((await AllowedAsync(caller, live, commands, token)).Length != commands.Length)
             return new(null, "NOT_FOUND");
 
-        var owner = caller.Owner;
         var fingerprint = DraftStore.Fingerprint(create);
+        return await WriteDraftOperationAsync(caller, live, CreateResumeAction, request.RequestId, fingerprint,
+            ct => drafts.StageCreateAsync(caller.Owner, Guid.NewGuid(), create, fingerprint, ct),
+            tx, token);
+    }
+
+    private async Task<DraftOperationResult> WriteDraftOperationAsync(Delegation caller, ClientGrant live, string action,
+        Guid key, string fingerprint, Func<CancellationToken, Task<DraftResult>> write, IDbContextTransaction tx,
+        CancellationToken token)
+    {
+        var owner = caller.Owner;
         // The key remains unique for the client even after a grant is replaced.
-        var previous = await ClientReceipts(caller).SingleOrDefaultAsync(r => r.Key == request.RequestId, token);
+        var previous = await ClientReceipts(caller).SingleOrDefaultAsync(r => r.Operation == action && r.Key == key, token);
         if (previous is not null)
         {
             if (!OwnsReceipt(caller, previous)) return new(null, "NOT_FOUND");
@@ -46,18 +58,18 @@ public sealed partial class GrantStore : IDelegatedDrafts
             return recovered is null ? new(null, "NOT_FOUND") : new(recovered, null);
         }
 
-        var result = await drafts.StageCreateAsync(owner, Guid.NewGuid(), create, fingerprint, token);
+        var result = await write(token);
         if (result.Saved is not { } saved) return new(null, result.Error);
         var now = clock.GetUtcNow();
         var receipt = new OperationReceipt(owner.Workspace, Guid.NewGuid(), owner.Actor, owner.Client,
-            CreateResumeAction, request.RequestId, fingerprint, saved.Version, now)
+            action, key, fingerprint, saved.Version, now)
         {
             ResultId = saved.Id,
             GrantId = caller.Grant,
             GrantVersion = caller.Version
         };
         db.Receipts.Add(receipt);
-        db.Audits.Add(new(owner.Workspace, receipt.Id, owner.Actor, CreateResumeAction, saved.Version, now));
+        db.Audits.Add(new(owner.Workspace, receipt.Id, owner.Actor, action, saved.Version, now));
         await db.SaveChangesAsync(token);
 
         var view = await OperationAsync(caller, live, receipt, token);
@@ -101,7 +113,7 @@ public sealed partial class GrantStore : IDelegatedDrafts
     }
 
     private async Task<DelegatedDraftField[]> ReadDelegatedFieldsAsync(Delegation caller, Access access,
-        Permission[] permissions, DraftBoundary draft, Guid application, CancellationToken token)
+        Permission[] permissions, DraftBoundary draft, Guid application, CancellationToken token, bool includeText = true)
     {
         var keys = permissions.Where(p => p.Action == "search_evidence" && p.Application == application &&
                 access.Allows(new(p))).Select(p => p.Resource + "/" + p.Field).ToArray();
@@ -122,13 +134,14 @@ public sealed partial class GrantStore : IDelegatedDrafts
                      orderby row.Position
                      select new DelegatedDraftField(row.Item, row.Key, source.Record.Id, row.SourceVersion!.Value,
                          row.Locked, row.SourceVersion != source.Field.Version,
-                         row.SourceVersion == source.Field.Version ? source.Field.Value : null);
+                         includeText && row.SourceVersion == source.Field.Version ? source.Field.Value : null);
         return await fields.ToArrayAsync(token);
     }
 
     private IQueryable<OperationReceipt> ClientReceipts(Delegation caller) => db.Receipts.AsNoTracking()
         .Where(r => r.WorkspaceId == caller.Owner.Workspace && r.Actor == caller.Owner.Actor &&
-            r.Client == caller.Owner.Client && r.Operation == CreateResumeAction);
+            r.Client == caller.Owner.Client && (r.Operation == CreateResumeAction ||
+                r.Operation == ForkResumeAction || r.Operation == EditResumeAction));
 
     private static bool OwnsReceipt(Delegation caller, OperationReceipt receipt) =>
         receipt.GrantId == caller.Grant && receipt.GrantVersion == caller.Version;
@@ -139,19 +152,27 @@ public sealed partial class GrantStore : IDelegatedDrafts
         return live.Expires > now && caller.Expires > now;
     }
 
-    private sealed record DraftBoundary(Guid Id, int Version, Guid? Application, Guid[] Excluded);
+    private sealed record DraftBoundary(Guid Id, int Version, Guid? Application, int? DesignVersion, Guid[] Excluded);
 
     private Task<DraftBoundary?> FindDraftAsync(Delegation caller, Guid id, CancellationToken token) =>
         db.Set<DraftRow>().AsNoTracking().Where(d => d.WorkspaceId == caller.Owner.Workspace && d.Id == id)
-            .Select(d => new DraftBoundary(d.Id, d.Version, d.Application, d.Excluded)).SingleOrDefaultAsync(token);
+            .Select(d => new DraftBoundary(d.Id, d.Version, d.Application, d.DesignVersion, d.Excluded)).SingleOrDefaultAsync(token);
 
-    private async Task<bool> CanReadAsync(Delegation caller, Access access, DraftBoundary draft, CancellationToken token)
+    private Task<bool> CanReadAsync(Delegation caller, Access access, DraftBoundary draft, CancellationToken token) =>
+        AllowsDraftActionAsync(caller, access, draft, ReadResumeAction, token);
+
+    private async Task<bool> AllowsDraftActionAsync(Delegation caller, Access access, DraftBoundary draft, string action,
+        CancellationToken token)
     {
-        if (access.Allows(new(new(ReadResumeAction, draft.Id)))) return true;
-        return draft.Application is Guid app && access.Allows(new(new(ReadResumeAction, app, Application: app))) &&
-            await ClientReceipts(caller).AnyAsync(r => r.ResultId == draft.Id &&
-                r.GrantId == caller.Grant && r.GrantVersion == caller.Version, token);
+        if (access.Allows(new(new(action, draft.Id)))) return true;
+        return draft.Application is Guid app && access.Allows(new(new(action, app, Application: app))) &&
+            await OwnsDraftCreationAsync(caller, draft.Id, token);
     }
+
+    private Task<bool> OwnsDraftCreationAsync(Delegation caller, Guid draft, CancellationToken token) =>
+        ClientReceipts(caller).AnyAsync(r => r.ResultId == draft &&
+            (r.Operation == CreateResumeAction || r.Operation == ForkResumeAction) &&
+            r.GrantId == caller.Grant && r.GrantVersion == caller.Version, token);
 
     private async Task<DraftOperation?> OperationAsync(Delegation caller, ClientGrant live, OperationReceipt receipt,
         CancellationToken token)
