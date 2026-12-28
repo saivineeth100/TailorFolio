@@ -6,6 +6,7 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [DistributionLinks.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinks.cs) - Defines link occurrence choices and the owner-visible plan.
   - [DistributionLinkOrigin.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinkOrigin.cs) - Validates the public origin used to embed links in portable PDFs.
   - [MeasurementPolicy.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/MeasurementPolicy.cs) - Defines opt-in signals, policy and collection versions, trusted recipient context and retention decisions.
+  - [WebMeasurementScope.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/WebMeasurementScope.cs) - Defines live share scope and version binding for anonymous web consent.
   - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, measurement controls, private PDF export and anonymous bundle, PDF access and PDF delivery contracts.
   - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles and reopens private PDFs by assigned job.
   - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage. Defines versioned publication for an approved revision.

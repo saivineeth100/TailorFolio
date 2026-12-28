@@ -740,10 +740,25 @@ Unmeasured redirects require the configured public link origin. Open a share's
 **Turn off measurement** preserves recipient access. **Disable link** stops
 one existing redirect on that copy.
 
-The controls display policy availability and distinguish requested measurement
-from observed activity. I10 covers recipient notice and choice at intake and
-event collection. Recipient delivery currently works without optional
-measurement requests, pixels or scripts.
+The owner controls display policy availability and distinguish requested measurement
+from observed activity.
+
+### Recipient web measurement choice (I10.a)
+
+`GET /v1/public/shares/{reference}/measurement` returns notice text and a
+challenge for an eligible web share. The challenge is valid for up to five
+minutes. Post the challenge with `accepted: true` to receive an opaque consent
+proof for one navigation. A JSON request without an affirmative choice returns
+204 with an empty body.
+An unavailable or mismatched share, invalid challenge or expired challenge
+returns 404 when requesting a proof. An ineligible share also returns 404 for the notice.
+
+The proof expires within 30 minutes of the notice request and by share expiry.
+Retries of a challenge reuse its navigation and proof expiry. Verification
+checks the live share, frozen revision, approved policy and collection version.
+The API uses ASP.NET Core Data Protection and issues no measurement cookie.
+The next I10 slices wire the recipient UI and verify individual signals before
+event intake. This API records no observations.
 
 ### Web and PDF link parity (E11)
 

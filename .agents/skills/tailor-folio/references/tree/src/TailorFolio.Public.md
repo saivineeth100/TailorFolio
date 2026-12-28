@@ -1,6 +1,6 @@
 # `backend/src/TailorFolio.Public/`
 
-Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
+Supplies recipient-facing controllers to the API host.
 
 - `Controllers/`
   - [`HealthController.cs`](../../../../../../backend/src/TailorFolio.Public/Controllers/HealthController.cs) - Allows anonymous `GET /health/live` with HTTP 204 and an empty body.
@@ -8,3 +8,5 @@ Supplies recipient-facing controllers to the API host. The only current endpoint
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.Public/packages.lock.json) - Records the resolved NuGet and project dependency graph for locked restores of `TailorFolio.Public`.
   - [PublishedResumeController.cs](../../../../../../backend/src/TailorFolio.Public/Controllers/PublishedResumeController.cs) - Serves the published recipient bundle without authentication or a private revision lookup.
   - [RecipientDistributionController.cs](../../../../../../backend/src/TailorFolio.Public/Controllers/RecipientDistributionController.cs) - Returns active share bundles, PDF access metadata and approved unmeasured redirects and authorizes inline PDF ranges and optional attachments with cache, referrer and indexing controls.
+- `Measurement/`
+  - [WebMeasurementContexts.cs](../../../../../../backend/src/TailorFolio.Public/Measurement/WebMeasurementContexts.cs) - Issues short-lived notice challenges and verifies recipient consent against current web share eligibility.

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TailorFolio.Application.Distribution;
+using TailorFolio.Public.Measurement;
 
 namespace TailorFolio.Public.Controllers;
 
@@ -8,7 +9,7 @@ namespace TailorFolio.Public.Controllers;
 [AllowAnonymous]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("/r/{reference}")]
-public sealed class RecipientDistributionController(IRecipientDistributions distributions) : ControllerBase
+public sealed class RecipientDistributionController(IRecipientDistributions distributions, WebMeasurementContexts measurement) : ControllerBase
 {
     [HttpGet]
     [HttpGet("/v1/public/shares/{reference}")]
@@ -17,6 +18,24 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         PreventDisclosure();
         var bundle = await distributions.ReadAsync(reference, token);
         return bundle is null ? NotFound() : Content(bundle, "application/json");
+    }
+
+    [HttpGet("/v1/public/shares/{reference}/measurement")]
+    public async Task<ActionResult<WebMeasurementNotice>> ReadMeasurementNotice(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var notice = await measurement.OfferAsync(reference, token);
+        return notice is null ? NotFound() : Ok(notice);
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/measurement")]
+    [IgnoreAntiforgeryToken] // An explicit share challenge authorizes this anonymous POST.
+    public async Task<ActionResult<WebMeasurementConsent>> ChooseMeasurement(string reference, WebMeasurementChoice choice, CancellationToken token)
+    {
+        PreventDisclosure();
+        if (!choice.Accepted) return NoContent();
+        var consent = await measurement.AcceptAsync(reference, choice.Challenge, token);
+        return consent is null ? NotFound() : Ok(consent);
     }
 
     [HttpGet("/v1/public/shares/{reference}/pdf")]
