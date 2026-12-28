@@ -63,3 +63,32 @@ it('keeps the revision when requesting another page of shares', async () => {
     ),
   ).rejects.toThrow('Invalid share cursor');
 });
+
+it('validates target IDs and uses antiforgery for delivery control writes', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+
+  const status = firstValueFrom(account.deliveryControls('w', 'copy', 'measurement'));
+  http.expectOne({ method: 'GET', url: '/v1/workspaces/w/distributions/copy/measurement' }).flush({
+    status: 'Off',
+  });
+  expect(await status).toEqual({ status: 'Off' });
+
+  await expect(
+    firstValueFrom(account.deliveryControls('w', 'copy', 'disable-link', '../')),
+  ).rejects.toThrow('Invalid link occurrence');
+  const disable = firstValueFrom(
+    account.deliveryControls('w', 'copy', 'disable-link', 'occurrence'),
+  );
+  http.expectOne('/v1/auth/csrf').flush({ token: 'sample' });
+  const request = http.expectOne({
+    method: 'DELETE',
+    url: '/v1/workspaces/w/distributions/copy/links/occurrence',
+  });
+  expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('sample');
+  request.flush(null, { status: 204, statusText: 'OK' });
+  await disable;
+});

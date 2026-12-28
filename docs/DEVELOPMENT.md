@@ -724,6 +724,27 @@ will use it for observations and retention enforcement. Existing B12 redirects
 are unmeasured. The migration defaults existing shares to off. Downgrading
 removes measurement settings while preserving delivery records.
 
+### Measurement controls (W12)
+
+In Review and Sharing, save or open a revision and expand **Measurement and
+destinations**. New links start with measurement requests off. The owner can
+request web or hosted PDF activity and, when PDF downloads are allowed,
+download requests. Each new link has its own expiry and selection. A retry
+resumes the original request. **Copy link** reuses the existing share.
+**Prepare clean PDF** uses direct links and skips measurement requests.
+
+Inspect the approved destinations before issuing a link. Web destinations can
+be direct, unmeasured redirects or disabled. Email and telephone stay direct.
+Unmeasured redirects require the configured public link origin. Open a share's
+**Delivery settings** to inspect its issued destinations and measurement state.
+**Turn off measurement** preserves recipient access. **Disable link** stops
+one existing redirect on that copy.
+
+The controls display policy availability and distinguish requested measurement
+from observed activity. I10 covers recipient notice and choice at intake and
+event collection. Recipient delivery currently works without optional
+measurement requests, pixels or scripts.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

@@ -18,7 +18,13 @@ import { nameFor, previewDiagnostic } from 'design-studio';
 import { DocumentPreview, type ResumeDocument } from 'resume-components';
 import { finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
+  linkMode,
+  measurementOptions,
   reviewApi,
+  type DeliveryLink,
+  type LinkMode,
+  type MeasurementSignal,
+  type MeasurementState,
   type Homepage,
   type FreezeRequest,
   type ManualApproval,
@@ -62,8 +68,45 @@ export class ReviewSharing implements OnInit {
   protected readonly frozen = signal<ResumeDocument | null>(null);
   protected readonly nextShare = signal<string | undefined>(undefined);
   protected readonly shares = signal<readonly Share[]>([]);
+  protected readonly hasWebLink = (share: Share) => share.sharePath !== '';
   protected readonly days = signal(7);
   protected readonly allowPdfDownload = signal(false);
+  protected readonly measurementOptions = measurementOptions;
+  protected readonly measurement = signal<readonly MeasurementSignal[]>([]);
+  protected readonly linkChoices = signal<ReadonlyMap<string, LinkMode>>(new Map());
+  protected readonly delivery = signal<{
+    readonly share: string;
+    readonly measurement: MeasurementState;
+    readonly links: readonly DeliveryLink[];
+  } | null>(null);
+  protected readonly measurementLabel: Readonly<Record<MeasurementState['status'], string>> = {
+    Off: 'Measurement off',
+    PolicyUnavailable: 'Measurement unavailable under the current policy',
+    Disabled: 'Measurement turned off',
+    Inactive: 'Measurement closed',
+    Requested: 'Measurement requested',
+  };
+  protected readonly linkLabel: Readonly<Record<LinkMode, string>> = {
+    Direct: 'Direct',
+    Unmeasured: 'Unmeasured redirect',
+    Disabled: 'Disabled',
+  };
+  protected readonly duplicatePlacements = computed(() => {
+    const groups = new Map<string, string[]>();
+    for (const { handle, destination } of this.frozen()?.destinations ?? []) {
+      const group = groups.get(destination);
+      if (group) group.push(handle);
+      else groups.set(destination, [handle]);
+    }
+    const labels = new Map<string, string>();
+    for (const handles of groups.values()) {
+      if (handles.length < 2) continue;
+      handles.forEach((handle, index) =>
+        labels.set(handle, 'Placement ' + (index + 1) + ' of ' + handles.length),
+      );
+    }
+    return labels;
+  });
   protected readonly pendingFreeze = signal<FreezeRequest | null>(null);
   protected readonly pendingShare = signal<ShareRequest | null>(null);
   protected readonly canShareWithDevice = typeof navigator.share === 'function';
@@ -183,6 +226,7 @@ export class ReviewSharing implements OnInit {
     this.frozen.set(null);
     this.nextShare.set(undefined);
     this.shares.set([]);
+    this.resetDeliveryChoices();
     this.review.set(null);
     this.run(
       this.prepareLayout().pipe(
@@ -258,6 +302,7 @@ export class ReviewSharing implements OnInit {
             this.review.set(null);
             this.nextShare.set(undefined);
             this.shares.set([]);
+            this.resetDeliveryChoices();
             this.message.set('Revision ' + revision.number + ' saved.');
           }),
         ),
@@ -283,6 +328,7 @@ export class ReviewSharing implements OnInit {
         this.selected.set(revision);
         this.review.set(null);
         this.frozen.set(value.document);
+        this.resetDeliveryChoices();
         this.setSharePage(value.shares, false);
       },
       'Could not open this saved revision.',
@@ -308,15 +354,106 @@ export class ReviewSharing implements OnInit {
     this.shares.set([...existing, ...page.filter((share) => !known.has(share.id))]);
   }
 
+  private resetDeliveryChoices() {
+    this.measurement.set([]);
+    this.linkChoices.set(new Map());
+    this.delivery.set(null);
+  }
+
+  protected setMeasurement(signal: MeasurementSignal, selected: boolean) {
+    this.measurement.update((signals) =>
+      selected
+        ? [...signals.filter((item) => item !== signal), signal]
+        : signals.filter((item) => item !== signal),
+    );
+  }
+
+  protected setLinkChoice(slot: string, mode: string) {
+    if (!linkMode(mode)) return;
+    this.linkChoices.update((choices) => {
+      const next = new Map(choices);
+      if (mode === 'Direct') next.delete(slot);
+      else next.set(slot, mode);
+      return next;
+    });
+  }
+
+  protected webDestination(destination: string) {
+    return /^https?:\/\//i.test(destination);
+  }
+
+  protected toggleDelivery(share: Share) {
+    if (this.delivery()?.share === share.id) this.delivery.set(null);
+    else this.openDelivery(share);
+  }
+
+  protected selectedSignals(state: MeasurementState) {
+    const requested = state.requested.split(', ');
+    const names: string[] = measurementOptions
+      .filter(({ value }) => state.requested === 'All' || requested.includes(value))
+      .map(({ label }) => label);
+    if (state.requested === 'All' || requested.includes('LinkRequests'))
+      names.push('Link requests');
+    return names.join(', ');
+  }
+
+  protected openDelivery(share: Share) {
+    const api = this.api();
+    this.run(
+      forkJoin({ measurement: api.measurement(share.id), links: api.links(share.id) }),
+      (details) => this.delivery.set({ share: share.id, ...details }),
+      'Could not load these delivery settings. Try again.',
+    );
+  }
+
+  protected disableMeasurement(share: Share) {
+    const details = this.delivery();
+    if (details?.share !== share.id || this.pendingShare()) return;
+    this.run(
+      this.api().disableMeasurement(share.id),
+      (measurement) => {
+        this.delivery.set({ ...details, measurement });
+        this.message.set('Measurement is off. This share stays accessible.');
+      },
+      'Could not confirm measurement was turned off. Check the delivery settings before retrying.',
+    );
+  }
+
+  protected disableLink(share: Share, link: DeliveryLink) {
+    const details = this.delivery();
+    if (
+      details?.share !== share.id ||
+      this.pendingShare() ||
+      link.mode !== 'Unmeasured' ||
+      link.disabled
+    )
+      return;
+    const api = this.api();
+    this.run(
+      api.disableLink(share.id, link.occurrence).pipe(switchMap(() => api.links(share.id))),
+      (links) => {
+        this.delivery.set({ ...details, links });
+        this.message.set('Link disabled for this copy.');
+      },
+      'Could not confirm the link was disabled. Refresh the delivery settings.',
+    );
+  }
+
   protected createShare(privateExport: boolean) {
     const revision = this.selected();
     if (!revision || this.busy()) return;
-    const request = this.pendingShare() ?? {
+    const measurement = this.measurement().filter(
+      (signal) => signal !== 'DownloadRequests' || this.allowPdfDownload(),
+    );
+    const links = [...this.linkChoices()].map(([slot, mode]) => ({ slot, mode }));
+    const request: ShareRequest = this.pendingShare() ?? {
       requestId: crypto.randomUUID(),
       revision: revision.id,
       expiresAt: new Date(Date.now() + this.days() * dayMilliseconds).toISOString(),
       privateExport,
       allowPdfDownload: !privateExport && this.allowPdfDownload(),
+      ...(!privateExport && measurement.length ? { measurement: measurement.join(', ') } : {}),
+      ...(!privateExport && links.length ? { links } : {}),
     };
     this.pendingShare.set(request);
     const api = this.api();
@@ -325,6 +462,7 @@ export class ReviewSharing implements OnInit {
         tap((share) => {
           this.pendingShare.set(null);
           this.remember(share);
+          if (!request.privateExport) this.resetDeliveryChoices();
         }),
         switchMap((share) =>
           request.privateExport && !share.pdfReady
@@ -334,12 +472,12 @@ export class ReviewSharing implements OnInit {
       ),
       () => {
         this.message.set(
-          privateExport
+          request.privateExport
             ? 'Clean PDF ready to download.'
             : 'Web link created for revision ' + revision.number + '.',
         );
       },
-      privateExport
+      request.privateExport
         ? 'Could not prepare the clean PDF. Retry the pending step.'
         : 'Could not confirm the web link. Retry to recover the same link.',
       (error) => {
@@ -366,6 +504,7 @@ export class ReviewSharing implements OnInit {
       this.api().withdraw(share),
       (withdrawn) => {
         this.remember(withdrawn);
+        if (this.delivery()?.share === withdrawn.id) this.delivery.set(null);
         this.message.set('Web link withdrawn.');
       },
       'Could not withdraw this web link. Try again.',

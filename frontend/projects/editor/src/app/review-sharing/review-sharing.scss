@@ -139,3 +139,38 @@ fieldset button {
   padding: 0.2rem 0.45rem;
   border-radius: 0.4rem;
 }
+
+.delivery-options {
+  margin-block: 0.65rem;
+  padding: 0.65rem;
+}
+
+details > summary {
+  cursor: pointer;
+  padding-block: 0.45rem;
+  min-block-size: 44px;
+}
+
+.destination {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-block: 0.35rem;
+}
+
+.destination select {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.delivery-destinations {
+  padding-inline-start: 1.15rem;
+}
+
+.delivery-destinations li {
+  margin-block: 0.65rem;
+}
+
+.delivery-placement {
+  display: block;
+  font-size: 0.85rem;
+}

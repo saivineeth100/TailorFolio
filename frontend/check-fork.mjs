@@ -56,6 +56,23 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const revisionId = '48887ab9-a490-449a-a940-29dd07eaac35';
     const webPath = '/r/' + 'a'.repeat(64);
     const viewerPath = '/viewer/' + 'a'.repeat(64);
+    const portfolio = 'https://example.invalid/portfolio';
+    const occurrence = '3feb26de-3eb3-4f37-84e8-e6d0abb2e324';
+    const measurement = {
+      requested: 'WebActivity',
+      policyVersion: 1,
+      collectionVersion: 1,
+      status: 'Requested',
+      disabledAt: null,
+    };
+    const deliveryLink = {
+      occurrence,
+      slot: 'portfolio',
+      mode: 'Unmeasured',
+      destination: portfolio,
+      redirectPath: '/l/' + 'b'.repeat(64),
+      disabled: false,
+    };
     const exports = [];
     let frozen = null;
     let freezeRequest = null;
@@ -81,12 +98,20 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                   style: {},
                   children: [],
                 },
+                {
+                  handle: 'portfolio',
+                  role: 'Link',
+                  link: 'portfolio',
+                  text: 'Portfolio',
+                  style: {},
+                  children: [],
+                },
               ],
             },
           ],
         },
         page: { Paper: { $type: 'paper', size: reviewedPaper } },
-        destinations: [],
+        destinations: [{ handle: 'portfolio', destination: portfolio }],
       },
     });
     const responses = new Map([
@@ -252,6 +277,11 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
         const body = request.postDataJSON();
         assert.equal(body.revision, revisionId);
         assert.equal(body.allowPdfDownload, !body.privateExport);
+        assert.equal(body.measurement, body.privateExport ? undefined : 'WebActivity');
+        assert.deepEqual(
+          body.links,
+          body.privateExport ? undefined : [{ slot: 'portfolio', mode: 'Unmeasured' }],
+        );
         const share = {
           id: body.requestId,
           revision: revisionId,
@@ -262,6 +292,23 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
         };
         exports.push(share);
         return route.fulfill({ json: share });
+      }
+      const publishedCopy = exports.find((item) => item.sharePath);
+      if (publishedCopy) {
+        const delivery = distributions + '/' + publishedCopy.id;
+        if (pathname === delivery + '/measurement') {
+          if (request.method() === 'DELETE') {
+            measurement.status = 'Disabled';
+            measurement.collectionVersion++;
+            measurement.disabledAt = new Date().toISOString();
+          }
+          return route.fulfill({ json: measurement });
+        }
+        if (pathname === delivery + '/links') return route.fulfill({ json: [deliveryLink] });
+        if (pathname === delivery + '/links/' + occurrence && request.method() === 'DELETE') {
+          deliveryLink.disabled = true;
+          return route.fulfill({ status: 204 });
+        }
       }
       if (pathname.startsWith(distributions + '/') && pathname.endsWith('/pdf')) {
         const share = exports.find((item) => pathname === distributions + '/' + item.id + '/pdf');
@@ -462,11 +509,27 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await review
       .getByRole('checkbox', { name: 'Allow recipient PDF downloads on this link' })
       .check();
+    await review.getByText('Measurement and destinations', { exact: true }).click();
+    const webMeasurement = review.getByRole('checkbox', { name: 'Web page activity' });
+    assert.equal(await webMeasurement.isChecked(), false);
+    await webMeasurement.press('Space');
+    await review.getByLabel(portfolio).selectOption('Unmeasured');
     await review.getByRole('button', { name: 'Create web link' }).click();
     assert.equal(
       await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
       webPath,
     );
+    await review.getByText('Measurement and destinations', { exact: true }).click();
+    assert.equal(await webMeasurement.isChecked(), false);
+    await review.getByRole('button', { name: 'Delivery settings', exact: true }).press('Enter');
+    await review.getByText('Measurement requested', { exact: true }).waitFor();
+    await review.getByRole('button', { name: 'Turn off measurement' }).press('Enter');
+    await review.getByText('Measurement turned off', { exact: true }).waitFor();
+    await review.getByRole('button', { name: 'Disable link to ' + portfolio }).press('Enter');
+    await review
+      .getByRole('list', { name: 'Destinations for this copy' })
+      .getByText('Disabled', { exact: true })
+      .waitFor();
     await review.getByRole('button', { name: 'Share from device' }).click();
     assert.equal(await page.evaluate(() => window.syntheticShare), 'http://localhost' + webPath);
     await review.getByRole('button', { name: 'Prepare hosted PDF' }).click();

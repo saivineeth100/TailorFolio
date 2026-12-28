@@ -408,6 +408,31 @@ export class Account {
     });
   }
 
+  deliveryControls(
+    workspace: string,
+    distribution: string,
+    route: 'measurement' | 'disable-measurement' | 'links' | 'disable-link',
+    occurrence?: string,
+  ) {
+    return this.protect('editor', () => {
+      if (!id(workspace) || !id(distribution)) throw new Error('Invalid delivery resource');
+      const path = '/v1/workspaces/' + workspace + '/distributions/' + distribution;
+      switch (route) {
+        case 'measurement':
+          return this.http.get<unknown>(path + '/measurement');
+        case 'links':
+          return this.http.get<unknown>(path + '/links');
+        case 'disable-measurement':
+          return this.write('DELETE', path + '/measurement', null).pipe(
+            map((response) => response.body),
+          );
+        case 'disable-link':
+          if (!id(occurrence)) throw new Error('Invalid link occurrence');
+          return this.write('DELETE', path + '/links/' + occurrence, null);
+      }
+    });
+  }
+
   private draftPath(workspace: string, draft?: string) {
     if (!id(workspace) || (draft !== undefined && !id(draft)))
       throw new Error('Invalid draft path');
