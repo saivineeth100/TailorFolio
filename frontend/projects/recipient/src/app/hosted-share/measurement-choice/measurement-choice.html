@@ -1,0 +1,23 @@
+@let current = choice();
+@if (current.kind !== 'hidden') {
+  <aside aria-labelledby="measurement-title">
+    <h2 id="measurement-title">Optional activity measurement</h2>
+    @if (current.kind === 'available') {
+      <p>{{ current.notice.text }}</p>
+      <div class="actions">
+        <button type="button" (click)="decline()">Continue without measurement</button>
+        <button type="button" (click)="accept()">Allow measurement</button>
+      </div>
+    }
+    <p role="status">
+      @switch (current.kind) {
+        @case ('sending') {
+          Saving your choice...
+        }
+        @case ('finished') {
+          {{ current.message }}
+        }
+      }
+    </p>
+  </aside>
+}

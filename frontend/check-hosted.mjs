@@ -25,6 +25,9 @@ test('hosted recipient pages check access and keep viewing separate from downloa
   const web = '/r/' + reference;
   const viewer = '/viewer/' + reference;
   const shares = '/v1/public/shares/' + reference;
+  const measurement = shares + '/measurement';
+  const observed = [];
+  const expiresAt = '2099-01-01T00:00:00Z';
   let active = true;
   let allowDownload = false;
   let fileRequests = 0;
@@ -66,6 +69,38 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         response
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(path === shares ? bundle : { allowDownload }));
+        return;
+      }
+      if (path === measurement || path === measurement + '/page-request') {
+        if (!active) {
+          response.writeHead(404).end();
+          return;
+        }
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const raw = Buffer.concat(chunks).toString();
+        observed.push({
+          method: request.method,
+          path,
+          body: raw ? JSON.parse(raw) : null,
+          cookie: request.headers.cookie,
+          referer: request.headers.referer,
+        });
+        if (request.method === 'GET') {
+          response.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              notice: 'Allow optional measurement.',
+              challenge: 'offer',
+              expiresAt,
+            }),
+          );
+        } else if (path === measurement) {
+          response
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ proof: 'consent', expiresAt }));
+        } else {
+          response.writeHead(204).end();
+        }
         return;
       }
       if (path === viewer + '/file' || path === viewer + '/download') {
@@ -115,9 +150,35 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
 
+    await page.context().addCookies([{ name: 'session', value: 'synthetic', url: origin }]);
     await page.goto(origin + web);
     await page.getByText('Approved web resume').waitFor();
+    const decline = page.getByRole('button', { name: 'Continue without measurement' });
+    await decline.press('Enter');
+    await page.getByText('Activity measurement is off for this visit.').waitFor();
+    assert.deepEqual(
+      observed.map(({ method }) => method),
+      ['GET'],
+    );
+
+    await page.reload();
+    const accept = page.getByRole('button', { name: 'Allow measurement' });
+    await accept.press('Enter');
+    await page.getByText('Activity measurement allowed for this visit.').waitFor();
+    await page.getByText('Approved web resume').waitFor();
+    assert.deepEqual(
+      observed.map(({ method, path, body }) => ({ method, path, body })),
+      [
+        { method: 'GET', path: measurement, body: null },
+        { method: 'GET', path: measurement, body: null },
+        { method: 'POST', path: measurement, body: { challenge: 'offer', accepted: true } },
+        { method: 'POST', path: measurement + '/page-request', body: { proof: 'consent' } },
+      ],
+    );
+    assert.ok(observed.every(({ cookie, referer }) => !cookie && !referer));
+
     await page.goto(origin + viewer);
+    assert.equal(await page.getByRole('button', { name: 'Allow measurement' }).count(), 0);
     await page.getByText('Page 1 of 2', { exact: true }).waitFor();
     assert.match(
       await page.getByRole('region', { name: 'Page 1 text' }).textContent(),
@@ -152,6 +213,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
+    assert.equal(observed.length, 4);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

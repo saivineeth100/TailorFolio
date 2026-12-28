@@ -12,9 +12,13 @@ Displays the public resume at the site root and adapts the page for printing.
     - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Loads the versioned homepage publication through the anonymous endpoint and validates its document with the shared parser.
     - [`hosted-reference.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-reference.ts) - Validates the opaque reference and builds the share API path.
     - `hosted-share/`
-      - [`hosted-share.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.ts) - Loads the approved document and rechecks access on return to the tab.
+      - [`hosted-share.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.ts) - Loads the approved document, rechecks access on tab return, and keeps the same measurement choice view during a recheck.
       - [`hosted-share.html`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.html) and [`hosted-share.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.scss) - Present the shared document and unavailable states.
-      - [`hosted-share.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.spec.ts) - Checks rendering and withdrawal.
+      - [`hosted-share.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.spec.ts) - Checks rendering, withdrawal and preservation of a declined choice on revalidation.
+      - `measurement-choice/`
+        - [measurement-choice.ts](../../../../../../frontend/projects/recipient/src/app/hosted-share/measurement-choice/measurement-choice.ts) - Loads the eligible notice and submits one anonymous page request after opt-in.
+        - [measurement-choice.html](../../../../../../frontend/projects/recipient/src/app/hosted-share/measurement-choice/measurement-choice.html) and [measurement-choice.scss](../../../../../../frontend/projects/recipient/src/app/hosted-share/measurement-choice/measurement-choice.scss) - Present accessible choice controls and status outside the printed resume.
+        - [measurement-choice.spec.ts](../../../../../../frontend/projects/recipient/src/app/hosted-share/measurement-choice/measurement-choice.spec.ts) - Checks decline, approval, malformed responses and cancellation.
     - `hosted-pdf/`
       - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders the approved pages using the bundled PDF worker.
       - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.

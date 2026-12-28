@@ -772,7 +772,11 @@ writing. PostgreSQL checks the live share again under the API role's insert
 policy. Each raw request is stored with server-issued identifiers, server time
 and policy deadlines. the worker deletes raw rows after their detail deadline,
 which can be earlier than the share expiry. This signal measures a request.
-The recipient UI, visibility, sessions and classification are later work.
+The recipient UI (I10.c) offers the choice once on an eligible web share. The
+reader can continue without measurement or explicitly allow a raw page request.
+Returning to the same tab keeps the current choice while the page rechecks
+access. The choice and proof stay in memory for the current navigation.
+Visibility, sessions and classification are later work.
 
 ### Web and PDF link parity (E11)
 
