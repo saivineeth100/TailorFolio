@@ -20,6 +20,20 @@ BEGIN
         GRANT USAGE ON SCHEMA public TO tailorfolio_api;
         REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
+        DROP POLICY IF EXISTS recipient_page_request ON "WebPageRequests";
+        CREATE POLICY recipient_page_request ON "WebPageRequests" FOR INSERT TO tailorfolio_api WITH CHECK (
+            EXISTS (SELECT FROM "ResumeDistributions" share
+                WHERE share."Reference" = current_setting('app.share_ref', true)
+                    AND share."WorkspaceId" = "WebPageRequests"."WorkspaceId"
+                    AND share."Id" = "WebPageRequests"."Distribution"
+                    AND share."Revision" = "WebPageRequests"."Revision"
+                    AND share."MeasurementPolicyVersion" = "WebPageRequests"."PolicyVersion"
+                    AND share."CollectionVersion" = "WebPageRequests"."CollectionVersion"
+                    AND (share."MeasurementRequested" & 1) = 1
+                    AND share."MeasurementDisabledAt" IS NULL
+                    AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+                    AND share."ExpiresAt" > statement_timestamp()
+                    AND "WebPageRequests"."AggregateUntil" <= share."ExpiresAt"));
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
     ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
@@ -61,6 +75,7 @@ BEGIN
         ('DraftFields', 'SELECT, INSERT', ARRAY['SourceVersion','Replacement','Hidden','Locked','Position'], true),
         ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
+        ('WebPageRequests', 'INSERT', NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP

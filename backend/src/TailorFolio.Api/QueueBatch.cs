@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TailorFolio.Application.Operations;
 using TailorFolio.Infrastructure;
+using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Operations;
 
@@ -21,9 +22,11 @@ internal static class QueueBatch
             var options = new DbContextOptionsBuilder<AccountContext>().UseNpgsql(connection).Options;
             await using var monitor = new AccountContext(options);
             var schedule = new WorkerSchedule(monitor, TimeProvider.System);
+            var measurement = new MeasurementCleanup(monitor, TimeProvider.System);
             if (checkOnly)
             {
                 await schedule.CheckAccessAsync(token);
+                await measurement.CheckAccessAsync(token);
                 return 0;
             }
             if (!Directory.Exists(directory)) return 1;
@@ -40,6 +43,7 @@ internal static class QueueBatch
             }
             Console.WriteLine($"queue completed={completed}");
             await objects.SweepAsync(schedule.FinishedAsync, TimeProvider.System, token);
+            await measurement.RemoveExpiredAsync(token);
             return 0;
         }
         catch (Exception)

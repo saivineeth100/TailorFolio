@@ -9,7 +9,8 @@ namespace TailorFolio.Public.Controllers;
 [AllowAnonymous]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("/r/{reference}")]
-public sealed class RecipientDistributionController(IRecipientDistributions distributions, WebMeasurementContexts measurement) : ControllerBase
+public sealed class RecipientDistributionController(IRecipientDistributions distributions,
+    WebMeasurementContexts measurement, IWebMeasurementRequests requests) : ControllerBase
 {
     [HttpGet]
     [HttpGet("/v1/public/shares/{reference}")]
@@ -36,6 +37,16 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         if (!choice.Accepted) return NoContent();
         var consent = await measurement.AcceptAsync(reference, choice.Challenge, token);
         return consent is null ? NotFound() : Ok(consent);
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/measurement/page-request")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The share-scoped proof authorizes this anonymous POST.
+    public async Task<IActionResult> RecordPageRequest(string reference, WebPageRequestSignal signal, CancellationToken token)
+    {
+        PreventDisclosure();
+        var consent = await measurement.VerifyAsync(reference, signal.Proof, token);
+        return consent is not null && await requests.RecordAsync(reference, consent, token) ? NoContent() : NotFound();
     }
 
     [HttpGet("/v1/public/shares/{reference}/pdf")]

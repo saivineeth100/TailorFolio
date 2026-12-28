@@ -43,6 +43,14 @@ internal static class DistributionRows
         links.HasOne<DistributionRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.NoAction);
 
+        var requests = builder.Entity<WebPageRequest>().ToTable("WebPageRequests", table =>
+            table.HasCheckConstraint("web_page_request_retention",
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
+        requests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Navigation });
+        requests.HasIndex(row => row.DetailUntil);
+        requests.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
+
         var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
             table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
         published.HasData(new PublishedResume(PublishedResume.Homepage, PublishedResumeSeed.Bundle(), null, null));

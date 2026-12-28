@@ -9,8 +9,7 @@ public sealed record WebMeasurementNotice(string Notice, string Challenge, DateT
 public sealed record WebMeasurementChoice(string? Challenge, bool Accepted);
 public sealed record WebMeasurementConsent(string Proof, DateTimeOffset ExpiresAt);
 
-/// <summary>A short-lived recipient choice for one web navigation. Signal verification is separate.</summary>
-public sealed record WebNavigationConsent(WebMeasurementScope Scope, Guid Navigation, DateTimeOffset ExpiresAt);
+public sealed record WebPageRequestSignal(string? Proof);
 
 public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataProtectionProvider protection, TimeProvider clock)
 {

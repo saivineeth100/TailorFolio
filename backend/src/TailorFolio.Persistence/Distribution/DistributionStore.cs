@@ -17,7 +17,7 @@ internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision,
 }
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin,
-    MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes
+    MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes, IWebMeasurementRequests
 {
     private const int PageSize = 50;
     private const int SecretBytes = 32;

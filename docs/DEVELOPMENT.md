@@ -757,8 +757,22 @@ The proof expires within 30 minutes of the notice request and by share expiry.
 Retries of a challenge reuse its navigation and proof expiry. Verification
 checks the live share, frozen revision, approved policy and collection version.
 The API uses ASP.NET Core Data Protection and issues no measurement cookie.
-The next I10 slices wire the recipient UI and verify individual signals before
-event intake. This API records no observations.
+
+### Web page request intake (I10.b)
+
+After opting in, a recipient client can send the proof in a JSON body to
+`POST /v1/public/shares/{reference}/measurement/page-request`. A request
+accepted for an eligible web navigation returns 204. Its retries also return
+204 and keep the original observation time. An invalid proof or unavailable
+measurement returns 404. The share bundle, notice and choice routes leave
+event creation to this endpoint.
+
+Intake checks the proof and revalidates the share and collection version before
+writing. PostgreSQL checks the live share again under the API role's insert
+policy. Each raw request is stored with server-issued identifiers, server time
+and policy deadlines. the worker deletes raw rows after their detail deadline,
+which can be earlier than the share expiry. This signal measures a request.
+The recipient UI, visibility, sessions and classification are later work.
 
 ### Web and PDF link parity (E11)
 
