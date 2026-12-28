@@ -74,6 +74,11 @@ expect_failure CustomComponentVersions
 apply_grants sql postgres
 check_schema
 
+sql postgres <<< 'REVOKE UPDATE ("CollectionVersion") ON "ResumeDistributions" FROM tailorfolio_api;'
+expect_failure CollectionVersion
+apply_grants sql postgres
+check_schema
+
 runtime="$connection;Password=$password"
 # A database reset leaves the cluster login intact. Restore both views and grants.
 ensure_login tailorfolio_worker

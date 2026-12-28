@@ -70,6 +70,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         var workspace = await identity.Workspaces.AsNoTracking().SingleAsync(w => w.OwnerId == editor.Id, token);
         Assert.Equal("User", await identity.UserRoles.Where(r => r.UserId == editor.Id).Select(r => r.RoleId).SingleAsync(token));
 
+        await CheckMeasurementMigrationAsync(identity, identity.GetService<IMigrator>(), workspace.Id, token);
+
         // Replaying a populated installation must preserve owner state and the original identity.
         var settings = new Persistence.Operations.PrintDefaults(workspace.Id, 1, "letter", "portrait");
         identity.Defaults.Add(settings);
@@ -96,6 +98,57 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             Options = "-c role=tailorfolio_api",
             MaxPoolSize = 1
         }.ConnectionString;
+    }
+
+    private static async Task CheckMeasurementMigrationAsync(AccountContext db, IMigrator migrator, Guid workspace,
+        CancellationToken token)
+    {
+        const string previous = "20261228111305_InitialAccount";
+        var draft = Guid.NewGuid();
+        var revision = Guid.NewGuid();
+        var distribution = Guid.NewGuid();
+        var reference = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        await migrator.MigrateAsync(previous, token);
+        await db.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "Drafts" ("WorkspaceId", "Id", "Version", "Title", "Created", "RequestFingerprint")
+            VALUES ({{workspace}}, {{draft}}, 1, 'Measurement migration fixture', now(), 'migration-fixture');
+            INSERT INTO "DraftDesignVersions" ("WorkspaceId", "DraftId", "Version", "SavedDraftVersion", "Document")
+            SELECT "WorkspaceId", "Id", 1, 1, '{}'::jsonb FROM "Drafts" WHERE "Id" = {{draft}};
+            INSERT INTO "ResumeRevisions"
+                ("WorkspaceId", "Id", "DraftId", "Number", "DraftVersion", "DesignVersion", "Created",
+                 "RequestId", "RequestFingerprint", "Restoration", "Bundle")
+            SELECT "WorkspaceId", {{revision}}, "DraftId", 1, 1, 1, now(),
+                {{revision}}, 'migration-fixture', '{}'::jsonb, '{"approved":true}'::jsonb
+            FROM "DraftDesignVersions" WHERE "DraftId" = {{draft}} AND "Version" = 1;
+            INSERT INTO "ResumeDistributions" ("WorkspaceId", "Id", "Revision", "Reference", "Bundle", "ExpiresAt")
+            SELECT "WorkspaceId", {{distribution}}, "Id", {{reference}}, "Bundle", now() + interval '1 hour'
+            FROM "ResumeRevisions" WHERE "Id" = {{revision}}
+            """, token);
+        await db.Database.MigrateAsync(token);
+        Assert.True(await db.Database.SqlQuery<bool>($$"""
+            SELECT ("MeasurementRequested" = 0 AND "CollectionVersion" = 1
+                AND "MeasurementPolicyVersion" IS NULL AND "MeasurementDisabledAt" IS NULL) AS "Value"
+            FROM "ResumeDistributions" WHERE "Id" = {{distribution}}
+            """).SingleAsync(token));
+        await db.Database.ExecuteSqlAsync($$"""
+            UPDATE "ResumeDistributions" SET "MeasurementRequested" = 1, "MeasurementPolicyVersion" = 3,
+                "MeasurementDisabledAt" = now(), "CollectionVersion" = 2 WHERE "Id" = {{distribution}}
+            """, token);
+        await migrator.MigrateAsync(previous, token);
+        Assert.True(await db.Database.SqlQuery<bool>($$"""
+            SELECT ("Reference" = {{reference}} AND "RevokedAt" IS NULL AND "Bundle" = '{"approved":true}'::jsonb)
+                AS "Value" FROM "ResumeDistributions" WHERE "Id" = {{distribution}}
+            """).SingleAsync(token));
+        await db.Database.MigrateAsync(token);
+        Assert.Equal(0, await db.Database.SqlQuery<int>($$"""
+            SELECT "MeasurementRequested" AS "Value" FROM "ResumeDistributions" WHERE "Id" = {{distribution}}
+            """).SingleAsync(token));
+        await db.Database.ExecuteSqlAsync($$"""
+            DELETE FROM "ResumeDistributions" WHERE "Id" = {{distribution}};
+            DELETE FROM "ResumeRevisions" WHERE "Id" = {{revision}};
+            DELETE FROM "DraftDesignVersions" WHERE "DraftId" = {{draft}};
+            DELETE FROM "Drafts" WHERE "Id" = {{draft}};
+            """, token);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>

@@ -30,7 +30,8 @@ public sealed class Revisions(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(), new JsonStringEnumConverter<LinkDelivery>() }
+        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(), new JsonStringEnumConverter<LinkDelivery>(),
+            new JsonStringEnumConverter<MeasurementSignals>(), new JsonStringEnumConverter<MeasurementStatus>() }
     };
     private readonly Operations accounts = new(host);
 
@@ -332,6 +333,79 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
+    public async Task MeasurementIsOptionalAndDisablementInvalidatesCollectionWithoutWithdrawingDelivery()
+    {
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true"));
+        using var editor = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var expires = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds());
+        var defaultRequest = new CreateDistribution(Guid.NewGuid(), frozen.Id, expires);
+        var defaultShare = await PostAsync<DistributionReference>(editor, endpoint, defaultRequest);
+        var defaultState = await editor.GetFromJsonAsync<MeasurementState>($"{endpoint}/{defaultShare.Id}/measurement", Web, Token);
+        Assert.Equal(new(MeasurementSignals.None, null, 1, MeasurementStatus.Off, null), defaultState);
+
+        var request = defaultRequest with { RequestId = Guid.NewGuid(), Measurement = MeasurementSignals.WebActivity };
+        await ExpectAsync(editor, endpoint, request with { PrivateExport = true }, HttpStatusCode.UnprocessableEntity);
+        var share = await PostAsync<DistributionReference>(editor, endpoint, request);
+        Assert.Equal(share, await PostAsync<DistributionReference>(editor, endpoint, request));
+        await ExpectAsync(editor, endpoint, request with { Measurement = MeasurementSignals.None }, HttpStatusCode.Conflict);
+
+        var url = $"{endpoint}/{share.Id}/measurement";
+        var state = await editor.GetFromJsonAsync<MeasurementState>(url, Web, Token);
+        Assert.Equal(new(MeasurementSignals.WebActivity, 3, 1, MeasurementStatus.Requested, null), state);
+        using var scope = app.Services.CreateScope();
+        var gate = scope.ServiceProvider.GetRequiredService<IMeasurementEligibility>();
+        var context = new MeasurementContext(share.Id, frozen.Id, 3, 1, MeasurementSurface.Web,
+            MeasurementSignals.WebActivity, true, true, true, false, DateTimeOffset.UtcNow);
+        var reference = share.SharePath[3..];
+        Assert.Equal(new MeasurementRetention(expires, expires), await gate.CheckAsync(reference, context, Token));
+        Assert.Null(await gate.CheckAsync(reference, context with { ChoiceSatisfied = false }, Token));
+        Assert.Null(await gate.CheckAsync(reference, context with { Distribution = defaultShare.Id }, Token));
+        Assert.Null(await gate.CheckAsync(reference, context with { Revision = Guid.NewGuid() }, Token));
+        Assert.Null(await gate.CheckAsync(reference, context with { PolicyVersion = 2 }, Token));
+        using (var retired = host.Services.CreateScope())
+            Assert.Null(await retired.ServiceProvider.GetRequiredService<IMeasurementEligibility>().CheckAsync(reference, context, Token));
+
+        using var anonymous = Accounts.Client(app);
+        using var denied = await anonymous.GetAsync(url, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        using var foreign = Accounts.Client(app);
+        await accounts.Register(foreign);
+        using var deniedWrite = await foreign.DeleteAsync(url, Token);
+        Assert.Equal(HttpStatusCode.NotFound, deniedWrite.StatusCode);
+
+        var before = await anonymous.GetStringAsync(share.SharePath, Token);
+        using var disabledResponse = await editor.DeleteAsync(url, Token);
+        disabledResponse.EnsureSuccessStatusCode();
+        var disabled = Assert.IsType<MeasurementState>(await disabledResponse.Content.ReadFromJsonAsync<MeasurementState>(Web, Token));
+        Assert.Equal(MeasurementStatus.Disabled, disabled.Status);
+        Assert.Equal(2, disabled.CollectionVersion);
+        Assert.NotNull(disabled.DisabledAt);
+        using var retry = await editor.DeleteAsync(url, Token);
+        Assert.Equal(disabled, await retry.Content.ReadFromJsonAsync<MeasurementState>(Web, Token));
+        Assert.Null(await gate.CheckAsync(reference, context, Token));
+        Assert.Null(await gate.CheckAsync(reference, context with { CollectionVersion = 2 }, Token));
+        Assert.Equal(before, await anonymous.GetStringAsync(share.SharePath, Token));
+        Assert.Equal(share, await PostAsync<DistributionReference>(editor, endpoint, request));
+        Assert.Equal(disabled, await editor.GetFromJsonAsync<MeasurementState>(url, Web, Token));
+
+        var second = await PostAsync<DistributionReference>(editor, endpoint, request with { RequestId = Guid.NewGuid() });
+        Assert.NotNull(await gate.CheckAsync(second.SharePath[3..], context with { Distribution = second.Id }, Token));
+        using var revoke = await editor.DeleteAsync($"{endpoint}/{second.Id}", Token);
+        revoke.EnsureSuccessStatusCode();
+        Assert.Null(await gate.CheckAsync(second.SharePath[3..], context with { Distribution = second.Id }, Token));
+    }
+
+    [Fact]
     public async Task SharesKeepTheirApprovedRevisionAndCanBeRevokedOrExpiredIndependently()
     {
         using var client = Accounts.Client(host);
@@ -349,7 +423,13 @@ public sealed class Revisions(IntegrationHost host)
         var share = await PostAsync<DistributionReference>(client, endpoint, request);
         Assert.Equal(share, await PostAsync<DistributionReference>(client, endpoint, request));
         await ExpectAsync(client, endpoint, request with { ExpiresAt = expires.AddHours(1) }, HttpStatusCode.Conflict);
-        var other = await PostAsync<DistributionReference>(client, endpoint, request with { RequestId = Guid.NewGuid() });
+        var other = await PostAsync<DistributionReference>(client, endpoint, request with
+        {
+            RequestId = Guid.NewGuid(),
+            Measurement = MeasurementSignals.WebActivity
+        });
+        var measurement = await client.GetFromJsonAsync<MeasurementState>($"{endpoint}/{other.Id}/measurement", Web, Token);
+        Assert.Equal(new(MeasurementSignals.WebActivity, null, 1, MeasurementStatus.PolicyUnavailable, null), measurement);
         Assert.NotEqual(share.SharePath, other.SharePath);
         Assert.Matches("^/r/[a-f0-9]{64}$", share.SharePath);
 
