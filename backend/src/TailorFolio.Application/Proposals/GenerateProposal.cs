@@ -18,11 +18,16 @@ public static class ProposalTarget
 public sealed record ProposalCaller(Owner Owner, Delegation? Delegation = null);
 
 /// <summary>Changes to job-wide and fork preferences advance the Job and Draft versions respectively.</summary>
-public sealed record ProposalVersions(int Draft, int Source, Guid Application, int Job, int Design);
+public sealed record ProposalVersions(int Draft, int Source, Guid Application, int Job, int Design)
+{
+    public int Policy { get; init; }
+}
 
 /// <summary>The binding names the accepted source version. Versions holds the current revisions.</summary>
 public sealed record ProposalField(FieldBinding Binding, ProposalVersions Versions, string SourceText, bool Eligible)
 {
+    public string? Replacement { get; init; }
+
     public override string ToString() => nameof(ProposalField);
 }
 
@@ -82,7 +87,7 @@ public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewr
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!Valid(intent) || target.Item.Draft.Workspace != caller.Owner.Workspace.ToString() ||
+        if (!ValidIntent(intent) || target.Item.Draft.Workspace != caller.Owner.Workspace.ToString() ||
             (caller.Delegation is { } delegation && delegation.Owner != caller.Owner))
             return new(GenerationStatus.InvalidRequest);
 
@@ -111,7 +116,7 @@ public sealed class GenerateProposal(IProposalFields fields, IFieldRewriter rewr
         return new(GenerationStatus.Review, new(before.Binding, before.Versions, response.Text!, response.Reason));
     }
 
-    private static bool Valid(RewriteIntent? intent) => intent is { MaxWords: > 0 and <= MaxTextLength } &&
+    internal static bool ValidIntent(RewriteIntent? intent) => intent is { MaxWords: > 0 and <= MaxTextLength } &&
         PlainText(intent.Focus, MaxReasonLength) && PlainText(intent.Style, 100) && PlainText(intent.Language, 35);
 
     private static bool Valid(RewriteRequest request, RewriteResponse? response)

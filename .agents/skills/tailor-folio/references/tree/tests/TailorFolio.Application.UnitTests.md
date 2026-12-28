@@ -8,6 +8,7 @@ Checks catalog filtering, cancellation and job interpretation.
 
 - `Proposals/`
   - [GenerateProposalTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Proposals/GenerateProposalTests.cs) - Checks single-field dispatch, stale or revoked snapshots, cancellation and provider output with a deterministic fixture.
+  - [LocalFieldRewriterTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Proposals/LocalFieldRewriterTests.cs) - Checks conservative rewrites and insufficient source for unsupported focus, language, style or length.
 
 - `Catalog/`
   - [`ListComponentsTests.cs`](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Catalog/ListComponentsTests.cs) - Offers two heading versions through a fake catalog. Checks that only supported components are returned, an unsupported catalog yields no substitutes and pre-cancelled calls make zero reads.

@@ -18,37 +18,45 @@ public sealed partial class GrantStore : IProposalFields
             !Guid.TryParseExact(target.Item.Draft.Value, "D", out var draftId) ||
             !Guid.TryParseExact(target.Item.Value, "D", out var itemId)) return null;
 
-        var key = target.Key.Value;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        // Every read takes the owner lock, but the transaction ends before provider work starts.
-        var delegation = caller.Delegation;
-        ClientGrant? live = null;
-        if (delegation is null)
-        {
-            if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
-        }
-        else
-        {
-            if (delegation.Owner != owner || !delegation.Scopes.Contains("proposals.create")) return null;
-            live = await LiveAsync(delegation, token);
-            if (live is null) return null;
-        }
+        var access = await AuthorizeProposalCallerAsync(caller, token);
+        return access is null ? null : await ReadProposalFieldAsync(access, draftId, itemId, target.Key.Value, token);
+    }
 
-        var workspace = owner.Workspace;
+    private sealed record ProposalAccess(Owner Owner, Access? Consent = null, DateTimeOffset? Expires = null);
+
+    // Hold the owner lock only while resolving or writing local state.
+    private async Task<ProposalAccess?> AuthorizeProposalCallerAsync(ProposalCaller caller, CancellationToken token)
+    {
+        var owner = caller.Owner;
+        if (caller.Delegation is not { } delegation)
+            return await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ? new(owner) : null;
+
+        if (delegation.Owner != owner || !delegation.Scopes.Contains("proposals.create")) return null;
+        var live = await LiveAsync(delegation, token);
+        return live is null ? null : new(owner, new Access(Describe(live).Consent.Permissions, delegation.Scopes),
+            live.Expires < delegation.Expires ? live.Expires : delegation.Expires);
+    }
+
+    private async Task<ProposalField?> ReadProposalFieldAsync(ProposalAccess access, Guid draftId, Guid itemId,
+        string key, CancellationToken token)
+    {
+        var workspace = access.Owner.Workspace;
         var draft = await db.Set<DraftRow>().AsNoTracking().Where(d => d.WorkspaceId == workspace && d.Id == draftId)
             .Select(d => new { d.Application, d.Version, d.DesignVersion, d.Excluded }).SingleOrDefaultAsync(token);
         if (draft?.Application is not Guid application) return null;
-        if (delegation is not null && live is not null)
+        if (access.Consent is { } consent)
         {
             // The item is part of consent because a draft can bind the same key more than once.
             var permission = new Permission("tailor_resume", draftId, ProposalTarget.ConsentField(itemId, key),
                 Application: application);
-            if (!new Access(Describe(live).Consent.Permissions, delegation.Scopes).Allows(new(permission))) return null;
+            if (!consent.Allows(new(permission))) return null;
         }
 
-        var field = await db.Set<DraftFieldRow>().AsNoTracking().Where(f => f.WorkspaceId == workspace &&
-                f.DraftId == draftId && f.Item == itemId && f.Key == key)
-            .Select(f => new { f.SourceRecord, f.SourceVersion, f.Locked, f.Hidden }).SingleOrDefaultAsync(token);
+        var targetRows = db.Set<DraftFieldRow>().AsNoTracking().Where(f => f.WorkspaceId == workspace &&
+            f.DraftId == draftId && f.Item == itemId && f.Key == key);
+        var field = await targetRows.Select(f => new { f.SourceRecord, f.SourceVersion, f.Locked, f.Hidden })
+            .SingleOrDefaultAsync(token);
         if (field is null || field.SourceRecord is not Guid source || field.SourceVersion is not int acceptedVersion)
             return null;
 
@@ -61,7 +69,12 @@ public sealed partial class GrantStore : IProposalFields
             .SingleOrDefaultAsync(token);
         if (metadata is null) return null;
 
-        var versions = new ProposalVersions(draft.Version, metadata.Version, application, job.Version, draft.DesignVersion ?? 0);
+        var policy = await db.Workspaces.Where(w => w.Id == workspace).Select(w => w.PolicyVersion).SingleAsync(token);
+        var versions = new ProposalVersions(draft.Version, metadata.Version, application, job.Version, draft.DesignVersion ?? 0)
+        {
+            Policy = policy
+        };
+        var target = new DraftFieldId(new(new(workspace.ToString(), draftId.ToString()), itemId.ToString()), new(key));
         var binding = new FieldBinding(target, new(workspace.ToString(), source.ToString()), acceptedVersion);
         var eligible = !field.Locked && !field.Hidden && metadata.Version == acceptedVersion &&
             !draft.Excluded.Contains(source) && !job.ExcludedRecords.Contains(source) &&
@@ -69,9 +82,10 @@ public sealed partial class GrantStore : IProposalFields
         var text = eligible
             ? await permitted.Select(f => f.Field.Value).SingleAsync(token)
             : string.Empty;
-        var now = clock.GetUtcNow();
-        return delegation is not null && (delegation.Expires <= now || live!.Expires <= now)
-            ? null
-            : new(binding, versions, text, eligible);
+        var replacement = eligible && access.Owner.Client == "web"
+            ? await targetRows.Select(f => f.Replacement).SingleAsync(token)
+            : null;
+        return access.Expires <= clock.GetUtcNow() ? null :
+            new(binding, versions, text, eligible) { Replacement = replacement };
     }
 }
