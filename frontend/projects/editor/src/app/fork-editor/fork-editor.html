@@ -1,5 +1,5 @@
 <header class="toolbar" [class.design-mode]="designOpen()">
-  <button type="button" [disabled]="busy() || designBusy() || reviewBusy()" (click)="leaveEditor()">
+  <button type="button" [disabled]="busy() || designBusy() || panelBusy()" (click)="leaveEditor()">
     My resumes
   </button>
   <div>
@@ -15,7 +15,7 @@
     </p>
   </div>
   @if (snapshot()) {
-    <nav class="views" aria-label="Resume views" [inert]="reviewBusy()">
+    <nav class="views" aria-label="Resume views" [inert]="panelBusy()">
       <button type="button" [attr.aria-pressed]="mode() === 'Content'" (click)="open('Content')">
         Content
       </button>
@@ -31,12 +31,17 @@
       <button type="button" [attr.aria-pressed]="mode() === 'Preview'" (click)="open('Preview')">
         Preview
       </button>
+      @if (snapshot()?.draft?.application) {
+        <button type="button" [attr.aria-pressed]="tailoringOpen()" (click)="open('Tailoring')">
+          Tailoring
+        </button>
+      }
       <button type="button" [attr.aria-pressed]="reviewOpen()" (click)="open('Review')">
         Review<span class="sharing-label"> and sharing</span>
       </button>
     </nav>
   }
-  @if (snapshot() && !designOpen() && !reviewOpen()) {
+  @if (snapshot() && !panelOpen()) {
     <div class="actions">
       <button type="button" [disabled]="blocked() || !past().length" (click)="undo()">Undo</button>
       <button type="button" [disabled]="blocked() || !future().length" (click)="redo()">
@@ -66,6 +71,21 @@
 </header>
 
 @if (snapshot(); as current) {
+  @if (tailoringVisited() && current.draft.application; as application) {
+    <app-tailoring-review
+      [hidden]="!tailoringOpen()"
+      [workspace]="workspace()"
+      [draft]="id()"
+      [application]="application"
+      [version]="current.draft.version"
+      [fields]="current.content.fields"
+      [itemNames]="itemNames()"
+      [recordNames]="recordNames()"
+      [blocked]="reviewBlocked()"
+      (busyChange)="tailoringBusy.set($event)"
+      (reloadDraft)="refresh()"
+    />
+  }
   @if (reviewVisited()) {
     <app-review-sharing
       [hidden]="!reviewOpen()"
@@ -97,15 +117,15 @@
   />
 }
 
-@if (!designOpen() && !reviewOpen() && validation()) {
+@if (!panelOpen() && validation()) {
   <p class="notice" role="status">{{ validation() }}</p>
 }
 
-@if (!designOpen() && !reviewOpen() && !snapshot() && !busy()) {
+@if (!panelOpen() && !snapshot() && !busy()) {
   <p class="notice"><button type="button" (click)="refresh()">Retry loading resume</button></p>
 }
 
-@if (!designOpen() && !reviewOpen() && conflicts().length) {
+@if (!panelOpen() && conflicts().length) {
   <section class="notice conflicts" aria-labelledby="conflict-title">
     <h2 id="conflict-title" data-conflicts tabindex="-1">
       Review changes from another tab or source update
@@ -136,7 +156,7 @@
 @if (content(); as draft) {
   <main
     class="workspace"
-    [hidden]="designOpen() || reviewOpen()"
+    [hidden]="panelOpen()"
     [class.preview-active]="mode() === 'Preview'"
     [class.tools-open]="toolsOpen()"
   >

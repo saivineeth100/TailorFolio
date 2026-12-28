@@ -194,3 +194,43 @@ section:has(> [data-block='Tag']) {
     zoom: min(1, tan(atan2(100cqw - 2px, var(--paper-width))));
   }
 }
+
+:host(.recipient-document) {
+  .page {
+    max-width: none;
+  }
+
+  p {
+    color: inherit;
+  }
+
+  a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  @container (max-width: 36rem) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+  }
+
+  @media print {
+    .page {
+      border: 0;
+    }
+
+    .columns {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    article,
+    [data-block='RuledBlock'] {
+      break-inside: avoid;
+    }
+
+    .heading {
+      break-after: avoid;
+    }
+  }
+}

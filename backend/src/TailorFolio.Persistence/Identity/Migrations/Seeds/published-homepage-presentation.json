@@ -1,0 +1,865 @@
+{
+  "formatVersion": 1,
+  "document": {
+    "page": {
+      "MarginTop": {"$type": "length", "value": 1.4, "unit": 2},
+      "MarginRight": {"$type": "length", "value": 1.4, "unit": 2},
+      "MarginBottom": {"$type": "length", "value": 1.4, "unit": 2},
+      "MarginLeft": {"$type": "length", "value": 1.4, "unit": 2}
+    },
+    "destinations": [
+      {"handle": "link-1", "destination": "https://accountingcompanion.com/"},
+      {"handle": "link-2", "destination": "https://github.com/saivineeth100"},
+      {"handle": "link-3", "destination": "https://www.linkedin.com/in/saivineeth/"},
+      {"handle": "link-4", "destination": "https://github.com/Accounting-Companion/TallyConnector"},
+      {"handle": "link-5", "destination": "https://tacom.accountingcompanion.com/"},
+      {"handle": "link-6", "destination": "https://synctally.accountingcompanion.com/"}
+    ],
+    "root": {
+      "handle": "part-69",
+      "role": "Document",
+      "style": {},
+      "children": [
+        {
+          "handle": "part-68",
+          "role": "Page",
+          "style": {
+            "Surface": {"$type": "color", "hex": "#FFFFFF"},
+            "BodyColor": {"$type": "color", "hex": "#172E28"},
+            "BodyFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+            "BodySize": {"$type": "length", "value": 0.96, "unit": 2},
+            "LineHeight": {"$type": "number", "value": 1.52},
+            "ItemGap": {"$type": "length", "value": 1.55, "unit": 2}
+          },
+          "children": [
+            {
+              "handle": "public-identity",
+              "role": "Header",
+              "presentation": "RuledBlock",
+              "style": {
+                "ItemGap": {"$type": "length", "value": 0.32, "unit": 2},
+                "RuleColor": {"$type": "color", "hex": "#ABC1B6"},
+                "RuleWidth": {"$type": "length", "value": 0.065, "unit": 2}
+              },
+              "children": [
+                {
+                  "handle": "part-1",
+                  "role": "Heading",
+                  "text": "Sai Vineeth Tallapudi",
+                  "level": 1,
+                  "style": {
+                    "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                    "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                    "HeadingSize": {"$type": "length", "value": 2.85, "unit": 2},
+                    "HeadingWeight": {"$type": "number", "value": 500},
+                    "LineHeight": {"$type": "number", "value": 1.2}
+                  },
+                  "children": [],
+                  "presentation": "DisplayHeading"
+                },
+                {
+                  "handle": "part-3",
+                  "role": "Detail",
+                  "text": "Full Stack Developer & FinTech Systems Architect",
+                  "style": {
+                    "BodyColor": {"$type": "color", "hex": "#172E28"},
+                    "BodySize": {"$type": "length", "value": 1.125, "unit": 2},
+                    "BodyWeight": {"$type": "number", "value": 600}
+                  },
+                  "children": []
+                },
+                {
+                  "handle": "part-4",
+                  "role": "Detail",
+                  "text": "Hyderabad, India",
+                  "style": {"BodyColor": {"$type": "color", "hex": "#435951"}},
+                  "children": []
+                },
+                {
+                  "handle": "part-11",
+                  "role": "Group",
+                  "presentation": "WrappingRow",
+                  "style": {"ItemGap": {"$type": "length", "value": 0.85, "unit": 2}},
+                  "children": [
+                    {
+                      "handle": "part-8",
+                      "role": "Link",
+                      "text": "Accounting Companion",
+                      "link": "link-1",
+                      "style": {
+                        "LinkColor": {"$type": "color", "hex": "#12604E"},
+                        "BodyWeight": {"$type": "number", "value": 600}
+                      },
+                      "children": []
+                    },
+                    {
+                      "handle": "part-9",
+                      "role": "Link",
+                      "text": "GitHub",
+                      "link": "link-2",
+                      "style": {
+                        "LinkColor": {"$type": "color", "hex": "#12604E"},
+                        "BodyWeight": {"$type": "number", "value": 600}
+                      },
+                      "children": []
+                    },
+                    {
+                      "handle": "part-10",
+                      "role": "Link",
+                      "text": "LinkedIn",
+                      "link": "link-3",
+                      "style": {
+                        "LinkColor": {"$type": "color", "hex": "#12604E"},
+                        "BodyWeight": {"$type": "number", "value": 600}
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "handle": "part-6",
+              "role": "Section",
+              "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+              "children": [
+                {
+                  "handle": "part-2",
+                  "role": "Heading",
+                  "text": "Summary",
+                  "level": 2,
+                  "style": {
+                    "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                    "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                    "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                    "HeadingWeight": {"$type": "number", "value": 600},
+                    "LineHeight": {"$type": "number", "value": 1.25}
+                  },
+                  "children": []
+                },
+                {
+                  "handle": "part-5",
+                  "role": "Text",
+                  "text": "I founded Accounting Companion and created TallyConnector. I build .NET tools that let developers query accounting records, reconcile ledgers and sync Tally data with SQL databases. My approach draws on three years of audit and tax work.",
+                  "style": {},
+                  "children": []
+                }
+              ]
+            },
+            {
+              "handle": "public-columns",
+              "role": "Columns",
+              "style": {"ColumnGap": {"$type": "length", "value": 2.35, "unit": 2}},
+              "children": [
+                {
+                  "handle": "public-main",
+                  "role": "Column",
+                  "weight": 2,
+                  "style": {"ItemGap": {"$type": "length", "value": 1.65, "unit": 2}},
+                  "children": [
+                    {
+                      "handle": "part-35",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-20",
+                          "role": "Heading",
+                          "text": "Experience",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-21-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-21",
+                              "role": "Heading",
+                              "text": "Founder & Principal Full-Stack Architect",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-21-metadata",
+                              "role": "Group",
+                              "presentation": "DateRow",
+                              "style": {"ItemGap": {"$type": "length", "value": 0.58, "unit": 2}},
+                              "children": [
+                                {
+                                  "handle": "part-22",
+                                  "role": "Detail",
+                                  "text": "Accounting Companion",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "handle": "part-23",
+                                  "role": "Date",
+                                  "text": "Apr 2022 \u2013 Present",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "handle": "part-25",
+                              "role": "Text",
+                              "text": "Built local accounting tools for developers and auditors. Designed a query system that retrieves only the requested Tally fields, reducing XML payloads by 95%.",
+                              "style": {},
+                              "children": []
+                            }
+                          ],
+                          "presentation": "Record"
+                        },
+                        {
+                          "handle": "part-26-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-26",
+                              "role": "Heading",
+                              "text": "Independent Full-Stack Developer & FinTech Systems Consultant",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-26-metadata",
+                              "role": "Group",
+                              "presentation": "DateRow",
+                              "style": {"ItemGap": {"$type": "length", "value": 0.58, "unit": 2}},
+                              "children": [
+                                {
+                                  "handle": "part-27",
+                                  "role": "Detail",
+                                  "text": "Upwork & direct clients",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "handle": "part-28",
+                                  "role": "Date",
+                                  "text": "Apr 2021 \u2013 Present",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "handle": "part-30",
+                              "role": "Text",
+                              "text": "Delivered 33+ client projects, including Saudi e-invoicing software and two-way ERP integrations built with Django and React.",
+                              "style": {},
+                              "children": []
+                            }
+                          ],
+                          "presentation": "Record"
+                        },
+                        {
+                          "handle": "part-31-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-31",
+                              "role": "Heading",
+                              "text": "CA Articled Assistant",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-31-metadata",
+                              "role": "Group",
+                              "presentation": "DateRow",
+                              "style": {"ItemGap": {"$type": "length", "value": 0.58, "unit": 2}},
+                              "children": [
+                                {
+                                  "handle": "part-32",
+                                  "role": "Detail",
+                                  "text": "N Tatia & Associates",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "handle": "part-33",
+                                  "role": "Date",
+                                  "text": "Jul 2017 \u2013 Jul 2020",
+                                  "style": {
+                                    "BodyColor": {"$type": "color", "hex": "#435951"},
+                                    "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "handle": "part-34",
+                              "role": "Text",
+                              "text": "Conducted statutory, internal and tax audits. Automated audit schedules and GST reconciliation with Excel VBA, cutting preparation time by over 60%.",
+                              "style": {},
+                              "children": []
+                            }
+                          ],
+                          "presentation": "Record"
+                        }
+                      ]
+                    },
+                    {
+                      "handle": "part-48",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-36",
+                          "role": "Heading",
+                          "text": "Projects",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-37-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-37",
+                              "role": "Heading",
+                              "text": "TallyConnector",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-38",
+                              "role": "Link",
+                              "text": "TallyConnector on GitHub",
+                              "link": "link-4",
+                              "style": {"LinkColor": {"$type": "color", "hex": "#12604E"}},
+                              "children": []
+                            },
+                            {
+                              "handle": "part-39",
+                              "role": "Text",
+                              "text": "Created an open-source .NET SDK that maps TallyPrime and Tally ERP 9 XML responses to typed C# models. Roslyn source generators produce TDL reports and XML serializers at build time.",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-40-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-40",
+                              "role": "Heading",
+                              "text": "Tally Companion (TACOM)",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-41",
+                              "role": "Link",
+                              "text": "Tally Companion website",
+                              "link": "link-5",
+                              "style": {"LinkColor": {"$type": "color", "hex": "#12604E"}},
+                              "children": []
+                            },
+                            {
+                              "handle": "part-42",
+                              "role": "Text",
+                              "text": "Built a local REST API and an MCP server with 27 tools for querying financial records and auditing trial balances without sending books off the device.",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-43-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-43",
+                              "role": "Heading",
+                              "text": "SyncTally",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-44",
+                              "role": "Link",
+                              "text": "SyncTally website",
+                              "link": "link-6",
+                              "style": {"LinkColor": {"$type": "color", "hex": "#12604E"}},
+                              "children": []
+                            },
+                            {
+                              "handle": "part-45",
+                              "role": "Text",
+                              "text": "Built an incremental sync engine that copies over 1,000 records per second from Tally to PostgreSQL, SQL Server, MySQL or SQLite.",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-46-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-46",
+                              "role": "Heading",
+                              "text": "ERPNextDotNet and developer extensions",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-47",
+                              "role": "Text",
+                              "text": "Built a .NET client for the ERPNext REST API and VS Code extensions for TDL and Frappe developers.",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "handle": "public-supporting",
+                  "role": "Sidebar",
+                  "weight": 1,
+                  "style": {"ItemGap": {"$type": "length", "value": 1.65, "unit": 2}},
+                  "children": [
+                    {
+                      "handle": "part-19",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-12",
+                          "role": "Heading",
+                          "text": "Skills",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-13-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-13",
+                              "role": "Heading",
+                              "text": "Languages and backend",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-14",
+                              "role": "Text",
+                              "text": "C#, Python, TypeScript, SQL, TDL, .NET, ASP.NET Core, Entity Framework Core, Django",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-15-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-15",
+                              "role": "Heading",
+                              "text": "Web, desktop and mobile",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-16",
+                              "role": "Text",
+                              "text": "Angular, React, WinUI 3, WPF, Electron, .NET MAUI, Flutter",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-17-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-17",
+                              "role": "Heading",
+                              "text": "Data and accounting",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-18",
+                              "role": "Text",
+                              "text": "PostgreSQL, SQL Server, MySQL, SQLite, Power BI, TallyPrime, ERPNext, GST, ZATCA e-invoicing",
+                              "style": {},
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "handle": "part-51",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-49",
+                          "role": "Heading",
+                          "text": "Achievements",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-50",
+                          "role": "Text",
+                          "text": "TallyConnector packages have been downloaded more than 24,000 times on NuGet.",
+                          "style": {},
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "handle": "part-62",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-52",
+                          "role": "Heading",
+                          "text": "Certifications",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-53-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-53",
+                              "role": "Heading",
+                              "text": "Financial Business Accounting and MIS Reports",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-54",
+                              "role": "Detail",
+                              "text": "Issuer: Tally Education and Distribution Services Pvt. Ltd.",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-55",
+                              "role": "Detail",
+                              "text": "Issued: 2024-05",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-56-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-56",
+                              "role": "Heading",
+                              "text": "Google IT Automation with Python Professional Certificate",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-57",
+                              "role": "Detail",
+                              "text": "Issuer: Google",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-58",
+                              "role": "Detail",
+                              "text": "Issued: 2020-09",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "handle": "part-59-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-59",
+                              "role": "Heading",
+                              "text": "Getting Started with Google Gemini API",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-60",
+                              "role": "Detail",
+                              "text": "Issuer: Google DeepMind",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-61",
+                              "role": "Detail",
+                              "text": "Issued: 2026-05",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "handle": "part-67",
+                      "role": "Section",
+                      "style": {"SectionGap": {"$type": "length", "value": 0.72, "unit": 2}},
+                      "children": [
+                        {
+                          "handle": "part-63",
+                          "role": "Heading",
+                          "text": "Education",
+                          "level": 2,
+                          "style": {
+                            "HeadingColor": {"$type": "color", "hex": "#12604E"},
+                            "HeadingFont": {"$type": "font", "face": {"id": "serif", "version": 1}},
+                            "HeadingSize": {"$type": "length", "value": 1.52, "unit": 2},
+                            "HeadingWeight": {"$type": "number", "value": 600},
+                            "LineHeight": {"$type": "number", "value": 1.25}
+                          },
+                          "children": []
+                        },
+                        {
+                          "handle": "part-64-entry",
+                          "role": "Article",
+                          "style": {"ItemGap": {"$type": "length", "value": 0.24, "unit": 2}},
+                          "children": [
+                            {
+                              "handle": "part-64",
+                              "role": "Heading",
+                              "text": "CA IPCC & 3-Year Audit Articleship",
+                              "level": 3,
+                              "style": {
+                                "HeadingColor": {"$type": "color", "hex": "#172E28"},
+                                "HeadingFont": {"$type": "font", "face": {"id": "sans", "version": 1}},
+                                "HeadingSize": {"$type": "length", "value": 1, "unit": 2},
+                                "HeadingWeight": {"$type": "number", "value": 650},
+                                "LineHeight": {"$type": "number", "value": 1.25}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-65",
+                              "role": "Detail",
+                              "text": "Institution: The Institute of Chartered Accountants of India (ICAI)",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            },
+                            {
+                              "handle": "part-66",
+                              "role": "Detail",
+                              "text": "2017 - 2020",
+                              "style": {
+                                "BodyColor": {"$type": "color", "hex": "#435951"},
+                                "BodySize": {"$type": "length", "value": 0.84, "unit": 2}
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

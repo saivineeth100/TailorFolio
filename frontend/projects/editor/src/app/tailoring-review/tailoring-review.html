@@ -1,0 +1,233 @@
+<main class="tailoring" aria-labelledby="tailoring-heading">
+  <h2 id="tailoring-heading" tabindex="-1">Tailoring review</h2>
+  <p role="status">{{ busy() ? 'Working...' : message() }}</p>
+  @if (draftBehind()) {
+    <button type="button" [disabled]="busy() || blocked()" (click)="reloadDraft.emit()">
+      Reload saved resume
+    </button>
+  }
+  @if (blocked()) {
+    <p>Save or resolve changes in this resume before reviewing suggestions.</p>
+  }
+  @if (job(); as linked) {
+    <section aria-labelledby="requirements-heading">
+      <h3 id="requirements-heading">Job requirements</h3>
+      <p>
+        {{ linked.value.role }}
+        @if (linked.value.company) {
+          / {{ linked.value.company }}
+        }
+      </p>
+      <div class="actions">
+        <button type="button" [disabled]="busy()" (click)="loadJob()">Reload job</button>
+        @if (linked.value.description) {
+          <button type="button" [disabled]="locked()" (click)="interpretJob()">
+            Interpret job description
+          </button>
+        }
+      </div>
+      @for (criterion of criteria(); track criterion.id) {
+        <fieldset [disabled]="locked()">
+          <legend>{{ criterion.topic }}</legend>
+          <label>
+            Priority
+            <select
+              #priority
+              [value]="criterion.priority"
+              (change)="
+                edit(criterion.id, {
+                  priority: priority.value === 'Preferred' ? 'Preferred' : 'Required',
+                })
+              "
+            >
+              <option>Required</option>
+              <option>Preferred</option>
+            </select>
+          </label>
+          <label>
+            Evidence setting
+            <select
+              #settingValue
+              [value]="criterion.setting"
+              (change)="setting(criterion.id, settingValue.value)"
+            >
+              @for (setting of settings; track setting[0]) {
+                <option [value]="setting[0]">{{ setting[1] }}</option>
+              }
+            </select>
+          </label>
+          @if (criterion.needsReview) {
+            <button type="button" (click)="edit(criterion.id, { needsReview: false })">
+              Confirm interpretation
+            </button>
+          }
+          <button
+            type="button"
+            (click)="remove(criterion.id)"
+            [attr.aria-label]="'Remove ' + criterion.topic"
+          >
+            Remove
+          </button>
+        </fieldset>
+      }
+      <form
+        class="actions"
+        (submit)="$event.preventDefault(); add(topic.value) && (topic.value = '')"
+      >
+        <label for="tailor-requirement">Add a requirement</label>
+        <input id="tailor-requirement" #topic maxlength="300" [disabled]="locked()" />
+        <button type="submit" [disabled]="locked() || criteria().length >= 100">Add</button>
+      </form>
+      <div class="actions">
+        <label>
+          <input
+            type="checkbox"
+            #relatedInput
+            [checked]="includeRelated()"
+            [disabled]="locked()"
+            (change)="related(relatedInput.checked)"
+          />
+          Include related evidence
+        </label>
+        <button
+          type="button"
+          class="primary"
+          [disabled]="locked() || !criteriaReady()"
+          (click)="searchEvidence()"
+        >
+          Find evidence
+        </button>
+      </div>
+      @if (evidence(); as result) {
+        @if (result.version === version()) {
+          @for (assessment of result.assessments; track assessment.criterion.id) {
+            <article>
+              <h4>
+                {{ assessment.criterion.topic }} / {{ statusLabel(assessment.criterion.evidence) }}
+              </h4>
+              @if (!assessment.matches.length) {
+                <p>No eligible evidence matched this requirement.</p>
+              }
+              <ul>
+                @for (match of assessment.matches; track match.record) {
+                  <li>
+                    <strong>{{ evidenceName(match) }}</strong>
+                    <span> / {{ statusLabel(match.status) }}</span>
+                    @if (match.validity) {
+                      <span> / Credential {{ statusLabel(match.validity) }}</span>
+                    }
+                    <p>{{ match.reason }}</p>
+                  </li>
+                }
+              </ul>
+              <button
+                type="button"
+                [disabled]="locked()"
+                (click)="focus.set(assessment.criterion.topic)"
+              >
+                Use this requirement as the wording focus
+              </button>
+            </article>
+          }
+        } @else {
+          <p>The resume changed. Find evidence again.</p>
+        }
+      }
+    </section>
+  } @else if (!busy()) {
+    <button type="button" (click)="loadJob()">Retry loading the linked job</button>
+  }
+
+  <section aria-labelledby="suggestions-heading">
+    <h3 id="suggestions-heading">Wording suggestions</h3>
+    @if (targets().length) {
+      <div class="actions">
+        <label>
+          Resume field
+          <select
+            #target
+            [value]="selected()"
+            [disabled]="locked()"
+            (change)="selected.set(target.value)"
+          >
+            <option value="">Choose a field</option>
+            @for (row of targets(); track row.id) {
+              <option [value]="row.id" [disabled]="!!row.skip">
+                {{ row.label }}{{ row.skip ? ' / ' + row.skip : '' }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          Wording focus
+          <input
+            #focusInput
+            maxlength="500"
+            [value]="focus()"
+            [disabled]="locked()"
+            (input)="focus.set(focusInput.value)"
+          />
+        </label>
+        <button
+          type="button"
+          class="primary"
+          [disabled]="locked() || !canGenerate()"
+          (click)="requestSuggestion()"
+        >
+          Generate suggestion
+        </button>
+      </div>
+    } @else {
+      <p>Add a field from your profile to request a suggestion.</p>
+    }
+
+    @for (suggestion of suggestions(); track suggestion.id) {
+      <article>
+        <h4>{{ label(suggestion) }}</h4>
+        @if (suggestion.state === 'Pending') {
+          @if (stale(suggestion)) {
+            <p>
+              This suggestion needs refresh. Generate a new suggestion to review the current
+              wording.
+            </p>
+          } @else {
+            <dl>
+              <div>
+                <dt>Previous wording</dt>
+                <dd>{{ suggestion.previousText }}</dd>
+              </div>
+              <div>
+                <dt>Suggested wording</dt>
+                <dd>{{ suggestion.text }}</dd>
+              </div>
+            </dl>
+            <p>{{ suggestion.reason }}</p>
+          }
+          <div class="actions">
+            <button
+              type="button"
+              class="primary"
+              [disabled]="locked() || stale(suggestion)"
+              (click)="decision(suggestion, 'accept')"
+            >
+              Accept
+            </button>
+            <button type="button" [disabled]="locked()" (click)="decision(suggestion, 'reject')">
+              Reject
+            </button>
+          </div>
+        } @else {
+          <p>{{ suggestion.state === 'Undone' ? 'Decision undone' : suggestion.state }}</p>
+          @if (
+            suggestion.state === 'Rejected' ||
+            (suggestion.state === 'Accepted' && !stale(suggestion))
+          ) {
+            <button type="button" [disabled]="locked()" (click)="decision(suggestion, 'undo')">
+              Undo decision
+            </button>
+          }
+        }
+      </article>
+    }
+  </section>
+</main>

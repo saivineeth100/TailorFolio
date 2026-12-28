@@ -340,3 +340,70 @@ it('rejects a preview prepared for a different draft version', () => {
   expect(root.querySelector('tf-document-preview')).toBeNull();
   http.expectNone(designPath + '/preview');
 });
+
+it('opens tailoring for a job-linked resume and reloads accepted wording through the saved draft', () => {
+  const job = 'b230c9b2-a59b-4f77-a73c-4b4909989944';
+  const proposal = 'bbbef284-c364-43d1-b36a-3a2a0e5a09a1';
+  const initial = version(1);
+  const linked = { ...initial, draft: { ...initial.draft, application: job } };
+  const { click, root, http, update, offlinePreview } = editor(linked);
+  click('Tailoring');
+  http.expectOne('/v1/workspaces/' + workspace + '/context/jobs/' + job).flush({
+    version: 1,
+    value: {
+      id: job,
+      label: 'Platform',
+      role: 'Engineer',
+      date: '2026-12-20',
+      company: null,
+      description: null,
+      excludedRecords: [],
+    },
+  });
+  update();
+  const select = root.querySelector<HTMLSelectElement>(
+    'app-tailoring-review #suggestions-heading + .actions select',
+  );
+  if (!select) throw Error('Missing suggestion field control');
+  select.selectedIndex = 1;
+  select.dispatchEvent(new Event('change'));
+  update();
+  click('Generate suggestion');
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
+  const submitted = http.expectOne({ method: 'POST', url: path + '/suggestions' });
+  expect(submitted.request.headers.get('X-CSRF-TOKEN')).toBe('fixture-token');
+  expect(submitted.request.body).toMatchObject({ item: first, key: 'overview' });
+  submitted.flush({
+    id: proposal,
+    item: first,
+    key: 'overview',
+    draftVersion: 1,
+    state: 'Pending',
+    needsRefresh: false,
+    sourceText: 'Built a dashboard',
+    previousText: 'Built a dashboard',
+    text: 'Built a deployment dashboard',
+    reason: 'Matches recorded work',
+  });
+  update();
+  click('Accept');
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
+  const accepted = http.expectOne({
+    method: 'POST',
+    url: path + '/suggestions/' + proposal + '/decision',
+  });
+  expect(accepted.request.body).toMatchObject({ expectedDraftVersion: 1, action: 'accept' });
+  accepted.flush({ draftVersion: 2, error: null });
+  const changed = version(2, [
+    { ...overview, replacement: 'Built a deployment dashboard' },
+    name,
+    description,
+    title,
+  ]);
+  http.expectOne(path).flush({ ...changed, draft: { ...changed.draft, application: job } });
+  update();
+  click('Content');
+  offlinePreview();
+  update();
+  expect(root.querySelector('textarea')?.value).toBe('Built a deployment dashboard');
+});

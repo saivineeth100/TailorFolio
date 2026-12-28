@@ -195,6 +195,37 @@ The response is a read-only review. Criterion IDs are local to that review. Insp
 
 For the implemented catalog, run `scripts/verify.sh backend-quality` followed by `scripts/verify.sh backend-tests`. The MCP integration suite uses the SDK to discover the read-only tool, call it and validate its structured response against the advertised output schema. It uses disposable PostgreSQL and local test credentials.
 
+### Tailoring review (W09)
+
+Open **Tailoring** on a saved resume linked to a job. Interpret the job description or add requirements
+manually. Confirm ambiguous requirements, set their priority and evidence setting, and choose whether to
+include related evidence. **Find evidence** searches using the saved resume preferences and shows the
+reason and credential status for eligible matches.
+
+Select a resume field and request a suggestion. Compare its previous and proposed wording before accepting
+or rejecting it. Locked and restricted fields are skipped. Accepting one suggestion saves only that
+field and advances the resume version. For another pending suggestion, reject it or generate a fresh
+one for the newer version. Use **Undo decision** while an accepted version is current to restore its prior
+wording.
+
+### Private wording proposals (I05)
+
+Use the owner session and the same CSRF header as draft commands. Submit one suggestion to
+`POST /v1/workspaces/{workspace}/resumes/{draft}/suggestions` with a fresh request ID, the draft-local item,
+its field key and the rewrite intent. The draft needs a linked job. The local deterministic provider supports
+concise English phrasing when it can keep the original action and details. Unsupported requests return
+`INSUFFICIENT_SOURCE`.
+
+Save the returned proposal ID to reopen its comparison at `GET .../suggestions/{proposal}`.
+Send `accept`, `reject` or `undo` to `POST .../suggestions/{proposal}/decision` with a fresh request ID and
+the current draft version. An identical retry returns the earlier outcome. Acceptance updates only the target
+replacement and advances the draft version. Undo restores the previous replacement if the applied draft version is
+still current. Rejecting and undoing a rejection leave the draft version alone. A stale pending suggestion
+reports that it needs refresh and withholds its text. Generate a new suggestion before accepting it.
+
+Save accepted wording with the existing `save-option` draft command. Reuse it with `apply-option` in a fork
+bound to the same record, field and source version.
+
 ## Pull requests and CI
 
 Open a task branch against `main` and include the roadmap ID in the title. Opening a PR against `main`, reopening it or pushing another commit to it triggers one run with four parallel verification jobs. Feature branch pushes have no separate push run. A push to `main` verifies the merged commit. A new PR revision cancels obsolete runs. Run stages locally with `scripts/verify.sh STAGE`, in the order shown within each job.

@@ -59,10 +59,16 @@ Checks workspace access before showing administration or the saved profile and p
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - Tracks draft edits, selection by field identity and undo history across views. Coordinates content and design writes against the same draft version. Handles drag ordering and on-page wording edits.
-      - Presents field navigation, wording edits and a responsive outline alongside the resume. Includes a mobile wording sheet and accessible move buttons.
+      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps draft edits, selection and undo history across workspace views. Coordinates content, design and tailoring decisions against the same draft version. Handles drag ordering and on-page wording edits.
+      - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Puts the draft canvas between the content outline and inspector, with Content, Design, Preview, Tailoring and Review navigation. Includes a mobile wording sheet and accessible move buttons.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the canvas and inspector to phone tools and preserves stable save and scope labels.
-      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
+      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review, scoped reset and the tailoring entry and refresh flow.
+    - `tailoring-review/`
+      - [`tailoring-review.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.ts) - Loads the linked job, reviews interpreted criteria and coordinates scoped evidence and single-field decisions.
+      - [`tailoring-review.html`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.html) - Presents editable requirements, evidence reasons, field eligibility and wording comparisons.
+      - [`tailoring-review.scss`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.scss) - Wraps accessible controls and comparison columns to fit the editor viewport.
+      - [`tailoring-review.spec.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.spec.ts) - Tests confirmed filters, evidence reasons, independent decisions, locked fields, late denial and retry keys.
+      - [`tailoring-api.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-api.ts) - Validates interpretation, scoped evidence, exact suggestion targets and decision receipts.
     - `source-picker/`
       - Separates manual text blocks from profile selections, filters records and manages job, tag and evidence writes.
       - Offers writing from scratch, general and job drafts, with independent text blocks and bulk selection.

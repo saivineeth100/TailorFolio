@@ -12,6 +12,8 @@ GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO 
 GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO tailorfolio_api;
 GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO tailorfolio_api;
 GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO tailorfolio_api;
+REVOKE UPDATE, DELETE ON "DraftProposals" FROM tailorfolio_api;
+GRANT SELECT, INSERT, UPDATE ("State", "AppliedVersion", "PreviousReplacement") ON "DraftProposals" TO tailorfolio_api;
 REVOKE UPDATE, DELETE ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements", "DesignLibraryVersions" FROM tailorfolio_api;
 GRANT SELECT, INSERT ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements", "DesignLibraryVersions" TO tailorfolio_api;
 REVOKE UPDATE, DELETE ON "ResumeRevisions", "RevisionSources" FROM tailorfolio_api;

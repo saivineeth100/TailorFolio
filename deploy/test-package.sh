@@ -108,7 +108,13 @@ request "$revisions/$revision/recipient" |
 echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
 
 public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
-public_resume | jq -e '.formatVersion == 1 and any(.document.root | .. | objects; .text? == "Sai Vineeth Tallapudi")' >/dev/null
+public_resume | jq -e '
+  ([keys[]] == ["document", "formatVersion"]) and .formatVersion == 1 and
+  (.document.root.children[0].children as $sections |
+    ($sections[0].role == "Header" and $sections[0].children[0].text == "Sai Vineeth Tallapudi") and
+    ($sections[0].children[3].children | map(.text) == ["Accounting Companion", "GitHub", "LinkedIn"]) and
+    ($sections[2].children | map(.role) == ["Column", "Sidebar"]))
+' >/dev/null
 owner=$(request auth/session | jq -er .userId)
 if sql postgres -v owner_id="$owner" -v revision_id="$revision" < deploy/publish-homepage.sql >publication.log 2>&1; then
   echo 'The shared demo account must never publish to the site root.' >&2

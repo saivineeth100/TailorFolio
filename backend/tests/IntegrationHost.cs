@@ -101,6 +101,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
             GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO account_runtime;
             GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO account_runtime;
+            GRANT SELECT, INSERT, UPDATE ("State", "AppliedVersion", "PreviousReplacement") ON "DraftProposals" TO account_runtime;
             GRANT SELECT, INSERT ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements", "DesignLibraryVersions" TO account_runtime;
             GRANT SELECT, INSERT ON "ResumeRevisions", "RevisionSources" TO account_runtime;
             GRANT SELECT, INSERT ON "ResumeDistributions" TO account_runtime;
