@@ -15,7 +15,7 @@ namespace TailorFolio.Persistence.Drafts;
 public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : IDrafts
 {
     private const int MaxTitleLength = 160;
-    private const int MaxFields = 500;
+    internal const int MaxFields = 500;
     private const int MaxKeyLength = 80;
     private const int MaxTextLength = 16000;
 
@@ -28,7 +28,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     private static bool Text(string? value, int limit) =>
         !string.IsNullOrWhiteSpace(value) && value.Length <= limit && !value.Contains('\0');
 
-    private static bool Valid(CreateDraft request) =>
+    internal static bool Valid(CreateDraft request) =>
         request.RequestId != Guid.Empty && Text(request.Title, MaxTitleLength) && request.Application != Guid.Empty &&
         (request.ExpectedApplicationVersion is null || request.Application.HasValue && request.ExpectedApplicationVersion > 0) &&
         request.Selections is { Length: <= MaxFields } && request.OriginalText is { Length: <= MaxFields } &&
@@ -42,26 +42,31 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     public Task<DraftResult> CreateAsync(Owner owner, CreateDraft request, CancellationToken token)
     {
         if (!Valid(request)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
-        return WriteAsync(owner, request.RequestId, new { Create = request }, async (fingerprint, ct) =>
-        {
-            int? applicationVersion = null;
-            if (request.Application is { } application)
-            {
-                applicationVersion = await db.Set<JobVersion>().Where(j => j.WorkspaceId == owner.Workspace && j.Id == application)
-                    .MaxAsync(j => (int?)j.Version, ct);
-                if (applicationVersion is null) return new(null, "NOT_FOUND");
-                if (request.ExpectedApplicationVersion is { } expected && applicationVersion != expected)
-                    return new(null, "VERSION_MISMATCH");
-            }
+        return WriteAsync(owner, request.RequestId, new { Create = request }, (fingerprint, ct) =>
+            StageCreateAsync(owner, request.RequestId, request, fingerprint, ct), token);
+    }
 
-            var error = await ValidateSourcesAsync(owner, request.Selections, ct);
-            if (error != null) return new(null, error);
-            var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, request.Application,
-                applicationVersion, null, null, clock.GetUtcNow(), fingerprint);
-            db.Add(draft);
-            db.AddRange(CreateFields(draft, request));
-            return Saved(draft);
-        }, token);
+    // Both adapters validate consent before staging, inside the transaction that saves the draft.
+    internal async Task<DraftResult> StageCreateAsync(Owner owner, Guid id, CreateDraft request, string fingerprint,
+        CancellationToken token)
+    {
+        int? applicationVersion = null;
+        if (request.Application is { } application)
+        {
+            applicationVersion = await db.Set<JobVersion>().Where(j => j.WorkspaceId == owner.Workspace && j.Id == application)
+                .MaxAsync(j => (int?)j.Version, token);
+            if (applicationVersion is null) return new(null, "NOT_FOUND");
+            if (request.ExpectedApplicationVersion is { } expected && applicationVersion != expected)
+                return new(null, "VERSION_MISMATCH");
+        }
+
+        var error = await ValidateSourcesAsync(owner, request.Selections, token);
+        if (error != null) return new(null, error);
+        var draft = new DraftRow(owner.Workspace, id, 1, request.Title, request.Application,
+            applicationVersion, null, null, clock.GetUtcNow(), fingerprint);
+        db.Add(draft);
+        db.AddRange(CreateFields(draft, request));
+        return Saved(draft);
     }
 
     private IQueryable<ProfileVersion> LatestVersions(Owner owner, Guid[] ids)
@@ -108,30 +113,37 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         }
     }
 
+    internal static bool ValidFork(Guid parent, ForkDraft request) =>
+        parent != Guid.Empty && request.RequestId != Guid.Empty && request.ExpectedVersion > 0 &&
+        Text(request.Title, MaxTitleLength);
+
     public Task<DraftResult> ForkAsync(Owner owner, Guid parent, ForkDraft request, CancellationToken token)
     {
-        if (parent == Guid.Empty || request.RequestId == Guid.Empty || request.ExpectedVersion <= 0 ||
-            !Text(request.Title, MaxTitleLength)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
-        return WriteAsync(owner, request.RequestId, new { Parent = parent, Fork = request }, async (fingerprint, ct) =>
+        if (!ValidFork(parent, request)) return Task.FromResult(new DraftResult(null, "INVALID_DRAFT"));
+        return WriteAsync(owner, request.RequestId, new { Parent = parent, Fork = request }, (fingerprint, ct) =>
+            StageForkAsync(owner, parent, request.RequestId, request, fingerprint, ct), token);
+    }
+
+    internal async Task<DraftResult> StageForkAsync(Owner owner, Guid parent, Guid id, ForkDraft request,
+        string fingerprint, CancellationToken token)
+    {
+        var source = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == parent, token);
+        if (source is null) return new(null, "NOT_FOUND");
+        if (source.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
+        var draft = new DraftRow(owner.Workspace, id, 1, request.Title, source.Application,
+            source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint)
         {
-            var source = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == parent, ct);
-            if (source is null) return new(null, "NOT_FOUND");
-            if (source.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
-            var draft = new DraftRow(owner.Workspace, request.RequestId, 1, request.Title, source.Application,
-                source.ApplicationVersion, source.Id, source.Version, clock.GetUtcNow(), fingerprint)
-            {
-                Pinned = source.Pinned,
-                Preferred = source.Preferred,
-                Excluded = source.Excluded,
-                DesignVersion = source.DesignVersion is null ? null : 1
-            };
-            var fields = await Fields(owner, source.Id).ToListAsync(ct);
-            var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
-            db.Add(draft);
-            db.AddRange(fields.Select(f => f with { DraftId = draft.Id, Item = items[f.Item] }));
-            await CopyDesignAsync(owner, source, draft, items, ct);
-            return Saved(draft);
-        }, token);
+            Pinned = source.Pinned,
+            Preferred = source.Preferred,
+            Excluded = source.Excluded,
+            DesignVersion = source.DesignVersion is null ? null : 1
+        };
+        var fields = await Fields(owner, source.Id).ToListAsync(token);
+        var items = fields.Select(f => f.Item).Distinct().ToDictionary(item => item, _ => Guid.NewGuid());
+        db.Add(draft);
+        db.AddRange(fields.Select(f => f with { DraftId = draft.Id, Item = items[f.Item] }));
+        await CopyDesignAsync(owner, source, draft, items, token);
+        return Saved(draft);
     }
 
     private async Task<DraftResult> WriteAsync<T>(Owner owner, Guid id, T request,
@@ -149,7 +161,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
         return result;
     }
 
-    private static string Fingerprint<T>(T request) =>
+    internal static string Fingerprint<T>(T request) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
 
     private static DraftResult Saved(DraftRow row) => new(new(row.Id, row.Version), null);

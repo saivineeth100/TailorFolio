@@ -72,6 +72,11 @@ public static class Registration
                 TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
                 Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
             })
+            .WithTools<DraftTools>(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+            })
             .WithRequestFilters(filters => filters.AddListToolsFilter(Discovery.Tools))
             .WithListResourcesHandler(CatalogResources.ListAsync)
             .WithListResourceTemplatesHandler(CatalogResources.TemplatesAsync)

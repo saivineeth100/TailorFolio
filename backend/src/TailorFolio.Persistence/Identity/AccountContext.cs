@@ -70,6 +70,10 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
         builder.Entity<PrintDefaults>().HasKey(x => x.WorkspaceId);
         builder.Entity<PrintDefaults>().HasOne<Workspace>().WithOne().HasForeignKey<PrintDefaults>(x => x.WorkspaceId);
+        builder.Entity<OperationReceipt>().ToTable(table => table.HasCheckConstraint("receipt_grant_pair", """
+            ("GrantId" IS NULL) = ("GrantVersion" IS NULL)
+            AND ("GrantId" IS NULL OR ("GrantVersion" > 0 AND "ResultId" IS NOT NULL))
+            """));
         builder.Entity<OperationReceipt>().HasKey(x => new { x.WorkspaceId, x.Id });
         builder.Entity<OperationReceipt>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId);
         builder.Entity<OperationReceipt>().HasIndex(x => new { x.WorkspaceId, x.Actor, x.Client, x.Operation, x.Key }).IsUnique();

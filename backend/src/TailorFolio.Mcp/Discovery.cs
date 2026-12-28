@@ -14,7 +14,9 @@ internal static class Discovery
 
     internal static readonly IReadOnlySet<string> Actions = new HashSet<string>(StringComparer.Ordinal)
     {
-        CatalogTools.Name, TailoringTools.Search, TailoringTools.Tailor
+        CatalogTools.Name, TailoringTools.Search, TailoringTools.Tailor,
+        DraftTools.Create, DraftTools.Read, DraftTools.Recover, DraftTools.Fork, DraftTools.Arrange,
+        DraftTools.ReadDesign, DraftTools.Validate
     };
 
     internal static string[] Scopes { get; } = Actions.Select(Permission.ScopeFor)

@@ -46,6 +46,19 @@ public sealed partial class DraftStore : IDraftDesigns
         if (draft is null) return new(null, "NOT_FOUND");
         if (draft.Version != request.ExpectedVersion) return new(null, "VERSION_MISMATCH");
 
+        var result = await StageDesignAsync(owner, draft, request.Design, tree, token);
+        if (result.Saved is not { } savedDesign) return result;
+        db.Receipts.Add(new(owner.Workspace, Guid.NewGuid(), owner.Actor, owner.Client, SaveDesignOperation,
+            request.RequestId, fingerprint, savedDesign.DraftVersion, clock.GetUtcNow()));
+        await db.SaveChangesAsync(token);
+        await tx.CommitAsync(token);
+        return result;
+    }
+
+    private async Task<DraftDesignResult> StageDesignAsync(Owner owner, DraftRow draft, DraftDesignDocument candidate,
+        DesignTree tree, CancellationToken token)
+    {
+        var id = draft.Id;
         var (inputs, wording) = await DesignInputsAsync(owner, id, tree, token);
         var resolved = DesignResolver.Resolve(tree, inputs);
         if (resolved.Design is not { Tree: var validated }) return new(null, resolved.Issue?.Code ?? "INVALID_DESIGN");
@@ -58,7 +71,7 @@ public sealed partial class DraftStore : IDraftDesigns
             return new DraftPlacementRow(owner.Workspace, id, version, placed.Placement!.Value, node.Value,
                 Guid.Parse(placed.Item!.Value), active.Contains(node));
         }).ToArray();
-        if (!ValidCaptions(request.Design.Captions, index, inputs, wording, tree.Draft))
+        if (!ValidCaptions(candidate.Captions, index, inputs, wording, tree.Draft))
             return new(null, "INVALID_CAPTION");
 
         var current = draft.DesignVersion is { } oldVersion
@@ -66,12 +79,12 @@ public sealed partial class DraftStore : IDraftDesigns
             : [];
         if (index.Any(row => current.TryGetValue(row.Placement, out var item) && row.Item != item))
             return new(null, "PLACEMENT_REBOUND");
-        if (!await AllowsArchivedPlacementsAsync(owner, draft, request.Design, token))
+        if (!await AllowsArchivedPlacementsAsync(owner, draft, candidate, token))
             return new(null, "COMPONENT_ARCHIVED");
 
-        var document = request.Design with
+        var document = candidate with
         {
-            Nodes = [.. request.Design.Nodes.Select(entry => entry with
+            Nodes = [.. candidate.Nodes.Select(entry => entry with
             {
                 Children = [.. validated.Nodes[new(tree.Draft, entry.Id)].Children
                     .Select(edge => new DesignChild(edge.Node.Value, edge.Slot))]
@@ -81,10 +94,6 @@ public sealed partial class DraftStore : IDraftDesigns
         db.Add(row);
         db.AddRange(index);
         db.Entry(draft).CurrentValues.SetValues(draft with { Version = row.SavedDraftVersion, DesignVersion = version });
-        db.Receipts.Add(new(owner.Workspace, Guid.NewGuid(), owner.Actor, owner.Client, SaveDesignOperation,
-            request.RequestId, fingerprint, row.SavedDraftVersion, clock.GetUtcNow()));
-        await db.SaveChangesAsync(token);
-        await tx.CommitAsync(token);
         return new(Reference(row), null);
     }
 

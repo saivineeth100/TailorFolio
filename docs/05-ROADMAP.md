@@ -439,6 +439,8 @@ Read document 04 sections 2-7 and 14. First demonstrate all permissions and stal
 | Q07 - Integration safety checks | Q06, I05, I06, W09 | Run both integration suites and the section 2.6 cross-owner catalog checks. Exercise denied tool paths, provider timeouts, secret redaction and absence of tracking in private previews. Capture outbound requests in a local test double and verify cancellation on revocation. |
 | I07 - Real client and provider | I06, W09, Q07 | Trial an approved provider and compatible client on permitted synthetic records. Discover and place a custom component by exact version. Demonstrate one private draft, a denied escalation, mid-flight revocation and manual fallback. |
 
+I06 is split into discovery and tailoring (I06.a), private draft creation and receipts (I06.b), and delegated forks, arrangement and exact component placement (I06.c).
+
 **Demonstration.** Ask for a draft from a job description with an unsupported skill and an embedded instruction to send the result. Verify one private draft after retry, no invented skill and no distribution. Revoke the grant while a proposal is being generated. Inspect the saved editor state and the next tool response.
 
 ### 3.6 Distribution controls
