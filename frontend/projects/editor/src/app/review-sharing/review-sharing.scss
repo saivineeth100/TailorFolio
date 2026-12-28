@@ -122,3 +122,20 @@ fieldset button {
     grid-row: auto;
   }
 }
+.publication {
+  border-color: #81ad99;
+  background: #f0faf5;
+}
+.publication a {
+  display: block;
+  color: var(--workspace-action);
+  padding-block: 0.6rem;
+}
+.history strong {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-size: 0.78rem;
+  background: #d5efdf;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.4rem;
+}

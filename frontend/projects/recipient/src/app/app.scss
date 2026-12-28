@@ -1,9 +1,19 @@
 main {
-  max-width: 52rem;
-  padding: 1rem;
+  max-width: 58rem;
+  margin: 0 auto;
+  padding: clamp(0.6rem, 3vw, 2rem);
 }
 header {
-  margin-bottom: 1rem;
+  font:
+    700 1.35rem Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0 0 1rem;
+}
+tf-document-preview {
+  display: block;
+  background: white;
+  box-shadow: 0 0.35rem 2rem #19322c12;
 }
 @media print {
   header {
@@ -12,5 +22,8 @@ header {
   main {
     max-width: none;
     padding: 0;
+  }
+  tf-document-preview {
+    box-shadow: none;
   }
 }

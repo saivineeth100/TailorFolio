@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
@@ -32,6 +33,37 @@ public sealed class Revisions(IntegrationHost host)
         Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(), new JsonStringEnumConverter<LinkDelivery>() }
     };
     private readonly Operations accounts = new(host);
+
+    [Fact]
+    public async Task HomepageRequiresAdminOwnershipAndPublishesOnlyFrozenRecipientContent()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        var revision = await PostAsync<RevisionSummary>(client, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval!));
+        var publish = $"{fixture.Revisions}/{revision.Id}/homepage";
+        var initial = new { expectedPublication = (Guid?)null };
+        await ExpectAsync(client, publish, initial, HttpStatusCode.Forbidden);
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByIdAsync(fixture.Owner.Actor))!, "Admin")).Succeeded);
+        using var visitor = Accounts.Client(host);
+        var other = await PrepareAsync(visitor);
+        await ExpectAsync(client, $"{other.Revisions}/{revision.Id}/homepage", initial, HttpStatusCode.Conflict);
+        var current = await GetAsync<HomepageState>(client, $"{fixture.Revisions}/homepage");
+        var request = new { expectedPublication = current.PublicationId };
+        var published = await PostAsync<HomepageState>(client, publish, request);
+        Assert.Equal(revision.Id, published.RevisionId);
+        Assert.NotNull(published.PublicationId);
+        await ExpectAsync(client, publish, request, HttpStatusCode.Conflict);
+        Assert.Equal(published, await GetAsync<HomepageState>(client, $"{fixture.Revisions}/homepage"));
+        using var anonymous = Accounts.Client(host);
+        var page = await anonymous.GetStringAsync("/v1/public/resume", Token);
+        Assert.Contains(OldFact, page);
+        Assert.DoesNotContain(HiddenText, page);
+        Assert.DoesNotContain(fixture.Draft.Id.ToString(), page);
+    }
 
     [Fact]
     public async Task FreezeIndexesAcceptedSourcesAndRestoresAnIndependentCopyAfterCorrection()

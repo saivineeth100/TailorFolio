@@ -89,6 +89,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             CREATE ROLE audit_reader;
             GRANT SELECT ON "Workspaces", "Defaults", "Receipts", "Events", "Audits" TO audit_reader;
             CREATE ROLE account_runtime;
+            GRANT SELECT ON "PublishedResume" TO account_runtime;
+            GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO account_runtime;
             GRANT SELECT ON "AspNetRoles" TO account_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO account_runtime;
             GRANT SELECT, INSERT ON "Workspaces" TO account_runtime;

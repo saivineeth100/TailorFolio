@@ -45,6 +45,7 @@ public static class Registration
         services.AddScoped<IDraftDesigns>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDesignStudio>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IPublishedResume, PublishedResumeStore>();
+        services.AddScoped<IHomepagePublisher, HomepagePublisher>();
         services.AddScoped<DistributionStore>();
         services.AddScoped<IDistributions>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IRecipientDistributions>(provider => provider.GetRequiredService<DistributionStore>());

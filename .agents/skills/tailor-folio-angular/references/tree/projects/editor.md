@@ -59,8 +59,8 @@ Checks workspace access before showing administration or the saved profile and p
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - Tracks draft edits, selection by field identity and undo history across views. Coordinates content and design writes against the same draft version.
-      - Presents field navigation, wording edits and a responsive outline alongside the resume.
+      - Tracks draft edits, selection by field identity and undo history across views. Coordinates content and design writes against the same draft version. Handles drag ordering and on-page wording edits.
+      - Presents field navigation, wording edits and a responsive outline alongside the resume. Includes a mobile wording sheet and accessible move buttons.
       - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the canvas and inspector to phone tools and preserves stable save and scope labels.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review and scoped reset.
     - `source-picker/`
@@ -78,15 +78,15 @@ Checks workspace access before showing administration or the saved profile and p
       - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility and duplicate matching. Uses the shared date validator before comparing date ranges.
       - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
     - `review-sharing/`
-      - Saves a missing default layout before review, checks draft versions and handles approval, history, links and PDF delivery.
-      - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions.
+      - Saves a missing default layout before review, checks draft versions and handles approval, history, links and PDF delivery. Manages administrator publication and recovery from stale status.
+      - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions. Confirms public visibility and labels the homepage default.
       - Shows review controls first on phones until a measured preview is available.
-      - Tests blocked reviews and first review with and without an existing design.
-      - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI.
+      - Tests blocked reviews and first review with and without an existing design. Checks homepage confirmation, cancellation and publication tokens.
+      - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI. Validates homepage publication identifiers.
     - `shell/`
       - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.
   - [`main.ts`](../../../../../../frontend/projects/editor/src/main.ts) - Bootstraps the routing shell with its Angular providers and reports startup errors to the console.
-  - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Defines workspace colors, typography, navigation, form controls and focus treatment.
+  - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Defines workspace colors, typography, navigation, form controls and focus treatment. Styles the preview canvas, drag handles and wording dialog.
 - [`tsconfig.app.json`](../../../../../../frontend/projects/editor/tsconfig.app.json) - Includes the editor application's TypeScript sources and excludes specs and test globals.
 - [`tsconfig.spec.json`](../../../../../../frontend/projects/editor/tsconfig.spec.json) - Compiles the editor specs and declaration files with Vitest globals.

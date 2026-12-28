@@ -19,6 +19,7 @@ import { DocumentPreview, type ResumeDocument } from 'resume-components';
 import { finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   reviewApi,
+  type Homepage,
   type FreezeRequest,
   type ManualApproval,
   type Paper,
@@ -85,7 +86,52 @@ export class ReviewSharing implements OnInit {
     );
   });
 
+  protected readonly admin = computed(() => {
+    const session = this.account.session();
+    return session.page === 'editor' && session.roles.includes('Admin');
+  });
+  protected readonly homepage = signal<Homepage | null>(null);
+  protected readonly confirming = signal<string | null>(null);
+  protected refreshHomepage() {
+    if (!this.admin()) return;
+    this.confirming.set(null);
+    this.api()
+      .homepage()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (state) => this.homepage.set(state),
+        error: () => this.homepage.set(null),
+      });
+  }
+  protected publish() {
+    const revision = this.selected();
+    const state = this.homepage();
+    if (
+      !this.admin() ||
+      !revision ||
+      !state ||
+      this.confirming() !== revision.id ||
+      this.busy() ||
+      this.blocked()
+    )
+      return;
+    this.confirming.set(null);
+    this.run(
+      this.api().publish(revision.id, state.publicationId),
+      (updated) => {
+        this.homepage.set(updated);
+        this.message.set('Revision ' + revision.number + ' is now public on the homepage.');
+      },
+      'Publication could not be confirmed. Check the current homepage before trying again.',
+      () => {
+        this.homepage.set(null);
+        this.refreshHomepage();
+      },
+    );
+  }
+
   ngOnInit() {
+    this.refreshHomepage();
     this.loadHistory();
   }
 
@@ -131,6 +177,7 @@ export class ReviewSharing implements OnInit {
       this.manualFields.set([]);
       this.approvedManual.set([]);
     }
+    this.confirming.set(null);
     this.selected.set(null);
     this.frozen.set(null);
     this.shares.set([]);
@@ -225,6 +272,7 @@ export class ReviewSharing implements OnInit {
 
   protected openRevision(revision: Revision) {
     if (this.pendingFreeze() || this.pendingShare()) return;
+    this.confirming.set(null);
     const api = this.api();
     this.run(
       forkJoin({ document: api.revision(revision.id), shares: api.shares(revision.id) }),

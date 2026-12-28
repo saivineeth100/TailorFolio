@@ -111,9 +111,11 @@ For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use
 
 ## Publish the homepage resume
 
-The account migration carries forward the previously public resume as the initial site publication. The root page reads the stored recipient bundle at `GET /v1/public/resume`. The runtime database role can only read this publication.
+The account migration carries forward the previously public resume as the initial site publication. The root page reads the stored recipient bundle at `GET /v1/public/resume`. Apply the HomepageDefault account migration and rerun `deploy/api-grants.sql` before deploying the updated API. The runtime database role has read access to the publication and can call the restricted publication function.
 
-Review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). As the deployment database operator, use the verified owner account ID and the frozen revision ID returned by the API:
+Sign in with both Admin and User roles and open your own resume. Under **Review and sharing**, approve the saved draft or select a revision from history. Choose **Set as default resume** and confirm **Publish revision N**. Anyone can see the recipient content, including visible contact details. Draft edits stay private. To roll back, publish a previous revision. If someone else changes the homepage during confirmation, refresh the status and review the current publication before retrying. The shared demo account cannot publish.
+
+For operator publication, review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). As the deployment database operator, use the verified owner account ID and the frozen revision ID returned by the API:
 
 ```sh
 psql -d tailorfolio -v owner_id=OWNER_UUID -v revision_id=REVISION_UUID -f deploy/publish-homepage.sql

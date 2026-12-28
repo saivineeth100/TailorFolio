@@ -161,8 +161,22 @@
       }
       <ol>
         @for (item of items(); track item.id; let position = $index) {
-          <li>
-            <h3>{{ item.title }}</h3>
+          <li
+            [class.drop-here]="dropTarget() === item.id && moving() !== item.id"
+            (dragover)="over($event, item.id)"
+            (drop)="drop($event, position, up)"
+          >
+            <h3>
+              <span
+                class="grip"
+                aria-hidden="true"
+                title="Drag to reorder"
+                [draggable]="!blocked()"
+                (dragstart)="drag($event, item.id)"
+                (dragend)="endDrag()"
+                >&#10303;</span
+              >{{ item.title }}
+            </h3>
             <div class="actions" role="group" [attr.aria-label]="'Reorder ' + item.title">
               <button
                 type="button"
@@ -201,6 +215,48 @@
       </ol>
     </aside>
 
+    <dialog
+      #quickEditor
+      class="quick-editor"
+      aria-labelledby="quick-title"
+      (cancel)="$event.preventDefault(); finishEdit(quickEditor, false)"
+    >
+      @if (quickField(); as field) {
+        <h2 id="quick-title">{{ label(field) }}</h2>
+        @if (field.allowsWording) {
+          <label
+            >Only in this resume
+            <textarea
+              #inline
+              rows="5"
+              maxlength="16000"
+              [value]="quickText()"
+              (input)="quickText.set(inline.value)"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" (click)="finishEdit(quickEditor, false)">Cancel</button>
+            <button
+              type="button"
+              class="primary"
+              [disabled]="!quickDirty() || !quickText().trim() || blocked()"
+              (click)="finishEdit(quickEditor, true)"
+            >
+              Apply wording
+            </button>
+          </div>
+        } @else {
+          <p class="value">{{ wording(field) }}</p>
+          <p>Update this fact in Master profile.</p>
+          <button type="button" (click)="finishEdit(quickEditor, false)">Close</button>
+        }
+        @if (!quickDirty()) {
+          <button type="button" (click)="finishEdit(quickEditor, false); select(field)">
+            More field options
+          </button>
+        }
+      }
+    </dialog>
     <section class="preview" aria-labelledby="preview-title">
       <h2 id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
       @let phase = previewState().phase;
@@ -210,7 +266,11 @@
         } @else if (changed()) {
           Provisional content preview. Save to see your changes in the resume layout.
         } @else if (phase === 'ready') {
-          Private preview. Select underlined text to inspect the field.
+          {{
+            paperLayout()
+              ? 'Print layout'
+              : 'Select text to ' + (mode() === 'Content' ? 'edit this resume.' : 'inspect it.')
+          }}
         } @else if (phase === 'stale') {
           Provisional content preview. A newer version is available.
         } @else if (phase === 'failed') {
@@ -229,13 +289,14 @@
       @if (resolvedPreview(); as preview) {
         <button
           type="button"
+          class="paper-toggle"
           [attr.aria-pressed]="paperLayout()"
           (click)="paperLayout.set(!paperLayout())"
         >
           {{ paperLayout() ? 'Reading view' : 'Full page' }}
         </button>
         @if (paperLayout()) {
-          <label>
+          <label class="page-goal">
             <input
               type="checkbox"
               [checked]="onePageGoal()"
@@ -251,7 +312,7 @@
           [paginate]="true"
           [onePageGoal]="onePageGoal()"
           [inspectionLabels]="inspectionLabels()"
-          (inspected)="inspect($event)"
+          (inspected)="editOnPage($event, quickEditor)"
         />
         @if (diagnostics().length) {
           <section class="diagnostics" aria-labelledby="preview-diagnostics">

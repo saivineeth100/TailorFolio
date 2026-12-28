@@ -180,6 +180,15 @@ section:has(> [data-block='Tag']) {
 
 // Fit the finished pages to the editor canvas while keeping measurement dimensions physical.
 @media screen {
+  :host(:not(.paper-layout)) .page {
+    box-sizing: border-box;
+    width: 100%;
+  }
+  @container (max-width: 30rem) {
+    :host(:not(.paper-layout)) .page {
+      padding-inline: 5cqw !important;
+    }
+  }
   :host(.fit-paper) > .static-paper,
   :host(.fit-paper) .print-pages.fitted > .paper {
     zoom: min(1, tan(atan2(100cqw - 2px, var(--paper-width))));

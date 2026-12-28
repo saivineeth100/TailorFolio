@@ -26,3 +26,4 @@ REVOKE UPDATE, DELETE ON "DistributionLinks" FROM tailorfolio_api;
 GRANT SELECT, INSERT, UPDATE ("Disabled") ON "DistributionLinks" TO tailorfolio_api;
 REVOKE INSERT, UPDATE, DELETE ON "PublishedResume" FROM tailorfolio_api;
 GRANT SELECT ON "PublishedResume" TO tailorfolio_api;
+GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
