@@ -42,11 +42,21 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     [HttpPost("/v1/public/shares/{reference}/measurement/page-request")]
     [RequestSizeLimit(8192)]
     [IgnoreAntiforgeryToken] // The share-scoped proof authorizes this anonymous POST.
-    public async Task<IActionResult> RecordPageRequest(string reference, WebPageRequestSignal signal, CancellationToken token)
+    public async Task<IActionResult> RecordPageRequest(string reference, WebMeasurementSignal signal, CancellationToken token)
     {
         PreventDisclosure();
         var consent = await measurement.VerifyAsync(reference, signal.Proof, token);
         return consent is not null && await requests.RecordAsync(reference, consent, token) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/measurement/page-visible")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The share-scoped proof authorizes this anonymous POST.
+    public async Task<IActionResult> RecordPageVisibility(string reference, WebMeasurementSignal signal, CancellationToken token)
+    {
+        PreventDisclosure();
+        var consent = await measurement.VerifyAsync(reference, signal.Proof, token);
+        return consent is not null && await requests.RecordVisibilityAsync(reference, consent, token) ? NoContent() : NotFound();
     }
 
     [HttpGet("/v1/public/shares/{reference}/pdf")]

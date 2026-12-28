@@ -776,7 +776,19 @@ The recipient UI (I10.c) offers the choice once on an eligible web share. The
 reader can continue without measurement or explicitly allow a raw page request.
 Returning to the same tab keeps the current choice while the page rechecks
 access. The choice and proof stay in memory for the current navigation.
-Visibility, sessions and classification are later work.
+
+### Foreground web visibility (I10.d)
+
+Once the raw page request succeeds, the browser waits until the resume is
+available in the foreground for one continuous second. Hiding the tab or
+rechecking resume access resets the interval. The browser sends the same consent
+proof to `POST /v1/public/shares/{reference}/measurement/page-visible` once
+per navigation. It stops waiting at proof expiry or when the share view closes.
+
+The API rechecks the live share, requires a matching page request at least one
+second old, and stamps the first accepted signal with server time. Replays keep
+that timestamp. The signal records observed foreground state. Session
+correlation and classification are later work.
 
 ### Web and PDF link parity (E11)
 

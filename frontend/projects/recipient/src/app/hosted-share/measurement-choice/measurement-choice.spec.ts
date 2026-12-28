@@ -107,3 +107,74 @@ it('cancels an in-flight choice when the share view is removed', () => {
   expect(choice.cancelled).toBe(true);
   http.verify();
 });
+
+it('waits for a full foreground interval after the page request', () => {
+  vi.useFakeTimers();
+  const foreground = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const { fixture, http, showNotice, click } = setup();
+
+  try {
+    fixture.componentRef.setInput('resumeAvailable', true);
+    fixture.detectChanges();
+    showNotice();
+    click('Allow measurement');
+    http.expectOne({ method: 'POST', url }).flush({ proof: 'consent-proof', expiresAt });
+    const pageRequest = http.expectOne({ method: 'POST', url: url + '/page-request' });
+    vi.advanceTimersByTime(1_000);
+    http.expectNone(url + '/page-visible');
+    pageRequest.flush(null, { status: 204, statusText: 'No Content' });
+
+    vi.advanceTimersByTime(750);
+    foreground.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(1_000);
+    http.expectNone(url + '/page-visible');
+
+    foreground.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(999);
+    http.expectNone(url + '/page-visible');
+    vi.advanceTimersByTime(1);
+    const visible = http.expectOne({ method: 'POST', url: url + '/page-visible' });
+    expect(visible.request.body).toEqual({ proof: 'consent-proof' });
+    expect(visible.request.credentials).toBe('omit');
+    visible.flush(null, { status: 204, statusText: 'No Content' });
+    vi.advanceTimersByTime(1_000);
+    http.verify();
+  } finally {
+    fixture.destroy();
+    foreground.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it('stops waiting at proof expiry if the raw page request spent time in flight', () => {
+  vi.useFakeTimers();
+  const foreground = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const { fixture, http, showNotice, click } = setup();
+
+  try {
+    fixture.componentRef.setInput('resumeAvailable', true);
+    fixture.detectChanges();
+    showNotice();
+    click('Allow measurement');
+    http.expectOne({ method: 'POST', url }).flush({
+      proof: 'consent-proof',
+      expiresAt: new Date(Date.now() + 1_250).toISOString(),
+    });
+    const pageRequest = http.expectOne({ method: 'POST', url: url + '/page-request' });
+    vi.advanceTimersByTime(500);
+    pageRequest.flush(null, { status: 204, statusText: 'No Content' });
+    vi.advanceTimersByTime(750);
+
+    // The pending foreground timer is canceled at the original expiry.
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(1_000);
+    http.expectNone(url + '/page-visible');
+    http.verify();
+  } finally {
+    fixture.destroy();
+    foreground.mockRestore();
+    vi.useRealTimers();
+  }
+});

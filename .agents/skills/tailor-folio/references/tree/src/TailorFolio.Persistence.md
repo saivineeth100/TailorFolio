@@ -35,8 +35,8 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [CustomComponentStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Designs/CustomComponentStore.cs) - Validates portable recipes and checks owner access, version and retry keys before appending a version.
 - `Distribution/`
   - [DistributionMeasurementStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionMeasurementStore.cs) - Reads and disables owner measurement requests and checks current delivery and policy state using the share capability. Resolves the current scope for web consent.
-  - [DistributionWebMeasurementStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionWebMeasurementStore.cs) - Rechecks web eligibility, sets server timestamps and inserts one raw page request per navigation.
-  - [WebPageRequest.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/WebPageRequest.cs) - Stores minimal co-scoped web request detail and its retention deadlines.
+  - [DistributionWebMeasurementStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionWebMeasurementStore.cs) - Rechecks web eligibility, sets server timestamps and inserts one raw page request per navigation and admits its first eligible foreground signal.
+  - [WebPageRequest.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/WebPageRequest.cs) - Stores minimal co-scoped web request detail, first foreground timestamp and retention deadlines.
   - [MeasurementCleanup.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/MeasurementCleanup.cs) - Removes expired raw web observations with worker access.
   - [DistributionStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionStore.cs) - Copies frozen recipient bundles, records owner-only exports, and handles idempotent issuance, cursor pagination, expiry and withdrawal.
   - [DistributionLinkStore.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionLinkStore.cs) - Assigns occurrences from the frozen inventory, preserves retry mappings and resolves active opaque redirects.
@@ -71,6 +71,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [WorkspacePolicies.cs](../../../../../../backend/src/TailorFolio.Persistence/Identity/WorkspacePolicies.cs) - Extends Npgsql migration generation for restricted homepage publication, forced row security, capability reads, revocation triggers and rollback ordering.
 - [DistributionMeasurement migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228120817_DistributionMeasurement.cs) - Adds opt-in signals, policy and collection versions, and disablement. Existing shares default to off.
 - [WebPageRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228172245_WebPageRequests.cs) - Adds raw web observation storage with navigation uniqueness and indexed expiry.
+- [WebPageVisibility migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228175522_WebPageVisibility.cs) - Adds a nullable foreground timestamp and constrains it to the page request retention window.
 - [DistributionRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionRows.cs) - Maps shares, links, defaults, relationships and publication data.
 - `Seeding/`
   - [RoleSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/RoleSeed.cs) - Defines stable Identity roles.

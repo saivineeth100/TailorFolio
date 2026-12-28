@@ -71,7 +71,11 @@ test('hosted recipient pages check access and keep viewing separate from downloa
           .end(JSON.stringify(path === shares ? bundle : { allowDownload }));
         return;
       }
-      if (path === measurement || path === measurement + '/page-request') {
+      if (
+        path === measurement ||
+        path === measurement + '/page-request' ||
+        path === measurement + '/page-visible'
+      ) {
         if (!active) {
           response.writeHead(404).end();
           return;
@@ -163,8 +167,13 @@ test('hosted recipient pages check access and keep viewing separate from downloa
 
     await page.reload();
     const accept = page.getByRole('button', { name: 'Allow measurement' });
+    const visible = page.waitForResponse(
+      (response) =>
+        response.url() === origin + measurement + '/page-visible' && response.status() === 204,
+    );
     await accept.press('Enter');
     await page.getByText('Activity measurement allowed for this visit.').waitFor();
+    await visible;
     await page.getByText('Approved web resume').waitFor();
     assert.deepEqual(
       observed.map(({ method, path, body }) => ({ method, path, body })),
@@ -173,6 +182,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         { method: 'GET', path: measurement, body: null },
         { method: 'POST', path: measurement, body: { challenge: 'offer', accepted: true } },
         { method: 'POST', path: measurement + '/page-request', body: { proof: 'consent' } },
+        { method: 'POST', path: measurement + '/page-visible', body: { proof: 'consent' } },
       ],
     );
     assert.ok(observed.every(({ cookie, referer }) => !cookie && !referer));
@@ -213,7 +223,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
-    assert.equal(observed.length, 4);
+    assert.equal(observed.length, 5);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

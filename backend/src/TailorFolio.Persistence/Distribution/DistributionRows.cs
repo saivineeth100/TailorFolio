@@ -44,8 +44,14 @@ internal static class DistributionRows
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.NoAction);
 
         var requests = builder.Entity<WebPageRequest>().ToTable("WebPageRequests", table =>
+        {
             table.HasCheckConstraint("web_page_request_retention",
-                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """);
+            table.HasCheckConstraint("web_page_visibility_window", """
+                "VisibleAt" IS NULL OR
+                    ("VisibleAt" >= "ObservedAt" + interval '1 second' AND "VisibleAt" < "DetailUntil")
+                """);
+        });
         requests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Navigation });
         requests.HasIndex(row => row.DetailUntil);
         requests.HasOne<DistributionRow>().WithMany()

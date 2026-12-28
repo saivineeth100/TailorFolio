@@ -509,7 +509,7 @@ public sealed class Revisions(IntegrationHost host)
         var intake = $"{url}/page-request";
         var bundle = await anonymous.GetStringAsync(share.SharePath, Token);
         var offer = await GetAsync<WebMeasurementNotice>(anonymous, url);
-        await ExpectAsync(anonymous, intake, new WebPageRequestSignal(offer.Challenge), HttpStatusCode.NotFound);
+        await ExpectAsync(anonymous, intake, new WebMeasurementSignal(offer.Challenge), HttpStatusCode.NotFound);
 
         var operations = new Operations(host);
         await using var admin = operations.Independent("postgres");
@@ -519,7 +519,7 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await observations.ToListAsync(Token));
 
         var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(offer.Challenge, true));
-        var signal = new WebPageRequestSignal(consent.Proof);
+        var signal = new WebMeasurementSignal(consent.Proof);
         Assert.Empty(await observations.ToListAsync(Token));
         await ExpectAsync(anonymous, $"/v1/public/shares/{other.SharePath[3..]}/measurement/page-request",
             signal, HttpStatusCode.NotFound);
@@ -541,7 +541,7 @@ public sealed class Revisions(IntegrationHost host)
         var stale = Assert.IsType<WebNavigationConsent>(await service.VerifyAsync(reference, unusedConsent.Proof, Token));
         using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
         disabled.EnsureSuccessStatusCode();
-        await ExpectAsync(anonymous, intake, new WebPageRequestSignal(unusedConsent.Proof), HttpStatusCode.NotFound);
+        await ExpectAsync(anonymous, intake, new WebMeasurementSignal(unusedConsent.Proof), HttpStatusCode.NotFound);
         Assert.False(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>().RecordAsync(reference, stale, Token));
         Assert.Equal(observed, await observations.SingleAsync(Token));
         Assert.Equal(bundle, await anonymous.GetStringAsync(share.SharePath, Token));
@@ -556,6 +556,82 @@ public sealed class Revisions(IntegrationHost host)
             """, Token);
         await cleanup.RemoveExpiredAsync(Token);
         Assert.Empty(await observations.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task WebVisibilityRequiresAnEligibleRecordedNavigationAndKeepsItsFirstTime()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, endpoint, request);
+        var other = await PostAsync<DistributionReference>(editor, endpoint, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var visibility = url + "/page-visible";
+        var offer = await GetAsync<WebMeasurementNotice>(anonymous, url);
+        var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(offer.Challenge, true));
+        var signal = new WebMeasurementSignal(consent.Proof);
+
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        await ExpectAsync(anonymous, url + "/page-request", signal, HttpStatusCode.NoContent);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        clock.Now = clock.Now.AddMilliseconds(999);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+
+        clock.Now = clock.Now.AddMilliseconds(1);
+        var firstVisible = clock.Now;
+        await Task.WhenAll(
+            ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent),
+            ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent));
+        await ExpectAsync(anonymous, $"/v1/public/shares/{other.SharePath[3..]}/measurement/page-visible",
+            signal, HttpStatusCode.NotFound);
+
+        clock.Now = clock.Now.AddMinutes(1);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent);
+        using var scope = app.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<WebMeasurementContexts>();
+        var stale = Assert.IsType<WebNavigationConsent>(await context.VerifyAsync(share.SharePath[3..], consent.Proof, Token));
+        // A share scope alone cannot read a recipient's observation.
+        var operations = new Operations(host);
+        await using (var recipient = operations.Independent())
+        await using (var tx = await recipient.Database.BeginTransactionAsync(Token))
+        {
+            await recipient.Database.ExecuteSqlAsync(
+                $"SELECT set_config('app.share_ref', {share.SharePath[3..]}, true)", Token);
+            var scoped = recipient.Database.SqlQuery<DateTimeOffset?>($"""
+                SELECT "VisibleAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+                """);
+            Assert.Empty(await scoped.ToListAsync(Token));
+            await recipient.Database.ExecuteSqlAsync(
+                $"SELECT set_config('app.web_navigation', {stale.Navigation.ToString()}, true)", Token);
+            Assert.Equal(firstVisible, await scoped.SingleAsync(Token));
+        }
+
+        using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        Assert.False(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>()
+            .RecordVisibilityAsync(share.SharePath[3..], stale, Token));
+
+        await using var admin = operations.Independent("postgres");
+        var observed = await admin.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT "VisibleAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            """).SingleAsync(Token);
+        Assert.Equal(firstVisible, observed);
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

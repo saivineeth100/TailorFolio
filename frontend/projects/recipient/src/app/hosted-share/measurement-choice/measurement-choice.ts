@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,8 +9,24 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  catchError,
+  combineLatest,
+  concat,
+  distinctUntilChanged,
+  EMPTY,
+  filter,
+  fromEvent,
+  ignoreElements,
+  map,
+  of,
+  startWith,
+  switchMap,
+  take,
+  takeUntil,
+  timer,
+} from 'rxjs';
 import { hostedBundlePath } from '../../hosted-reference';
 
 type Notice = { text: string; challenge: string; expiresAt: string };
@@ -26,6 +43,8 @@ const anonymousRequest = {
 } as const;
 const unavailable = 'Activity measurement is unavailable.';
 const maxTokenLength = 4096;
+const minForegroundMs = 1_000;
+const maxNavigationMs = 30 * 60 * 1_000;
 
 function hasCurrentExpiry(value: unknown): value is { expiresAt: string } {
   return (
@@ -49,6 +68,9 @@ function isToken(value: unknown): value is string {
 })
 export class MeasurementChoice implements OnInit {
   readonly reference = input.required<string>();
+  readonly resumeAvailable = input(false);
+  private readonly available = toObservable(this.resumeAvailable);
+  private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   protected readonly choice = signal<Choice>({ kind: 'hidden' });
@@ -76,17 +98,50 @@ export class MeasurementChoice implements OnInit {
     this.http
       .post<unknown>(url, { challenge: current.notice.challenge, accepted: true }, anonymousRequest)
       .pipe(
-        switchMap((response) =>
-          hasCurrentExpiry(response) && 'proof' in response && isToken(response.proof)
-            ? this.http
-                .post<void>(url + '/page-request', { proof: response.proof }, anonymousRequest)
-                .pipe(map(() => 'Activity measurement allowed for this visit.'))
-            : of(unavailable),
-        ),
+        switchMap((response) => {
+          if (!hasCurrentExpiry(response) || !('proof' in response) || !isToken(response.proof)) {
+            return of(unavailable);
+          }
+          const signal = { proof: response.proof };
+          return concat(
+            this.http
+              .post<void>(url + '/page-request', signal, anonymousRequest)
+              .pipe(map(() => 'Activity measurement allowed for this visit.')),
+            this.waitForForeground(Date.parse(response.expiresAt)).pipe(
+              switchMap(() =>
+                this.http.post<void>(url + '/page-visible', signal, anonymousRequest),
+              ),
+              catchError(() => EMPTY),
+              ignoreElements(),
+            ),
+          );
+        }),
         catchError(() => of(unavailable)),
         takeUntilDestroyed(this.destroy),
       )
       .subscribe((message) => this.choice.set({ kind: 'finished', message }));
+  }
+
+  private waitForForeground(expiresAt: number) {
+    const visible = fromEvent(this.document, 'visibilitychange').pipe(
+      startWith(null),
+      map(() => this.document.visibilityState === 'visible'),
+      distinctUntilChanged(),
+    );
+    return combineLatest([this.available, visible]).pipe(
+      // A hidden tab or an access recheck interrupts the continuous interval.
+      switchMap(([available, foreground]) =>
+        available && foreground ? timer(minForegroundMs) : EMPTY,
+      ),
+      filter(
+        () =>
+          this.resumeAvailable() &&
+          this.document.visibilityState === 'visible' &&
+          Date.now() < expiresAt,
+      ),
+      take(1),
+      takeUntil(timer(new Date(Math.min(expiresAt, Date.now() + maxNavigationMs)))),
+    );
   }
 
   private loadNotice() {

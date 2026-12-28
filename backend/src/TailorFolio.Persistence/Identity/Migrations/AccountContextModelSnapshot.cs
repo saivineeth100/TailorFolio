@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228172245_WebPageRequests";
+    public override string LastMigrationId => "20261228175522_WebPageVisibility";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -560,6 +560,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Revision")
                     .HasColumnType("uuid");
 
+                b.Property<DateTimeOffset?>("VisibleAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.HasKey("WorkspaceId", "Distribution", "Navigation");
 
                 b.HasIndex("DetailUntil");
@@ -567,6 +570,8 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("WebPageRequests", t =>
                     {
                         t.HasCheckConstraint("web_page_request_retention", " \"ObservedAt\" < \"DetailUntil\" AND \"DetailUntil\" <= \"AggregateUntil\" ");
+
+                        t.HasCheckConstraint("web_page_visibility_window", "\"VisibleAt\" IS NULL OR\n    (\"VisibleAt\" >= \"ObservedAt\" + interval '1 second' AND \"VisibleAt\" < \"DetailUntil\")");
                     });
             });
 

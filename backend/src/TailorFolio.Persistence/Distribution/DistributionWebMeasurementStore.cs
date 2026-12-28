@@ -6,6 +6,38 @@ namespace TailorFolio.Persistence.Distribution;
 
 internal sealed partial class DistributionStore
 {
+    private static readonly TimeSpan MinimumForegroundInterval = TimeSpan.FromSeconds(1);
+
+    public async Task<bool> RecordVisibilityAsync(string reference, WebNavigationConsent consent, CancellationToken token)
+    {
+        if (!measurementPolicy.Available || !ValidReference(reference) || consent.Navigation == Guid.Empty) return false;
+        var scope = consent.Scope;
+        if (scope.PolicyVersion != measurementPolicy.Version) return false;
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
+        await db.SetScopeAsync("app.web_navigation", consent.Navigation.ToString(), token);
+        var now = clock.GetUtcNow();
+        if (consent.ExpiresAt <= now) return false;
+
+        var visibleAt = DatabaseTime(now);
+        var latestPageRequest = visibleAt - MinimumForegroundInterval;
+        var shares = MeasurableWebShare(reference).Where(share => share.Id == scope.Distribution &&
+            share.Revision == scope.Revision && share.CollectionVersion == scope.CollectionVersion &&
+            share.ExpiresAt == scope.ExpiresAt);
+        var requests = db.Set<WebPageRequest>().Where(row => row.Distribution == scope.Distribution &&
+            row.Revision == scope.Revision && row.PolicyVersion == scope.PolicyVersion &&
+            row.CollectionVersion == scope.CollectionVersion && row.Navigation == consent.Navigation &&
+            row.ObservedAt <= latestPageRequest && row.DetailUntil > visibleAt &&
+            shares.Any(share => share.WorkspaceId == row.WorkspaceId));
+
+        // The null check makes concurrent reports retain the first accepted time.
+        var recorded = await requests.Where(row => row.VisibleAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.VisibleAt, visibleAt), token);
+        var accepted = recorded > 0 || await requests.AnyAsync(row => row.VisibleAt != null, token);
+        await tx.CommitAsync(token);
+        return accepted;
+    }
+
     public async Task<bool> RecordAsync(string reference, WebNavigationConsent consent, CancellationToken token)
     {
         if (!measurementPolicy.Available || !ValidReference(reference) || consent.Navigation == Guid.Empty) return false;

@@ -1,7 +1,11 @@
 <main>
   <header>TailorFolio</header>
   @for (reference of measurementReferences(); track reference) {
-    <app-measurement-choice [reference]="reference" [hidden]="!resume()" />
+    <app-measurement-choice
+      [reference]="reference"
+      [resumeAvailable]="!!resume()"
+      [hidden]="!resume()"
+    />
   }
   @if (resume(); as shared) {
     <tf-document-preview [document]="shared" />
