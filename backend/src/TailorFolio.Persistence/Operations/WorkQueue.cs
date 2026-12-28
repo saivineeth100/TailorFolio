@@ -5,6 +5,7 @@ namespace TailorFolio.Persistence.Operations;
 
 public sealed class WorkQueue(AccountContext db, TimeProvider clock) : IWorkQueue
 {
+    private const int DispatchBatchSize = 100;
     private const int MaxAttempts = 3;
     private static readonly TimeSpan Duration = TimeSpan.FromMinutes(2);
 
@@ -12,7 +13,19 @@ public sealed class WorkQueue(AccountContext db, TimeProvider clock) : IWorkQueu
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(owner.Actor, token);
-        await db.DispatchPendingAsync(owner, token);
+        // Serialize dispatchers before checking for missing work. Only new rows are inserted.
+        await db.LockOwnerAsync(owner.Actor, token);
+        var pending = from e in db.Events
+                      join r in db.Receipts on new { e.WorkspaceId, e.Id } equals new { r.WorkspaceId, r.Id }
+                      where e.WorkspaceId == owner.Workspace && r.Actor == owner.Actor && r.Client == owner.Client
+                          && !db.Work.Any(w => w.WorkspaceId == e.WorkspaceId && w.Id == e.Id && w.Kind == e.Kind)
+                      orderby e.At, e.Id, e.Kind
+                      select new WorkItem(e.WorkspaceId, e.Id, e.Kind, "queued", 0, e.At, null, null, null, null);
+        var batch = await pending.Take(DispatchBatchSize).ToArrayAsync(token);
+        db.Work.AddRange(batch);
+        await db.SaveChangesAsync(token);
+        // Later lease transitions use ExecuteUpdate, which bypasses the change tracker.
+        foreach (var item in batch) db.Entry(item).State = EntityState.Detached;
         await tx.CommitAsync(token);
     }
 

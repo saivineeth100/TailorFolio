@@ -11,8 +11,8 @@ using TailorFolio.Persistence.Catalog;
 namespace TailorFolio.Persistence.Catalog.Migrations;
 
 [DbContext(typeof(CatalogContext))]
-[Migration("20261226040820_RecordComponentCatalog")]
-partial class _20261226040820_RecordComponentCatalog
+[Migration("20261228053125_InitialCatalog")]
+partial class _20261228053125_InitialCatalog
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -40,62 +40,7 @@ partial class _20261226040820_RecordComponentCatalog
                 b.HasData(
                     new
                     {
-                        Id = "heading",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "text",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "spacer",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "date-range",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contact-item",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "link",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "bullet-list",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "license-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "custom-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "employment-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "publication-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contribution-record",
+                        Id = "about-record",
                         Version = 1
                     },
                     new
@@ -105,42 +50,12 @@ partial class _20261226040820_RecordComponentCatalog
                     },
                     new
                     {
-                        Id = "education-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "language-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "course-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "about-record",
-                        Version = 1
-                    },
-                    new
-                    {
                         Id = "award-record",
                         Version = 1
                     },
                     new
                     {
-                        Id = "volunteering-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contact-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "project-record",
+                        Id = "bullet-list",
                         Version = 1
                     },
                     new
@@ -150,7 +65,92 @@ partial class _20261226040820_RecordComponentCatalog
                     },
                     new
                     {
+                        Id = "contact-item",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contact-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contribution-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "course-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "custom-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "date-range",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "education-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "employment-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "heading",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "language-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "license-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "link",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "project-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "publication-record",
+                        Version = 1
+                    },
+                    new
+                    {
                         Id = "skill-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "spacer",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "text",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "volunteering-record",
                         Version = 1
                     });
             });

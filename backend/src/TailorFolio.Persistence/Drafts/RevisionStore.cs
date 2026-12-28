@@ -38,7 +38,7 @@ public sealed partial class DraftStore : IDraftRevisions
         await using var tx = await db.Database.BeginTransactionAsync(token);
         // Corrections and draft/design edits hold the same owner lock through commit.
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
-        var fingerprint = Fingerprint(new { id, request });
+        var fingerprint = OperationReceipt.FingerprintFor(new { id, request });
         var revisions = Revisions(owner);
         var prior = await revisions.Where(row => row.RequestId == request.RequestId)
             .Select(row => new

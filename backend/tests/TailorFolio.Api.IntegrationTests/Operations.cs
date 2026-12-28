@@ -17,7 +17,7 @@ public sealed class Operations(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly Change Paper = new("paper", "A4");
 
-    internal AccountContext Independent(string role = "account_runtime")
+    internal AccountContext Independent(string role = "tailorfolio_api")
     {
         using var scope = host.Services.CreateScope();
         var connection = scope.ServiceProvider.GetRequiredService<AccountContext>().Database.GetConnectionString();
@@ -183,6 +183,32 @@ public sealed class Operations(IntegrationHost host)
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task ClaimSkipsALockedEarlierJob()
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        var first = Assert.IsType<Receipt>((await Save(owner, Guid.NewGuid(), 0)).Result);
+        var latest = Assert.IsType<Receipt>((await Save(owner, Guid.NewGuid(), 1)).Result);
+        await using var worker = Independent("tailorfolio_worker");
+        await using var blocker = Independent("tailorfolio_worker");
+        var queue = new WorkQueue(worker, new Clock());
+        await queue.DispatchAsync(owner, Token);
+
+        await using var tx = await blocker.Database.BeginTransactionAsync(Token);
+        await blocker.SetOwnerAsync(owner.Actor, Token);
+        // An unchanged value takes the row lock without changing eligibility.
+        Assert.Equal(1, await blocker.Work.Where(row => row.Id == first.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Attempt, row => row.Attempt), Token));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var lease = Assert.IsType<Lease>(await queue.ClaimAsync(owner, "other", timeout.Token));
+        Assert.Equal(latest.Id, lease.Id);
+        await tx.RollbackAsync(Token);
+        Assert.True(await queue.CompleteAsync(lease, Guid.NewGuid(), Token));
+        Assert.Null(await queue.ClaimAsync(owner, "retry", Token));
     }
 
     [Fact]

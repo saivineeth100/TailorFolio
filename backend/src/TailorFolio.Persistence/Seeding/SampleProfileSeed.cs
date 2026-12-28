@@ -1,10 +1,10 @@
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 
-namespace TailorFolio.Persistence.Drafts;
+namespace TailorFolio.Persistence.Seeding;
 
 /// <summary>Curated career records from the public resume for seeding an empty workspace.</summary>
-internal static class PublishedSampleProfile
+internal static class SampleProfileSeed
 {
     internal static ProfileEdit[] Create()
     {

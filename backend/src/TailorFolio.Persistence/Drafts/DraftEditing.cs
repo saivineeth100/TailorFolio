@@ -35,9 +35,8 @@ public sealed partial class DraftStore
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
-        var fingerprint = Fingerprint(new { id, request });
-        var prior = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(r => r.WorkspaceId == owner.Workspace &&
-            r.Actor == owner.Actor && r.Client == owner.Client && r.Operation == EditOperation && r.Key == request.RequestId, token);
+        var fingerprint = OperationReceipt.FingerprintFor(new { id, request });
+        var prior = await db.FindReceiptAsync(owner, EditOperation, request.RequestId, token);
         if (prior != null) return prior.Fingerprint == fingerprint
             ? new(new(id, checked((int)prior.Version)), null)
             : new(null, "KEY_REUSED");

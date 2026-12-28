@@ -15,7 +15,7 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226040820_RecordComponentCatalog";
+    public override string LastMigrationId => "20261228053125_InitialCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -42,62 +42,7 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
                 b.HasData(
                     new
                     {
-                        Id = "heading",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "text",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "spacer",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "date-range",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contact-item",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "link",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "bullet-list",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "license-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "custom-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "employment-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "publication-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contribution-record",
+                        Id = "about-record",
                         Version = 1
                     },
                     new
@@ -107,42 +52,12 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        Id = "education-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "language-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "course-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "about-record",
-                        Version = 1
-                    },
-                    new
-                    {
                         Id = "award-record",
                         Version = 1
                     },
                     new
                     {
-                        Id = "volunteering-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "contact-record",
-                        Version = 1
-                    },
-                    new
-                    {
-                        Id = "project-record",
+                        Id = "bullet-list",
                         Version = 1
                     },
                     new
@@ -152,7 +67,92 @@ partial class CatalogContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
+                        Id = "contact-item",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contact-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "contribution-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "course-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "custom-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "date-range",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "education-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "employment-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "heading",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "language-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "license-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "link",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "project-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "publication-record",
+                        Version = 1
+                    },
+                    new
+                    {
                         Id = "skill-record",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "spacer",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "text",
+                        Version = 1
+                    },
+                    new
+                    {
+                        Id = "volunteering-record",
                         Version = 1
                     });
             });

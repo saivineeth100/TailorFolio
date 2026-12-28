@@ -16,6 +16,7 @@ internal static class DesignRows
         var components = model.Entity<CustomComponentRow>().ToTable("CustomComponentVersions");
         components.HasKey(row => new { row.WorkspaceId, row.Id, row.Version });
         components.HasOne<Workspace>().WithMany().HasForeignKey(row => row.WorkspaceId);
+        components.Property(row => row.Archived).HasDefaultValue(false);
         components.Property(row => row.Definition).HasColumnType("jsonb");
 
         var assets = model.Entity<StudioAssetRow>().ToTable("DesignLibraryVersions");
@@ -28,6 +29,10 @@ internal static class DesignRows
         drafts.HasKey(row => new { row.WorkspaceId, row.DraftId, row.Version });
         drafts.HasOne<DraftRow>().WithMany().HasForeignKey(row => new { row.WorkspaceId, row.DraftId });
         drafts.Property(row => row.Document).HasColumnType("jsonb");
+
+        model.Entity<DraftRow>().HasOne<DraftDesignRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, row.Id, row.DesignVersion })
+            .HasConstraintName("draft_active_design").OnDelete(DeleteBehavior.NoAction);
 
         var placements = model.Entity<DraftPlacementRow>().ToTable("DraftPlacements");
         placements.HasKey(row => new { row.WorkspaceId, row.DraftId, row.DesignVersion, row.Placement });

@@ -39,10 +39,10 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
     - [`TailorFolio.Infrastructure/`](references/tree/src/TailorFolio.Infrastructure.md) - Delivers account codes through SMTP or a private development inbox.
     - [`TailorFolio.Mcp/`](references/tree/src/TailorFolio.Mcp.md) - Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
     - [`TailorFolio.Persistence/`](references/tree/src/TailorFolio.Persistence.md) - Owns PostgreSQL access, Identity storage, matching history, operation transactions, queue leases and EF migrations.
-    - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) - Supplies recipient-facing controllers to the API host. The only current endpoint is the liveness check.
-    - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) - Hosts the isolated rendering process. Browser rendering and job handling are still unimplemented.
+    - [`TailorFolio.Public/`](references/tree/src/TailorFolio.Public.md) - Supplies recipient-facing controllers to the API host. Serves the homepage, hosted distributions, redirects and PDF ranges.
+    - [`TailorFolio.RenderWorker/`](references/tree/src/TailorFolio.RenderWorker.md) - Hosts the isolated rendering process. Stages approved input for browser rendering.
     - [`TailorFolio.ResumeEngine/`](references/tree/src/TailorFolio.ResumeEngine.md) - Validates component recipes and design trees, resolves scoped themes, compiles portable templates and checks wording against accepted sources.
-    - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) - Processes one dispatch and lease through the Application queue contract.
+    - [`TailorFolio.Worker/`](references/tree/src/TailorFolio.Worker.md) - Supplies queue processing to the API batch command. Its standalone host is empty.
   - `tests/`
     - [`TailorFolio.Api.IntegrationTests/`](references/tree/tests/TailorFolio.Api.IntegrationTests.md) - Exercises two-account isolation, denial logging, operation recovery and competing workers against PostgreSQL.
     - [`TailorFolio.Api.UnitTests/`](references/tree/tests/TailorFolio.Api.UnitTests.md) - Checks controller delegation and the API response shape.

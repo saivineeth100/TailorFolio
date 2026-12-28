@@ -1,5 +1,6 @@
 """Enforce the project graph and central version policy from roadmap section 2."""
 
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -58,7 +59,27 @@ def negative_checks():
         raise AssertionError(f"Accepted forbidden fixture {entry}")
 
 
+def check_data_access():
+    source = ROOT / "src"
+    provider = source / "TailorFolio.Persistence"
+    # Keep the provider-specific operations visible even inside the two legacy boundaries.
+    limits = {
+        provider / "Operations/PostgresOperations.cs": 5,
+        provider / "Identity/WorkspacePolicies.cs": 6,
+    }
+    commands = re.compile(
+        r"\b(?:FromSql|ExecuteSql|SqlQuery)(?:Raw|Interpolated)?(?:Async)?\b"
+        r"|\b(?:NpgsqlCommand|SqlOperation|CreateCommand)\b|\.Sql\s*\("
+    )
+    for path in source.rglob("*.cs"):
+        if {"obj", "bin"}.intersection(path.parts):
+            continue
+        count = len(commands.findall(path.read_text()))
+        require(count <= limits.get(path, 0), f"Use EF Core instead of SQL in {path}")
+
+
 def main():
+    check_data_access()
     negative_checks()
     props = ET.parse(ROOT / "Directory.Build.props")
     packages = ET.parse(ROOT / "Directory.Packages.props")

@@ -2,6 +2,7 @@
 # Exercise the published host with release migrations and grants against an isolated PostgreSQL 18.
 set -euo pipefail
 umask 077
+homepage=$(realpath fixtures/homepage-v1.json)
 stage=$(mktemp -d)
 cleanup() {
   if [[ -n ${host_pid:-} ]]; then kill "$host_pid" || true; wait "$host_pid" || true; fi
@@ -108,6 +109,7 @@ request "$revisions/$revision/recipient" |
 echo 'Verified migration rollback, replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
 
 public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
+public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
 public_resume | jq -e '
   ([keys[]] == ["document", "formatVersion"]) and .formatVersion == 1 and
   (.document.root.children[0].children as $sections |

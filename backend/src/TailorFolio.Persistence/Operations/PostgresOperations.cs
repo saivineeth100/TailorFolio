@@ -6,7 +6,18 @@ namespace TailorFolio.Persistence.Operations;
 /// <summary>PostgreSQL operations requiring an owner-scoped transaction on the calling context.</summary>
 internal static class PostgresOperations
 {
-    private const int DispatchBatchSize = 100;
+    // Npgsql cannot express transaction-local RLS settings or locking reads via LINQ.
+    internal static Task SetScopeAsync(this AccountContext db, string setting, string value, CancellationToken token)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Scoped access requires a transaction.");
+
+        return db.Database.ExecuteSqlAsync($"SELECT set_config({setting}, {value}, true)", token);
+    }
+
+    // Serialize last-admin decisions with deployment bootstrap, including concurrent inserts.
+    internal static Task LockMembershipAsync(this AccountContext db, CancellationToken token) =>
+        db.Database.ExecuteSqlAsync($"""LOCK TABLE "AspNetUserRoles" IN SHARE ROW EXCLUSIVE MODE""", token);
 
     internal static Task LockOwnerAsync(this AccountContext db, string actor, CancellationToken token)
     {
@@ -17,18 +28,6 @@ internal static class PostgresOperations
             SELECT 1 FROM "AspNetUsers" WHERE "Id" = {actor} FOR UPDATE
             """, token);
     }
-
-    // Concurrent dispatchers can select the same event. Resolve conflicts in the insert itself.
-    internal static Task DispatchPendingAsync(this AccountContext db, Owner owner, CancellationToken token) =>
-        db.Database.ExecuteSqlAsync($"""
-            INSERT INTO "Work" ("WorkspaceId", "Id", "Kind", "State", "Attempt", "Available")
-            SELECT e."WorkspaceId", e."Id", e."Kind", 'queued', 0, e."At"
-            FROM "Events" e JOIN "Receipts" r USING ("WorkspaceId","Id")
-            WHERE e."WorkspaceId" = {owner.Workspace} AND r."Actor" = {owner.Actor} AND r."Client" = {owner.Client}
-            AND NOT EXISTS (SELECT 1 FROM "Work" w WHERE w."WorkspaceId" = e."WorkspaceId"
-                AND w."Id" = e."Id" AND w."Kind" = e."Kind")
-            ORDER BY e."At", e."Id" LIMIT {DispatchBatchSize} ON CONFLICT DO NOTHING
-            """, token);
 
     internal static Task<WorkItem?> LockNextWorkAsync(this AccountContext db, Owner owner,
         DateTimeOffset now, int maxAttempts, CancellationToken token) =>

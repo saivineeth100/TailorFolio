@@ -12,6 +12,7 @@ internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision,
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin) : IDistributions, IRecipientDistributions
 {
+    private const int PageSize = 50;
     private const int SecretBytes = 32;
 
     public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
@@ -50,15 +51,24 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         return new(Result(share), null);
     }
 
-    public async Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token)
+    public async Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token, Guid? after = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ||
             !await db.Set<RevisionRow>().AnyAsync(row => row.WorkspaceId == owner.Workspace && row.Id == revision, token))
             return null;
-        var rows = await db.Set<DistributionRow>().AsNoTracking()
-            .Where(row => row.WorkspaceId == owner.Workspace && row.Revision == revision)
-            .OrderByDescending(row => row.ExpiresAt).ThenBy(row => row.Id).Take(50)
+        var shares = db.Set<DistributionRow>().AsNoTracking()
+            .Where(row => row.WorkspaceId == owner.Workspace && row.Revision == revision);
+        if (after is Guid cursor)
+        {
+            // Resolve the cursor under the same owner and revision. Preserve database timestamp precision.
+            var expiry = await shares.Where(row => row.Id == cursor)
+                .Select(row => (DateTimeOffset?)row.ExpiresAt).SingleOrDefaultAsync(token);
+            if (expiry is null) return null;
+            shares = shares.Where(row => row.ExpiresAt < expiry ||
+                (row.ExpiresAt == expiry && row.Id.CompareTo(cursor) > 0));
+        }
+        var rows = await shares.OrderByDescending(row => row.ExpiresAt).ThenBy(row => row.Id).Take(PageSize)
             .Select(row => new DistributionReference(row.Id, row.Revision, row.PrivateExport ? "" : "/r/" + row.Reference,
                 row.ExpiresAt, row.RevokedAt, row.PdfReady)).ToArrayAsync(token);
         return rows;
@@ -73,6 +83,8 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         if (row.RevokedAt is not null) return Result(row);
 
         var revoked = DatabaseTime(clock.GetUtcNow());
+        await OwnedLinks(owner, id).Where(link => link.Mode == LinkDelivery.Unmeasured && !link.Disabled)
+            .ExecuteUpdateAsync(update => update.SetProperty(link => link.Disabled, true), token);
         await Owned(owner, id).ExecuteUpdateAsync(update => update.SetProperty(share => share.RevokedAt, revoked), token);
         await tx.CommitAsync(token);
         return Result(row with { RevokedAt = revoked });
@@ -82,15 +94,12 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     {
         if (!ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        await SetShareReferenceAsync(reference, token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
         return await ActiveShare(reference).Select(share => share.Bundle).SingleOrDefaultAsync(token);
     }
 
     private static bool ValidReference(string reference) =>
         reference.Length == SecretBytes * 2 && reference.All(char.IsAsciiHexDigitLower);
-
-    private Task<int> SetShareReferenceAsync(string reference, CancellationToken token) =>
-        db.Database.ExecuteSqlAsync($"SELECT set_config('app.share_ref', {reference}, true)", token);
 
     private IQueryable<DistributionRow> ActiveShare(string reference)
     {

@@ -163,8 +163,10 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
         read(bundle),
         map((value) => value.document),
       ),
-    shares: (id: string) =>
-      account.reviewSharing(workspace, draft, 'shares', id).pipe(read(list(selectedShare(id)))),
+    shares: (id: string, after?: string) =>
+      account
+        .reviewSharing(workspace, draft, 'shares', id, undefined, undefined, after)
+        .pipe(read(list(selectedShare(id)))),
     create: (request: ShareRequest) =>
       account
         .reviewSharing(workspace, draft, 'create-share', undefined, request)

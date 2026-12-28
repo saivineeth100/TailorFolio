@@ -152,6 +152,9 @@
             }
           </article>
         }
+        @if (nextShare()) {
+          <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
+        }
       </fieldset>
     }
   </div>

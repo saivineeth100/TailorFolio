@@ -33,9 +33,9 @@ internal static class DraftRows
             table.HasCheckConstraint("draft_application_pair", """("Application" IS NULL) = ("ApplicationVersion" IS NULL)""");
             table.HasCheckConstraint("draft_parent_pair", """("Parent" IS NULL) = ("ParentVersion" IS NULL)""");
         });
-        drafts.PrimitiveCollection(d => d.Pinned).HasDefaultValueSql("'{}'::uuid[]");
-        drafts.PrimitiveCollection(d => d.Preferred).HasDefaultValueSql("'{}'::uuid[]");
-        drafts.PrimitiveCollection(d => d.Excluded).HasDefaultValueSql("'{}'::uuid[]");
+        drafts.PrimitiveCollection(d => d.Pinned).HasDefaultValue(Array.Empty<Guid>());
+        drafts.PrimitiveCollection(d => d.Preferred).HasDefaultValue(Array.Empty<Guid>());
+        drafts.PrimitiveCollection(d => d.Excluded).HasDefaultValue(Array.Empty<Guid>());
         drafts.HasKey(d => new { d.WorkspaceId, d.Id });
         drafts.HasOne<Workspace>().WithMany().HasForeignKey(d => d.WorkspaceId);
         drafts.HasOne<DraftRow>().WithMany().HasForeignKey(d => new { d.WorkspaceId, d.Parent })

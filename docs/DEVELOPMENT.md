@@ -51,7 +51,7 @@ API, or the manual backend setup below. Follow the [deployment guide](../deploy/
 
 The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The guarded shell checks the page decision and session identity before opening the requested route. After sign-out it clears local drafts and rechecks access. A signed-in user without the requested role sees an access notice.
 
-Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply the DemoLogin migration before using the README credentials. The shared account cannot request or redeem password recovery codes.
+Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply InitialAccount before using the README credentials. The shared account cannot request or redeem password recovery codes.
 
 - Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
@@ -250,7 +250,7 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Deployment
 
-Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review the packaged SQL before merging and update the seed when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
+For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review the packaged SQL before merging and update the seed when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
 
 ## Project references
 
@@ -460,6 +460,8 @@ Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and t
 Send an authenticated `POST /v1/workspaces/{workspace}/distributions` with `requestId`, `revision` and a future UTC `expiresAt`. Use the anti-forgery header for the owner request. Retrying the same request ID with the same revision and expiry returns the existing distribution. Use a new request ID to issue another link.
 
 The returned `sharePath` is a bearer capability. Anyone with the URL can read the approved recipient bundle until it expires or the owner withdraws it. The recipient endpoint returns JSON and disables caching, indexing and referrer disclosure. The approved bundle uses existing direct destinations. The hosted viewer, PDF artifacts and measurement have separate roadmap tasks.
+
+List shares with `GET /v1/workspaces/{workspace}/distributions?revision={revision}`. Pages contain up to 50 rows by descending expiry then ascending ID. Pass the last ID as `after` with the same revision. An unknown or unrelated cursor returns 404.
 
 Withdraw one share with `DELETE /v1/workspaces/{workspace}/distributions/{id}`. A repeated withdrawal returns the original withdrawal timestamp. Other shares for the same revision retain their own access settings. The migration adds a share table. Rolling back the application can retain it, while downgrading the migration removes issued share references.
 

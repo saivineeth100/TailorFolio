@@ -25,9 +25,9 @@ public sealed class DistributionsController(IDistributions distributions) : Cont
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<DistributionReference>>> List(Guid workspace, Guid revision, CancellationToken token)
+    public async Task<ActionResult<IReadOnlyList<DistributionReference>>> List(Guid workspace, Guid revision, CancellationToken token, Guid? after = null)
     {
-        var result = await distributions.ListAsync(Current(workspace), revision, token);
+        var result = await distributions.ListAsync(Current(workspace), revision, token, after);
         return result is null ? NotFound() : Ok(result);
     }
 

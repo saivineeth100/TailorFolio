@@ -64,115 +64,37 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         await identity.Database.MigrateAsync(token);
         await identity.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase, token);
         Assert.Empty(await identity.Database.GetAppliedMigrationsAsync(token));
-        const string baseline = "20261222015153_Accounts";
-        var migrator = identity.GetService<IMigrator>();
-        await migrator.MigrateAsync(baseline, token);
-        await identity.Database.ExecuteSqlRawAsync("""
-            INSERT INTO "AspNetUsers" ("Id","EmailConfirmed","PhoneNumberConfirmed","TwoFactorEnabled","LockoutEnabled","AccessFailedCount")
-            VALUES ('migration-test',false,false,false,false,0);
-            INSERT INTO "Workspaces" VALUES (gen_random_uuid(),'migration-test',1);
-            """, token);
-        await CheckDemoLoginMigrationAsync(identity, migrator, token);
-        await CheckDesignMigrationAsync(identity, migrator, token);
         await identity.Database.MigrateAsync(token);
-        Assert.Empty(await identity.Receipts.ToListAsync(token));
-        await identity.Database.ExecuteSqlRawAsync("""
-            INSERT INTO "Defaults" ("WorkspaceId", "Version", "Paper", "Orientation")
-            SELECT "Id", 1, 'letter', 'portrait' FROM "Workspaces" WHERE "OwnerId" = 'migration-test';
-            """, token);
-        Assert.Single(await identity.Defaults.AsNoTracking().ToArrayAsync(token));
-        await migrator.MigrateAsync(baseline, token);
-        Assert.True(await identity.Workspaces.AnyAsync(w => w.OwnerId == "migration-test", token));
-        Assert.False(await identity.Users.AnyAsync(u => u.Id == AccountContext.SharedEditorId, token));
+        var editor = await identity.Users.AsNoTracking().SingleAsync(u => u.Id == AccountContext.SharedEditorId, token);
+        Assert.Equal("demo@user.com", editor.Email);
+        var workspace = await identity.Workspaces.AsNoTracking().SingleAsync(w => w.OwnerId == editor.Id, token);
+        Assert.Equal("User", await identity.UserRoles.Where(r => r.UserId == editor.Id).Select(r => r.RoleId).SingleAsync(token));
+
+        // Replaying a populated installation must preserve owner state and the original identity.
+        var settings = new Persistence.Operations.PrintDefaults(workspace.Id, 1, "letter", "portrait");
+        identity.Defaults.Add(settings);
+        await identity.SaveChangesAsync(token);
         await identity.Database.MigrateAsync(token);
+        Assert.Equal(settings, await identity.Defaults.AsNoTracking().SingleAsync(token));
+        Assert.Equal(editor.SecurityStamp, await identity.Users.Where(u => u.Id == editor.Id).Select(u => u.SecurityStamp).SingleAsync(token));
+        identity.Defaults.Remove(settings);
+        await identity.SaveChangesAsync(token);
         await identity.Database.ExecuteSqlRawAsync("""
             CREATE ROLE audit_reader;
             GRANT SELECT ON "Workspaces", "Defaults", "Receipts", "Events", "Audits" TO audit_reader;
-            CREATE ROLE account_runtime;
-            GRANT SELECT ON "AspNetRoles" TO account_runtime;
-            GRANT SELECT, INSERT, UPDATE, DELETE ON "AspNetUsers", "AspNetUserRoles", "Sessions" TO account_runtime;
-            GRANT SELECT, INSERT ON "Workspaces" TO account_runtime;
-            GRANT INSERT ON "RoleChanges" TO account_runtime;
-            GRANT SELECT, INSERT, UPDATE ON "Defaults" TO account_runtime;
-            GRANT SELECT, INSERT ON "Receipts" TO account_runtime;
-            GRANT SELECT, INSERT ON "ProfileRecords", "ProfileVersions", "ProfileFields" TO account_runtime;
-            GRANT SELECT, INSERT ON "JobVersions", "EvidenceVersions", "VocabularyVersions", "TagTerms", "TagLinks" TO account_runtime;
-            GRANT SELECT, INSERT, UPDATE ("Revoked", "Version") ON "ClientGrants" TO account_runtime;
-            GRANT SELECT, INSERT ON "Drafts", "DraftFields", "WordingOptions" TO account_runtime;
-            GRANT SELECT, INSERT, UPDATE ("State", "AppliedVersion", "PreviousReplacement") ON "DraftProposals" TO account_runtime;
-            GRANT SELECT, INSERT ON "CustomComponentVersions", "DraftDesignVersions", "DraftPlacements", "DesignLibraryVersions" TO account_runtime;
-            GRANT SELECT, INSERT ON "ResumeRevisions", "RevisionSources" TO account_runtime;
-            GRANT SELECT, INSERT ON "ResumeDistributions" TO account_runtime;
-            GRANT UPDATE ("RevokedAt", "PdfJob", "PdfReady") ON "ResumeDistributions" TO account_runtime;
-            GRANT SELECT, INSERT, UPDATE ("Disabled") ON "DistributionLinks" TO account_runtime;
-            GRANT UPDATE ("Version", "Pinned", "Preferred", "Excluded", "DesignVersion") ON "Drafts" TO account_runtime;
-            GRANT UPDATE ("SourceVersion", "Replacement", "Hidden", "Locked", "Position") ON "DraftFields" TO account_runtime;
-            GRANT INSERT ON "Events", "Audits" TO account_runtime;
+            CREATE ROLE tailorfolio_api;
             """, token);
-        var workerSql = Path.GetFullPath("../../../../../../deploy/worker.sql", AppContext.BaseDirectory);
-        await identity.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(workerSql, token), token);
+        var deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
+        foreach (var script in new[] { "api-grants.sql", "worker.sql" })
+        {
+            var sql = await File.ReadAllTextAsync(Path.Combine(deploy, script), token);
+            await identity.Database.ExecuteSqlRawAsync(sql, token);
+        }
         accounts = new NpgsqlConnectionStringBuilder(connection)
         {
-            Options = "-c role=account_runtime",
+            Options = "-c role=tailorfolio_api",
             MaxPoolSize = 1
         }.ConnectionString;
-    }
-
-    private static async Task CheckDemoLoginMigrationAsync(AccountContext db, IMigrator migrator, CancellationToken token)
-    {
-        const string previous = "20261226031023_DraftEditing";
-        const string rotation = "20261226090634_DemoLogin";
-        await migrator.MigrateAsync(previous, token);
-        var editor = db.Users.AsNoTracking().Where(u => u.Id == AccountContext.SharedEditorId);
-        var workspace = db.Workspaces.AsNoTracking().Where(w => w.OwnerId == AccountContext.SharedEditorId);
-        var original = await editor.SingleAsync(token);
-        var workspaceId = await workspace.Select(w => w.Id).SingleAsync(token);
-
-        // Identity permits duplicate emails at the database level even when usernames differ.
-        var other = db.Users.Where(u => u.Id == "migration-test");
-        await other.ExecuteUpdateAsync(change => change.SetProperty(u => u.NormalizedEmail, "DEMO@USER.COM"), token);
-        var conflict = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(rotation, token));
-        Assert.Equal("Shared editor login conflicts with another account", conflict.MessageText);
-        Assert.Equal(original.SecurityStamp, (await editor.SingleAsync(token)).SecurityStamp);
-        Assert.Equal("DEMO@USER.COM", await other.Select(u => u.NormalizedEmail).SingleAsync(token));
-        await other.ExecuteUpdateAsync(change => change.SetProperty(u => u.NormalizedEmail, (string?)null), token);
-
-        await migrator.MigrateAsync(rotation, token);
-        var updated = await editor.SingleAsync(token);
-        Assert.Equal("demo@user.com", updated.Email);
-        Assert.Equal(updated.Email, updated.UserName);
-        Assert.NotEqual(original.SecurityStamp, updated.SecurityStamp);
-        Assert.Equal(workspaceId, await workspace.Select(w => w.Id).SingleAsync(token));
-
-        await migrator.MigrateAsync(previous, token);
-        var restored = await editor.SingleAsync(token);
-        Assert.Equal(original.Email, restored.Email);
-        Assert.Equal(original.PasswordHash, restored.PasswordHash);
-        Assert.NotEqual(updated.SecurityStamp, restored.SecurityStamp);
-        Assert.Equal(workspaceId, await workspace.Select(w => w.Id).SingleAsync(token));
-    }
-
-    private static async Task CheckDesignMigrationAsync(AccountContext db, IMigrator migrator, CancellationToken token)
-    {
-        const string previous = "20261226090634_DemoLogin";
-        var legacy = Guid.NewGuid();
-        await migrator.MigrateAsync(previous, token);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO "Drafts" ("WorkspaceId","Id","Version","Title","Created","RequestFingerprint")
-            SELECT "Id", {legacy}, 1, 'Before design persistence', now(), 'migration-test'
-            FROM "Workspaces" WHERE "OwnerId" = 'migration-test'
-            """, token);
-        await db.Database.MigrateAsync(token);
-        var design = await db.Database.SqlQuery<int?>($"""
-            SELECT "DesignVersion" AS "Value" FROM "Drafts" WHERE "Id" = {legacy}
-            """).ToArrayAsync(token);
-        Assert.Null(Assert.Single(design));
-
-        await migrator.MigrateAsync(previous, token);
-        Assert.Equal(1, await db.Database.SqlQuery<int>($"""
-            SELECT "Version" AS "Value" FROM "Drafts" WHERE "Id" = {legacy}
-            """).SingleAsync(token));
-        await db.Database.MigrateAsync(token);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>

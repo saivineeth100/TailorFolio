@@ -70,8 +70,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
         if (batch.Key == Guid.Empty) return new(null, "INVALID_CHANGE");
         var commands = Commands.Normalize(batch);
         var fingerprint = commands.Fingerprint(workspace.Id, batch.ExpectedVersion);
-        var prior = await Receipts(owner.Actor, owner.Client)
-            .SingleOrDefaultAsync(r => r.WorkspaceId == workspace.Id && r.Key == batch.Key, token);
+        var prior = await db.FindReceiptAsync(owner, Commands.Operation, batch.Key, token);
         if (prior is not null)
         {
             return prior.Fingerprint == fingerprint ? new(Reference(prior), null) : new(null, "KEY_REUSED");
