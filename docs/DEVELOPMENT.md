@@ -724,6 +724,27 @@ will use it for observations and retention enforcement. Existing B12 redirects
 are unmeasured. The migration defaults existing shares to off. Downgrading
 removes measurement settings while preserving delivery records.
 
+### Measurement controls (W12)
+
+In Review and Sharing, save or open a revision and expand **Measurement and
+destinations**. New links start with measurement requests off. The owner can
+request web or hosted PDF activity and, when PDF downloads are allowed,
+download requests. Each new link has its own expiry and selection. A retry
+resumes the original request. **Copy link** reuses the existing share.
+**Prepare clean PDF** uses direct links and skips measurement requests.
+
+Inspect the approved destinations before issuing a link. Web destinations can
+be direct, unmeasured redirects or disabled. Email and telephone stay direct.
+Unmeasured redirects require the configured public link origin. Open a share's
+**Delivery settings** to inspect its issued destinations and measurement state.
+**Turn off measurement** preserves recipient access. **Disable link** stops
+one existing redirect on that copy.
+
+The controls display policy availability and distinguish requested measurement
+from observed activity. I10 covers recipient notice and choice at intake and
+event collection. Recipient delivery currently works without optional
+measurement requests, pixels or scripts.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.
@@ -731,6 +752,24 @@ The web share and private print worker use the same approved link inventory for 
 The print worker checks each laid-out link against its approved slot. Inline anchors yield separate clickable rectangles when a link wraps. The worker reads actual PDF annotations with the locked PDF.js package and compares each rectangle's page, position and URL to Chromium's print layout. It fails staging if a rectangle is missing, points elsewhere, or appears outside the approved plan. A replay of an already staged job preserves its original bytes.
 
 Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs for a clean copy and two independently issued redirect copies. The synthetic fixture covers a wrapping link, two placements with the same approved URL, a disabled label, and direct email and phone actions.
+
+### Hosted delivery validation (Q08)
+
+`scripts/verify.sh pdf-worker` also runs the hosted delivery check. It uses the
+packaged ASP.NET host, disposable PostgreSQL, the isolated Chromium worker,
+and the built recipient application. To rerun just the hosted check after
+building the worker, recipient and print assets, run
+`scripts/verify.sh hosted-delivery` from the repository root.
+
+The check freezes a multipage synthetic revision with a hidden field and
+two placements of the same approved destination. It issues a clean copy
+and a separate copy with unmeasured redirects. It compares PDF annotation
+rectangles, checks protected byte ranges, and verifies that the viewer and
+explicit download receive the exact staged bytes. It disables measurement
+before disabling a single redirect, then withdraws the share while the
+viewer is open. The clean copy remains accessible. The test fixture uses
+a loopback API and removes its database, staged files and browser state
+on exit.
 
 ### Output assurance (E12)
 

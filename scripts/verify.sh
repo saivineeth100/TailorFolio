@@ -19,7 +19,7 @@ frontend_quality() (
   npm ci --no-audit
   node check-boundaries.mjs
   npm run lint
-  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-resume-output.mjs output-corpus.mjs check-profile.mjs check-fork.mjs check-studio.mjs check-hosted.mjs check-public.mjs eslint.config.mjs ../fixtures/components-v1.json
+  npx --no-install prettier --check projects/*/src styles.scss check-boundaries.mjs check-components.mjs check-output.mjs check-print.mjs print-fonts.mjs print-runtime.mjs render-pdf.mjs check-pdf-worker.mjs check-delivery.mjs check-resume-output.mjs output-corpus.mjs check-profile.mjs check-fork.mjs check-studio.mjs check-hosted.mjs check-public.mjs eslint.config.mjs ../fixtures/components-v1.json
 )
 
 frontend_tests() (
@@ -57,6 +57,12 @@ component_checks() (
   browser_check check-components.mjs
 )
 
+hosted_delivery() (
+  (cd backend && dotnet tool restore && dotnet restore --locked-mode src/TailorFolio.Api)
+  bash deploy/publish.sh
+  bash deploy/test-package.sh --delivery
+)
+
 pdf_worker() (
   (cd backend && dotnet restore --locked-mode src/TailorFolio.RenderWorker &&
     dotnet build --no-restore src/TailorFolio.RenderWorker)
@@ -67,6 +73,7 @@ pdf_worker() (
   npx --no-install ng build editor --configuration production,pdf
   browser_check check-pdf-worker.mjs
   browser_check check-resume-output.mjs
+  (cd .. && hosted_delivery)
 )
 
 case "${1:-all}" in
@@ -77,6 +84,7 @@ case "${1:-all}" in
   print) (cd frontend && browser_check check-print.mjs) ;;
   components) component_checks ;;
   pdf-worker) pdf_worker ;;
+  hosted-delivery) hosted_delivery ;;
   security) scripts/check-security.sh ;;
   all)
     backend_quality

@@ -142,3 +142,152 @@ it('requires confirmation and publishes only the selected approved revision with
   });
   expect(root.textContent).toContain('Homepage default');
 });
+
+it('keeps measurement and destination decisions separate per issued copy', () => {
+  const draft = '08360b71-32f6-4eb1-9f85-a95813a46fbb';
+  const revision = {
+    id: 'd7165180-32f6-4eb1-9f85-a95813a46fbb',
+    draft,
+    number: 1,
+    draftVersion: 1,
+    designVersion: 1,
+    created: '2026-12-01T00:00:00Z',
+  };
+  const copyIds = ['9700f9d5-7dc2-48c2-91b4-2974cd234ab9', '8ee9819b-2590-42b5-b733-a08a25d5deb2'];
+  const occurrence = 'c5200d93-7fb2-43e8-a03e-071bc87792c4';
+  const destination = 'https://example.invalid/project';
+  const requested = {
+    requested: 'WebActivity',
+    policyVersion: 3,
+    collectionVersion: 1,
+    status: 'Requested',
+    disabledAt: null,
+  };
+  const disabled = {
+    ...requested,
+    status: 'Disabled',
+    collectionVersion: 2,
+    disabledAt: '2026-12-01T00:00:00Z',
+  };
+  const link = {
+    occurrence,
+    slot: 'portfolio',
+    destination,
+    mode: 'Unmeasured',
+    redirectPath: '/l/' + 'a'.repeat(64),
+    disabled: false,
+  };
+  const reviewSharing = vi
+    .fn()
+    .mockReturnValueOnce(of([revision]))
+    .mockImplementation((_workspace, _draft, _route, _resource, request: { expiresAt: string }) => {
+      const index = reviewSharing.mock.calls.length - 2;
+      return of({
+        id: copyIds[index],
+        revision: revision.id,
+        sharePath: '/r/' + (index ? 'b' : 'a').repeat(64),
+        expiresAt: request.expiresAt,
+        revokedAt: null,
+        pdfReady: false,
+      });
+    });
+  const deliveryControls = vi
+    .fn()
+    .mockReturnValueOnce(of(requested))
+    .mockReturnValueOnce(of([link]))
+    .mockReturnValueOnce(of(disabled))
+    .mockReturnValueOnce(of(null))
+    .mockReturnValueOnce(of([{ ...link, disabled: true }]));
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: Account,
+        useValue: {
+          reviewSharing,
+          deliveryControls,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReviewSharing);
+  fixture.componentRef.setInput('workspace', 'workspace');
+  fixture.componentRef.setInput('draft', draft);
+  fixture.componentRef.setInput('draftVersion', 1);
+  fixture.componentRef.setInput('activeView', false);
+  fixture.detectChanges();
+  fixture.componentInstance['selected'].set(revision);
+  fixture.componentInstance['frozen'].set({
+    root: { handle: 'root', role: 'Document', children: [], style: {} },
+    page: {},
+    destinations: [
+      { handle: 'portfolio', destination },
+      { handle: 'portfolio-again', destination },
+    ],
+  });
+  fixture.detectChanges();
+
+  const root: HTMLElement = fixture.nativeElement;
+  const click = (scope: ParentNode, label: string) => {
+    const button = Array.from(scope.querySelectorAll('button')).find(
+      (item) => item.textContent.trim() === label,
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    fixture.detectChanges();
+  };
+  const checkbox = () =>
+    Array.from(root.querySelectorAll<HTMLLabelElement>('label'))
+      .find((label) => label.textContent.includes('Web page activity'))
+      ?.querySelector('input');
+  expect(checkbox()?.checked).toBe(false);
+  expect(root.textContent).toContain('Placement 1 of 2');
+  expect(root.textContent).toContain('Placement 2 of 2');
+  checkbox()?.click();
+  const mode = root.querySelector<HTMLSelectElement>('.destination select');
+  if (!mode) throw new Error('Missing link choice');
+  mode.value = 'Unmeasured';
+  mode.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
+  click(root, 'Create web link');
+  expect(reviewSharing).toHaveBeenLastCalledWith(
+    'workspace',
+    draft,
+    'create-share',
+    undefined,
+    expect.objectContaining({
+      measurement: 'WebActivity',
+      links: [{ slot: 'portfolio', mode: 'Unmeasured' }],
+    }),
+  );
+  expect(checkbox()?.checked).toBe(false);
+  expect(mode.value).toBe('Direct');
+
+  click(root, 'Create another web link');
+  const request = reviewSharing.mock.lastCall?.[4];
+  expect(request).not.toHaveProperty('measurement');
+  expect(request).not.toHaveProperty('links');
+  const [second, first] = Array.from(root.querySelectorAll('.delivery'));
+  click(first, 'Delivery settings');
+  expect(first.textContent).toContain('Measurement requested');
+  expect(first.textContent).toContain(destination);
+  click(first, 'Turn off measurement');
+  expect(first.textContent).toContain('Measurement turned off');
+  expect(first.querySelector('a[href^="/r/"]')).not.toBeNull();
+  click(first, 'Disable link');
+  expect(first.textContent).toContain('Disabled');
+  expect(second.textContent).not.toContain('Measurement turned off');
+  expect(deliveryControls).toHaveBeenNthCalledWith(
+    3,
+    'workspace',
+    copyIds[0],
+    'disable-measurement',
+  );
+  expect(deliveryControls).toHaveBeenNthCalledWith(
+    4,
+    'workspace',
+    copyIds[0],
+    'disable-link',
+    occurrence,
+  );
+});

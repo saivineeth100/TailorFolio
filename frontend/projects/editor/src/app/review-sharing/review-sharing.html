@@ -145,8 +145,59 @@
             />
             Allow recipient PDF downloads on this link
           </label>
+          <details>
+            <summary>Measurement and destinations</summary>
+            <fieldset class="delivery-options">
+              <legend>Request measurement</legend>
+              <p>Off by default. Collection requires an approved policy and recipient choice.</p>
+              @for (option of measurementOptions; track option.value) {
+                <label class="manual-approval">
+                  <input
+                    #requested
+                    type="checkbox"
+                    [checked]="
+                      measurement().includes(option.value) &&
+                      (option.value !== 'DownloadRequests' || allowPdfDownload())
+                    "
+                    [disabled]="option.value === 'DownloadRequests' && !allowPdfDownload()"
+                    (change)="setMeasurement(option.value, requested.checked)"
+                  />
+                  {{ option.label }}
+                </label>
+              }
+            </fieldset>
+            @if (frozen()?.destinations?.length) {
+              <fieldset class="delivery-options">
+                <legend>Approved destinations</legend>
+                <p>
+                  Unmeasured redirects depend on TailorFolio. Clean PDFs always use direct links.
+                </p>
+                @for (link of frozen()?.destinations; track link.handle) {
+                  @if (webDestination(link.destination)) {
+                    <label class="destination">
+                      <span>{{ link.destination }}</span>
+                      @if (duplicatePlacements().get(link.handle); as placement) {
+                        <span class="delivery-placement">{{ placement }}</span>
+                      }
+                      <select
+                        #mode
+                        [value]="linkChoices().get(link.handle) ?? 'Direct'"
+                        (change)="setLinkChoice(link.handle, mode.value)"
+                      >
+                        <option value="Direct">Direct</option>
+                        <option value="Unmeasured">Unmeasured redirect</option>
+                        <option value="Disabled">Disabled</option>
+                      </select>
+                    </label>
+                  } @else {
+                    <p class="destination">{{ link.destination }} (direct contact link)</p>
+                  }
+                }
+              </fieldset>
+            }
+          </details>
           <button type="button" class="primary" (click)="createShare(false)">
-            Create web link
+            {{ shares().some(hasWebLink) ? 'Create another web link' : 'Create web link' }}
           </button>
           <button type="button" (click)="createShare(true)">Prepare clean PDF</button>
         }
@@ -175,6 +226,84 @@
                   </button>
                 }
                 <p>Expires {{ share.expiresAt | date: 'medium' }}</p>
+                <button
+                  type="button"
+                  [attr.aria-expanded]="delivery()?.share === share.id"
+                  [attr.aria-controls]="'delivery-' + share.id"
+                  [disabled]="!!pendingShare()"
+                  (click)="toggleDelivery(share)"
+                >
+                  {{
+                    delivery()?.share === share.id
+                      ? 'Refresh delivery settings'
+                      : 'Delivery settings'
+                  }}
+                </button>
+                <div [id]="'delivery-' + share.id">
+                  @if (delivery(); as details) {
+                    @if (details.share === share.id) {
+                      <p>{{ measurementLabel[details.measurement.status] }}</p>
+                      @if (selectedSignals(details.measurement); as signals) {
+                        <p>Requested signals {{ signals }}</p>
+                      }
+
+                      @if (details.measurement.status === 'Requested') {
+                        <p>
+                          Recipient choice is required before collection. Activity reports are
+                          unavailable.
+                        </p>
+                      }
+                      @if (
+                        details.measurement.status === 'Requested' ||
+                        details.measurement.status === 'PolicyUnavailable'
+                      ) {
+                        <button
+                          type="button"
+                          [disabled]="!!pendingShare()"
+                          (click)="disableMeasurement(share)"
+                        >
+                          Turn off measurement
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        [disabled]="!!pendingShare()"
+                        (click)="openDelivery(share)"
+                      >
+                        Refresh settings
+                      </button>
+                      @if (details.links.length) {
+                        <ul class="delivery-destinations" aria-label="Destinations for this copy">
+                          @for (link of details.links; track link.occurrence) {
+                            <li>
+                              <span class="destination">{{ link.destination }}</span>
+                              @if (duplicatePlacements().get(link.slot); as placement) {
+                                <span class="delivery-placement">{{ placement }}</span>
+                              }
+                              <span>{{ link.disabled ? 'Disabled' : linkLabel[link.mode] }}</span>
+                              @if (link.mode === 'Unmeasured' && !link.disabled) {
+                                <button
+                                  type="button"
+                                  [attr.aria-label]="
+                                    'Disable link to ' +
+                                    link.destination +
+                                    (duplicatePlacements().get(link.slot)
+                                      ? ', ' + duplicatePlacements().get(link.slot)
+                                      : '')
+                                  "
+                                  [disabled]="!!pendingShare()"
+                                  (click)="disableLink(share, link)"
+                                >
+                                  Disable link
+                                </button>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      }
+                    }
+                  }
+                </div>
               } @else {
                 <p>{{ share.revokedAt ? 'Web link withdrawn' : 'Web link expired' }}</p>
               }

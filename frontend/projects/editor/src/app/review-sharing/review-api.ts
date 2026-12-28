@@ -44,12 +44,51 @@ export interface Share {
   readonly pdfReady: boolean;
 }
 
+export const measurementOptions = [
+  { value: 'WebActivity', label: 'Web page activity' },
+  { value: 'ViewerActivity', label: 'Hosted PDF activity' },
+  { value: 'DownloadRequests', label: 'PDF download requests' },
+] as const;
+
+export type MeasurementSignal = (typeof measurementOptions)[number]['value'];
+const measurementStatuses = [
+  'Off',
+  'PolicyUnavailable',
+  'Disabled',
+  'Inactive',
+  'Requested',
+] as const;
+
+export interface MeasurementState {
+  readonly requested: string;
+  readonly policyVersion: number | null;
+  readonly collectionVersion: number;
+  readonly status: (typeof measurementStatuses)[number];
+  readonly disabledAt: string | null;
+}
+
+export type LinkMode = 'Direct' | 'Unmeasured' | 'Disabled';
+
+interface LinkChoice {
+  readonly slot: string;
+  readonly mode: LinkMode;
+}
+
+export interface DeliveryLink extends LinkChoice {
+  readonly occurrence: string;
+  readonly destination: string;
+  readonly redirectPath: string | null;
+  readonly disabled: boolean;
+}
+
 export interface ShareRequest {
   readonly requestId: string;
   readonly revision: string;
   readonly expiresAt: string;
   readonly privateExport: boolean;
   readonly allowPdfDownload?: boolean;
+  readonly measurement?: string;
+  readonly links?: readonly LinkChoice[];
 }
 
 export interface FreezeRequest {
@@ -124,6 +163,47 @@ function share(value: unknown): value is Share {
     date(value['expiresAt']) &&
     (value['revokedAt'] === null || date(value['revokedAt'])) &&
     typeof value['pdfReady'] === 'boolean'
+  );
+}
+
+export function linkMode(value: unknown): value is LinkMode {
+  return value === 'Direct' || value === 'Unmeasured' || value === 'Disabled';
+}
+
+function deliveryLink(value: unknown): value is DeliveryLink {
+  return (
+    object(value) &&
+    guid(value['occurrence']) &&
+    typeof value['slot'] === 'string' &&
+    value['slot'].length > 0 &&
+    value['slot'].length <= 64 &&
+    typeof value['destination'] === 'string' &&
+    /^(?:https?:|mailto:|tel:)/i.test(value['destination']) &&
+    linkMode(value['mode']) &&
+    (value['mode'] === 'Unmeasured'
+      ? typeof value['redirectPath'] === 'string' &&
+        /^\/l\/[a-f0-9]{64}$/.test(value['redirectPath'])
+      : value['redirectPath'] === null) &&
+    typeof value['disabled'] === 'boolean'
+  );
+}
+
+function measurementState(value: unknown): value is MeasurementState {
+  if (!object(value) || typeof value['requested'] !== 'string') return false;
+  const requested = value['requested'];
+  const signals = requested.split(', ');
+  return (
+    (requested === 'None' ||
+      requested === 'All' ||
+      (new Set(signals).size === signals.length &&
+        signals.every(
+          (signal) =>
+            signal === 'LinkRequests' || measurementOptions.some(({ value }) => value === signal),
+        ))) &&
+    (value['policyVersion'] === null || version(value['policyVersion'])) &&
+    version(value['collectionVersion']) &&
+    measurementStatuses.some((status) => status === value['status']) &&
+    (value['disabledAt'] === null || date(value['disabledAt']))
   );
 }
 
@@ -211,6 +291,21 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
               share(value) && value.id === target.id && value.revision === target.revision,
           ),
         ),
+    measurement: (id: string) =>
+      account.deliveryControls(workspace, id, 'measurement').pipe(read(measurementState)),
+    disableMeasurement: (id: string) =>
+      account
+        .deliveryControls(workspace, id, 'disable-measurement')
+        .pipe(
+          read(
+            (value): value is MeasurementState =>
+              measurementState(value) && (value.status === 'Disabled' || value.status === 'Off'),
+          ),
+        ),
+    links: (id: string) =>
+      account.deliveryControls(workspace, id, 'links').pipe(read(list(deliveryLink))),
+    disableLink: (id: string, occurrence: string) =>
+      account.deliveryControls(workspace, id, 'disable-link', occurrence),
     ownerPdf: (id: string) => '/v1/workspaces/' + workspace + '/distributions/' + id + '/pdf',
   };
 }
