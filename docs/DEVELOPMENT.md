@@ -753,6 +753,24 @@ The print worker checks each laid-out link against its approved slot. Inline anc
 
 Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs for a clean copy and two independently issued redirect copies. The synthetic fixture covers a wrapping link, two placements with the same approved URL, a disabled label, and direct email and phone actions.
 
+### Hosted delivery validation (Q08)
+
+`scripts/verify.sh pdf-worker` also runs the hosted delivery check. It uses the
+packaged ASP.NET host, disposable PostgreSQL, the isolated Chromium worker,
+and the built recipient application. To rerun just the hosted check after
+building the worker, recipient and print assets, run
+`scripts/verify.sh hosted-delivery` from the repository root.
+
+The check freezes a multipage synthetic revision with a hidden field and
+two placements of the same approved destination. It issues a clean copy
+and a separate copy with unmeasured redirects. It compares PDF annotation
+rectangles, checks protected byte ranges, and verifies that the viewer and
+explicit download receive the exact staged bytes. It disables measurement
+before disabling a single redirect, then withdraws the share while the
+viewer is open. The clean copy remains accessible. The test fixture uses
+a loopback API and removes its database, staged files and browser state
+on exit.
+
 ### Output assurance (E12)
 
 Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper preview, a hosted recipient page and the isolated worker's staged PDF. The synthetic output corpus starts from an approved semantic document. It covers the Standard, Compact and Timeline Experience variants, a Skills tag and the rendered leaves of the custom Project recipe. The existing engine tests cover recipe and placement resolution.

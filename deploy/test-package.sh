@@ -2,7 +2,10 @@
 # Exercise the published host with release migrations and grants against an isolated PostgreSQL 18.
 set -euo pipefail
 umask 077
+repository=$PWD
 homepage=$(realpath fixtures/homepage-v1.json)
+delivery=${1:-}
+if [[ -n $delivery && $delivery != --delivery ]]; then exit 2; fi
 stage=$(mktemp -d)
 cleanup() {
   if [[ -n ${host_pid:-} ]]; then kill "$host_pid" || true; wait "$host_pid" || true; fi
@@ -105,7 +108,20 @@ STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$runtime;Username=ta
   dotnet api/TailorFolio.Api.dll --queue-once
 
 # Use the public synthetic editor only on this disposable loopback instance.
-HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
+pdf_env=()
+if [[ $delivery == --delivery ]]; then
+  mkdir -m 0700 "$stage/pdf"
+  pdf_env=(
+    "SharePdf__Host=$(command -v dotnet)"
+    "SharePdf__Worker=$repository/backend/src/TailorFolio.RenderWorker/bin/Debug/net11.0/TailorFolio.RenderWorker.dll"
+    "SharePdf__Stage=$stage/pdf"
+    "SharePdf__Node=$(command -v node)"
+    "SharePdf__Script=$repository/frontend/render-pdf.mjs"
+    "SharePdf__Assets=$repository/frontend/dist/print-worker/browser"
+    "DistributionLinks__Origin=https://delivery.example.test"
+  )
+fi
+env "${pdf_env[@]}" HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
   dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
 host_pid=$!
 for attempt in {1..60}; do
@@ -147,6 +163,13 @@ revision=$(request "$revisions" -H "X-CSRF-TOKEN: $token" --json "$freeze" | jq 
 request "$revisions/$revision/recipient" |
   jq -e '.formatVersion == 1 and ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
 echo 'Verified first startup, grant rollback, migration replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
+if [[ $delivery == --delivery ]]; then
+  browser_home=$(mktemp -d "$stage/browser.XXXXXXXX")
+  env -i PATH="$PATH" HOME="$browser_home" TMPDIR="$browser_home" LC_ALL=C.UTF-8 \
+    DELIVERY_ORIGIN="$url" DELIVERY_WORKSPACE="$workspace" DELIVERY_CSRF="$token" \
+    DELIVERY_STAGE="$stage/pdf" node --test "$repository/frontend/check-delivery.mjs"
+fi
+
 
 public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
 public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
