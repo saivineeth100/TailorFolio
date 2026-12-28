@@ -42,11 +42,12 @@ BEGIN
         DROP POLICY IF EXISTS recipient_page_request ON "WebPageRequests";
         DROP POLICY IF EXISTS recipient_page_read ON "WebPageRequests";
         DROP POLICY IF EXISTS recipient_page_visibility ON "WebPageRequests";
+        DROP POLICY IF EXISTS recipient_page_signal ON "WebPageRequests";
         EXECUTE format('CREATE POLICY recipient_page_request ON "WebPageRequests" FOR INSERT TO tailorfolio_api
             WITH CHECK (%s)', web_request_share);
         EXECUTE format('CREATE POLICY recipient_page_read ON "WebPageRequests" FOR SELECT TO tailorfolio_api
             USING (%s AND %s)', web_request_share, web_request_navigation);
-        EXECUTE format('CREATE POLICY recipient_page_visibility ON "WebPageRequests" FOR UPDATE TO tailorfolio_api
+        EXECUTE format('CREATE POLICY recipient_page_signal ON "WebPageRequests" FOR UPDATE TO tailorfolio_api
             USING (%s AND %s)', web_request_share, web_request_navigation);
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
@@ -89,14 +90,14 @@ BEGIN
         ('DraftFields', 'SELECT, INSERT', ARRAY['SourceVersion','Replacement','Hidden','Locked','Position'], true),
         ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
-        ('WebPageRequests', 'INSERT', ARRAY['VisibleAt'], true),
+        ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP
         target := format('public.%I', rule.relation)::regclass;
         readable := CASE WHEN rule.relation = 'WebPageRequests' THEN
             ARRAY['WorkspaceId','Distribution','Navigation','Revision','PolicyVersion','CollectionVersion',
-                'ObservedAt','DetailUntil','VisibleAt','Session'] ELSE ARRAY[]::text[] END;
+                'ObservedAt','DetailUntil','VisibleAt','Session','PixelAt'] ELSE ARRAY[]::text[] END;
         IF repair THEN
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
             EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);

@@ -39,7 +39,8 @@ _ = int.TryParse(measurement["PolicyVersion"], out var policyVersion);
 _ = int.TryParse(measurement["DetailDays"], out var detailDays);
 _ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
 _ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
-builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable));
+_ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
+builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled));
 var pdf = builder.Configuration.GetSection("SharePdf");
 builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
     pdf["Node"], pdf["Script"], pdf["Assets"]));

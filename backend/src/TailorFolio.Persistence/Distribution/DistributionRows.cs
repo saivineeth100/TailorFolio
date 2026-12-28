@@ -51,6 +51,8 @@ internal static class DistributionRows
                 "VisibleAt" IS NULL OR
                     ("VisibleAt" >= "ObservedAt" + interval '1 second' AND "VisibleAt" < "DetailUntil")
                 """);
+            table.HasCheckConstraint("web_page_pixel_window",
+                """ "PixelAt" IS NULL OR ("PixelAt" >= "ObservedAt" AND "PixelAt" < "DetailUntil") """);
         });
         requests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Navigation });
         requests.HasIndex(row => row.DetailUntil);

@@ -13,14 +13,17 @@ public sealed record WebMeasurementSignal(string? Proof);
 
 public sealed record WebMeasurementSession(string Handle, DateTimeOffset ExpiresAt);
 
-public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataProtectionProvider protection, TimeProvider clock)
+public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataProtectionProvider protection, TimeProvider clock,
+    MeasurementPolicy policy)
 {
     private const int MaxProofLength = 4096;
     private static readonly TimeSpan NoticeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan NavigationLifetime = TimeSpan.FromMinutes(30);
 
+    private static readonly TimeSpan PixelLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SessionInactivity = TimeSpan.FromMinutes(30);
 
+    private readonly IDataProtector pixels = protection.CreateProtector("TailorFolio.WebMeasurement.Pixel.v1");
     private readonly IDataProtector sessions = protection.CreateProtector("TailorFolio.WebMeasurement.Session.v1");
     private readonly IDataProtector offers = protection.CreateProtector("TailorFolio.WebMeasurement.Offer.v1");
     private readonly IDataProtector consents = protection.CreateProtector("TailorFolio.WebMeasurement.Consent.v1");
@@ -31,9 +34,10 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         var now = clock.GetUtcNow();
         if (scope is null || scope.ExpiresAt <= now) return null;
         var expiry = Earlier(scope.ExpiresAt, now.Add(NoticeLifetime));
-        var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry);
-        return new("Allow optional measurement of visits to this shared resume. Reloads in this tab can be grouped for 30 minutes after the last recorded visit.",
-            offers.Protect(JsonSerializer.Serialize(ticket)), expiry, scope.Distribution);
+        var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry, PixelAllowed: policy.PixelAvailable);
+        var notice = "Allow optional measurement of visits to this shared resume. Reloads in this tab can be grouped for 30 minutes after the last recorded visit.";
+        if (ticket.PixelAllowed) notice += " Measurement includes a small image request from TailorFolio.";
+        return new(notice, offers.Protect(JsonSerializer.Serialize(ticket)), expiry, scope.Distribution);
     }
 
     public async Task<WebMeasurementConsent?> AcceptAsync(string reference, string? challenge, string? session, CancellationToken token)
@@ -57,6 +61,18 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         var ticket = new SessionTicket(scope, new WebSessionContinuation(session, expiry));
         return new(sessions.Protect(JsonSerializer.Serialize(ticket)), expiry);
     }
+
+    public string? IssuePixel(WebNavigationConsent consent, WebPageRequestReceipt receipt)
+    {
+        var expiry = Earlier(consent.ExpiresAt, receipt.ObservedAt.Add(PixelLifetime));
+        if (!policy.PixelAvailable || !consent.PixelAllowed || expiry <= clock.GetUtcNow()) return null;
+        var ticket = consent with { ExpiresAt = expiry, Session = null };
+        return pixels.Protect(JsonSerializer.Serialize(ticket));
+    }
+
+    public Task<WebNavigationConsent?> VerifyPixelAsync(string reference, string? pixel, CancellationToken token) =>
+        policy.PixelAvailable ? ReadCurrentAsync(reference, pixel, pixels, token) :
+            Task.FromResult<WebNavigationConsent?>(null);
 
     /// <summary>Checks current recipient choice. Callers still need to verify the signal at intake.</summary>
     public Task<WebNavigationConsent?> VerifyAsync(string reference, string? proof, CancellationToken token) =>

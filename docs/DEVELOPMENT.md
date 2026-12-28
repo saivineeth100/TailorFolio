@@ -805,6 +805,26 @@ or unavailable handle starts a separate session when its consented request is
 recorded. The stored ID groups eligible navigations for reporting within that
 share.
 
+### Optional web pixel (I10.f)
+
+Set `Measurement__WebPixelEnabled=true` on deployments with an approved
+measurement policy to enable the pixel. The default is off. The recipient
+notice describes the image request when enabled, and an admitted page request
+returns a separate, short-lived `X-TailorFolio-Pixel` ticket when the recipient
+opted in to that notice.
+
+The browser requests the first-party GIF at
+`GET /v1/public/shares/{reference}/measurement/pixel` with the ticket in the
+same header. The ticket expires at the earlier of five minutes after the
+original page request or the consent deadline. The API checks the live share
+and matching navigation, and records at most one pixel timestamp on that page
+request. The existing detail retention deadline covers both observations.
+
+The endpoint returns the same transparent, uncached GIF for all ticket
+outcomes. Only a regular GET with a valid ticket can record a pixel. The
+recipient's foreground signal runs independently of the image request. A
+recorded pixel represents an image fetch.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

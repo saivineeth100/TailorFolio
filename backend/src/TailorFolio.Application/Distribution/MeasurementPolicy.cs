@@ -19,10 +19,13 @@ public sealed record MeasurementState(MeasurementSignals Requested, int? PolicyV
     MeasurementStatus Status, DateTimeOffset? DisabledAt);
 
 /// <summary>Approved deployment configuration. Unset or incomplete policy suppresses measurement.</summary>
-public sealed record MeasurementPolicy(int Version, int DetailDays, int AggregateDays, bool RetentionAvailable)
+public sealed record MeasurementPolicy(int Version, int DetailDays, int AggregateDays, bool RetentionAvailable,
+    bool WebPixelEnabled = false)
 {
     public bool Available => Version > 0 && RetentionAvailable &&
         DetailDays is > 0 and <= 365 && AggregateDays >= DetailDays && AggregateDays <= 365;
+
+    public bool PixelAvailable => Available && WebPixelEnabled;
 }
 
 /// <summary>Server-verified recipient choice and signal. Only trusted delivery code may construct this context.</summary>

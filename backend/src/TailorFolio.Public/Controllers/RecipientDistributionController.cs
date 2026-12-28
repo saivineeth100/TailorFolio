@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +12,14 @@ namespace TailorFolio.Public.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("/r/{reference}")]
 public sealed class RecipientDistributionController(IRecipientDistributions distributions,
-    WebMeasurementContexts measurement, IWebMeasurementRequests requests) : ControllerBase
+    WebMeasurementContexts measurement, IWebMeasurementRequests requests,
+    ILogger<RecipientDistributionController> logger) : ControllerBase
 {
+    private const string PixelHeader = "X-TailorFolio-Pixel";
+    private static readonly TimeSpan PixelTimeout = TimeSpan.FromSeconds(2);
+    private static readonly byte[] TransparentPixel =
+        Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+
     [HttpGet]
     [HttpGet("/v1/public/shares/{reference}")]
     public async Task<IActionResult> Read(string reference, CancellationToken token)
@@ -57,7 +64,37 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
             Response.Headers["X-TailorFolio-Session"] = session.Handle;
             Response.Headers["X-TailorFolio-Session-Expires"] = session.ExpiresAt.ToString("O", CultureInfo.InvariantCulture);
         }
+        if (measurement.IssuePixel(consent, receipt) is { } pixel) Response.Headers[PixelHeader] = pixel;
         return NoContent();
+    }
+
+    [HttpGet("/v1/public/shares/{reference}/measurement/pixel")]
+    [HttpHead("/v1/public/shares/{reference}/measurement/pixel")]
+    public async Task<IActionResult> ReadMeasurementPixel(string reference, [FromHeader(Name = PixelHeader)] string? pixel,
+        CancellationToken token)
+    {
+        PreventDisclosure();
+        if (HttpMethods.IsGet(Request.Method) && pixel is not null &&
+            !Request.Headers["Sec-Purpose"].ToString().Contains("prefetch", StringComparison.OrdinalIgnoreCase) &&
+            !Request.Headers["Purpose"].ToString().Contains("prefetch", StringComparison.OrdinalIgnoreCase))
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(PixelTimeout);
+            try
+            {
+                var consent = await measurement.VerifyPixelAsync(reference, pixel, timeout.Token);
+                if (consent is not null) await requests.RecordPixelAsync(reference, consent, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                // A slow measurement store can be skipped independently of delivery.
+            }
+            catch (DbException)
+            {
+                logger.LogWarning("Optional web pixel measurement could not be recorded.");
+            }
+        }
+        return File(TransparentPixel, "image/gif");
     }
 
     [HttpPost("/v1/public/shares/{reference}/measurement/page-visible")]

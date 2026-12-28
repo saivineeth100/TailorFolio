@@ -527,6 +527,9 @@ public sealed class Revisions(IntegrationHost host)
         await Task.WhenAll(
             ExpectAsync(anonymous, intake, signal, HttpStatusCode.NoContent),
             ExpectAsync(anonymous, intake, signal, HttpStatusCode.NoContent));
+        using var replay = await anonymous.PostAsJsonAsync(intake, signal, Web, Token);
+        Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
+        Assert.False(replay.Headers.Contains("X-TailorFolio-Pixel"));
         var observed = Assert.Single(await observations.ToListAsync(Token));
         Assert.InRange(observed, earliest, DateTimeOffset.UtcNow);
         var retention = await admin.Database.SqlQuery<DateTimeOffset>($"""
@@ -712,6 +715,92 @@ public sealed class Revisions(IntegrationHost host)
             """).SingleAsync(Token);
         Assert.NotNull(otherSession);
         Assert.NotEqual(sessionIds[0], otherSession);
+    }
+
+    [Fact]
+    public async Task WebPixelIsCorrelatedOnlyForAnEligibleNonPrefetchedImageRequest()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .UseSetting("Measurement:WebPixelEnabled", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var other = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var otherPixel = $"/v1/public/shares/{other.SharePath[3..]}/measurement/pixel";
+
+        async Task<(string Pixel, WebMeasurementConsent Consent)> PreparePixel()
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(anonymous, url);
+            Assert.Contains("small image request", notice.Notice);
+            var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(notice.Challenge, true));
+            using var page = await anonymous.PostAsJsonAsync(url + "/page-request", new WebMeasurementSignal(consent.Proof), Web, Token);
+            Assert.Equal(HttpStatusCode.NoContent, page.StatusCode);
+            return (Assert.Single(page.Headers.GetValues("X-TailorFolio-Pixel")), consent);
+        }
+
+        async Task<byte[]> ReadPixel(HttpMethod method, string path, string? token, bool prefetch = false)
+        {
+            using var image = new HttpRequestMessage(method, path);
+            if (token is not null) image.Headers.Add("X-TailorFolio-Pixel", token);
+            if (prefetch) image.Headers.Add("Sec-Purpose", "prefetch");
+            using var response = await anonymous.SendAsync(image, Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/gif", response.Content.Headers.ContentType?.MediaType);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            Assert.False(response.Headers.Contains("Set-Cookie"));
+            return await response.Content.ReadAsByteArrayAsync(Token);
+        }
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observed = admin.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT "PixelAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id} ORDER BY "ObservedAt"
+            """);
+        var first = await PreparePixel();
+        var image = await ReadPixel(HttpMethod.Get, url + "/pixel", null);
+        Assert.NotEmpty(image);
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, otherPixel, first.Pixel));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Consent.Proof));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel, prefetch: true));
+        Assert.Empty(await ReadPixel(HttpMethod.Head, url + "/pixel", first.Pixel));
+        Assert.Null(await observed.SingleAsync(Token));
+
+        clock.Now = clock.Now.AddSeconds(1);
+        var firstPixelAt = clock.Now;
+        await Task.WhenAll(
+            ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel),
+            ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel));
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel));
+        Assert.Equal(firstPixelAt, await observed.SingleAsync(Token));
+
+        var second = await PreparePixel();
+        clock.Now = clock.Now.AddMinutes(5);
+        using var replay = await anonymous.PostAsJsonAsync(url + "/page-request",
+            new WebMeasurementSignal(second.Consent.Proof), Web, Token);
+        Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
+        Assert.False(replay.Headers.Contains("X-TailorFolio-Pixel"));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", second.Pixel));
+
+        var third = await PreparePixel();
+        using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", third.Pixel));
+        Assert.Equal(new DateTimeOffset?[] { firstPixelAt, null, null }, await observed.ToListAsync(Token));
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

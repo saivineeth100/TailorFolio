@@ -20,12 +20,12 @@ import {
   fromEvent,
   ignoreElements,
   map,
+  merge,
   of,
   startWith,
   switchMap,
   take,
   takeUntil,
-  tap,
   timer,
 } from 'rxjs';
 import { hostedBundlePath } from '../../hosted-reference';
@@ -113,30 +113,38 @@ export class MeasurementChoice implements OnInit {
             return of(unavailable);
           }
           const signal = { proof: response.proof };
-          return concat(
-            this.http
-              .post<void>(url + '/page-request', signal, {
-                ...anonymousRequest,
-                observe: 'response',
-              })
-              .pipe(
-                tap(({ headers }) =>
-                  this.storeSession(
-                    sessionScope,
-                    headers.get('X-TailorFolio-Session'),
-                    headers.get('X-TailorFolio-Session-Expires'),
-                  ),
-                ),
-                map(() => 'Activity measurement allowed for this visit.'),
-              ),
-            this.waitForForeground(Date.parse(response.expiresAt)).pipe(
-              switchMap(() =>
-                this.http.post<void>(url + '/page-visible', signal, anonymousRequest),
-              ),
-              catchError(() => EMPTY),
-              ignoreElements(),
-            ),
-          );
+          return this.http
+            .post<void>(url + '/page-request', signal, { ...anonymousRequest, observe: 'response' })
+            .pipe(
+              switchMap(({ headers }) => {
+                this.storeSession(
+                  sessionScope,
+                  headers.get('X-TailorFolio-Session'),
+                  headers.get('X-TailorFolio-Session-Expires'),
+                );
+                const pixel = headers.get('X-TailorFolio-Pixel');
+                return concat(
+                  of('Activity measurement allowed for this visit.'),
+                  merge(
+                    isToken(pixel)
+                      ? this.http
+                          .get(url + '/pixel', {
+                            ...anonymousRequest,
+                            headers: { 'X-TailorFolio-Pixel': pixel },
+                            responseType: 'blob',
+                          })
+                          .pipe(catchError(() => EMPTY))
+                      : EMPTY,
+                    this.waitForForeground(Date.parse(response.expiresAt)).pipe(
+                      switchMap(() =>
+                        this.http.post<void>(url + '/page-visible', signal, anonymousRequest),
+                      ),
+                      catchError(() => EMPTY),
+                    ),
+                  ).pipe(ignoreElements()),
+                );
+              }),
+            );
         }),
         catchError(() => of(unavailable)),
         takeUntilDestroyed(this.destroy),

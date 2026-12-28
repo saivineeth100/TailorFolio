@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228182602_WebPageSession";
+    public override string LastMigrationId => "20261228184308_WebPagePixel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -554,6 +554,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ObservedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<DateTimeOffset?>("PixelAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<int>("PolicyVersion")
                     .HasColumnType("integer");
 
@@ -572,6 +575,8 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("WebPageRequests", t =>
                     {
+                        t.HasCheckConstraint("web_page_pixel_window", " \"PixelAt\" IS NULL OR (\"PixelAt\" >= \"ObservedAt\" AND \"PixelAt\" < \"DetailUntil\") ");
+
                         t.HasCheckConstraint("web_page_request_retention", " \"ObservedAt\" < \"DetailUntil\" AND \"DetailUntil\" <= \"AggregateUntil\" ");
 
                         t.HasCheckConstraint("web_page_visibility_window", "\"VisibleAt\" IS NULL OR\n    (\"VisibleAt\" >= \"ObservedAt\" + interval '1 second' AND \"VisibleAt\" < \"DetailUntil\")");

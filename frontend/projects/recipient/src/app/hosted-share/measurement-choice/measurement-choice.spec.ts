@@ -122,7 +122,15 @@ it('waits for a full foreground interval after the page request', () => {
     const pageRequest = http.expectOne({ method: 'POST', url: url + '/page-request' });
     vi.advanceTimersByTime(1_000);
     http.expectNone(url + '/page-visible');
-    pageRequest.flush(null, { status: 204, statusText: 'No Content' });
+    pageRequest.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+      headers: { 'X-TailorFolio-Pixel': 'pixel-ticket' },
+    });
+    const pixel = http.expectOne({ method: 'GET', url: url + '/pixel' });
+    expect(pixel.request.headers.get('X-TailorFolio-Pixel')).toBe('pixel-ticket');
+    expect(pixel.request.credentials).toBe('omit');
+    expect(pixel.request.responseType).toBe('blob');
 
     vi.advanceTimersByTime(750);
     foreground.mockReturnValue('hidden');
@@ -139,6 +147,9 @@ it('waits for a full foreground interval after the page request', () => {
     expect(visible.request.body).toEqual({ proof: 'consent-proof' });
     expect(visible.request.credentials).toBe('omit');
     visible.flush(null, { status: 204, statusText: 'No Content' });
+    pixel.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('allowed for this visit');
     vi.advanceTimersByTime(1_000);
     http.verify();
   } finally {

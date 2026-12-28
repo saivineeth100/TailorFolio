@@ -74,7 +74,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
       if (
         path === measurement ||
         path === measurement + '/page-request' ||
-        path === measurement + '/page-visible'
+        path === measurement + '/page-visible' ||
+        path === measurement + '/pixel'
       ) {
         if (!active) {
           response.writeHead(404).end();
@@ -89,8 +90,13 @@ test('hosted recipient pages check access and keep viewing separate from downloa
           body: raw ? JSON.parse(raw) : null,
           cookie: request.headers.cookie,
           referer: request.headers.referer,
+          pixel: request.headers['x-tailorfolio-pixel'],
         });
-        if (request.method === 'GET') {
+        if (path === measurement + '/pixel') {
+          response
+            .writeHead(200, { 'Content-Type': 'image/gif' })
+            .end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+        } else if (request.method === 'GET') {
           response.writeHead(200, { 'Content-Type': 'application/json' }).end(
             JSON.stringify({
               notice: 'Allow optional measurement.',
@@ -108,6 +114,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
             .writeHead(204, {
               'X-TailorFolio-Session': 'opaque-session-handle',
               'X-TailorFolio-Session-Expires': expiresAt,
+              'X-TailorFolio-Pixel': 'pixel-ticket',
             })
             .end();
         } else {
@@ -190,9 +197,19 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         { method: 'GET', path: measurement, body: null },
         { method: 'POST', path: measurement, body: { challenge: 'offer', accepted: true } },
         { method: 'POST', path: measurement + '/page-request', body: { proof: 'consent' } },
+        { method: 'GET', path: measurement + '/pixel', body: null },
         { method: 'POST', path: measurement + '/page-visible', body: { proof: 'consent' } },
       ],
     );
+    assert.equal(
+      observed.find(({ path }) => path === measurement + '/pixel').pixel,
+      'pixel-ticket',
+    );
+    let blockedPixels = 0;
+    await page.route(origin + measurement + '/pixel', (route) => {
+      blockedPixels++;
+      return route.abort();
+    });
     await page.reload();
     const reloadedVisible = page.waitForResponse(
       (response) =>
@@ -200,12 +217,13 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     );
     await accept.waitFor();
     assert.deepEqual(
-      observed.slice(5).map(({ method }) => method),
+      observed.slice(6).map(({ method }) => method),
       ['GET'],
     );
     await accept.press('Enter');
     await reloadedVisible;
-    assert.deepEqual(observed[6].body, {
+    assert.equal(blockedPixels, 1);
+    assert.deepEqual(observed[7].body, {
       challenge: 'offer',
       accepted: true,
       session: 'opaque-session-handle',
@@ -253,7 +271,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
-    assert.equal(observed.length, 10);
+    assert.equal(observed.length, 11);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));
