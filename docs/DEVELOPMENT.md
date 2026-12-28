@@ -250,7 +250,7 @@ Keep the private key on your machine. CI and cloud agents do not need it. Signin
 
 ## Deployment
 
-For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-grants.sql) before restarting the host. Review EF migrations and privileged grants before merging. Update grants when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
+For pre-reset databases follow [baseline adoption](../deploy/README.md#baseline-adoption) first. Every deployment on main applies pending EF Core migrations and seeds [API privileges](../deploy/api-access.sql) before restarting the host. Review EF migrations and privileged grants before merging. Update grants when access changes. For server setup, GitHub Actions configuration, health checks and rollback, follow the [Linux deployment guide](../deploy/README.md).
 
 ## Project references
 

@@ -2,6 +2,7 @@
 
 Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 
+- [DatabaseOperator.cs](../../../../../../backend/src/TailorFolio.Persistence/DatabaseOperator.cs) - Audits first-admin decisions under the membership lock and publishes only a verified owner revision through EF.
 - `Catalog/`
   - [`CatalogContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/CatalogContext.cs) - Maps the composite ID and version key to `built_in_components`, limits IDs to 100 characters and seeds primitive and record registrations.
   - [`ComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/ComponentCatalog.cs) - Implements `IComponentCatalog` with no-tracking reads of ordered built-in keys and validated current custom definitions, scoped to the authenticated workspace.

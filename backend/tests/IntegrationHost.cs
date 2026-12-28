@@ -85,7 +85,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             CREATE ROLE tailorfolio_api;
             """, token);
         var deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
-        foreach (var script in new[] { "api-grants.sql", "worker.sql" })
+        foreach (var script in new[] { "api-access.sql", "worker.sql" })
         {
             var sql = await File.ReadAllTextAsync(Path.Combine(deploy, script), token);
             await identity.Database.ExecuteSqlRawAsync(sql, token);

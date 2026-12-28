@@ -13,6 +13,12 @@ using TailorFolio.Infrastructure;
 using TailorFolio.Mcp;
 using TailorFolio.Persistence;
 
+if (args is ["--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage", ..])
+{
+    Environment.ExitCode = await OperatorCommand.RunAsync(args);
+    return;
+}
+
 if (args is ["--queue-once" or "--check-worker"])
 {
     Environment.ExitCode = await QueueBatch.RunAsync(checkOnly: args[0] == "--check-worker");

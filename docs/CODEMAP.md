@@ -79,9 +79,8 @@ The recipient app serves the published database snapshot at `/` through an anony
   - [`publish.sh`](../deploy/publish.sh) - Publishes the host with compiled migrations. The optional adoption package also includes a generated EF script.
   - [`send.sh`](../deploy/send.sh) - Verifies the RSA host fingerprint pinned in the workflow and streams the packages and separate setup and worker flags over SSH on port 222.
   - [`setup.sh`](../deploy/setup.sh) - Provisions PostgreSQL, the restricted login, systemd unit and HTTPS virtual host on explicit setup.
-  - [`api-grants.sql`](../deploy/api-grants.sql) - Restricts database access, grants migration history reads and applies API permissions including column-level revocation and reordering rights and append-only revision grants on every deployment.
-  - [`readiness.sql`](../deploy/readiness.sql) - Checks profile, matching, draft, revision and client grant tables, permissions and forced isolation before release activation.
-  - [`test-package.sh`](../deploy/test-package.sh) - Compares the full seeded homepage and tests first startup on a missing database, migration replay, grant rollback and repair for tags and draft positions, append-only design and revision storage, schema rejection, loss of worker view access, a worker batch and a revision freeze with the published demo login in a disposable database.
+  - [`api-access.sql`](../deploy/api-access.sql) - Reconciles the PostgreSQL API privilege list as postgres and checks effective table, column and row restrictions as the API role.
+  - [`test-package.sh`](../deploy/test-package.sh) - Compares the full seeded homepage and tests first startup on a missing database, migration replay, grant rollback and repair for tags and draft positions, append-only design and revision storage, schema rejection, loss of worker view access, a worker batch, administrator bootstrap and revision publication controls in a disposable database.
   - [`worker.sh`](../deploy/worker.sh) - Checks worker readiness with the EF view probe. Explicit installation applies [worker.sql](../deploy/worker.sql) and starts the [service](../deploy/tailorfolio-worker.service) and [timer](../deploy/tailorfolio-worker.timer).
   - [`runtime.sh`](../deploy/runtime.sh) - Selects system ASP.NET Core 11 or installs a checksum-verified private runtime.
   - [`release.sh`](../deploy/release.sh) - Runs the API migration-only startup, applies permissions in a separate transaction, checks schema readiness, switches versions, verifies worker status, checks the public resume, workspace pages and API responses over HTTPS and rolls back a failed release.
@@ -139,4 +138,4 @@ The agent making a code change maintains the Markdown by hand in the same commit
 
 ### Account access
 
-Follow the [account API](DEVELOPMENT.md#account-api) through the [API guide](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Api.md) and [Identity store](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md). The [bootstrap operation](../deploy/bootstrap-admin.sql) provisions the first verified admin under the same role table lock as API writes.
+Follow the [account API](DEVELOPMENT.md#account-api) through the [API guide](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Api.md) and [Identity store](../.agents/skills/tailor-folio/references/tree/src/TailorFolio.Persistence.md). The [bootstrap operation](../backend/src/TailorFolio.Persistence/DatabaseOperator.cs) provisions the first verified admin under the same role table lock as API writes.

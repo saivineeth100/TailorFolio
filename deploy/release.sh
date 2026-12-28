@@ -51,7 +51,7 @@ activate() {
 }
 
 apply_grants() {
-  "$@" -v ON_ERROR_STOP=1 --single-transaction -f - < deploy/api-grants.sql
+  "$@" -v ON_ERROR_STOP=1 --single-transaction -f - < deploy/api-access.sql
 }
 
 main() {
@@ -84,7 +84,7 @@ main() {
     "$base/dotnet" TailorFolio.Api.dll --migrate-only)
   apply_grants runuser -u postgres -- psql -Xq -h /var/run/postgresql -p 5432 -d tailorfolio
   if ! runuser -u tailorfolio_api -- psql -X -h /var/run/postgresql -p 5432 -d tailorfolio \
-    -v ON_ERROR_STOP=1 -q < deploy/readiness.sql; then
+    -v ON_ERROR_STOP=1 -q < deploy/api-access.sql; then
     echo "Profile, matching, grant or draft schema unavailable. Check migration history, grants and row security." >&2
     return 1
   fi

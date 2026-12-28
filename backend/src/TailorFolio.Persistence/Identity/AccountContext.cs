@@ -42,7 +42,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         grants.HasKey(g => new { g.WorkspaceId, g.Id });
         grants.HasOne<Workspace>().WithMany().HasForeignKey(g => g.WorkspaceId);
         grants.Property(g => g.Permissions).HasColumnType("jsonb");
-        // The published login must never acquire management permissions, even through bootstrap SQL.
+        // The published login must never acquire management permissions, even through operator bootstrap.
         builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
             "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));
         builder.Entity<Workspace>().HasOne<IdentityUser>().WithOne().HasForeignKey<Workspace>(x => x.OwnerId);

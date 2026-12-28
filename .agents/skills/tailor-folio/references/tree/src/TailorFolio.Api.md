@@ -2,6 +2,7 @@
 
 Starts one host for owner controllers, public controllers and `/mcp`.
 
+- [OperatorCommand.cs](../../../../../../backend/src/TailorFolio.Api/OperatorCommand.cs) - Handles offline administrator bootstrap, homepage publication and withdrawal with a separate database credential.
 - `Controllers/`
   - [GrantsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/GrantsController.cs) - Lists, approves and revokes client grants with the owner session and workspace identity.
   - [`CustomComponentsController.cs`](../../../../../../backend/src/TailorFolio.Api/Controllers/CustomComponentsController.cs) - Saves and reads exact custom component versions through the owner session and antiforgery policy.

@@ -21,7 +21,7 @@ for attempt in {1..60}; do
   sleep 1
 done
 sql() { docker exec -i "$database" psql -Xq -v ON_ERROR_STOP=1 -U "$1" -d tailorfolio "${@:2}"; }
-check_schema() { sql tailorfolio_api < deploy/readiness.sql; }
+check_schema() { sql tailorfolio_api < deploy/api-access.sql; }
 expect_failure() {
   if check_schema 2>failure; then echo "Unexpected schema success: $1" >&2; exit 1; fi
   grep -Fq "$1" failure
@@ -53,12 +53,12 @@ sql postgres <<< 'ALTER TABLE "ProfileFields" FORCE ROW LEVEL SECURITY;'
 check_schema
 
 sql postgres <<< 'REVOKE UPDATE ("Position") ON "DraftFields" FROM tailorfolio_api;'
-expect_failure 'Missing draft editing privileges'
+expect_failure DraftFields
 apply_grants sql postgres
 check_schema
 
 sql postgres <<< 'GRANT UPDATE ON "CustomComponentVersions" TO tailorfolio_api;'
-expect_failure 'append-only resume privileges'
+expect_failure CustomComponentVersions
 apply_grants sql postgres
 check_schema
 
@@ -131,7 +131,13 @@ public_resume | jq -e '
     ($sections[2].children | map(.role) == ["Column", "Sidebar"]))
 ' >/dev/null
 owner=$(request auth/session | jq -er .userId)
-if sql postgres -v owner_id="$owner" -v revision_id="$revision" < deploy/publish-homepage.sql >publication.log 2>&1; then
+operator_command() {
+  HOME="$stage" ConnectionStrings__Operator="$connection;Username=postgres;Password=$admin_password" \
+    dotnet api/TailorFolio.Api.dll "$@"
+}
+if operator_command --bootstrap-admin "$owner" >admin.log; then exit 1; fi
+grep -Fxq 'Allowed=False' admin.log
+if operator_command --publish-homepage "$owner" "$revision" >publication.log 2>&1; then
   echo 'The shared demo account must never publish to the site root.' >&2
   exit 1
 fi
@@ -145,11 +151,20 @@ INSERT INTO "AspNetUsers" ("Id", "Email", "EmailConfirmed", "PhoneNumberConfirme
 VALUES (:'publisher', 'publisher@example.test', true, false, false, false, 0);
 UPDATE "Workspaces" SET "OwnerId" = :'publisher' WHERE "Id" = :'workspace'::uuid;
 SQL
-sql postgres -v owner_id="$publisher" -v revision_id="$revision" < deploy/publish-homepage.sql
+operator_command --bootstrap-admin "$publisher" | grep -Fx 'Allowed=True'
+if operator_command --bootstrap-admin "$publisher" >admin.log; then exit 1; fi
+grep -Fxq 'Allowed=False' admin.log
+[[ $(sql postgres -Atc 'SELECT count(*) FROM "RoleChanges"') == 3 ]]
+if operator_command --publish-homepage "$workspace" "$revision"; then exit 1; fi
+public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
+operator_command --publish-homepage "$publisher" "$revision"
 public_resume | jq -e '
   ([keys[]] == ["document", "formatVersion"]) and
   ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
-sql postgres <<< 'DELETE FROM "PublishedResume" WHERE "Id" = 1;'
+operator_command --withdraw-homepage
+operator_command --publish-homepage "$publisher" "$revision"
+public_resume | jq -e '[.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"]' >/dev/null
+operator_command --withdraw-homepage
 migrate
 [[ $(curl -q -4 -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$url/v1/public/resume") == 404 ]]
-echo 'Verified seeded publication, explicit replacement, demo exclusion and withdrawal.'
+echo 'Verified admin bootstrap, refusal audit, publication, demo exclusion, replacement and withdrawal.'

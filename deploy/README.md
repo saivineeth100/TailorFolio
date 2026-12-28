@@ -53,9 +53,7 @@ Under the deployment lock, [release.sh](release.sh) runs the staged host with `-
 
 The systemd web service uses the restricted API login. It reads both histories on startup and needs no DDL privileges on a current database. Never run the HTTP server as the migration administrator. The worker skips startup migration entirely.
 
-The [API permission seed](api-grants.sql) runs every time, even with no schema changes. Update it alongside new tables. Include explicit REVOKE statements to remove obsolete privileges. It does not seed user consent or worker permissions. A grant error rolls back the permission transaction and stops deployment.
-
-After commit, [readiness.sql](readiness.sql) checks table access including drafts, revocation permissions and forced row security as the API role without fetching owner data. A failed check keeps the current release active. Inspect migration history, grants and policies before retrying.
+[API access](api-access.sql) is the single privilege list for the combined PostgreSQL database. Run by the release as `postgres`, it reconciles direct access to listed tables and columns in one transaction. Under `tailorfolio_api` it checks effective privileges and forced row security without reading owner data. Unexpected access inherited from another role stops activation. Update the list when access changes. The worker has its own restricted views and privileges.
 
 After a successful web activation the worker check reports timer, last batch and view access. The `--check-worker` command uses EF to verify both scheduling views under the worker identity without reading job data, running migrations or claiming work. A warning on a normal release means queue operation remains unverified.
 
@@ -79,7 +77,15 @@ The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSe
 
 Keep recovery disabled for this public login. Revoke its sessions before retiring it. Never reuse the public password for a private account.
 
-To bootstrap the first administrator, verify the account by email, obtain its user ID from its authenticated session and run `psql -d tailorfolio -v account_id=<verified-uuid> -f deploy/bootstrap-admin.sql` as the deployment database operator. Check the returned Allowed flag. The operation logs both success and refusal. Subsequent changes use the authenticated management API.
+Verify the first administrator by email and obtain their UUID from the authenticated session. Run this command on the server, substituting the verified UUID. It uses local peer authentication and exits without starting HTTP. Never set `ConnectionStrings__Operator` on the web or worker service.
+
+```sh
+cd /opt/tailorfolio/current/api
+sudo -u postgres env 'ConnectionStrings__Operator=Host=/var/run/postgresql;Database=tailorfolio;Username=postgres' \
+  /opt/tailorfolio/dotnet TailorFolio.Api.dll --bootstrap-admin ACCOUNT_UUID
+```
+
+Check for `Allowed=True`. A refusal returns a nonzero exit code. Both outcomes are audited. An existing administrator, including a locked account, prevents further bootstrap. Use the authenticated management API for subsequent changes.
 
 Roll back application binaries to the previous release while preserving account data. Reverting AccountContext to migration 0 deletes accounts, workspaces, sessions and role history. Use that destructive check only on disposable databases.
 
@@ -117,13 +123,15 @@ For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use
 
 The account migration carries forward the previously public resume as the initial site publication. The root page reads the stored recipient bundle at `GET /v1/public/resume`. The runtime database role can only read this publication.
 
-Review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). As the deployment database operator, use the verified owner account ID and the frozen revision ID returned by the API:
+Review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). Use the verified owner account ID and frozen revision ID returned by the API.
 
 ```sh
-psql -d tailorfolio -v owner_id=OWNER_UUID -v revision_id=REVISION_UUID -f deploy/publish-homepage.sql
+cd /opt/tailorfolio/current/api
+sudo -u postgres env 'ConnectionStrings__Operator=Host=/var/run/postgresql;Database=tailorfolio;Username=postgres' \
+  /opt/tailorfolio/dotnet TailorFolio.Api.dll --publish-homepage OWNER_UUID REVISION_UUID
 ```
 
-The script replaces the current publication in one transaction. A missing revision, a mismatched owner or a revision from the shared demo account leaves the current publication in place. To withdraw the homepage, delete row 1 from `"PublishedResume"` as the operator. The public API then returns HTTP 404 and the page displays its unpublished state.
+The EF command replaces the current publication in one transaction. A missing revision, a mismatched owner or a revision from the shared demo account leaves the current publication in place. To withdraw the homepage, replace `--publish-homepage OWNER_UUID REVISION_UUID` with `--withdraw-homepage`. The public API then returns HTTP 404 and the page displays its unpublished state.
 
 ## Baseline adoption
 
