@@ -61,7 +61,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(ListComponents.ReadScope,
         policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
             .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
-builder.Services.AddCatalogMcp();
+builder.Services.AddTailorFolioMcp();
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options =>
@@ -102,7 +102,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 app.MapControllers();
-app.MapCatalogMcp();
+app.MapTailorFolioMcp();
 app.Run();
 
 public partial class Program;

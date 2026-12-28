@@ -332,13 +332,33 @@ Check two independent achievements, a project and a role. Set the fields to Elig
 
 The API acts as a resource server. The integration target for I07 is a separate OpenIddict authorization server using signed, unencrypted access tokens and HTTPS discovery. No external issuer is deployed here. Configure `Mcp__Issuer` with the trusted issuer URL and `Mcp__Resource` with the exact HTTPS MCP endpoint. Missing settings disable bearer access and new approvals. No client secret or token belongs in this repository.
 
-The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The only exposed MCP tool today is `list_components`. Its endpoint requires the matching live permission for discovery and calls. The tool checks again before returning a result.
+The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The MCP endpoint requires a live grant for a registered action. See [MCP discovery and tailoring](#mcp-discovery-and-tailoring-i06a) for the exposed actions and their scope.
 
 Use an authenticated owner session with the User role. The shared editor cannot consent. List grants with `GET /v1/workspaces/{workspace}/grants`. Approve with POST on that route using the owner antiforgery header, a fresh random GUID as `requestId`, the registered `client`, an explicit future `expires` timestamp and a `permissions` array. For catalog access use `[{"action":"list_components"}]`. The request ID doubles as the workspace-local grant ID. Reuse it only for identical retries. Revoke with `DELETE /v1/workspaces/{workspace}/grants/{id}` and the antiforgery header. Revocation advances the version once and retains the revocation time. It cannot recall information already sent to another system.
 
 For new tools, resolve each action, purpose, resource, field, current lock and eligibility on the server. Use `FilterAsync` before exposing handles or counts and recheck when retrieving late or cached output. Evidence checks require the exact application, record and field. Use `ExecuteAsync` for atomic local work with the same scoped context and transaction. Write callbacks must check current object versions and locks under the owner lock. Never perform network calls inside them. Reviewed actions require a specific operation key and SHA-256 digest of the complete intent, with a maximum ten-minute grant. Product-specific review flows and delivery replay belong to later tasks. Client claims cannot confer approval or unlock authority.
 
 Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07 still needs a real authorized client and issuer. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).
+
+### MCP discovery and tailoring (I06.a)
+
+The SDK endpoint uses stateless Streamable HTTP and pins protocol version `2026-07-28`. The bearer
+challenge points to `/.well-known/oauth-protected-resource/mcp` on the configured resource host.
+That document advertises the exact configured resource, issuer and supported scopes.
+
+- `catalog.read` with `list_components` consent exposes the list tool and
+  `tailorfolio://catalog/components`. Append the component ID and exact listed version to read one
+  entry. Custom components are scoped to the caller's workspace.
+- `evidence.search` with `search_evidence` consent exposes the search tool and
+  `review_missing_evidence` prompt. Search uses reviewed criteria and a current application version.
+  Each field requires consent for that exact application, record and key.
+- `proposals.create` with `tailor_resume` consent exposes single-field proposal generation. Supply
+  the same request ID for an identical retry. The receipt identifies a private suggestion and
+  contains its permitted wording for review. Final wording decisions stay in the owner editor.
+
+The SDK integration suite uses a disposable database and a local signing fixture. Use
+`dotnet test tests/TailorFolio.Mcp.IntegrationTests --no-build` from `backend/` after building.
+The external issuer and client trial remains I07.
 
 ### Authorized evidence search (I04)
 

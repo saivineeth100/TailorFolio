@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -6,6 +9,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.AspNetCore.Authentication;
+using ModelContextProtocol.Authentication;
 using TailorFolio.Application.Grants;
 using TailorFolio.Mcp.Tools;
 
@@ -13,7 +18,7 @@ namespace TailorFolio.Mcp;
 
 public static class Registration
 {
-    public static void AddCatalogMcp(this IServiceCollection services)
+    public static void AddTailorFolioMcp(this IServiceCollection services)
     {
         services.AddSingleton(provider =>
         {
@@ -21,7 +26,21 @@ public static class Registration
             return new ResourceServer(config["Mcp:Issuer"] ?? "", config["Mcp:Resource"] ?? "");
         });
         services.AddHttpContextAccessor();
-        services.AddAuthentication().AddJwtBearer();
+        services.AddAuthentication().AddJwtBearer().AddMcp(options =>
+            options.ForwardAuthenticate = JwtBearerDefaults.AuthenticationScheme);
+        services.AddOptions<McpAuthenticationOptions>(McpAuthenticationDefaults.AuthenticationScheme)
+            .Configure<ResourceServer>((options, server) =>
+            {
+                if (!server.Enabled) return;
+                options.ResourceMetadataUri = new Uri(new Uri(server.Audience), "/.well-known/oauth-protected-resource/mcp");
+                options.ResourceMetadata = new ProtectedResourceMetadata
+                {
+                    Resource = server.Audience,
+                    AuthorizationServers = [server.Issuer],
+                    BearerMethodsSupported = ["header"],
+                    ScopesSupported = Discovery.Scopes
+                };
+            });
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<ResourceServer>((options, server) =>
             {
@@ -45,9 +64,20 @@ public static class Registration
                 options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
                 options.Events.OnTokenValidated = context => BindAsync(context, server);
             });
-        services.AddMcpServer()
+        services.AddMcpServer(options => options.ProtocolVersion = "2026-07-28")
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
-            .WithTools<CatalogTools>();
+            .WithTools<CatalogTools>()
+            .WithTools<TailoringTools>(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+                Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+            })
+            .WithRequestFilters(filters => filters.AddListToolsFilter(Discovery.Tools))
+            .WithListResourcesHandler(CatalogResources.ListAsync)
+            .WithListResourceTemplatesHandler(CatalogResources.TemplatesAsync)
+            .WithReadResourceHandler(CatalogResources.ReadAsync)
+            .WithListPromptsHandler(Discovery.PromptsAsync)
+            .WithGetPromptHandler(Discovery.PromptAsync);
     }
 
     private static Task BindAsync(TokenValidatedContext context, ResourceServer server)
@@ -71,16 +101,12 @@ public static class Registration
         return Task.CompletedTask;
     }
 
-    internal static async Task<bool> CanListAsync(HttpContext? http, CancellationToken token) =>
-        http?.Features.Get<Delegation>() is { } caller &&
-        await http.RequestServices.GetRequiredService<IGrants>().AllowsAsync(caller, [new(Permission.Catalog)], token);
-
-    public static void MapCatalogMcp(this IEndpointRouteBuilder endpoints)
+    public static void MapTailorFolioMcp(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapMcp("/mcp").RequireAuthorization(policy => policy
-            .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+            .AddAuthenticationSchemes(McpAuthenticationDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .RequireAssertion(async context => context.Resource is HttpContext http &&
-                await CanListAsync(http, http.RequestAborted)));
+                (await Discovery.ActionsAsync(http, http.RequestAborted)).Count > 0));
     }
 }

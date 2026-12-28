@@ -9,7 +9,9 @@ public sealed record Permission(string Action, Guid? Resource = null, string? Fi
 {
     public static readonly Permission Catalog = new("list_components");
 
-    internal string? Scope => Action switch
+    internal string? Scope => ScopeFor(Action);
+
+    public static string? ScopeFor(string action) => action switch
     {
         "list_components" or "list_templates" or "list_themes" => "catalog.read",
         "create_application" => "applications.create",
@@ -81,6 +83,8 @@ public interface IGrants
     Task<Grant?> ApproveAsync(Owner owner, Consent consent, CancellationToken token);
     Task<IReadOnlyList<Grant>?> ListAsync(Owner owner, CancellationToken token);
     Task<bool> RevokeAsync(Owner owner, Guid id, CancellationToken token);
+    /// <summary>Returns action names permitted by the current grant and token from the supplied server catalog.</summary>
+    Task<IReadOnlyList<string>> DiscoverAsync(Delegation caller, IReadOnlySet<string> actions, CancellationToken token);
     Task<bool> AllowsAsync(Delegation caller, Command[] commands, CancellationToken token);
     Task<IReadOnlyList<Command>> FilterAsync(Delegation caller, Command[] commands, CancellationToken token);
     /// <summary>Run only local database work using the same scoped transaction. Resolve locks and versions under the owner lock.</summary>
