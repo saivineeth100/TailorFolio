@@ -208,11 +208,14 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
         if (pathname === studio + '/drafts/' + id + '/preview') {
           const body = request.postDataJSON();
           assert.equal(body.expectedVersion, draft.version);
+          const includesEducation = body.design.nodes
+            .find((node) => node.id === 'body')
+            .children.some((child) => child.node === 'education');
           const hex = body.design.theme?.id === theme.id ? theme.tokens.Accent.hex : '#244A82';
           return route.fulfill({
             json: {
               owner: body.design.template
-                ? example('Selected content', hex)
+                ? example(includesEducation ? 'Education included' : 'Selected content', hex)
                 : {
                     root: {
                       handle: 'heading',
@@ -254,7 +257,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       await page.getByRole('button', { name: 'Design', exact: true }).click();
       await page
         .locator('app-draft-design')
-        .getByText('Selected content', { exact: true })
+        .getByText(design.template ? 'Education included' : 'Selected content', { exact: true })
         .waitFor({ state: 'attached' });
       return page;
     }
@@ -339,14 +342,13 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await card.tap();
     await trial.getByText('1 page', { exact: true }).waitFor();
     await apply.tap();
-    const placedPreview = phone.waitForResponse(
-      (response) =>
-        response.url().endsWith('/preview') &&
-        response.request().postDataJSON().design.unplaced.length === 0,
-    );
-    await phone.locator('.unplaced select').selectOption('body');
-    await placedPreview;
-    await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
+    await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
+    const placement = phone.getByRole('region', { name: 'Section placement' });
+    await placement.locator('.unplaced select').selectOption('body');
+    await placement.getByRole('heading', { name: 'Arrange sections' }).waitFor();
+    await showPreview.tap();
+    await phone.getByRole('heading', { name: 'Education included' }).waitFor();
+    await control('Back to design tools').tap();
     await control('Save design to resume').tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
     assert.equal(layoutRequests, 4);
@@ -385,7 +387,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     assert.equal(reference.version, 2);
     assert.equal(
       await desktop
-        .getByRole('heading', { name: 'Selected content' })
+        .getByRole('heading', { name: 'Education included' })
         .evaluate((node) => getComputedStyle(node).color),
       'rgb(22, 78, 112)',
     );
