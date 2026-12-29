@@ -42,6 +42,22 @@ DECLARE
             AND share."ExpiresAt" > statement_timestamp()
             AND "PdfViewerRequests"."AggregateUntil" <= share."ExpiresAt")
     $viewer$;
+    download_request_share constant text := $download$
+        EXISTS (SELECT FROM "ResumeDistributions" share
+        WHERE share."Reference" = current_setting('app.share_ref', true)
+            AND share."WorkspaceId" = "PdfDownloadRequests"."WorkspaceId"
+            AND share."Id" = "PdfDownloadRequests"."Distribution"
+            AND share."Revision" = "PdfDownloadRequests"."Revision"
+            AND share."PdfReady" AND share."PdfJob" = "PdfDownloadRequests"."PdfJob"
+            AND share."MeasurementPolicyVersion" = "PdfDownloadRequests"."PolicyVersion"
+            AND share."CollectionVersion" = "PdfDownloadRequests"."CollectionVersion"
+            AND (share."MeasurementRequested" & 4) = 4
+            AND share."AllowPdfDownload"
+            AND share."MeasurementDisabledAt" IS NULL
+            AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+            AND share."ExpiresAt" > statement_timestamp()
+            AND "PdfDownloadRequests"."AggregateUntil" <= share."ExpiresAt")
+    $download$;
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tailorfolio_api' AND rolcanlogin
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)) THEN
@@ -79,6 +95,9 @@ BEGIN
                     AND viewer."Session" = "PdfViewerPages"."Session"
                     AND "PdfViewerPages"."ObservedAt" >= viewer."ObservedAt" + interval '1 second'
                     AND "PdfViewerPages"."ObservedAt" < viewer."DetailUntil"));
+        DROP POLICY IF EXISTS recipient_download_request ON "PdfDownloadRequests";
+        EXECUTE format('CREATE POLICY recipient_download_request ON "PdfDownloadRequests" FOR INSERT TO tailorfolio_api
+            WITH CHECK (%s)', download_request_share);
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
     ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
@@ -122,6 +141,7 @@ BEGIN
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
         ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
         ('PdfViewerRequests', 'INSERT', NULL, true),
+        ('PdfDownloadRequests', 'INSERT', NULL, true),
         ('PdfViewerPages', 'INSERT', NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)

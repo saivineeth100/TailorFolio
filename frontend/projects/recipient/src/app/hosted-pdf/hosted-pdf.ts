@@ -53,6 +53,7 @@ export class HostedPdf {
   protected readonly text = signal('');
   protected readonly links = signal<readonly string[]>([]);
   protected readonly allowedDownload = signal(false);
+  protected readonly downloadConsent = signal<ViewerConsent | null>(null);
   protected readonly downloadPath = computed(() =>
     this.allowedDownload() ? '/viewer/' + this.reference() + '/download' : null,
   );
@@ -96,6 +97,12 @@ export class HostedPdf {
       this.page.set(1);
       void this.show(1);
     });
+  }
+
+  protected prepareDownload(proof: HTMLInputElement, intent: HTMLInputElement) {
+    const consent = this.downloadConsent();
+    proof.value = consent && Date.now() < consent.expiresAt ? consent.proof : '';
+    intent.value = proof.value ? (globalThis.crypto?.randomUUID?.() ?? '') : '';
   }
 
   protected startViewerMeasurement(consent: ViewerConsent) {
@@ -207,6 +214,7 @@ export class HostedPdf {
     this.ready.set(false);
     this.measurementReferences.set([]);
     this.viewerConsent.set(null);
+    this.downloadConsent.set(null);
     this.reportedPages.clear();
     this.busy.set(false);
     this.allowedDownload.set(false);

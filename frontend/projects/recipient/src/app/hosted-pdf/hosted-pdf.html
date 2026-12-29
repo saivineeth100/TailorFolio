@@ -34,7 +34,15 @@
     <div class="actions">
       <a [href]="'/r/' + reference()">Read web version</a>
       @if (downloadPath(); as path) {
-        <a [href]="path">Download PDF</a>
+        @if (downloadConsent()) {
+          <form [action]="path" method="post" (submit)="prepareDownload(proof, intent)">
+            <input #proof type="hidden" name="proof" />
+            <input #intent type="hidden" name="intent" />
+            <button type="submit">Download PDF</button>
+          </form>
+        } @else {
+          <a [href]="path">Download PDF</a>
+        }
       }
       @if (!total() && status() === 'Could not load the shared PDF.') {
         <button type="button" (click)="show(1)">Retry</button>
@@ -47,6 +55,7 @@
       surface="viewer"
       [hidden]="!ready()"
       (viewerConsent)="startViewerMeasurement($event)"
+      (downloadConsent)="downloadConsent.set($event)"
     />
   }
   <canvas #canvas [hidden]="!ready()" aria-hidden="true"></canvas>

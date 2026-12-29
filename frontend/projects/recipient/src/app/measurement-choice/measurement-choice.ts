@@ -76,6 +76,7 @@ export class MeasurementChoice implements OnInit {
   readonly resumeAvailable = input(false);
   readonly surface = input<'web' | 'viewer'>('web');
   readonly viewerConsent = output<ViewerConsent>();
+  readonly downloadConsent = output<ViewerConsent>();
   private readonly available = toObservable(this.resumeAvailable);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
@@ -119,6 +120,19 @@ export class MeasurementChoice implements OnInit {
             return of(unavailable);
           }
           const signal = { proof: response.proof };
+          const downloadAllowed =
+            viewer && 'downloadAllowed' in response && response.downloadAllowed === true;
+          const downloadMessage = 'Download measurement allowed for this visit.';
+          if (downloadAllowed) {
+            this.downloadConsent.emit({ ...signal, expiresAt: Date.parse(response.expiresAt) });
+          }
+          if (
+            viewer &&
+            'viewerActivityAllowed' in response &&
+            response.viewerActivityAllowed === false
+          ) {
+            return of(downloadAllowed ? downloadMessage : unavailable);
+          }
           return this.http
             .post<void>(url + (viewer ? '/viewer-request' : '/page-request'), signal, {
               ...measurementRequestOptions,
@@ -136,7 +150,11 @@ export class MeasurementChoice implements OnInit {
                       expiresAt: Date.parse(response.expiresAt),
                     });
                   }
-                  return of('Viewer measurement allowed for this visit.');
+                  return of(
+                    downloadAllowed
+                      ? 'Viewer and download measurement allowed for this visit.'
+                      : 'Viewer measurement allowed for this visit.',
+                  );
                 }
 
                 this.storeSession(
@@ -170,6 +188,7 @@ export class MeasurementChoice implements OnInit {
                   ).pipe(ignoreElements()),
                 );
               }),
+              catchError(() => of(downloadAllowed ? downloadMessage : unavailable)),
             );
         }),
         catchError(() => of(unavailable)),

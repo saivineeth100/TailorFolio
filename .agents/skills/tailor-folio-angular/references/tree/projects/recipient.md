@@ -21,7 +21,7 @@ Displays the public resume at the site root and adapts the page for printing.
       - [measurement-choice.spec.ts](../../../../../../frontend/projects/recipient/src/app/measurement-choice/measurement-choice.spec.ts) - Checks decline, approval, malformed responses, cancellation, foreground timing across a visibility change, and independent viewer consent.
     - `hosted-pdf/`
       - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders approved pages through the bundled PDF worker. Keeps the active viewer choice when pages change.
-      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.
+      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download. Submit a scoped consent proof and intent for opted-in downloads.
       - [`hosted-pdf.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.spec.ts) - Checks that denied access stops PDF loading.
       - [viewer-page-visibility.ts](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/viewer-page-visibility.ts) - Applies the viewport and continuous foreground interval before a page is eligible for measurement.
     - `recipient-shell/`

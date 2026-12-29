@@ -67,6 +67,14 @@ internal static class DistributionRows
         viewers.HasOne<DistributionRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
 
+        var downloads = builder.Entity<PdfDownloadRequest>().ToTable("PdfDownloadRequests", table =>
+            table.HasCheckConstraint("pdf_download_request_retention",
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
+        downloads.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Intent });
+        downloads.HasIndex(row => row.DetailUntil);
+        downloads.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
+
         var viewerPages = builder.Entity<PdfViewerPage>().ToTable("PdfViewerPages", table =>
             table.HasCheckConstraint("pdf_viewer_page_number", """ "Page" >= 1 """));
         viewerPages.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Session, row.Page });

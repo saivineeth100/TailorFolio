@@ -11,6 +11,8 @@ public sealed class MeasurementCleanup(AccountContext db, TimeProvider clock)
             .ExecuteDeleteAsync(token);
         await db.Set<PdfViewerRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
             .ExecuteDeleteAsync(token);
+        await db.Set<PdfDownloadRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
+            .ExecuteDeleteAsync(token);
     }
 
     public async Task<int> RemoveExpiredAsync(CancellationToken token)
@@ -18,6 +20,7 @@ public sealed class MeasurementCleanup(AccountContext db, TimeProvider clock)
         var now = clock.GetUtcNow();
         var web = await db.Set<WebPageRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
         var viewer = await db.Set<PdfViewerRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
-        return web + viewer;
+        var downloads = await db.Set<PdfDownloadRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
+        return web + viewer + downloads;
     }
 }

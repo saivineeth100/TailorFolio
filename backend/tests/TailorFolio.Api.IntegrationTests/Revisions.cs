@@ -919,6 +919,72 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await pages.ToListAsync(Token));
     }
 
+    [Fact]
+    public async Task ExplicitPdfDownloadsDeduplicateAndDeliverWithExpiredConsent()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<ISharePdfFiles>(new TestSharePdfFiles());
+            }));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(2),
+            AllowPdfDownload: true, Measurement: MeasurementSignals.DownloadRequests);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var pdf = await PostAsync<DistributionPdf>(editor, $"{shares}/{share.Id}/pdf", new { });
+        var path = Assert.IsType<string>(pdf.DownloadPath);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/pdf/measurement";
+        var notice = await GetAsync<ViewerMeasurementNotice>(reader, url);
+        var consent = await PostAsync<ViewerMeasurementConsent>(reader, url, new ViewerMeasurementChoice(notice.Challenge, true));
+        Assert.True(consent.DownloadAllowed);
+        Assert.False(consent.ViewerActivityAllowed);
+        await ExpectAsync(reader, url + "/viewer-request", new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+
+        async Task Download(Guid intent, string proof)
+        {
+            using var body = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["proof"] = proof,
+                ["intent"] = intent.ToString()
+            });
+            using var response = await reader.PostAsync(path, body, Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.Equal(TestSharePdfFiles.Bytes, await response.Content.ReadAsByteArrayAsync(Token));
+        }
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observations = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Intent" AS "Value" FROM "PdfDownloadRequests" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Equal(TestSharePdfFiles.Bytes, await reader.GetByteArrayAsync(path, Token));
+        Assert.Equal(TestSharePdfFiles.Bytes, await reader.GetByteArrayAsync(pdf.ViewerPath, Token));
+        await Download(Guid.NewGuid(), "invalid");
+        Assert.Empty(await observations.ToListAsync(Token));
+
+        var first = Guid.NewGuid();
+        await Task.WhenAll(Download(first, consent.Proof), Download(first, consent.Proof));
+        Assert.Equal(first, await observations.SingleAsync(Token));
+        var second = Guid.NewGuid();
+        await Download(second, consent.Proof);
+        clock.Now = consent.ExpiresAt;
+        await Download(Guid.NewGuid(), consent.Proof);
+        Assert.Equal(new[] { first, second }.Order(), (await observations.ToListAsync(Token)).Order());
+    }
+
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = start;

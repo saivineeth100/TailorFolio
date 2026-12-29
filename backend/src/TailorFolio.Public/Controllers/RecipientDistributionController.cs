@@ -173,6 +173,42 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         return pdf is null ? NotFound() : File(pdf, "application/pdf", "resume.pdf");
     }
 
+    [HttpPost("/viewer/{reference}/download")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The share capability authorizes delivery and the optional proof authorizes measurement.
+    public async Task<IActionResult> DownloadPdfWithIntent(string reference, [FromForm] string? proof,
+        [FromForm] string? intent, CancellationToken token)
+    {
+        PreventDisclosure();
+        var pdf = await distributions.ReadPdfAsync(reference, download: true, token);
+        if (pdf is null) return NotFound();
+
+        try
+        {
+            if (Guid.TryParseExact(intent, "D", out var id) && id != Guid.Empty)
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(PixelTimeout);
+                var consent = await viewerMeasurement.VerifyAsync(reference, proof, timeout.Token);
+                if (consent is not null) await viewerRequests.RecordDownloadAsync(reference, consent, id, timeout.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            // The attachment can still be delivered if the measurement window elapses.
+        }
+        catch (DbException)
+        {
+            logger.LogWarning("Optional PDF download measurement could not be recorded.");
+        }
+        catch
+        {
+            await pdf.DisposeAsync();
+            throw;
+        }
+        return File(pdf, "application/pdf", "resume.pdf");
+    }
+
     [HttpGet("/l/{reference}")]
     public async Task<IActionResult> ResolveLink(string reference, CancellationToken token)
     {

@@ -838,7 +838,7 @@ After opt-in the viewer posts the proof to
 `/v1/public/shares/{reference}/pdf/measurement/viewer-request` and receives
 204 for a recorded start or eligible replay. The same challenge keeps one
 session across retries. Page changes keep the viewer's choice in memory.
-PDF byte ranges use their delivery route. Explicit download observations are a separate checkpoint. The worker removes raw viewer
+PDF byte ranges use their delivery route. The worker removes raw viewer
 requests after their detail deadline.
 
 ### Hosted PDF page visibility (I10.h)
@@ -856,6 +856,19 @@ against the page count verified by the isolated renderer. It records each
 distinct page once per viewer session. Page observations expire with that
 session's retained details. Page measurement requires a staging manifest
 with a verified page count.
+
+### Explicit PDF downloads (I10.i)
+
+When the hosted PDF allows downloads and its owner requests download
+measurement, the recipient notice offers that choice. An opted-in download
+button submits the consent proof and a new intent ID in the attachment POST
+body. The server opens the authorized PDF before attempting measurement,
+rechecks consent and policy against the active share, and records one request
+per intent. The event represents an accepted attachment request. Measurement
+has a bounded time budget, and the worker deletes expired download records.
+
+Recipients can download by GET. The attachment POST also serves the authorized
+PDF when its optional proof is expired, invalid, or unavailable.
 
 ### Web and PDF link parity (E11)
 

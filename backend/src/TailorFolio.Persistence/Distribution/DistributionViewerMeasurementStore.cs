@@ -11,13 +11,21 @@ internal sealed partial class DistributionStore
         if (!measurementPolicy.Available || !ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetScopeAsync("app.share_ref", reference, token);
-        return await MeasurableViewerShare(reference).Select(row => new ViewerMeasurementScope(row.Id, row.Revision,
-            row.PdfJob ?? Guid.Empty, measurementPolicy.Version, row.CollectionVersion, row.ExpiresAt)).SingleOrDefaultAsync(token);
+        return await ActiveShare(reference).Where(row => row.PdfReady && row.PdfJob.HasValue &&
+                row.MeasurementDisabledAt == null && row.MeasurementPolicyVersion == measurementPolicy.Version &&
+                ((row.MeasurementRequested & MeasurementSignals.ViewerActivity) != 0 ||
+                    (row.AllowPdfDownload && (row.MeasurementRequested & MeasurementSignals.DownloadRequests) != 0)))
+            .Select(row => new ViewerMeasurementScope(row.Id, row.Revision, row.PdfJob ?? Guid.Empty,
+                measurementPolicy.Version, row.CollectionVersion, row.ExpiresAt,
+                row.MeasurementRequested & (row.AllowPdfDownload
+                    ? MeasurementSignals.ViewerActivity | MeasurementSignals.DownloadRequests : MeasurementSignals.ViewerActivity)))
+            .SingleOrDefaultAsync(token);
     }
 
     public async Task<bool> RecordViewerAsync(string reference, ViewerMeasurementSession session, CancellationToken token)
     {
-        if (!measurementPolicy.Available || !ValidReference(reference) || session.Session == Guid.Empty) return false;
+        if (!measurementPolicy.Available || !ValidReference(reference) || session.Session == Guid.Empty ||
+            !session.Scope.Signals.HasFlag(MeasurementSignals.ViewerActivity)) return false;
         var scope = session.Scope;
         var observedAt = DatabaseTime(clock.GetUtcNow());
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -55,6 +63,55 @@ internal sealed partial class DistributionStore
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         { SqlState: PostgresErrorCodes.InsufficientPrivilege })
+        {
+            return false;
+        }
+        finally
+        {
+            request.State = EntityState.Detached;
+        }
+    }
+
+    public async Task<bool> RecordDownloadAsync(string reference, ViewerMeasurementSession session, Guid intent, CancellationToken token)
+    {
+        if (!measurementPolicy.Available || !ValidReference(reference) || intent == Guid.Empty ||
+            !session.Scope.Signals.HasFlag(MeasurementSignals.DownloadRequests)) return false;
+        var scope = session.Scope;
+        var observedAt = DatabaseTime(clock.GetUtcNow());
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
+        var share = await MeasurableShare(reference, MeasurementSignals.DownloadRequests)
+            .Where(row => row.PdfReady && row.AllowPdfDownload && row.Id == scope.Distribution && row.Revision == scope.Revision && row.PdfJob == scope.PdfJob)
+            .Select(row => new
+            {
+                row.WorkspaceId,
+                Measurement = new MeasurementRow(row.MeasurementRequested, row.MeasurementPolicyVersion,
+                    row.CollectionVersion, row.MeasurementDisabledAt, row.ExpiresAt, row.RevokedAt)
+            }).SingleOrDefaultAsync(token);
+        var now = clock.GetUtcNow();
+        if (share is null || session.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return false;
+
+        var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
+            MeasurementSurface.HostedPdf, MeasurementSignals.DownloadRequests, NoticeSatisfied: true, ChoiceSatisfied: true,
+            SignalVerified: true, IsPreview: false, observedAt);
+        var retention = MeasurementRules.Evaluate(measurementPolicy, State(share.Measurement, now),
+            share.Measurement.ExpiresAt, context, now);
+        if (retention is null) return false;
+
+        var request = db.Add(new PdfDownloadRequest(share.WorkspaceId, scope.Distribution, intent, scope.Revision,
+            scope.PdfJob, scope.PolicyVersion, scope.CollectionVersion, observedAt, retention.DetailUntil, retention.AggregateUntil));
+        try
+        {
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return true;
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_PdfDownloadRequests" })
+        {
+            return true;
+        }
+        catch (DbUpdateException error) when (error.InnerException is NpgsqlException)
         {
             return false;
         }
