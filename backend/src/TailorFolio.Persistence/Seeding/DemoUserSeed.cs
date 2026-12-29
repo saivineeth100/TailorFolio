@@ -18,9 +18,9 @@ internal static class DemoUserSeed
             NormalizedUserName = email.ToUpperInvariant(),
             EmailConfirmed = true,
             LockoutEnabled = true,
-            ConcurrencyStamp = "a372dd27-2e48-40cc-8caf-1db262365e14",
-            SecurityStamp = "752f2619-463b-423a-a10d-589628129832",
-            PasswordHash = "AQAAAAIAAYagAAAAELYsRr8rmNCXqjI9je/TfR+yYRGmzhqgiO7ycdSonmt+xK9xCwdvJAkfnTYpsPqkDA=="
+            ConcurrencyStamp = "d6e25877-9d30-4cfc-9272-722ff3c91ed7",
+            SecurityStamp = "850da588-cbb5-48d5-a603-ba5ae84e2860",
+            PasswordHash = "AQAAAAIAAYagAAAAEDj3585YNc1Re/Xmo9lIBM8i85lujMy+heAQ3xwMgtQrjlo9FDo4i99k6n4/vYacPw=="
         });
         builder.Entity<IdentityUserRole<string>>().HasData(new IdentityUserRole<string> { UserId = id, RoleId = "User" });
         builder.Entity<Workspace>().HasData(new Workspace(Guid.Parse("11a4f616-a05c-48e5-86b8-33ed129ef220"), id, 1));

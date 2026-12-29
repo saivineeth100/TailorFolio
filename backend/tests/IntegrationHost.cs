@@ -4,6 +4,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -12,8 +13,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using TailorFolio.Application;
+using TailorFolio.Persistence;
 using TailorFolio.Persistence.Catalog;
 using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Seeding;
 
 [assembly: AssemblyFixture(typeof(TailorFolio.IntegrationHost))]
 
@@ -62,6 +65,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             .UseNpgsql(connection, pg => pg.MigrationsHistoryTable("__AccountMigrations")).Options);
         Assert.False(identity.Database.HasPendingModelChanges());
         await identity.Database.MigrateAsync(token);
+        await CheckOwnerSeedAsync(connection, identity, token);
         await identity.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase, token);
         Assert.Empty(await identity.Database.GetAppliedMigrationsAsync(token));
         await identity.Database.MigrateAsync(token);
@@ -92,6 +96,40 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             Options = "-c role=tailorfolio_api",
             MaxPoolSize = 1
         }.ConnectionString;
+    }
+
+    private static async Task CheckOwnerSeedAsync(string connection, AccountContext db, CancellationToken token)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAccountStore(connection);
+        services.AddScoped<OwnerAccountSeed>();
+        await using var provider = services.BuildServiceProvider();
+        const string admin = "admin@example.invalid";
+        const string editor = "editor@example.invalid";
+        var first = Guid.NewGuid() + "!Aa1";
+        var second = Guid.NewGuid() + "!Aa1";
+        async Task<bool> Seed(string owner, string other, string password)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<OwnerAccountSeed>()
+                .CreateAsync(owner, first, other, password, token);
+        }
+
+        Assert.False(await Seed(admin, editor, first));
+        Assert.False(await Seed(admin, "demo@user.com", second));
+        Assert.False(await db.Users.AnyAsync(user => user.Email == admin, token));
+        Assert.True(await Seed(admin, editor, second));
+        Assert.False(await Seed("second@example.invalid", "another@example.invalid", second));
+        Assert.Equal(3, await db.Workspaces.Select(row => row.OwnerId).Distinct().CountAsync(token));
+        var administrator = await db.Users.SingleAsync(user => user.Email == admin, token);
+        var author = await db.Users.SingleAsync(user => user.Email == editor, token);
+        var hasher = new PasswordHasher<IdentityUser>();
+        Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(administrator, administrator.PasswordHash!, first));
+        Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(author, author.PasswordHash!, second));
+        Assert.Equal(administrator.Id, await db.UserRoles.Where(row => row.RoleId == "Admin").Select(row => row.UserId).SingleAsync(token));
+        Assert.Equal(3, await db.UserRoles.CountAsync(row => row.RoleId == "User", token));
+        Assert.True(await db.RoleChanges.AnyAsync(row => row.Target == administrator.Id && row.Allowed, token));
     }
 
     private static async Task ApplyDeploymentGrantsAsync(AccountContext db, CancellationToken token)

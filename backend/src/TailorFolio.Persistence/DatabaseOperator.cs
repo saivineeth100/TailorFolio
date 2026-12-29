@@ -14,10 +14,17 @@ public sealed class DatabaseOperator(AccountContext db)
 {
     public async Task<bool> BootstrapAdminAsync(Guid account, CancellationToken token)
     {
-        var target = account.ToString();
         await using var tx = await db.Database.BeginTransactionAsync(token);
         // Serialize against every assignment, even when the existing admin is locked out.
         await db.LockMembershipAsync(token);
+        var allowed = await AssignFirstAdminAsync(account.ToString(), token);
+        await tx.CommitAsync(token);
+        return allowed;
+    }
+
+    // Both operator paths hold the membership lock and commit the audit with the grant.
+    internal async Task<bool> AssignFirstAdminAsync(string target, CancellationToken token)
+    {
         var now = DateTimeOffset.UtcNow;
         var allowed = target != AccountContext.SharedEditorId &&
             !await db.UserRoles.AnyAsync(row => row.RoleId == "Admin", token) &&
@@ -30,7 +37,6 @@ public sealed class DatabaseOperator(AccountContext db)
             ?? throw new InvalidOperationException("Missing operator identity.");
         db.RoleChanges.Add(new RoleChange(Guid.NewGuid(), actor, target, "Admin", true, allowed, now));
         await db.SaveChangesAsync(token);
-        await tx.CommitAsync(token);
         return allowed;
     }
 

@@ -8,11 +8,13 @@ The resume covers Sai's work at Accounting Companion, his open-source .NET SDK T
 
 ## Sign in to the editor
 
+Site operators can [seed a private administrator and editor](deploy/README.md#seed-private-accounts). Each has a separate workspace and a password chosen during setup.
+
 Open the [hosted resume editor](https://tailorfolio.saivineeth.com/admin/editor/) and sign in with the shared demo account.
 
 | Email | Password |
 |---|---|
-| `demo@user.com` | `Demo@12356` |
+| `demo@user.com` | `Demo@123456` |
 
 Anyone can use this account. Use fictional information for your own edits. Everyone who signs in shares the same saved workspace. The account cannot publish the homepage or manage users or roles. Site administrators can [select a default resume](deploy/README.md#publish-the-homepage-resume) from their approved revisions. Email recovery is disabled for this shared login.
 

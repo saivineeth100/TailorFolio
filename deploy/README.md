@@ -80,6 +80,34 @@ The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSe
 
 Keep recovery disabled for this public login. Revoke its sessions before retiring it. Never reuse the public password for a private account.
 
+### Seed private accounts
+
+Run this optional command once after migrations, before assigning the first administrator. The operator must verify ownership of both private email addresses first. The command marks these addresses confirmed. Use two new addresses and different passwords of at least 16 characters matching the Identity password policy. The first account receives Admin and User so it can edit and publish its own resume. The second receives only User. Each starts with a separate empty workspace. Existing demo drafts remain in the demo workspace.
+
+On the server, use Bash with tracing disabled. The command reads four lines from standard input. Keep the passwords out of source control and command arguments.
+
+```bash
+(
+  set -e
+  set +x
+  cd /opt/tailorfolio/current/api
+  sudo -v
+  read -r -p 'Verified admin email: ' admin_email
+  read -rs -p 'Admin password: ' admin_password
+  echo
+  read -r -p 'Verified editor email: ' editor_email
+  read -rs -p 'Editor password: ' editor_password
+  echo
+  printf '%s\n' "$admin_email" "$admin_password" "$editor_email" "$editor_password" |
+    sudo -n -u postgres env 'ConnectionStrings__Operator=Host=/var/run/postgresql;Database=tailorfolio;Username=postgres' \
+      /opt/tailorfolio/dotnet TailorFolio.Api.dll --seed-accounts
+)
+```
+
+The command rejects existing administrators, duplicate accounts and invalid credentials. Both accounts are created together or neither is created. Rerunning never resets passwords. For an existing administrator, use **Users & roles** to manage registered users. The demo password change applies once through the UpdateDemoPassword migration.
+
+### Promote an existing account instead
+
 Verify the first administrator by email and obtain their UUID from the authenticated session. Run this command on the server, substituting the verified UUID. It uses local peer authentication and exits without starting HTTP. Never set `ConnectionStrings__Operator` on the web or worker service.
 
 ```sh

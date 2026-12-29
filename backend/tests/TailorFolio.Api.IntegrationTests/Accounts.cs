@@ -70,9 +70,9 @@ public sealed class Accounts(IntegrationHost host)
         await Csrf(client);
         await Post(client, "login", new { email = "editor@tailorfolio.invalid", password = "TailorFolio!User26" },
             HttpStatusCode.Unauthorized);
-        await Post(client, "login", new { email = "demo@user.com", password = "TailorFolio!User26" },
-            HttpStatusCode.Unauthorized);
         await Post(client, "login", new { email = "demo@user.com", password = "Demo@12356" },
+            HttpStatusCode.Unauthorized);
+        await Post(client, "login", new { email = "demo@user.com", password = "Demo@123456" },
             HttpStatusCode.NoContent);
         Assert.Equal(AccountContext.SharedEditorId, await Read(client, "/v1/auth/session", "userId"));
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/v1/access/editor", Token)).StatusCode);
