@@ -234,3 +234,15 @@ section:has(> [data-block='Tag']) {
     }
   }
 }
+@media screen {
+  :host(.fit-paper) .print-status {
+    font:
+      600 0.82rem/1.4 system-ui,
+      sans-serif;
+    margin-bottom: 0.65rem;
+    text-align: center;
+  }
+  :host(.fit-paper) .print-pages > .paper {
+    box-shadow: 0 2px 8px #163a3021;
+  }
+}

@@ -7,7 +7,9 @@
         [attr.aria-expanded]="settingsOpen()"
         aria-controls="workspace-print-settings"
       >
-        Print settings
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z M17 11.5h1" /></svg
+        >Print settings
       </button>
       @if (state.roles.includes('Admin')) {
         <button (click)="openAdministration()">Administration</button>
@@ -17,7 +19,11 @@
     ) {
       <a routerLink="/editor">My resumes</a>
     }
-    <button [disabled]="pending()" (click)="send('logout')">Sign out</button>
+    <button [disabled]="pending()" (click)="send('logout')">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M9 4H3v16h6M8 12h13m-5-5 5 5-5 5" /></svg
+      >Sign out
+    </button>
   </div>
 </ng-template>
 @if (state.page === 'admin' || state.page === 'users' || state.page === 'forbidden') {
@@ -57,9 +63,13 @@
 } @else if (state.page === 'checking') {
   <p class="waiting" role="status">Checking access...</p>
 } @else if (state.page !== 'editor') {
+  @if (state.page === 'login') {
+    <header class="login-header">
+      <span class="brand">TailorFolio</span><a href="/">View public resume</a>
+    </header>
+  }
   <main>
     @if (state.page === 'login') {
-      <header class="brand">TailorFolio</header>
       @let action = mode();
       <h1 tabindex="-1">{{ titles[action] }}</h1>
       <form #form (submit)="submit($event, form)">
@@ -97,7 +107,9 @@
           @if (action === 'login') {
             <button type="button" (click)="show('register')">Create account</button>
             <button type="button" (click)="show('forgot-password')">Forgot password?</button>
-            <button type="button" (click)="show('verify-email')">Enter verification code</button>
+            <button class="verify" type="button" (click)="show('verify-email')">
+              Enter verification code
+            </button>
           } @else {
             <button type="button" (click)="show('login')">Back to sign in</button>
             @if (action === 'forgot-password') {
@@ -118,7 +130,7 @@
       <p>We couldn't confirm your permission to view this page.</p>
       <button class="primary" (click)="recheck()">Check again</button>
     }
-    @if (state.page !== 'admin') {
+    @if (state.page !== 'admin' && state.page !== 'login') {
       <a href="/">View public resume</a>
     }
   </main>

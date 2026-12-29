@@ -260,6 +260,9 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.ok(fileRequests > 0);
     assert.equal(downloadRequests, 0);
     await accept.waitFor();
+    const choice = await page.locator('app-measurement-choice').boundingBox();
+    const paper = await page.locator('canvas').boundingBox();
+    assert.ok(paper.y >= choice.y + choice.height, 'Consent must sit above the PDF');
     assert.deepEqual(
       observed.slice(11).map(({ method, path }) => ({ method, path })),
       [{ method: 'GET', path: viewerMeasurement }],

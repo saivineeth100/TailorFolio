@@ -190,6 +190,7 @@
   @if (canInspect(node.handle)) {
     <button
       class="inspect"
+      [class.selected-text]="highlighted().has(node.handle)"
       type="button"
       [attr.aria-label]="node.text + ' / Inspect ' + inspectionLabels().get(node.handle)"
       (click)="inspected.emit(node.handle)"

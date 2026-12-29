@@ -12,7 +12,7 @@ header {
   gap: 1rem;
   font-weight: 750;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #bccdc4;
+  border-bottom: 1px solid var(--workspace-border);
 }
 header span {
   font-size: 0.8rem;
@@ -22,6 +22,9 @@ header span {
 @media print {
   html {
     font-size: 10.5pt;
+  }
+  header.brand {
+    display: none;
   }
   main {
     margin: 0;

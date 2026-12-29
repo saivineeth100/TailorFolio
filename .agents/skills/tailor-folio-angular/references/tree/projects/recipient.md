@@ -7,7 +7,7 @@ Displays the public resume at the site root and adapts the page for printing.
     - [`app.config.ts`](../../../../../../frontend/projects/recipient/src/app/app.config.ts) - Registers routing and browser error listeners with a public HTTP client.
     - [`app.html`](../../../../../../frontend/projects/recipient/src/app/app.html) - Renders the published bundle through the shared document preview and shows loading and availability states.
     - [`app.routes.ts`](../../../../../../frontend/projects/recipient/src/app/app.routes.ts) - Routes the homepage and lazily loads the shared web and PDF pages.
-    - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Sets the homepage reading width and hides the masthead in print.
+    - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Frames the public resume at a responsive reading width and removes the masthead and shadow in print.
     - [`app.spec.ts`](../../../../../../frontend/projects/recipient/src/app/app.spec.ts) - Checks recipient-only rendering, invalid bundles and withdrawal.
     - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Loads the versioned homepage publication through the anonymous endpoint and validates its document with the shared parser.
     - [`hosted-reference.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-reference.ts) - Validates the opaque reference and builds the share API path.
@@ -21,7 +21,7 @@ Displays the public resume at the site root and adapts the page for printing.
       - [measurement-choice.spec.ts](../../../../../../frontend/projects/recipient/src/app/measurement-choice/measurement-choice.spec.ts) - Checks decline, approval, malformed responses, cancellation, foreground timing across a visibility change, and independent viewer consent.
     - `hosted-pdf/`
       - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders approved pages through the bundled PDF worker. Keeps the active viewer choice when pages change.
-      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.
+      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Group page controls and permitted downloads in one toolbar, with accessible text and a responsive page link list.
       - [`hosted-pdf.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.spec.ts) - Checks that denied access stops PDF loading.
     - `recipient-shell/`
       - [`recipient-shell.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.ts) and [`recipient-shell.spec.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.spec.ts) - Provide and check the public router outlet.

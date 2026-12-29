@@ -1,5 +1,6 @@
-<header>
+<header class="form-bar">
   <button [disabled]="busy()" (click)="back()">Back to resumes</button>
+  <h1>Create a resume</h1>
   <div role="status">
     {{ setupStatus() }}
   </div>
@@ -18,9 +19,8 @@
 } @else {
   <main [class.manual]="manual()" [inert]="busy() || !!creation()">
     <aside>
-      <h1>Create a resume</h1>
       <fieldset class="creation-mode" [disabled]="!!editing() || !!preview() || tagDirty()">
-        <legend class="sr">Resume type</legend>
+        <legend>Resume type</legend>
         <label class="check"
           ><input
             type="radio"

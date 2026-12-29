@@ -156,11 +156,13 @@ class Pagination {
         if (attempts >= maxRegionAttempts)
           throw new PaginationError(piece.node.handle, 'PAGINATION_LIMIT');
         if (this.tryPlace(block, flow)) break;
-        const fitsFresh = this.fitsFresh(block, flow);
-        if (!fitsFresh && piece.node.role === 'Columns') {
+        // Columns are flows. Use the space below the introduction even if the whole
+        // group would fit on a fresh page. Individual records still stay together.
+        if (piece.node.role === 'Columns') {
           this.columns(block, flow);
           break;
         }
+        const fitsFresh = this.fitsFresh(block, flow);
         if (
           !fitsFresh &&
           ['Article', 'List'].includes(piece.node.role) &&

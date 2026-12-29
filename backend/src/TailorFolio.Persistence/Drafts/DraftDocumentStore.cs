@@ -26,7 +26,7 @@ public sealed partial class DraftStore : IDraftDocuments
             var document = ReadDocument(await Designs(owner, id).SingleAsync(row => row.Version == version, token));
             snapshot = document.ToTree(draftId) is { } tree ? await LoadDocumentAsync(owner, id, document, tree, token) : null;
             if (document.Template is { } template)
-                layout = TemplatePresets.All.FirstOrDefault(preset => preset.Id == template.Id && preset.Version == template.Version)?.Name
+                layout = TemplatePresets.Find(template.Id, template.Version)?.Name
                     ?? (await FindTemplateAssetAsync(owner, template, token))?.Name;
         }
         else
