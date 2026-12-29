@@ -41,6 +41,9 @@
       }
     </div>
   }
+  @for (reference of measurementReferences(); track reference) {
+    <app-measurement-choice [reference]="reference" surface="viewer" [hidden]="!ready()" />
+  }
   <canvas #canvas [hidden]="!ready()" aria-hidden="true"></canvas>
   @if (ready()) {
     <section class="page-text" [attr.aria-label]="'Page ' + page() + ' text'">

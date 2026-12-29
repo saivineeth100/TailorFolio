@@ -8,6 +8,25 @@ DECLARE
     action text;
     field text;
     expected boolean;
+    readable text[];
+    web_request_share constant text := $share$
+        EXISTS (SELECT FROM "ResumeDistributions" share
+        WHERE share."Reference" = current_setting('app.share_ref', true)
+            AND share."WorkspaceId" = "WebPageRequests"."WorkspaceId"
+            AND share."Id" = "WebPageRequests"."Distribution"
+            AND share."Revision" = "WebPageRequests"."Revision"
+            AND share."MeasurementPolicyVersion" = "WebPageRequests"."PolicyVersion"
+            AND share."CollectionVersion" = "WebPageRequests"."CollectionVersion"
+            AND (share."MeasurementRequested" & 1) = 1
+            AND share."MeasurementDisabledAt" IS NULL
+            AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+            AND share."ExpiresAt" > statement_timestamp()
+            AND "WebPageRequests"."AggregateUntil" <= share."ExpiresAt")
+    $share$;
+    web_request_navigation constant text := $navigation$
+        "Navigation"::text = current_setting('app.web_navigation', true)
+        AND "DetailUntil" > statement_timestamp()
+    $navigation$;
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tailorfolio_api' AND rolcanlogin
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)) THEN
@@ -20,6 +39,31 @@ BEGIN
         GRANT USAGE ON SCHEMA public TO tailorfolio_api;
         REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
+        DROP POLICY IF EXISTS recipient_page_request ON "WebPageRequests";
+        DROP POLICY IF EXISTS recipient_page_read ON "WebPageRequests";
+        DROP POLICY IF EXISTS recipient_page_visibility ON "WebPageRequests";
+        DROP POLICY IF EXISTS recipient_page_signal ON "WebPageRequests";
+        EXECUTE format('CREATE POLICY recipient_page_request ON "WebPageRequests" FOR INSERT TO tailorfolio_api
+            WITH CHECK (%s)', web_request_share);
+        EXECUTE format('CREATE POLICY recipient_page_read ON "WebPageRequests" FOR SELECT TO tailorfolio_api
+            USING (%s AND %s)', web_request_share, web_request_navigation);
+        EXECUTE format('CREATE POLICY recipient_page_signal ON "WebPageRequests" FOR UPDATE TO tailorfolio_api
+            USING (%s AND %s)', web_request_share, web_request_navigation);
+        DROP POLICY IF EXISTS recipient_viewer_request ON "PdfViewerRequests";
+        CREATE POLICY recipient_viewer_request ON "PdfViewerRequests" FOR INSERT TO tailorfolio_api WITH CHECK (
+            EXISTS (SELECT FROM "ResumeDistributions" share
+                WHERE share."Reference" = current_setting('app.share_ref', true)
+                    AND share."WorkspaceId" = "PdfViewerRequests"."WorkspaceId"
+                    AND share."Id" = "PdfViewerRequests"."Distribution"
+                    AND share."Revision" = "PdfViewerRequests"."Revision"
+                    AND share."PdfReady" AND share."PdfJob" = "PdfViewerRequests"."PdfJob"
+                    AND share."MeasurementPolicyVersion" = "PdfViewerRequests"."PolicyVersion"
+                    AND share."CollectionVersion" = "PdfViewerRequests"."CollectionVersion"
+                    AND (share."MeasurementRequested" & 2) = 2
+                    AND share."MeasurementDisabledAt" IS NULL
+                    AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+                    AND share."ExpiresAt" > statement_timestamp()
+                    AND "PdfViewerRequests"."AggregateUntil" <= share."ExpiresAt"));
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
     ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
@@ -61,13 +105,21 @@ BEGIN
         ('DraftFields', 'SELECT, INSERT', ARRAY['SourceVersion','Replacement','Hidden','Locked','Position'], true),
         ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
+        ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
+        ('PdfViewerRequests', 'INSERT', NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP
         target := format('public.%I', rule.relation)::regclass;
+        readable := CASE WHEN rule.relation = 'WebPageRequests' THEN
+            ARRAY['WorkspaceId','Distribution','Navigation','Revision','PolicyVersion','CollectionVersion',
+                'ObservedAt','DetailUntil','VisibleAt','Session','PixelAt'] ELSE ARRAY[]::text[] END;
         IF repair THEN
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
             EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);
+            FOREACH field IN ARRAY readable LOOP
+                EXECUTE format('GRANT SELECT (%I) ON TABLE %s TO tailorfolio_api', field, target);
+            END LOOP;
             FOREACH field IN ARRAY coalesce(rule.editable, ARRAY[]::text[]) LOOP
                 EXECUTE format('GRANT UPDATE (%I) ON TABLE %s TO tailorfolio_api', field, target);
             END LOOP;
@@ -87,7 +139,8 @@ BEGIN
                 FOR field IN SELECT attname FROM pg_attribute
                     WHERE attrelid = target AND attnum > 0 AND NOT attisdropped
                 LOOP
-                    expected := action = 'UPDATE' AND coalesce(field = ANY(rule.editable), false);
+                    expected := (action = 'UPDATE' AND coalesce(field = ANY(rule.editable), false))
+                        OR (action = 'SELECT' AND field = ANY(readable));
                     IF has_column_privilege(target, field, action) <> expected THEN
                         RAISE EXCEPTION 'Unexpected % privilege on %.%', action, target, field;
                     END IF;

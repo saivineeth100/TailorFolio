@@ -43,6 +43,30 @@ internal static class DistributionRows
         links.HasOne<DistributionRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.NoAction);
 
+        var requests = builder.Entity<WebPageRequest>().ToTable("WebPageRequests", table =>
+        {
+            table.HasCheckConstraint("web_page_request_retention",
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """);
+            table.HasCheckConstraint("web_page_visibility_window", """
+                "VisibleAt" IS NULL OR
+                    ("VisibleAt" >= "ObservedAt" + interval '1 second' AND "VisibleAt" < "DetailUntil")
+                """);
+            table.HasCheckConstraint("web_page_pixel_window",
+                """ "PixelAt" IS NULL OR ("PixelAt" >= "ObservedAt" AND "PixelAt" < "DetailUntil") """);
+        });
+        requests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Navigation });
+        requests.HasIndex(row => row.DetailUntil);
+        requests.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
+
+        var viewers = builder.Entity<PdfViewerRequest>().ToTable("PdfViewerRequests", table =>
+            table.HasCheckConstraint("pdf_viewer_request_retention",
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
+        viewers.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Session });
+        viewers.HasIndex(row => row.DetailUntil);
+        viewers.HasOne<DistributionRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
+
         var published = builder.Entity<PublishedResume>().ToTable("PublishedResume", table =>
             table.HasCheckConstraint("published_resume_site_root", $"\"Id\" = {PublishedResume.Homepage}"));
         published.HasData(new PublishedResume(PublishedResume.Homepage, PublishedResumeSeed.Bundle(), null, null));

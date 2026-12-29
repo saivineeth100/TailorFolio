@@ -20,6 +20,17 @@ GRANT SELECT ON "Defaults", "Workspaces", "Receipts", "Events" TO tailorfolio_wo
 GRANT SELECT ("Id", "EmailConfirmed", "LockoutEnd"), UPDATE ("Id") ON "AspNetUsers" TO tailorfolio_worker;
 GRANT SELECT, UPDATE ("UserId") ON "AspNetUserRoles" TO tailorfolio_worker;
 GRANT SELECT, INSERT, UPDATE ON "Work" TO tailorfolio_worker;
+REVOKE ALL ON "WebPageRequests" FROM tailorfolio_worker;
+GRANT SELECT ("DetailUntil"), DELETE ON "WebPageRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_page_requests ON "WebPageRequests";
+CREATE POLICY expire_page_requests ON "WebPageRequests" TO tailorfolio_worker
+    USING ("DetailUntil" <= statement_timestamp());
+
+REVOKE ALL ON "PdfViewerRequests" FROM tailorfolio_worker;
+GRANT SELECT ("DetailUntil"), DELETE ON "PdfViewerRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_viewer_requests ON "PdfViewerRequests";
+CREATE POLICY expire_viewer_requests ON "PdfViewerRequests" TO tailorfolio_worker
+    USING ("DetailUntil" <= statement_timestamp());
 
 -- Only this administrator-owned projection crosses RLS for discovery. No payloads or lease tokens.
 CREATE OR REPLACE VIEW public.worker_schedule WITH (security_barrier=true) AS

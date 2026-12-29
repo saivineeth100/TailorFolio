@@ -39,7 +39,8 @@ _ = int.TryParse(measurement["PolicyVersion"], out var policyVersion);
 _ = int.TryParse(measurement["DetailDays"], out var detailDays);
 _ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
 _ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
-builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable));
+_ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
+builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled));
 var pdf = builder.Configuration.GetSection("SharePdf");
 builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
     pdf["Node"], pdf["Script"], pdf["Assets"]));
@@ -52,6 +53,7 @@ builder.Services.AddScoped<GenerateProposal>();
 builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<WebMeasurementContexts>();
+builder.Services.AddScoped<ViewerMeasurementContexts>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 var mail = builder.Configuration.GetSection("Mail");

@@ -53,12 +53,17 @@ internal sealed partial class DistributionStore
         if (!measurementPolicy.Available || !ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetScopeAsync("app.share_ref", reference, token);
-        return await ActiveShare(reference)
-            .Where(row => row.MeasurementDisabledAt == null && row.MeasurementPolicyVersion == measurementPolicy.Version &&
-                (row.MeasurementRequested & MeasurementSignals.WebActivity) == MeasurementSignals.WebActivity)
+        return await MeasurableWebShare(reference)
             .Select(row => new WebMeasurementScope(row.Id, row.Revision, measurementPolicy.Version,
                 row.CollectionVersion, row.ExpiresAt)).SingleOrDefaultAsync(token);
     }
+
+    private IQueryable<DistributionRow> MeasurableWebShare(string reference) =>
+        MeasurableShare(reference, MeasurementSignals.WebActivity);
+
+    private IQueryable<DistributionRow> MeasurableShare(string reference, MeasurementSignals signal) =>
+        ActiveShare(reference).Where(row => row.MeasurementDisabledAt == null &&
+            row.MeasurementPolicyVersion == measurementPolicy.Version && (row.MeasurementRequested & signal) == signal);
 
     private sealed record MeasurementRow(MeasurementSignals Requested, int? PolicyVersion, int CollectionVersion,
         DateTimeOffset? DisabledAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
