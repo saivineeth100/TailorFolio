@@ -19,3 +19,6 @@ Checks catalog filtering, cancellation and job interpretation.
 - [AccessTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Grants/AccessTests.cs) - Separates actions with shared scopes, rejects owner-only operations and checks locked batches.
 
 - [Distribution/MeasurementRulesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Distribution/MeasurementRulesTests.cs) - Checks retention bounds, recipient choice, stale versions, trusted signals and preview exclusion.
+
+- [Engagement/EngagementClassifierTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/EngagementClassifierTests.cs) - Tests versioned reasons, ambiguous evidence, surface approval and internal exclusion.
+- [Engagement/LinkSeriesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/LinkSeriesTests.cs) - Replays the six-request and two-copy fixtures, including late events, reclassification, replays, tied timestamps and incomplete history.
