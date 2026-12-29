@@ -110,6 +110,10 @@ Keep /var/lib/tailorfolio-worker on persistent local storage outside all documen
 
 Pause deployments before disabling the worker. Before rollback to a release without queue support, stop and disable the timer and stop the service. Preserve the private directory and Work rows. To withdraw access, stop and disable the timer first, then disable login for tailorfolio_worker and revoke its grants. Drop worker_finished and worker_schedule before downgrading the Operations schema.
 
+The worker reads pending link metadata and the restricted worker_measurement_links view, which exposes current opaque scope and retention fields. The worker promotes eligible pending rows and discards stale pending rows. Store shared measurement settings in the optional `/etc/tailorfolio-measurement.conf` loaded by both services.
+
+For a database downgrade that removes the link queue, stop API intake and the worker first. Discard rows still marked `Pending` in `WebLinkRequests` so the earlier schema cannot expose them as observations. Remove the `recipient_link_request`, `promote_web_link_queue` and `delete_web_link_queue` policies from that table before removing the column. Drop `worker_measurement_links` before downgrading the link mappings. Reapply the target release's grants before restarting it.
+
 ## B04 profile storage and B05 matching context
 
 InitialAccount includes ProfileRecords, ProfileVersions and ProfileFields with forced workspace isolation and composite foreign keys. JobVersions, EvidenceVersions, VocabularyVersions, TagTerms and TagLinks use owner policies with API read and append access. Workers and public delivery receive no profile access.

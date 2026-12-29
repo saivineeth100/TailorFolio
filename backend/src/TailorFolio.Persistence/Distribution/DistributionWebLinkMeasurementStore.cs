@@ -43,7 +43,7 @@ internal sealed partial class DistributionStore
         if (retention is null) return false;
 
         db.Add(new WebLinkRequest(match.WorkspaceId, scope.Distribution, match.Occurrence, intent, scope.Revision,
-            consent.Navigation, scope.PolicyVersion, scope.CollectionVersion, observedAt, retention.DetailUntil, retention.AggregateUntil));
+            consent.Navigation, scope.PolicyVersion, scope.CollectionVersion, observedAt, retention.DetailUntil, retention.AggregateUntil, Pending: true));
         try
         {
             await db.SaveChangesAsync(token);

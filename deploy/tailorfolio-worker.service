@@ -10,6 +10,7 @@ WorkingDirectory=/opt/tailorfolio/current/api
 StateDirectory=tailorfolio-worker
 StateDirectoryMode=0700
 Environment="ConnectionStrings__Worker=Host=/var/run/postgresql;Database=tailorfolio;Username=tailorfolio_worker"
+EnvironmentFile=-/etc/tailorfolio-measurement.conf
 ExecStart=/opt/tailorfolio/dotnet TailorFolio.Api.dll --queue-once
 TimeoutStartSec=90
 NoNewPrivileges=true

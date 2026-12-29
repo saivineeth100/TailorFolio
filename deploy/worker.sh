@@ -35,7 +35,7 @@ reconcile_worker() {
   # unit, refuse to claim unrelated identities, views or private state.
   if [[ ! -f $marker && ! -f $units/tailorfolio-worker.service && ! -f $units/tailorfolio-worker.timer ]]; then
     occupied=$(worker_admin -Atq -F '|' -c '\du' -c '\d' |
-      awk -F '|' '$1 == "tailorfolio_worker" || ($1 == "public" && ($2 == "worker_schedule" || $2 == "worker_finished"))') || return 1
+      awk -F '|' '$1 == "tailorfolio_worker" || ($1 == "public" && ($2 == "worker_schedule" || $2 == "worker_finished" || $2 == "worker_measurement_links"))') || return 1
     if [[ -n $occupied || -e $state || -L $state ]] || id tailorfolio_worker &>/dev/null ||
         getent group tailorfolio_worker >/dev/null; then
       echo 'Unmanaged worker identity, state or views.' >&2

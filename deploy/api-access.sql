@@ -87,7 +87,7 @@ BEGIN
                         AND share."Id" = "DistributionLinks"."Distribution" AND %s))', web_link_share);
         DROP POLICY IF EXISTS recipient_link_request ON "WebLinkRequests";
         EXECUTE format('CREATE POLICY recipient_link_request ON "WebLinkRequests" FOR INSERT TO tailorfolio_api
-            WITH CHECK (EXISTS (SELECT FROM "ResumeDistributions" share
+            WITH CHECK ("Pending" AND EXISTS (SELECT FROM "ResumeDistributions" share
                 JOIN "DistributionLinks" slot ON slot."WorkspaceId" = share."WorkspaceId" AND slot."Distribution" = share."Id"
                 WHERE share."WorkspaceId" = "WebLinkRequests"."WorkspaceId"
                     AND share."Id" = "WebLinkRequests"."Distribution"

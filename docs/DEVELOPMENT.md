@@ -887,6 +887,23 @@ foreground or pixel observations. Link observations store opaque handles and
 server time. They do not store an address or establish that a person reached
 the destination.
 
+### Queue processing and stale measurement (I10.k)
+
+Link intake stores an idempotent pending event with the admission time, frozen
+revision, approved occurrence, policy and collection versions, and retention
+deadlines. A pending row is outside the processed observation set. The worker
+processes bounded batches under its restricted database role. It promotes an
+event only when the current worker policy, share, approved occurrence and
+retention still match. It discards stale and expired events. Promotion and
+discard update the queue transactionally, and a retry after promotion keeps
+the same processed observation. Observations already recorded before the
+migration retain their processed status.
+
+The API and worker should use the same deployment measurement settings.
+In the systemd deployment both can load `/etc/tailorfolio-measurement.conf`.
+Restart the API after changing policy settings and let the next worker run
+resolve the queued events against that policy.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

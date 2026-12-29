@@ -64,6 +64,9 @@ internal static class DistributionRows
                 """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
         linkRequests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence, row.Intent });
         linkRequests.HasIndex(row => row.DetailUntil);
+        linkRequests.HasIndex(row => row.ObservedAt).HasFilter(""" "Pending" """);
+        linkRequests.Property(row => row.Pending).HasDefaultValue(false);
+        builder.Entity<CurrentWebLink>().HasNoKey().ToView("worker_measurement_links", "public");
         linkRequests.HasOne<DistributionLinkRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence }).OnDelete(DeleteBehavior.Cascade);
 

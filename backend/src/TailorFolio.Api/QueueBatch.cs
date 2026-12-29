@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Operations;
 using TailorFolio.Infrastructure;
 using TailorFolio.Persistence.Distribution;
@@ -10,7 +11,7 @@ namespace TailorFolio.Api;
 /// <summary>Independent systemd process. Never start HTTP or fall back to the API credential.</summary>
 internal static class QueueBatch
 {
-    public static async Task<int> RunAsync(bool checkOnly)
+    public static async Task<int> RunAsync(bool checkOnly, MeasurementPolicy policy)
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Worker");
         var directory = Environment.GetEnvironmentVariable("STATE_DIRECTORY");
@@ -23,10 +24,12 @@ internal static class QueueBatch
             await using var monitor = new AccountContext(options);
             var schedule = new WorkerSchedule(monitor, TimeProvider.System);
             var measurement = new MeasurementCleanup(monitor, TimeProvider.System);
+            var links = new WebLinkQueue(monitor, TimeProvider.System, policy);
             if (checkOnly)
             {
                 await schedule.CheckAccessAsync(token);
                 await measurement.CheckAccessAsync(token);
+                await links.CheckAccessAsync(token);
                 return 0;
             }
             if (!Directory.Exists(directory)) return 1;
@@ -43,6 +46,8 @@ internal static class QueueBatch
             }
             Console.WriteLine($"queue completed={completed}");
             await objects.SweepAsync(schedule.FinishedAsync, TimeProvider.System, token);
+            var linkBatch = await links.ProcessAsync(token);
+            Console.WriteLine($"link measurement recorded={linkBatch.Recorded} discarded={linkBatch.Discarded}");
             await measurement.RemoveExpiredAsync(token);
             return 0;
         }

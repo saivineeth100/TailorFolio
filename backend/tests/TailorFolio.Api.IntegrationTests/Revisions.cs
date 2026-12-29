@@ -1048,18 +1048,66 @@ public sealed class Revisions(IntegrationHost host)
         await using var admin = new Operations(host).Independent("postgres");
         var observations = admin.Database.SqlQuery<Guid>($"""
             SELECT "Occurrence" AS "Value" FROM "WebLinkRequests"
-            WHERE "Distribution" IN ({share.Id}, {copy.Id})
+            WHERE NOT "Pending" AND "Distribution" IN ({share.Id}, {copy.Id})
+            """);
+        var pending = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Intent" AS "Value" FROM "WebLinkRequests" WHERE "Pending"
             """);
         Assert.Empty(await observations.ToListAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        await using var otherWorker = new Operations(host).Independent("tailorfolio_worker");
+        var policy = new MeasurementPolicy(3, 30, 90, RetentionAvailable: true);
+        var queue = new WebLinkQueue(worker, clock, policy);
+        var parallelQueue = new WebLinkQueue(otherWorker, clock, policy);
+        await queue.CheckAccessAsync(Token);
+
         await Task.WhenAll(
             ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent),
             ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent));
+        Assert.Equal(intent.Intent, await pending.SingleAsync(Token));
+        Assert.Empty(await observations.ToListAsync(Token));
+        var batches = await Task.WhenAll(queue.ProcessAsync(Token), parallelQueue.ProcessAsync(Token));
+        Assert.Equal(1, batches.Sum(batch => batch.Recorded));
+        Assert.Equal(0, batches.Sum(batch => batch.Discarded));
         Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
-        await ExpectAsync(reader, intake, intent with { Slot = links[1].Slot, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        await ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent);
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        // A policy rollout between admission and processing invalidates the queued observation.
+        var second = intent with { Slot = links[1].Slot, Intent = Guid.NewGuid() };
+        await ExpectAsync(reader, intake, second, HttpStatusCode.NoContent);
+        var updatedPolicy = new WebLinkQueue(worker, clock, policy with { Version = 4 });
+        Assert.Equal(new WebLinkBatch(0, 1), await updatedPolicy.ProcessAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        await ExpectAsync(reader, intake, second with { Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
         using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
         disabled.EnsureSuccessStatusCode();
         await ExpectAsync(reader, intake, intent with { Intent = Guid.NewGuid() }, HttpStatusCode.NotFound);
-        Assert.Equal(links.Select(link => link.Occurrence).Order(), (await observations.ToListAsync(Token)).Order());
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+
+        var copyConsent = await Accept(copyUrl);
+        await ExpectAsync(reader, copyIntake, second with { Proof = copyConsent.Proof, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        using var withdrawn = await editor.DeleteAsync($"{shares}/{copy.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+
+        var expiring = await PostAsync<DistributionReference>(editor, shares, request with
+        {
+            RequestId = Guid.NewGuid(),
+            ExpiresAt = clock.Now.AddMinutes(10)
+        });
+        var expiringUrl = $"/v1/public/shares/{expiring.SharePath[3..]}/measurement";
+        var expiringConsent = await Accept(expiringUrl);
+        await ExpectAsync(reader, expiringUrl + "/link-request",
+            intent with { Proof = expiringConsent.Proof, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        clock.Now = expiring.ExpiresAt;
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+        Assert.Equal(new WebLinkBatch(0, 0), await parallelQueue.ProcessAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+        Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
         Assert.Contains(links[0].Destination, await reader.GetStringAsync(share.SharePath, Token));
     }
 

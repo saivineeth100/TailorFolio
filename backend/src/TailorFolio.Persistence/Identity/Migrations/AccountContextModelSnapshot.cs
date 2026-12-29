@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229105003_WebLinkRequests";
+    public override string LastMigrationId => "20261229120438_QueueWebLinkRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -376,6 +376,34 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("DesignLibraryVersions");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.CurrentWebLink", b =>
+            {
+                b.Property<int>("CollectionVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("Occurrence")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("PolicyVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Revision")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.ToTable((string)null);
+
+                b.ToView("worker_measurement_links", "public");
+            });
+
         modelBuilder.Entity("TailorFolio.Persistence.Distribution.DistributionLinkRow", b =>
             {
                 b.Property<Guid>("WorkspaceId")
@@ -669,6 +697,11 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ObservedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<bool>("Pending")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
                 b.Property<int>("PolicyVersion")
                     .HasColumnType("integer");
 
@@ -678,6 +711,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasKey("WorkspaceId", "Distribution", "Occurrence", "Intent");
 
                 b.HasIndex("DetailUntil");
+
+                b.HasIndex("ObservedAt")
+                    .HasFilter(" \"Pending\" ");
 
                 b.ToTable("WebLinkRequests", t =>
                     {
