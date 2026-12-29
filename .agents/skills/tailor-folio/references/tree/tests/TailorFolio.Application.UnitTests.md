@@ -20,5 +20,6 @@ Checks catalog filtering, cancellation and job interpretation.
 
 - [Distribution/MeasurementRulesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Distribution/MeasurementRulesTests.cs) - Checks retention bounds, recipient choice, stale versions, trusted signals and preview exclusion.
 
+- [Engagement/ActivitySeriesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/ActivitySeriesTests.cs) - Replays the navigation and hosted viewer fixture and verifies replay, anchored session ordering, window boundaries and copy isolation.
 - [Engagement/EngagementClassifierTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/EngagementClassifierTests.cs) - Tests versioned reasons, ambiguous evidence, surface approval and internal exclusion.
 - [Engagement/LinkSeriesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/LinkSeriesTests.cs) - Replays the six-request and two-copy fixtures, including late events, reclassification, replays, tied timestamps and incomplete history.

@@ -23,7 +23,7 @@ public sealed class LinkSeriesTests
         var end = Start.AddMinutes(7);
 
         var before = LinkSeries.Recompute(history, Start, end, complete);
-        Assert.Equal(e3, Assert.Single(before, item => item.ClickLabel == LinkClickLabel.First).Observation);
+        Assert.Equal(e3, Assert.Single(before, item => item.ClickLabel == ActivityOrder.First).Observation);
         Assert.Equal(new LinkCounts(6, 1, 2, 0, 2, 1), LinkSeries.Count(before));
         Assert.Equal(new LinkCounts(3, 0, 2, 0, 1, 0),
             LinkSeries.Count(LinkSeries.Recompute(history, e4.ObservedAt, end, complete)));
@@ -34,7 +34,7 @@ public sealed class LinkSeriesTests
         Assert.Equal(new LinkCounts(6, 1, 1, 0, 3, 1),
             LinkSeries.Count(LinkSeries.Recompute(revised, Start, end, complete)));
         var revisedWindow = LinkSeries.Recompute(revised, e4.ObservedAt, end, complete);
-        Assert.Equal(e4, Assert.Single(revisedWindow, item => item.ClickLabel == LinkClickLabel.First).Observation);
+        Assert.Equal(e4, Assert.Single(revisedWindow, item => item.ClickLabel == ActivityOrder.First).Observation);
         Assert.Equal(new LinkCounts(3, 1, 1, 0, 1, 0), LinkSeries.Count(revisedWindow));
     }
 
@@ -56,7 +56,7 @@ public sealed class LinkSeriesTests
         var reclassified = LinkSeries.Recompute([c1 with { Classification = EngagementClass.SuspectedAutomation }, c2, c3, c4],
             Start, end, complete);
         Assert.Equal(c3, Assert.Single(reclassified, item => item.Observation.Link == Demo &&
-            item.ClickLabel == LinkClickLabel.First).Observation);
+            item.ClickLabel == ActivityOrder.First).Observation);
     }
 
     [Fact]
@@ -68,11 +68,11 @@ public sealed class LinkSeriesTests
         var excluded = Observation(Demo, 0, EngagementClass.Excluded);
         var afterWindow = Observation(Demo, 2);
         var observed = LinkSeries.Recompute([second, afterWindow, excluded, first], Start, end);
-        Assert.Equal(first, Assert.Single(observed, item => item.ClickLabel == LinkClickLabel.FirstObserved).Observation);
+        Assert.Equal(first, Assert.Single(observed, item => item.ClickLabel == ActivityOrder.FirstObserved).Observation);
         Assert.Equal(new LinkCounts(2, 0, 1, 1, 0, 0), LinkSeries.Count(observed));
 
-        var history = new Dictionary<LinkOccurrence, PriorLinkHistory> { [Demo] = PriorLinkHistory.HasEarlierFirst };
-        Assert.Equal(LinkClickLabel.Repeat,
+        var history = new Dictionary<LinkOccurrence, PriorActivityHistory> { [Demo] = PriorActivityHistory.HasEarlierFirst };
+        Assert.Equal(ActivityOrder.Repeat,
             Assert.Single(LinkSeries.Recompute([first], Start, end, history)).ClickLabel);
         Assert.Throws<ArgumentException>(() => LinkSeries.Recompute([first, first with { ObservedAt = Start }], Start, end));
     }
@@ -80,6 +80,6 @@ public sealed class LinkSeriesTests
     private static LinkObservation Observation(LinkOccurrence link, int minute, EngagementClass classification = EngagementClass.LikelyHuman) =>
         new(link, Guid.NewGuid(), Start.AddMinutes(minute), classification);
 
-    private static Dictionary<LinkOccurrence, PriorLinkHistory> Complete(params LinkOccurrence[] links) =>
-        links.ToDictionary(link => link, _ => PriorLinkHistory.Complete);
+    private static Dictionary<LinkOccurrence, PriorActivityHistory> Complete(params LinkOccurrence[] links) =>
+        links.ToDictionary(link => link, _ => PriorActivityHistory.Complete);
 }

@@ -4,6 +4,8 @@ Defines matching operations, batch validation, work leases and the shared catalo
 
 - `Engagement/`
   - [EngagementClassifier.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/EngagementClassifier.cs) - Produces a versioned classification and reason from bounded server-derived evidence and surface approval.
+  - [ActivitySeries.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/ActivitySeries.cs) - Counts qualified web sessions, hosted viewer starts, unique session pages and explicit downloads using each signal's own timestamp for the report window.
+  - [EngagementHistory.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/EngagementHistory.cs) - Defines first, repeat and first observed labels for covered or compacted activity history.
   - [LinkSeries.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/LinkSeries.cs) - Recomputes first, repeat and first observed link events by occurrence across covered history before applying a report window.
 - `Distribution/`
   - [DistributionLinks.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/DistributionLinks.cs) - Defines link occurrence choices and the owner-visible plan.
