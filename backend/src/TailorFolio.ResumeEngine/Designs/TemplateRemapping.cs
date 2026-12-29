@@ -23,6 +23,20 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
 
         var identity = BuildIdentity();
         var regions = recipe.Regions.Select(BuildRegion).ToArray();
+        // Keep active manual blocks in their existing order without adding text to a recipe.
+        if (recipe.IncludeText)
+        {
+            var manual = regions[0].ToBuilder();
+            foreach (var selection in selections)
+            {
+                if (selection.Kind is not null || design.Nodes[selection.Record].Component.Id != "text" ||
+                    !design.ActiveOrder.Contains(selection.Record)) continue;
+                Copy(selection.Root);
+                used.Add(selection.Root);
+                manual.Add(new(selection.Root, DesignSlot.Content));
+            }
+            regions[0] = manual.ToImmutable();
+        }
         var newBody = Arrange(identity, regions);
         CopyReplacingBody(page, body with { Node = newBody });
 
@@ -184,7 +198,9 @@ internal sealed class TemplateRemapping(TemplateRecipe recipe, DesignTree curren
     private NodeId Arrange(NodeId? identity, ImmutableArray<DesignEdge>[] regions)
     {
         var intro = identity is { } id ? ImmutableArray.Create(new DesignEdge(id, DesignSlot.Content)) : [];
-        if (recipe.Layout == TemplateLayout.SingleColumn || recipe.Layout == TemplateLayout.Sidebar && regions[1].IsEmpty)
+        // A starter can keep an empty drop target. The document projection skips empty regions.
+        if (recipe.Layout == TemplateLayout.SingleColumn ||
+            recipe.Layout == TemplateLayout.Sidebar && regions[1].IsEmpty && !recipe.KeepEmptySidebar)
         {
             var overrides = recipe.LayoutOverrides.SetItems(recipe.Regions[0].Overrides);
             if (intro.IsEmpty || overrides.IsEmpty)

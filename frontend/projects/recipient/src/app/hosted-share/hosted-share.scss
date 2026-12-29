@@ -1,9 +1,51 @@
 main {
-  max-inline-size: 52rem;
-  margin: 1rem auto;
-  padding: clamp(0.75rem, 4vw, 2rem);
+  max-inline-size: 54rem;
+  margin: 0 auto 2rem;
+  padding-inline: clamp(0.5rem, 3vw, 2rem);
+}
+header {
+  padding-block: 0.85rem;
+  border: 0;
+}
+tf-document-preview {
+  display: block;
+  background: white;
+  box-shadow: 0 4px 24px #17203314;
+}
+button {
+  padding: 0.65rem 1rem;
+  min-height: 44px;
+  color: white;
+  background: var(--workspace-action);
+  font: inherit;
+  border: 0;
+  border-radius: 0.45rem;
+  cursor: pointer;
+}
+@media print {
+  main {
+    margin: 0;
+    padding: 0;
+  }
+  tf-document-preview {
+    box-shadow: none;
+  }
 }
 
-header {
-  margin-block-end: 1rem;
+.masthead {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--workspace-muted);
+}
+tf-document-preview {
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.45rem;
+}
+@media print {
+  .masthead {
+    display: none;
+  }
+  tf-document-preview {
+    border: 0;
+  }
 }

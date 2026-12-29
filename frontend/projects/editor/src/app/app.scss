@@ -1,202 +1,141 @@
 main {
-  max-width: 72.5rem;
-  padding: 0 2rem;
-  margin: clamp(2rem, 7vh, 5rem) auto;
+  max-width: 90rem;
+  margin: auto;
+  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2vw, 1.5rem);
 }
 .intro,
-.library-tools,
-.empty-actions {
+.intro > div,
+.caption,
+.empty-actions,
+.warning {
   display: flex;
+  gap: 0.75rem;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.75rem;
 }
-
-.intro,
-.library-tools {
-  justify-content: space-between;
+.intro {
+  border-bottom: 1px solid var(--workspace-border);
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
 }
-
+.intro > div {
+  margin-right: auto;
+  color: var(--workspace-muted);
+}
 h1 {
   margin: 0;
-  font-size: clamp(2.3rem, 5vw, 3.6rem);
+  color: var(--workspace-ink);
 }
-
-.library-tools {
-  margin-block: 1.3rem;
+main button:not(.primary) {
+  background: white;
+  border-color: var(--workspace-border);
 }
-
+.warning {
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #f59e0b;
+  border-radius: 0.5rem;
+  justify-content: space-between;
+  padding: 0.25rem 1rem;
+  margin-bottom: 1.25rem;
+}
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 1.2rem;
-  list-style: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
   padding: 0;
   margin: 0;
+  list-style: none;
 }
-
-.card,
-.empty-library {
-  background: white;
-  border: 1px solid var(--workspace-border);
-  border-radius: 0.8rem;
-  min-width: 0;
-}
-
 .card {
   position: relative;
+  min-width: 0;
 }
-
-.card:has(button:hover),
-.card:has(button:focus-visible) {
-  border-color: var(--workspace-ink);
-}
-
 .cover-placeholder {
-  height: 13rem;
-  border-radius: 0.8rem 0.8rem 0 0;
-  background: var(--workspace-canvas, #eef3ef);
+  aspect-ratio: 8.5/11;
+  background: white;
 }
-
 .caption {
-  padding: 0.65rem 1rem 1rem;
+  margin-top: 1rem;
+  gap: 0.5rem;
 }
-
-.open-draft {
-  padding: 0;
-  border: 0;
-  font-weight: 700;
-  text-align: start;
+.caption > div {
+  flex: 1 1 9rem;
   overflow-wrap: anywhere;
 }
-
+.caption strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.caption button {
+  padding: 0.55rem 0.65rem;
+}
+.card-copy {
+  z-index: 1;
+}
 .open-draft::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 0.8rem;
+  border-radius: 0.5rem;
 }
-
-.open-draft:focus-visible {
-  outline: none;
-}
-
 .open-draft:focus-visible::before {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: 0.25rem;
 }
-
 time {
   display: block;
-  font-size: 0.85rem;
+  color: var(--workspace-muted);
+  font-size: 0.8rem;
   margin-top: 0.25rem;
 }
-
 .empty-library {
-  padding: clamp(1rem, 4vw, 2rem);
-  margin-block: 1.5rem;
+  max-width: 42rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.5rem;
+  background: white;
+  padding: clamp(1rem, 3vw, 2rem);
 }
-
 .empty-library h2 {
   margin-top: 0;
 }
-
+@media (max-width: 64rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 45rem) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .intro > div {
+    width: 100%;
+  }
+}
 .sheet {
   max-width: 34rem;
   margin: auto;
-}
-.sheet h1 {
-  font-size: 2.6rem;
-  margin-bottom: 2rem;
-}
-@media (max-width: 54rem) {
-  main {
-    padding: 0 1rem;
-    margin: 1.3rem auto;
-  }
-}
-
-.destination {
-  position: sticky;
-  top: 0;
-  display: block;
-  background: #f6f6ef;
-  padding: 0.7rem 0;
-  z-index: 1;
-}
-.intro h1 {
-  font-size: clamp(1.85rem, 4vw, 2.7rem);
-}
-.library-tools {
-  margin: 0.65rem 0;
-}
-.library-tools p {
-  margin: 0;
-  font-size: 0.92rem;
-}
-.card-copy {
-  position: relative;
-  z-index: 1;
-  float: right;
-  background: var(--workspace-selected);
-  border-radius: 0.55rem;
-  padding: 0.45rem 0.85rem;
-  color: var(--workspace-action);
-}
-.open-draft {
-  max-width: calc(100% - 4.6rem);
-}
-.sheet {
-  border: 1px solid var(--workspace-border);
-  background: white;
-  border-radius: 1rem;
   padding: clamp(1rem, 3vw, 2rem);
+  background: white;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
 }
 .sheet h1 {
-  font-size: 2rem;
-  margin: 0 0 0.75rem;
-}
-.sheet p {
-  font-size: 0.92rem;
-  margin-bottom: 1rem;
-}
-.sheet .destination {
-  background: white;
-  position: static;
+  margin: 0.35rem 0 1rem;
 }
 .source-info {
-  padding: 0.8rem 1rem;
-  background: #edf6f1;
-  margin-bottom: 1rem;
-  border-radius: 0.6rem;
+  padding: 0.875rem 1rem;
+  background: var(--workspace-canvas);
+  margin-bottom: 1.25rem;
+  border-radius: 0.5rem;
   overflow-wrap: anywhere;
 }
-.sheet select {
-  max-width: 100%;
-}
 .cancel {
-  margin-left: 0.25rem;
+  margin-inline-start: 0.35rem;
 }
-@media (max-width: 34rem) {
-  .intro button,
-  .library-tools button {
-    padding-inline: 0.7rem;
-    font-size: 0.85rem;
-  }
-  main {
-    padding: 0 0.7rem;
-    margin: 0.8rem auto;
-  }
-  .intro {
-    gap: 0.5rem;
-  }
-  .intro h1 {
-    font-size: 1.65rem;
-  }
-  .library-tools {
-    gap: 0.25rem;
-  }
-  .library-tools p {
-    font-size: 0.84rem;
+@media (max-width: 32rem) {
+  .intro button {
+    padding-inline: 0.55rem;
+    font-size: 0.8rem;
   }
 }

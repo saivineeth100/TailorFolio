@@ -14,7 +14,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`check-fork.mjs`](../../../../../frontend/check-fork.mjs) - Exercises workspace widths, keyboard access to print settings, reorder, preview order, keyboard inspection, revision approval and delivery actions. Checks scroll and field position while the save label wraps at a narrow Chromium viewport.
 - [`check-hosted.mjs`](../../../../../frontend/check-hosted.mjs) - Checks hosted web and PDF pages, keyboard page navigation, explicit attachment requests and withdrawal in Chromium.
 - [`check-public.mjs`](../../../../../frontend/check-public.mjs) - Checks the frozen recipient fixture and optionally compares the live seeded public homepage in Chromium for desktop columns, mobile and print reading order, and labeled keyboard navigation.
-- [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and comparing, canceling, undoing, placing content, saving and reopening a layout on phone and desktop.
+- [`check-studio.mjs`](../../../../../frontend/check-studio.mjs) - Exercises live theme preview and comparing, canceling, undoing, placing content, saving and reopening a layout on phone and desktop. Waits for the visible sample thumbnail, verifies placement in the trial and in live view after applying a layout and checks first-page column flow.
 - [`check-profile.mjs`](../../../../../frontend/check-profile.mjs) - Checks the compiled mobile editor in Chromium with synthetic save failure and retry responses. Verifies mobile creation, copy retries, private covers and account switching.
 - [`check-print.mjs`](../../../../../frontend/check-print.mjs) - Prints the Q02 fixture once in isolated Chromium and inspects the text order and embedded Unicode font subsets in the same PDF.
 - [`print-fonts.mjs`](../../../../../frontend/print-fonts.mjs) - Queries actual Chromium font usage for measured fragments and reports approved substitution or unsupported text by opaque handle.
@@ -23,12 +23,12 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools, exact print browser and font dependencies and compatible TypeScript range.
 - `public/`
   - [`favicon.svg`](../../../../../frontend/public/favicon.svg) - Supplies the shared green tab icon for the editor and recipient pages.
-- [`styles.scss`](../../../../../frontend/styles.scss) - Defines the common typography, colors and print background imported by both applications.
+- [`styles.scss`](../../../../../frontend/styles.scss) - Loads local Inter for the application and shares workspace colors, the TailorFolio mark and print background. Document colors and fonts come from the resume.
 - [`tsconfig.json`](../../../../../frontend/tsconfig.json) - Enables strict TypeScript and template checks, maps library imports to built public entry points and lists the project configurations.
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.
 - [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then verifies page geometry, text and each actual PDF annotation against its approved link slot.
 - [check-resume-output.mjs](../../../../../frontend/check-resume-output.mjs) - Compares editor review, hosted recipient and staged PDF output after the expected script fonts are used. Records synthetic visual and semantic evidence.
-- [output-corpus.mjs](../../../../../frontend/output-corpus.mjs) - Builds approved synthetic document fixtures across the supported scripts, layouts and paper sizes.
+- [output-corpus.mjs](../../../../../frontend/output-corpus.mjs) - Builds synthetic documents for each starter, script and paper size using the recipe's column type and weights.
 - [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, replay and invalid input. Compares web links and annotated rectangles across clean and separate redirect copies. Simulates an unavailable consent notice and checks for unexpected requests.
 - [check-delivery.mjs](../../../../../frontend/check-delivery.mjs) - Exercises actual packaged API delivery, frozen PDF bytes, protected ranges, redirects and withdrawal in the built recipient viewer.

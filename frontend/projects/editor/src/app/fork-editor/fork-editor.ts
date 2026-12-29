@@ -163,6 +163,15 @@ export class ForkEditor implements OnInit {
     }
     return targets;
   });
+  protected readonly selectedHandles = computed(() => {
+    const handles = new Set<string>();
+    if (this.mode() === 'Content' && !this.paperLayout()) {
+      for (const [handle, field] of this.inspectionTargets()) {
+        if (fieldId(field) === this.active()) handles.add(handle);
+      }
+    }
+    return handles;
+  });
   protected readonly inspectionLabels = computed(
     () =>
       new Map([...this.inspectionTargets()].map(([handle, field]) => [handle, this.label(field)])),

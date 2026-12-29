@@ -320,6 +320,11 @@ it('inspects the exact mapped field and labels local wording as provisional', ()
   update();
   expect(root.querySelector('[data-inspector]')?.textContent?.trim()).toBe('Description');
   expect(root.querySelector('textarea')?.value).toBe('Credential description');
+  expect(root.querySelector('.selected-text')).toBe(fragment);
+  click('Preview');
+  expect(root.querySelector('.selected-text')).toBeNull();
+  click('Content');
+  expect(root.querySelector('.selected-text')).toBe(fragment);
   expect(root.querySelector('.diagnostics')?.textContent).toContain('A profile value changed.');
   const control = root.querySelector('textarea');
   control?.focus();

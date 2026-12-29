@@ -1,7 +1,8 @@
-<header>
+<header class="form-bar">
   <button [disabled]="busy()" (click)="leave.emit()">
     <span aria-hidden="true">&larr;</span> My resumes
   </button>
+  <h1>Master profile</h1>
   <div role="status">
     <strong>Master profile only</strong
     ><span>
@@ -51,7 +52,6 @@
     }
   </nav>
   <div class="body">
-    <h1>Master profile</h1>
     <p class="hint">
       New fields are private. Set Visibility to Eligible to use them in resumes. Use fictional
       details on shared accounts.

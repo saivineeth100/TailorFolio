@@ -4,7 +4,8 @@
 }
 .toolbar,
 .views,
-.actions {
+.actions,
+.field-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -17,26 +18,14 @@
   background: white;
   border-bottom: 1px solid var(--workspace-border);
   padding: 0.35rem 1rem;
-  gap: 0.45rem;
-  > div:nth-child(2) {
-    flex: 1 1 9rem;
-    min-width: 0;
-  }
-  > button {
-    padding-left: 0;
-    color: var(--workspace-action);
-  }
-  p {
-    margin: 0;
-    font-size: 0.82rem;
-  }
 }
 .design-mode {
   position: static;
 }
 h1 {
   margin: 0;
-  font: 600 1rem/1.4 system-ui;
+  font-size: 1rem;
+  line-height: 1.4;
   letter-spacing: normal;
 }
 h2,
@@ -45,42 +34,31 @@ p {
   margin: 0 0 0.55rem;
 }
 h2 {
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 h3,
 textarea {
-  font-size: 1rem;
+  font-size: 0.9rem;
 }
 button {
   padding: 0.4rem 0.6rem;
   font-size: 0.85rem;
-  border-radius: 0.45rem;
   overflow-wrap: anywhere;
-}
-button[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: default;
-}
-.actions button:not(.primary),
-.style-field {
-  border: 1px solid var(--workspace-border);
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.8fr) minmax(17rem, 1.2fr);
+  grid-template-columns: clamp(14rem, 16.6vw, 16rem) minmax(0, 1fr) clamp(18rem, 22vw, 21rem);
   align-items: start;
-  gap: 0.8rem;
-  max-width: 100rem;
+  max-width: 106rem;
   margin: auto;
-  padding: 1rem;
 }
 .preview-active {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 64rem;
+  max-width: 61rem;
 }
 .preview-active :is(.content-list, .inspector),
 [hidden],
-.tools-toggle,
+.mobile-tools,
 .field-picker {
   display: none;
 }
@@ -90,23 +68,52 @@ button[aria-disabled='true'] {
 }
 .content-list,
 .inspector,
-.preview,
-.notice {
+.preview {
   min-width: 0;
-  padding: 0.9rem;
   background: white;
-  border: 1px solid var(--workspace-border);
-  border-radius: 1rem;
+  padding: 1rem;
+  min-height: calc(100dvh - var(--bar, 3.5rem));
+}
+.content-list {
+  border-right: 1px solid var(--workspace-border);
+}
+.inspector {
+  font-size: 0.92rem;
+  border-left: 1px solid var(--workspace-border);
 }
 .preview {
   overflow: auto;
+  background: var(--workspace-canvas);
+  padding: clamp(0.8rem, 1.8vw, 1.8rem);
 }
-.preview > p,
-.scope {
-  font-size: 0.86rem;
+.preview > p {
+  font-size: 0.83rem;
+}
+.paper-toggle {
+  background: white;
+  margin-bottom: 0.8rem;
+}
+.page-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.7rem;
+}
+.preview tf-document-preview:not(.paper-layout) {
+  margin: auto;
+  max-width: 46rem;
+  background: white;
+  box-shadow: 0 3px 15px #22335214;
 }
 .notice {
   margin: 0.75rem 1rem;
+}
+.diagnostics,
+.notice {
+  padding: 1rem;
+  background: #fffbef;
+  border: 1px solid #f2d9a0;
+  color: #64410a;
 }
 ol,
 ul {
@@ -114,34 +121,39 @@ ul {
   padding: 0;
 }
 ol > li {
-  padding: 0.6rem 0;
+  padding: 0.9rem 0;
   border-top: 1px solid var(--workspace-border);
 }
 ul,
-.actions {
+.workspace .actions {
   margin: 0.4rem 0;
-}
-ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
 }
 li button {
   text-align: left;
   max-width: 100%;
 }
-ul button {
-  background: var(--workspace-canvas);
-}
 ul button[aria-pressed='true'] {
-  background: var(--workspace-action);
-  color: white;
+  box-shadow: inset 3px 0 var(--workspace-action);
 }
-.inspector {
-  font-size: 0.92rem;
+.workspace .actions button:not(.primary),
+.style-field,
+.paper-toggle {
+  border-color: var(--workspace-border);
+}
+.field-title {
+  justify-content: space-between;
+}
+.field-title h2 {
+  margin: 0;
+}
+.style-field,
+.scope {
+  color: var(--workspace-action);
 }
 .scope {
-  margin: 0.5rem 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 0.75rem 0 1rem;
 }
 .value,
 dd {
@@ -159,7 +171,6 @@ details,
   margin-top: 1rem;
 }
 summary {
-  cursor: pointer;
   padding: 0.55rem 0;
 }
 fieldset {
@@ -172,23 +183,39 @@ fieldset label {
   min-height: 44px;
   gap: 0.5rem;
 }
-fieldset input {
-  width: auto;
-  margin: 0;
-}
-[data-content],
-[data-inspector],
-[data-conflicts],
-[data-preview] {
-  scroll-margin-top: 10rem;
+@media (width>64rem) {
+  li button,
+  .style-field {
+    min-height: 2.15rem;
+    padding: 0.25rem 0.55rem;
+  }
+  li .actions button {
+    font-size: 0.78rem;
+  }
 }
 @media (width>64rem) and (min-height: 38rem) {
   .inspector,
   .content-list {
     position: sticky;
-    top: 8.5rem;
-    max-height: calc(100dvh - 9.5rem);
+    top: var(--bar, 3.5rem);
+    max-height: calc(100dvh - var(--bar, 3.5rem));
     overflow: auto;
+  }
+  [tabindex='-1'] {
+    scroll-margin-top: 10rem;
+  }
+}
+@media (max-width: 78rem) {
+  .workspace {
+    --bar: 6.5rem;
+  }
+  .views {
+    order: 5;
+    width: 100%;
+    justify-content: center;
+  }
+  .toolbar > .actions {
+    margin-left: auto;
   }
 }
 @media (max-width: 64rem), (max-height: 37.99rem) {
@@ -197,12 +224,6 @@ fieldset input {
     padding: 0.25rem 0.65rem;
     gap: 0.2rem;
   }
-  [data-content],
-  [data-inspector],
-  [data-conflicts],
-  [data-preview] {
-    scroll-margin-top: 1rem;
-  }
 }
 @media (max-width: 64rem) {
   .workspace {
@@ -210,10 +231,8 @@ fieldset input {
     padding: 0.6rem;
     gap: 0.55rem;
   }
-  .tools-toggle {
+  .mobile-tools {
     display: block;
-    color: var(--workspace-action);
-    background: var(--workspace-selected);
   }
   .workspace:not(.tools-open) :is(.content-list, .inspector),
   .tools-open:not(.preview-active) .preview {
@@ -224,10 +243,16 @@ fieldset input {
   }
   .field-picker {
     display: block;
-    margin-bottom: 0.65rem;
+  }
+  .content-list,
+  .inspector,
+  .preview {
+    min-height: 0;
+    border-radius: 0.6rem;
   }
 }
 @media (max-width: 46rem) {
+  .back-label,
   .sharing-label {
     position: absolute;
     clip-path: inset(50%);
@@ -235,26 +260,18 @@ fieldset input {
     height: 1px;
     overflow: hidden;
   }
-  .views,
-  .toolbar .actions {
+  .views {
     width: 100%;
     justify-content: space-between;
-    gap: 0.15rem;
+    gap: 0;
   }
   .toolbar button {
-    font-size: 0.81rem;
-    padding-inline: 0.4rem;
-  }
-  .toolbar .actions button {
-    flex: 1;
-  }
-  .toolbar .actions button:last-child {
-    flex: 2;
+    font-size: 0.79rem;
+    padding-inline: 0.28rem;
   }
 }
 @media (max-width: 30rem) {
   // Reserve space for wrapping status changes while typing.
-  .toolbar:not(.design-mode) p,
   .scope {
     line-height: 1.375rem;
     min-height: 2.75rem;

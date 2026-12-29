@@ -11,8 +11,8 @@ namespace TailorFolio.ResumeEngine.UnitTests.Designs;
 
 public sealed class TemplateCompilerTests
 {
-    private static TemplateRecipe Preset(TemplateLayout layout) =>
-        Assert.Single(TemplatePresets.All, preset => preset.Recipe.Layout == layout).Recipe;
+    private static TemplateRecipe Preset(string id) =>
+        Assert.Single(TemplatePresets.All, preset => preset.Id == id).Recipe;
 
     [Fact]
     public void TransfersSidebarStructureAndKeepsOnlyStudentSelectionsAndCaptions()
@@ -74,18 +74,33 @@ public sealed class TemplateCompilerTests
         Assert.Contains(Resolved(afterReview, studentInputs).Tree.ActiveOrder, id => afterReview.Tree.Nodes[id].Item == degree);
     }
 
-    [Theory]
-    [InlineData(TemplateLayout.SingleColumn, "about-record,project-record,education-record,certification-record")]
-    [InlineData(TemplateLayout.SequentialColumns, "about-record,project-record,education-record,certification-record")]
-    [InlineData(TemplateLayout.Sidebar, "about-record,project-record,certification-record")]
-    public void CompilesPinnedPresetsInRegionOrder(TemplateLayout layout, string readingOrder)
+    [Fact]
+    public void GalleryOffersCurrentLayoutsButPreservesPinnedRecipes()
     {
-        var recipe = layout switch
-        {
-            TemplateLayout.SingleColumn => Preset(TemplateLayout.SingleColumn),
-            TemplateLayout.SequentialColumns => Preset(TemplateLayout.SequentialColumns),
-            _ => Preset(TemplateLayout.Sidebar)
-        };
+        var impact = Assert.Single(TemplatePresets.All, preset => preset.Id == "impact-first");
+        Assert.Equal(3, impact.Version);
+        Assert.False(TemplatePresets.Find(impact.Id, 2)?.Recipe.IncludeText);
+        Assert.Equal(TemplateLayout.Sidebar, impact.Recipe.Layout);
+        Assert.Equal("timeline", impact.Recipe.Regions[0].Sections[1].Variant);
+        Assert.Equal(TemplateLayout.SingleColumn, TemplatePresets.Find(impact.Id, 1)?.Recipe.Layout);
+        Assert.Null(TemplatePresets.Find(impact.Id, 4));
+        Assert.Equal("Credentials first", TemplatePresets.Find("credentials-first", 1)?.Name);
+    }
+
+    [Theory]
+    [InlineData("single-column", "about-record,project-record,education-record,certification-record")]
+    [InlineData("sequential-columns", "about-record,project-record,education-record,certification-record")]
+    [InlineData("sidebar", "about-record,project-record,education-record,certification-record")]
+    [InlineData("professional", "about-record,project-record,education-record,certification-record")]
+    [InlineData("graduate", "about-record,education-record,project-record,certification-record")]
+    [InlineData("technical-portfolio", "about-record,project-record,education-record,certification-record")]
+    [InlineData("impact-first", "about-record,education-record,certification-record")]
+    [InlineData("credentials-first", "about-record,certification-record,education-record")]
+    [InlineData("research", "about-record,education-record,project-record")]
+    public void CompilesPinnedPresetsInRegionOrder(string id, string readingOrder)
+    {
+        var recipe = Preset(id);
+        var layout = recipe.Layout;
         var degree = new DraftItemId(Draft, "selected-degree");
         var current = Tree(("cert", Record("certification-record", Certificate, "cert")),
             ("degree", Record("education-record", degree, "degree")),
@@ -98,10 +113,41 @@ public sealed class TemplateCompilerTests
         var active = result.ActiveOrder.Select(id => result.Nodes[id]).ToArray();
         Assert.Equal(readingOrder.Split(','), active.Where(node => node.Item is not null).Select(node => node.Component.Id));
         Assert.Equal(layout == TemplateLayout.SingleColumn ? 0 : 2, active.Count(node => node.ColumnWeight is not null));
+        Assert.Equal(4 - readingOrder.Split(',').Length, plan.Review.Length);
+        Assert.All(plan.Review, review => Assert.Equal(TemplateReviewReason.NeedsPlacement, review.Reason));
         Assert.Equal(layout == TemplateLayout.Sidebar, active.Any(node => node.Component.Id == "sidebar"));
         var portable = TemplateExporter.Export(plan.Tree, inputs, new()).Recipe;
         Assert.Equal(layout, Assert.IsType<TemplateRecipe>(portable).Layout);
         Assert.DoesNotContain(active, node => node.Component.Id == "employment-record");
+    }
+
+    [Fact]
+    public void CurrentStartersKeepContactsAchievementsEducationAndManualText()
+    {
+        var degree = new DraftItemId(Draft, "degree");
+        var contact = new DraftItemId(Draft, "contact");
+        var manual = new DraftItemId(Draft, "text");
+        var tree = Tree(("degree", Record("education-record", degree, "school")),
+            ("contact", Record("contact-record", contact, "website")),
+            ("achievement", Record("achievement-record", Achievement, "achievement")),
+            ("text", Record("text", manual, "text") with
+            {
+                Fields = ImmutableDictionary<string, FieldKey>.Empty.Add("text", new("text"))
+            }));
+        var inputs = Inputs with
+        {
+            Items = Inputs.Items.Add(degree, Selection(RecordKind.Education, "credential"))
+                .Add(contact, Selection(RecordKind.Contact, "website")).Add(manual, Selection(null, "text"))
+        };
+        foreach (var starter in TemplatePresets.All)
+        {
+            var plan = Applied(starter.Recipe, tree, inputs);
+            Assert.Empty(plan.Review);
+            Assert.Empty(plan.Tree.Unplaced);
+            Assert.Equal(4, Resolved(plan, inputs).Tree.Placements.Count);
+        }
+        var original = Assert.IsType<TemplatePresets.Preset>(TemplatePresets.Find("sidebar", 1));
+        Assert.Equal(4, Applied(original.Recipe, tree, inputs).Review.Length);
     }
 
     [Fact]
@@ -114,7 +160,7 @@ public sealed class TemplateCompilerTests
             ("demo-one", Node("link") with { LinkKey = "demo" }),
             ("demo-two", Node("link") with { LinkKey = "demo" }))
             .Change("body", _ => Node("stack", "main", "highlight"));
-        var plan = Applied(Preset(TemplateLayout.SingleColumn), current, Inputs);
+        var plan = Applied(Preset("single-column"), current, Inputs);
         var review = Assert.Single(plan.Review);
         Assert.Equal(TemplateReviewReason.ExtraPlacement, review.Reason);
         Assert.Equal(Placement("first"), review.ActivePlacement);
@@ -146,7 +192,7 @@ public sealed class TemplateCompilerTests
             Themes = Inputs.Themes.Add(destination, new(null, Tokens((StyleToken.Accent, new StyleColor("#16305B")))))
                 .Add(suggested, new(null, Tokens((StyleToken.Accent, new StyleColor("#552516")))))
         };
-        var recipe = Preset(TemplateLayout.SequentialColumns) with { SuggestedTheme = suggested };
+        var recipe = Preset("sequential-columns") with { SuggestedTheme = suggested };
         var plan = Applied(recipe, current, inputs);
         Assert.Equal(destination, plan.Tree.Theme);
         Assert.Equal(new FieldKey("text"), plan.Tree.Nodes[Id("wording")].Fields["text"]);
@@ -231,15 +277,33 @@ public sealed class TemplateCompilerTests
     }
 
     [Fact]
+    public void ManualDraftKeepsAnEditableSidebarBeforeAnyItemsAreAssigned()
+    {
+        var manual = new DraftItemId(Draft, "text");
+        var tree = Tree(("text", Record("text", manual, "manual") with
+        {
+            Fields = ImmutableDictionary<string, FieldKey>.Empty.Add("text", new("text"))
+        }));
+        var inputs = Inputs with { Items = Inputs.Items.Add(manual, Selection(null, "text")) };
+        var plan = Applied(Preset("sidebar"), tree, inputs);
+        var resolved = Resolved(plan, inputs).Tree;
+        var active = resolved.ActiveOrder.Select(id => resolved.Nodes[id]).ToArray();
+        Assert.Empty(Assert.Single(active, node => node.Component.Id == "sidebar").Children);
+        Assert.Equal(Id("text"), Assert.Single(Assert.Single(active, node => node.Component.Id == "column").Children).Node);
+        Assert.Empty(plan.Tree.Unplaced);
+    }
+
+    [Fact]
     public void CollapsedSidebarKeepsMainStylesOutOfTheIdentityAndExportsTheRemainingLayout()
     {
         var current = Tree(("intro", Record("about-record", About, "intro")),
             ("project", Record("project-record", Project, "project")));
-        var main = Preset(TemplateLayout.Sidebar).Regions[0] with
+        var original = Assert.IsType<TemplatePresets.Preset>(TemplatePresets.Find("sidebar", 1)).Recipe;
+        var main = original.Regions[0] with
         {
             Overrides = Tokens((StyleToken.Accent, new StyleColor("#223344")))
         };
-        var recipe = Preset(TemplateLayout.Sidebar) with { Regions = Preset(TemplateLayout.Sidebar).Regions.SetItem(0, main) };
+        var recipe = original with { Regions = original.Regions.SetItem(0, main) };
         var plan = Applied(recipe, current, Inputs);
         var resolved = Resolved(plan, Inputs);
         Assert.Equal(new StyleColor("#244A82"), resolved.Styles[Id("intro")].Tokens[StyleToken.Accent].Value);
@@ -254,10 +318,10 @@ public sealed class TemplateCompilerTests
     {
         var current = Tree(("intro", Record("about-record", About, "intro", "summary")),
             ("summary", Record("summary-block", About, "summary"))).Change("body", _ => Node("stack", "intro"));
-        var withoutSummary = Applied(Preset(TemplateLayout.SingleColumn) with { Summary = false }, current, Inputs);
+        var withoutSummary = Applied(Preset("single-column") with { Summary = false }, current, Inputs);
         Assert.Equal(Placement("summary"), Assert.Single(withoutSummary.Review).Placement);
         Assert.Equal(Id("summary"), Assert.Single(withoutSummary.Tree.Unplaced));
-        var restored = Applied(Preset(TemplateLayout.SingleColumn), withoutSummary.Tree, Inputs);
+        var restored = Applied(Preset("single-column"), withoutSummary.Tree, Inputs);
         Assert.Empty(restored.Review);
         Assert.Equal(Id("summary"), Assert.Single(restored.Tree.Nodes[Id("intro")].Children).Node);
         Assert.Equal(Placement("summary"), restored.Tree.Nodes[Id("summary")].Placement);

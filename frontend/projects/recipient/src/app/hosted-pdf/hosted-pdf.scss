@@ -1,11 +1,12 @@
 main {
-  max-inline-size: 58rem;
-  margin: 1rem auto;
+  max-inline-size: 82rem;
+  margin: 0 auto;
   padding: clamp(0.75rem, 4vw, 2rem);
 }
 
 h1 {
-  margin-block: 1rem;
+  margin: 0;
+  font-size: 1rem;
 }
 
 nav,
@@ -15,7 +16,7 @@ form,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-block-end: 0.75rem;
+  margin: 0;
 }
 
 form {
@@ -32,7 +33,7 @@ a {
 a {
   display: inline-flex;
   align-items: center;
-  color: #09594a;
+  color: var(--workspace-action);
   overflow-wrap: anywhere;
 }
 
@@ -53,7 +54,7 @@ button[aria-disabled='true'] {
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 3px solid #a55317;
+  outline: 3px solid var(--workspace-focus);
   outline-offset: 3px;
 }
 
@@ -61,7 +62,7 @@ canvas {
   max-inline-size: 100%;
   block-size: auto;
   background: white;
-  box-shadow: 0 2px 12px #152f2a24;
+  box-shadow: 0 2px 12px #17203320;
 }
 
 .page-text {
@@ -70,4 +71,79 @@ canvas {
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+nav {
+  background: white;
+  padding: 0.65rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.6rem;
+}
+button,
+input {
+  border: 1px solid #acb7c9;
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  background: white;
+  color: var(--workspace-ink);
+}
+button:not([aria-disabled='true']):hover {
+  background: var(--workspace-selected);
+  cursor: pointer;
+}
+
+.pdf-bar {
+  display: flex;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.55rem 1rem;
+  background: white;
+  border-bottom: 1px solid var(--workspace-border);
+  margin-bottom: 1.5rem;
+}
+.pdf-bar p {
+  margin: 0;
+}
+.actions {
+  margin-left: auto;
+}
+nav {
+  padding: 0;
+  border: 0;
+}
+.download,
+button.download:hover {
+  background: var(--workspace-action);
+  color: white;
+  border-color: var(--workspace-action);
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.35rem;
+  text-decoration: none;
+}
+[aria-labelledby='pdf-links'] {
+  background: white;
+  padding: 1rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 62rem) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+    gap: 1.5rem;
+  }
+  .pdf-bar,
+  app-measurement-choice,
+  main:not(:has([aria-labelledby='pdf-links'])) canvas {
+    grid-column: 1 / -1;
+  }
+  .pdf-bar {
+    margin: 0;
+  }
+  canvas {
+    justify-self: center;
+  }
 }

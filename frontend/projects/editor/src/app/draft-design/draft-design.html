@@ -1,11 +1,11 @@
-<header class="toolbar">
+<header class="toolbar" [hidden]="!!layoutTrial() && !status() && !previewError() && !stale()">
   <div>
     <h1 class="sr">Design for {{ title() }}</h1>
     <p role="status">
       {{ status() || (edited() ? 'Unsaved design' : 'Design studio') }}
     </p>
   </div>
-  @if (design()) {
+  @if (design() && !layoutTrial()) {
     <div class="actions">
       <button
         type="button"
@@ -26,6 +26,9 @@
         Save design<span class="sr"> to resume</span>
       </button>
     </div>
+  }
+  @if (layoutTrial() && previewError() && !stale()) {
+    <button type="button" (click)="showPreview()">Retry preview</button>
   }
   @if (retry(); as retrySave) {
     <button type="button" [disabled]="busy()" (click)="retrySave()">Retry save</button>
@@ -58,6 +61,7 @@
             [comparison]="comparison()"
             (readComponent)="compareComponent($event)"
             (designChange)="change($event)"
+            (trialChange)="arrangeTrial($event)"
             (tryTemplate)="tryLayout($event)"
             (applyTemplate)="applyLayout()"
             (cancelTemplate)="cancelLayout()"

@@ -17,12 +17,12 @@ import {
   ComponentAuthoring,
   type ComponentWrite,
 } from '../component-authoring/component-authoring';
+import { SectionPlacement } from './section-placement';
 import { StyleFields } from '../style-fields/style-fields';
 import {
   designRows,
   moveDesignNode,
   nameFor,
-  placeDesignNode,
   previewDiagnostic,
   updateNode,
   type DesignItem,
@@ -48,7 +48,7 @@ export interface ThemeWrite extends NamedWrite {
 
 @Component({
   selector: 'tf-studio',
-  imports: [ComponentAuthoring, StyleFields, DocumentPreview],
+  imports: [SectionPlacement, ComponentAuthoring, StyleFields, DocumentPreview],
   templateUrl: './studio.html',
   styleUrl: './studio.scss',
   host: { '[class.mobile-preview]': 'mobilePreview()' },
@@ -69,6 +69,7 @@ export class Studio {
   readonly readComponent = output<VersionKey>();
   readonly designChange = output<DraftDesign>();
   readonly tryTemplate = output<{ template: StudioTemplate; applyTheme: boolean }>();
+  readonly trialChange = output<DraftDesign>();
   readonly applyTemplate = output<void>();
   readonly cancelTemplate = output<void>();
   readonly saveTemplate = output<NamedWrite>();
@@ -85,6 +86,7 @@ export class Studio {
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
+  protected readonly collapsed = signal(false);
   protected readonly pickedTemplate = signal('');
   protected readonly templateName = signal('');
   protected readonly templateTheme = signal(false);
@@ -109,6 +111,11 @@ export class Studio {
   protected readonly hasSamples = computed(() =>
     this.library().templates.some((template) => !!template.sample),
   );
+  protected readonly currentTrialSaved = computed(
+    () =>
+      this.library().templates.find((entry) => entry.id === this.layoutTrial()?.design.template?.id)
+        ?.saved,
+  );
   protected readonly trialUnplaced = computed(() => {
     const trial = this.layoutTrial();
     return trial?.design.nodes.filter((node) => trial.design.unplaced.includes(node.id)) ?? [];
@@ -127,6 +134,10 @@ export class Studio {
     () => this.layoutTrial()?.review.filter(({ reason }) => reason.endsWith('StyleChanged')) ?? [],
   );
 
+  private readonly trialKey = computed(
+    () => this.layoutTrial()?.design.template?.id ?? this.layoutTrial()?.name,
+  );
+
   constructor() {
     effect(() => {
       const target = this.styleTarget();
@@ -138,7 +149,8 @@ export class Studio {
       untracked(() => this.inspect(row.node.id));
     });
     effect(() => {
-      if (!this.layoutTrial()) return;
+      if (!this.trialKey()) return;
+      this.collapsed.set(false);
       this.mobilePreview.set(true);
       afterNextRender(() => this.focusPanel(this.previewPanel()?.nativeElement), {
         injector: this.injector,
@@ -161,6 +173,12 @@ export class Studio {
 
   protected finishTrial(apply: boolean) {
     const hasUnplaced = this.trialUnplaced().length > 0;
+    const selected = this.layoutTrial()?.design.template;
+    if (selected && selected.id !== this.pickedTemplate()) {
+      this.pickedTemplate.set(selected.id);
+      this.templateName.set(this.layoutTrial()?.name ?? '');
+      this.templateTheme.set(false);
+    }
     if (apply) this.applyTemplate.emit();
     else this.cancelTemplate.emit();
     this.mobilePreview.set(false);
@@ -218,12 +236,6 @@ export class Studio {
   protected readonly rows = computed(() => designRows(this.design(), this.design().root));
   protected readonly selected = computed(() =>
     this.design().nodes.find((node) => node.id === this.active()),
-  );
-  protected readonly unplaced = computed(() =>
-    this.design().unplaced.flatMap((id) => {
-      const node = this.design().nodes.find((node) => node.id === id);
-      return node ? [node] : [];
-    }),
   );
   protected readonly selectedItem = computed(() =>
     this.items().find((item) => item.id === this.selected()?.item),
@@ -427,12 +439,6 @@ export class Studio {
     }
     return choices;
   });
-  protected readonly targets = computed(() =>
-    this.rows()
-      .map(({ node }) => node)
-      .filter((node) => ['stack', 'column', 'sidebar'].includes(node.component)),
-  );
-
   protected readonly designTheme = computed(() => {
     const current = this.design().theme;
     return current
@@ -506,29 +512,12 @@ export class Studio {
     });
   }
 
-  protected place(node: DesignNode, parent: string) {
-    const target = this.targets().find((item) => item.id === parent);
-    if (!target) return;
-    this.designChange.emit(placeDesignNode(this.design(), node.id, target));
-    this.active.set(node.id);
-  }
-
-  protected describeReview(node: DesignNode) {
-    switch (this.review().find((item) => item.node === node.id)?.reason) {
-      case 'IncompatibleComponent':
-        return 'The layout component could not use this selection.';
-      case 'ExtraPlacement':
-        return 'Another placement of this item is already in the layout.';
-      default:
-        return 'Choose a location for this item.';
-    }
-  }
-
   protected chooseTemplate(id: string) {
     this.pickedTemplate.set(id);
     this.templateTheme.set(false);
     const saved = this.library().templates.find((item) => item.id === id);
     if (saved) this.templateName.set(saved.name);
+    if (saved && !saved.hasSuggestedTheme) this.tryLayout();
   }
 
   protected tryLayout() {
@@ -538,6 +527,11 @@ export class Studio {
         template,
         applyTheme: template.hasSuggestedTheme && this.templateTheme(),
       });
+  }
+
+  protected compareLayout(template: StudioTemplate) {
+    if (this.layoutTrial()?.design.template?.id === template.id) return;
+    this.tryTemplate.emit({ template, applyTheme: false });
   }
 
   protected saveLayout(asVersion: boolean) {

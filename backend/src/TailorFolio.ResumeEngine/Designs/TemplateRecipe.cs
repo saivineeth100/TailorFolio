@@ -36,6 +36,8 @@ public sealed record TemplateRegion(ImmutableArray<TemplateSection> Sections)
 /// <summary>Portable layout instructions. Region order defines reading order, with the sidebar last.</summary>
 public sealed record TemplateRecipe(TemplateLayout Layout, ImmutableArray<TemplateRegion> Regions)
 {
+    public bool KeepEmptySidebar { get; init; }
+    public bool IncludeText { get; init; }
     public int Schema { get; init; } = 1;
     public bool Identity { get; init; } = true;
     public bool Summary { get; init; } = true;
