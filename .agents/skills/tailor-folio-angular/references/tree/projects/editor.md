@@ -26,7 +26,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, verification and recovery. Projects role-aware account actions and print settings into the workspace header.
       - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the focused access and recovery panel and account status messages.
       - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry, sign-out warnings and removal of private forms on account switching.
-      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Keeps the editor mounted while verifying tab returns. Suspends on history navigation or expiry and recovers edits for the same account.
+      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Leaves initial sign-in focus to the browser. Keeps the editor mounted while verifying tab returns. Suspends on history navigation or expiry and recovers edits for the same account.
     - `users/`
       - [`users.ts`](../../../../../../frontend/projects/editor/src/app/users/users.ts) - Confirms role changes and refreshes the list after server approval.
       - [`users.html`](../../../../../../frontend/projects/editor/src/app/users/users.html) - Shows email, account ID and verification status and identifies the target again at role confirmation.

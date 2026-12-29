@@ -96,7 +96,7 @@ export class Access {
         this.element.nativeElement.querySelector<HTMLDialogElement>('dialog[open]')?.close();
         this.parked = container.detach();
       }
-      if (session.page !== 'checking') this.focus();
+      if (session.page !== 'checking' && session.page !== 'login') this.focus();
     });
     this.destroyRef.onDestroy(() => this.parked?.destroy());
     interval(60_000)

@@ -45,6 +45,7 @@ it.each([
   await vi.waitFor(() => {
     harness.detectChanges();
     expect(root.querySelector('h1')?.textContent).toBe(heading);
+    if (status === 401) expect(document.activeElement).not.toBe(root.querySelector('h1'));
   });
   if (page === 'editor' && status === 204) {
     expect(root.querySelector('app-editor')).not.toBeNull();
