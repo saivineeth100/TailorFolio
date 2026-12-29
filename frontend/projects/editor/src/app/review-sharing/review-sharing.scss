@@ -10,10 +10,10 @@
   display: grid;
   grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1.5rem;
+  gap: 1.25rem;
   max-inline-size: 82rem;
   margin-inline: auto;
-  padding: clamp(0.75rem, 4vw, 2rem);
+  padding: 1rem;
 }
 
 .review-controls,
@@ -47,10 +47,6 @@ legend {
   font-weight: 700;
 }
 
-fieldset button {
-  margin-block: 0.15rem;
-}
-
 .history {
   margin: 0;
   padding: 0;
@@ -80,15 +76,6 @@ fieldset button {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 55rem) {
-  .review {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .review-preview {
-    grid-row: 1;
-  }
-}
 h2,
 h3,
 p {
@@ -98,15 +85,11 @@ p {
 p {
   font-size: 0.9rem;
 }
-.review {
-  gap: 1rem;
-  padding: 1rem;
-}
+
 .review-preview {
-  background: white;
-  border: 1px solid var(--workspace-border);
-  border-radius: 1rem;
-  padding: 0.85rem;
+  background: #e8edf5;
+  border-radius: var(--workspace-panel-radius);
+  padding: 1.25rem;
 }
 fieldset button {
   border: 1px solid var(--workspace-border);
@@ -117,14 +100,12 @@ fieldset button {
 @media (max-width: 55rem) {
   .review {
     padding: 0.7rem;
-  }
-  .review-preview:not(:has(tf-document-preview)) {
-    grid-row: auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .publication {
-  border-color: #81ad99;
-  background: #f0faf5;
+  border-color: #b0c2f5;
+  background: var(--workspace-selected);
 }
 .publication a {
   display: block;
@@ -135,7 +116,7 @@ fieldset button {
   display: inline-block;
   margin-left: 0.45rem;
   font-size: 0.78rem;
-  background: #d5efdf;
+  background: var(--workspace-selected);
   padding: 0.2rem 0.45rem;
   border-radius: 0.4rem;
 }
@@ -173,4 +154,31 @@ details > summary {
 .delivery-placement {
   display: block;
   font-size: 0.85rem;
+}
+.history li + li,
+.delivery {
+  border-top: 1px solid var(--workspace-border);
+  padding-top: 0.5rem;
+}
+.history button {
+  border: 0;
+  margin: 0;
+}
+.history span {
+  font-size: 0.8rem;
+  color: var(--workspace-muted);
+}
+.delivery {
+  overflow-wrap: anywhere;
+}
+.delivery a {
+  margin-right: 0.85rem;
+}
+@media (min-width: 66rem) and (min-height: 42rem) {
+  .review-preview {
+    position: sticky;
+    top: 8rem;
+    max-height: calc(100dvh - 9rem);
+    overflow: auto;
+  }
 }

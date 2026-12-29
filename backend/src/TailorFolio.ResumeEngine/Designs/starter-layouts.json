@@ -152,5 +152,473 @@
         }
       ]
     }
+  },
+  {
+    "id": "professional",
+    "version": 1,
+    "name": "Professional",
+    "recipe": {
+      "layout": "SingleColumn",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Achievement",
+              "component": {
+                "id": "achievement-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "compact"
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Language",
+              "component": {
+                "id": "language-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "graduate",
+    "version": 1,
+    "name": "Graduate",
+    "recipe": {
+      "layout": "SingleColumn",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Course",
+              "component": {
+                "id": "course-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Volunteering",
+              "component": {
+                "id": "volunteering-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Language",
+              "component": {
+                "id": "language-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "technical-portfolio",
+    "version": 1,
+    "name": "Technical portfolio",
+    "recipe": {
+      "layout": "Sidebar",
+      "regions": [
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              },
+              "variant": "inline-links"
+            },
+            {
+              "kind": "Contribution",
+              "component": {
+                "id": "contribution-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Achievement",
+              "component": {
+                "id": "achievement-record",
+                "version": 1
+              }
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "tags"
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Language",
+              "component": {
+                "id": "language-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "impact-first",
+    "version": 1,
+    "name": "Impact first",
+    "recipe": {
+      "layout": "SingleColumn",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Achievement",
+              "component": {
+                "id": "achievement-record",
+                "version": 1
+              },
+              "variant": "compact"
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "credentials-first",
+    "version": 1,
+    "name": "Credentials first",
+    "recipe": {
+      "layout": "SequentialColumns",
+      "regions": [
+        {
+          "weight": 3,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "License",
+              "component": {
+                "id": "license-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            }
+          ]
+        },
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Course",
+              "component": {
+                "id": "course-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Language",
+              "component": {
+                "id": "language-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Volunteering",
+              "component": {
+                "id": "volunteering-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "research",
+    "version": 1,
+    "name": "Research",
+    "recipe": {
+      "layout": "SingleColumn",
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Publication",
+              "component": {
+                "id": "publication-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Volunteering",
+              "component": {
+                "id": "volunteering-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Language",
+              "component": {
+                "id": "language-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Custom",
+              "component": {
+                "id": "custom-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
   }
 ]

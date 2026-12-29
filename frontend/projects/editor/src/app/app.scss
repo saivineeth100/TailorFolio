@@ -1,202 +1,181 @@
 main {
-  max-width: 72.5rem;
-  padding: 0 2rem;
-  margin: clamp(2rem, 7vh, 5rem) auto;
+  width: min(100%, 76rem);
+  padding-inline: clamp(1rem, 4vw, 2rem);
+  margin: clamp(1.75rem, 5vw, 4rem) auto;
 }
 .intro,
 .library-tools,
 .empty-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.intro,
-.library-tools {
   justify-content: space-between;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(2.3rem, 5vw, 3.6rem);
-}
-
-.library-tools {
-  margin-block: 1.3rem;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 1.2rem;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.card,
-.empty-library {
-  background: white;
-  border: 1px solid var(--workspace-border);
-  border-radius: 0.8rem;
-  min-width: 0;
-}
-
-.card {
-  position: relative;
-}
-
-.card:has(button:hover),
-.card:has(button:focus-visible) {
-  border-color: var(--workspace-ink);
-}
-
-.cover-placeholder {
-  height: 13rem;
-  border-radius: 0.8rem 0.8rem 0 0;
-  background: var(--workspace-canvas, #eef3ef);
-}
-
-.caption {
-  padding: 0.65rem 1rem 1rem;
-}
-
-.open-draft {
-  padding: 0;
-  border: 0;
-  font-weight: 700;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.open-draft::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 0.8rem;
-}
-
-.open-draft:focus-visible {
-  outline: none;
-}
-
-.open-draft:focus-visible::before {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
-
-time {
-  display: block;
-  font-size: 0.85rem;
-  margin-top: 0.25rem;
-}
-
-.empty-library {
-  padding: clamp(1rem, 4vw, 2rem);
-  margin-block: 1.5rem;
-}
-
-.empty-library h2 {
-  margin-top: 0;
-}
-
-.sheet {
-  max-width: 34rem;
-  margin: auto;
-}
-.sheet h1 {
-  font-size: 2.6rem;
-  margin-bottom: 2rem;
-}
-@media (max-width: 54rem) {
-  main {
-    padding: 0 1rem;
-    margin: 1.3rem auto;
-  }
-}
-
-.destination {
-  position: sticky;
-  top: 0;
-  display: block;
-  background: #f6f6ef;
-  padding: 0.7rem 0;
-  z-index: 1;
+  flex-wrap: wrap;
+  gap: 0.625rem;
 }
 .intro h1 {
-  font-size: clamp(1.85rem, 4vw, 2.7rem);
+  margin: 0;
 }
 .library-tools {
-  margin: 0.65rem 0;
+  margin: 1rem 0 1.4rem;
+  border-bottom: 1px solid var(--workspace-border);
+  padding-bottom: 0.5rem;
 }
 .library-tools p {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
   margin: 0;
-  font-size: 0.92rem;
+}
+.library-tools svg {
+  width: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.library-tools button {
+  color: var(--workspace-action);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.card {
+  position: relative;
+  background: white;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
+  min-width: 0;
+}
+.card:has(button:hover, button:focus-visible) {
+  border-color: var(--workspace-focus);
+}
+.cover-placeholder {
+  height: 17rem;
+  background: #e7ecf4;
+  border-radius: 0.625rem 0.625rem 0 0;
+}
+.caption {
+  padding: 1rem 1.125rem 1.25rem;
 }
 .card-copy {
   position: relative;
   z-index: 1;
   float: right;
-  background: var(--workspace-selected);
-  border-radius: 0.55rem;
-  padding: 0.45rem 0.85rem;
-  color: var(--workspace-action);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.83rem;
+  color: var(--workspace-muted);
 }
 .open-draft {
-  max-width: calc(100% - 4.6rem);
-}
-.sheet {
-  border: 1px solid var(--workspace-border);
-  background: white;
-  border-radius: 1rem;
-  padding: clamp(1rem, 3vw, 2rem);
-}
-.sheet h1 {
-  font-size: 2rem;
-  margin: 0 0 0.75rem;
-}
-.sheet p {
-  font-size: 0.92rem;
-  margin-bottom: 1rem;
-}
-.sheet .destination {
-  background: white;
-  position: static;
-}
-.source-info {
-  padding: 0.8rem 1rem;
-  background: #edf6f1;
-  margin-bottom: 1rem;
-  border-radius: 0.6rem;
+  font-size: 1.04rem;
+  letter-spacing: -0.02em;
+  font-weight: 670;
+  color: var(--workspace-ink);
+  text-align: left;
+  padding: 0;
+  min-height: 0;
+  max-width: calc(100% - 5rem);
   overflow-wrap: anywhere;
 }
-.sheet select {
-  max-width: 100%;
+.open-draft::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--workspace-panel-radius);
+}
+.open-draft:focus-visible {
+  outline: none;
+}
+.open-draft:focus-visible::before {
+  outline: 3px solid var(--workspace-focus);
+  outline-offset: 2px;
+}
+time {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.84rem;
+  color: var(--workspace-muted);
+}
+.empty-library {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  margin-top: 2rem;
+  padding: clamp(2rem, 6vw, 5rem) 1rem;
+  background: white;
+  border: 1px dashed #b1bfd5;
+  border-radius: var(--workspace-panel-radius);
+}
+.empty-library h2 {
+  margin: 1.35rem 0 0.5rem;
+}
+.empty-library p {
+  max-width: 26rem;
+}
+.empty-actions {
+  justify-content: center;
+}
+.empty-actions button:first-child {
+  color: var(--workspace-action);
+  border-color: var(--workspace-border);
+}
+.empty-paper {
+  width: 4.25rem;
+  height: 5.4rem;
+  border-radius: 0.35rem;
+  border: 1px solid #a4b6ea;
+  box-shadow:
+    5px 6px 0 #dce6ff,
+    -5px -5px 0 #edf2ff;
+  transform: rotate(5deg);
+  background:
+    linear-gradient(#244ac7 0 0) 0.65rem 0.85rem / 43% 5px no-repeat,
+    linear-gradient(#99afe4 0 0) 0.65rem 1.5rem / 58% 2px no-repeat,
+    repeating-linear-gradient(#cad5eb 0 2px, transparent 2px 7px) 0.65rem 2.35rem / 69% 2.1rem
+      no-repeat,
+    white;
+}
+.sheet {
+  max-width: 34rem;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: white;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
+}
+.sheet h1 {
+  margin: 0.35rem 0 1rem;
+}
+.source-info {
+  padding: 0.875rem 1rem;
+  background: var(--workspace-canvas);
+  margin-bottom: 1.25rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
 }
 .cancel {
-  margin-left: 0.25rem;
+  margin-inline-start: 0.35rem;
 }
-@media (max-width: 34rem) {
+@media (max-width: 32rem) {
   .intro button,
   .library-tools button {
-    padding-inline: 0.7rem;
-    font-size: 0.85rem;
-  }
-  main {
-    padding: 0 0.7rem;
-    margin: 0.8rem auto;
-  }
-  .intro {
-    gap: 0.5rem;
+    padding-inline: 0.625rem;
+    font-size: 0.84rem;
   }
   .intro h1 {
-    font-size: 1.65rem;
+    font-size: 1.45rem;
   }
   .library-tools {
-    gap: 0.25rem;
+    margin: 0.7rem 0 1rem;
+  }
+  .cards {
+    gap: 1rem;
   }
   .library-tools p {
-    font-size: 0.84rem;
+    font-size: 0.82rem;
   }
 }

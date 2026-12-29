@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
+import starters from '../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json' with { type: 'json' };
 
 test('Design Studio tries, cancels, applies, and reopens a layout across phone and desktop', async () => {
   const browser = await chromium.launch({
@@ -100,7 +101,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     };
     const reference = { draft: id, draftVersion: 1, version: 0 };
 
-    async function open(options) {
+    async function open(options, extraTemplates = []) {
       const needsSamples = !samplesAdded;
       const page = await browser.newPage(options);
       page.setDefaultTimeout(10000);
@@ -123,6 +124,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
                 hasSuggestedTheme: true,
                 sample: null,
               },
+              ...extraTemplates,
             ],
             components: [
               {
@@ -319,13 +321,17 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
     assert.equal(layoutRequests, 3);
     assert.equal(reference.version, 2);
-    const reopenedPhone = await open({
-      viewport: { width: 320, height: 800 },
-      isMobile: true,
-      hasTouch: true,
-    });
+    const reopenedPhone = await open(
+      { viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true },
+      starters.map(({ id, name, version }) => ({ ...layout, id, name, version })),
+    );
     await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
     await reopenedPhone.getByRole('button', { name: /Projectx{70}/ }).waitFor();
+    await reopenedPhone.getByRole('button', { name: /^Fixture sidebar/ }).tap();
+    const tryButton = await reopenedPhone
+      .getByRole('button', { name: 'Try Fixture sidebar' })
+      .boundingBox();
+    assert.ok(tryButton && tryButton.y >= 0 && tryButton.y + tryButton.height <= 800);
     assert.ok(
       await reopenedPhone.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

@@ -7,7 +7,7 @@
 }
 
 .masthead {
-  display: block;
+  display: flex;
   border: 0;
   padding: 1.25rem clamp(0.5rem, 3vw, 1.5rem);
 }
@@ -21,7 +21,7 @@ main {
 tf-document-preview {
   display: block;
   background: white;
-  box-shadow: 0 0.35rem 2rem #19322c12;
+  box-shadow: 0 0.35rem 2rem #17203315;
 }
 
 [role='status'] {

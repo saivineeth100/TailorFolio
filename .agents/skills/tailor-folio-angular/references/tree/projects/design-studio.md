@@ -9,7 +9,7 @@ Authors draft layouts, themes and custom components and presents shared previews
     - `studio/`
       - Coordinates tool navigation, placement of text-only trials, style scopes and block selection.
       - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied style choices and inheritance, sample thumbnails and measured private layout trials.
-      - Places the gallery beside the live preview on desktop and switches between tools and live view on phones.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Fits the gallery beside the desktop preview, constrains thumbnail widths and switches between tools and live view on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.

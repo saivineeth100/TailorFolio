@@ -52,7 +52,10 @@
             <h1>My resumes</h1>
           </div>
           <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
-            <span aria-hidden="true">+</span> Create a resume
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 4v16M4 12h16" />
+            </svg>
+            Create a resume
           </button>
         </div>
         @if (sampleMessage()) {
@@ -72,10 +75,16 @@
         @if (savedDrafts().length) {
           <div class="library-tools">
             <p>
-              {{ savedDrafts().length }} private
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3" /></svg
+              >{{ savedDrafts().length }} private
               {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}
             </p>
-            <button (click)="beginCopy()">Copy a draft</button>
+            <button (click)="beginCopy()">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
+              >Copy a draft
+            </button>
           </div>
           <ul class="cards" aria-label="Private resumes">
             @for (item of savedDrafts(); track item.id) {
@@ -92,7 +101,9 @@
                     [attr.aria-label]="'Copy draft ' + ($index + 1)"
                     (click)="beginCopy(item.id)"
                   >
-                    Copy
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
+                    >Copy
                   </button>
                   <button type="button" class="open-draft" (click)="openSaved(item.id)">
                     {{ item.title }}
@@ -106,6 +117,7 @@
           </ul>
         } @else if (!listBusy() && !listError()) {
           <section class="empty-library" aria-labelledby="empty-library">
+            <span class="empty-paper" aria-hidden="true"></span>
             <h2 id="empty-library">Create your first resume</h2>
             @if (profile().entries.length) {
               <p>Choose saved profile entries or add text for this resume.</p>

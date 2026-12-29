@@ -20,24 +20,60 @@
   unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D;
 }
 
+// Application chrome is shared across both entry points. Resumes own their theme.
+:root {
+  --workspace-canvas: #f3f5f8;
+  --workspace-surface: #fff;
+  --workspace-ink: #172033;
+  --workspace-muted: #526071;
+  --workspace-action: #244ac7;
+  --workspace-selected: #eaf0ff;
+  --workspace-focus: #2959dd;
+  --workspace-border: #d9dfe8;
+  --workspace-panel-radius: 0.625rem;
+}
 body {
   margin: 0;
-  background: #f1f4f0;
-  color: #18342d;
+  background: var(--workspace-canvas);
+  color: var(--workspace-ink);
   font:
-    1rem/1.55 system-ui,
+    0.9375rem/1.5 'Noto Sans Variable',
+    system-ui,
     sans-serif;
 }
 h1 {
-  font:
-    500 clamp(2.2rem, 6vw, 3.1rem)/1.1 Georgia,
-    serif;
-  letter-spacing: -0.03em;
-  margin: 3rem 0 1rem;
+  font-size: clamp(1.625rem, 3vw, 2rem);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 0 0 1rem;
 }
-p {
-  color: #4a6059;
-  margin: 0 0 2rem;
+h2,
+h3 {
+  font-size: 1.2rem;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+p:where(:not(tf-document-preview *)) {
+  color: var(--workspace-muted);
+  margin: 0 0 1rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 750;
+  font-size: 1.25rem;
+  letter-spacing: -0.045em;
+  color: var(--workspace-ink);
+}
+.brand::before {
+  content: '';
+  width: 1.45em;
+  height: 1.55em;
+  background: var(--workspace-action);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 32'%3E%3Cpath fill-rule='evenodd' d='M4 0h15l10 10v18q0 4-4 4H4q-4 0-4-4V4q0-4 4-4Zm2 8v3h11V8Zm0 7v3h17v-3Zm0 7v3h8v-3Z'/%3E%3C/svg%3E")
+    center/contain no-repeat;
 }
 @media print {
   body {

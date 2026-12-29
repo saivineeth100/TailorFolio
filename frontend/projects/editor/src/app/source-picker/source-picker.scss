@@ -1,6 +1,6 @@
 :host {
   display: block;
-  color: #163e32;
+  color: var(--workspace-ink);
   overflow-wrap: anywhere;
 }
 header {
@@ -11,35 +11,42 @@ header {
   align-items: center;
   justify-content: space-between;
   background: white;
-  border-bottom: 1px solid #cfded4;
+  border-bottom: 1px solid var(--workspace-border);
+  padding: 0.4rem 3%;
+  gap: 0.25rem;
 }
 header div {
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
 }
 main {
   display: grid;
-
   max-width: 76rem;
-
   padding: 0 4%;
   align-items: start;
+  grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+  margin: 1.25rem auto;
 }
 aside,
 section {
   background: white;
-
   min-width: 0;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
+  padding: clamp(1rem, 2vw, 1.6rem);
 }
 h1,
 h2 {
-  font:
-    500 2rem Georgia,
-    serif;
+  font-size: 1.3rem;
+  font-weight: 660;
+  margin: 0 0 0.8rem;
 }
 p {
   line-height: 1.55;
-  color: #455f55;
+  color: var(--workspace-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.8rem;
 }
 .filters {
   display: grid;
@@ -57,16 +64,17 @@ fieldset {
   margin: 0;
   padding: 0;
 }
-details,
 .review {
   margin: 1rem 0;
   padding: 1rem;
-  border-radius: 1rem;
-  background: #edf5ed;
+  border-radius: var(--workspace-panel-radius);
+  background: var(--workspace-selected);
 }
 summary {
   cursor: pointer;
   font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.15rem 0;
 }
 
 .check {
@@ -79,18 +87,22 @@ input:is([type='checkbox'], [type='radio']) {
   flex: none;
   width: 1.2rem;
   height: 1.2rem;
-  accent-color: #14503d;
+  accent-color: var(--workspace-action);
 }
 span {
   display: inline-block;
   padding: 0.2rem 0.65rem;
-  border-radius: 1rem;
-  background: #e5f2d7;
+  border-radius: var(--workspace-panel-radius);
+  background: var(--workspace-selected);
   margin: 0.2rem;
   font-size: 0.85rem;
 }
 button:not(.primary) {
-  color: #14503d;
+  color: var(--workspace-action);
+  text-decoration: none;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
 }
 :is(input, button, select, textarea, summary) {
   scroll-margin-top: 10rem;
@@ -110,51 +122,15 @@ button:not(.primary) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-main {
-  grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
-  gap: 1rem;
-  margin: 1.25rem auto;
-}
 main.manual {
   display: block;
   max-width: 49rem;
-}
-aside,
-section {
-  border: 1px solid var(--workspace-border);
-  border-radius: 1rem;
-  padding: clamp(1rem, 2vw, 1.6rem);
-}
-h1,
-h2 {
-  margin: 0 0 0.8rem;
-  font-size: 1.75rem;
-}
-p {
-  font-size: 0.9rem;
-  margin: 0 0 0.8rem;
-}
-header {
-  padding: 0.4rem 3%;
-  gap: 0.25rem;
 }
 header button {
   font-size: 0.9rem;
   padding-inline: 0.65rem;
 }
-header div {
-  font-size: 0.84rem;
-}
-button:not(.primary) {
-  text-decoration: none;
-  border-radius: 0.5rem;
-  padding: 0.4rem 0.65rem;
-  font-size: 0.85rem;
-}
-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
+
 .creation-mode {
   display: grid;
   gap: 0.35rem;
@@ -174,7 +150,8 @@ button:disabled {
 .add-block,
 .save-job {
   background: var(--workspace-selected);
-  border-color: #559784;
+  border-color: var(--workspace-action);
+  color: var(--workspace-action);
 }
 .check input {
   margin: 0;
@@ -210,10 +187,6 @@ details {
   background: var(--workspace-canvas);
   border-radius: 0.55rem;
 }
-summary {
-  font-size: 0.9rem;
-  padding: 0.15rem 0;
-}
 details[open] summary {
   margin-bottom: 0.7rem;
 }
@@ -229,16 +202,17 @@ details[open] summary {
 }
 .counts span {
   font-size: 0.78rem;
-  background: #ecf3f0;
+  background: var(--workspace-selected);
 }
 article {
   padding: 0.85rem;
   border: 1px solid var(--workspace-border);
-  border-radius: 0.7rem;
+  border-radius: 0.45rem;
   margin: 0.65rem 0;
 }
 article.chosen {
-  border-left: 4px solid var(--workspace-action);
+  background: #f6f8ff;
+  box-shadow: inset 3px 0 var(--workspace-action);
 }
 article .check {
   margin: 0.45rem 0;

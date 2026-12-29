@@ -32,7 +32,7 @@ a {
 a {
   display: inline-flex;
   align-items: center;
-  color: #09594a;
+  color: var(--workspace-action);
   overflow-wrap: anywhere;
 }
 
@@ -53,7 +53,7 @@ button[aria-disabled='true'] {
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 3px solid #a55317;
+  outline: 3px solid var(--workspace-focus);
   outline-offset: 3px;
 }
 
@@ -61,7 +61,7 @@ canvas {
   max-inline-size: 100%;
   block-size: auto;
   background: white;
-  box-shadow: 0 2px 12px #152f2a24;
+  box-shadow: 0 2px 12px #17203320;
 }
 
 .page-text {
@@ -70,4 +70,27 @@ canvas {
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+header.brand {
+  border: 0;
+  margin-bottom: 1rem;
+}
+nav {
+  background: white;
+  padding: 0.65rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.6rem;
+}
+button,
+input {
+  border: 1px solid #acb7c9;
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  background: white;
+  color: var(--workspace-ink);
+}
+button:not([aria-disabled='true']):hover {
+  background: var(--workspace-selected);
+  cursor: pointer;
 }

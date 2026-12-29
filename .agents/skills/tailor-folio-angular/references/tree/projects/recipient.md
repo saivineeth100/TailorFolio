@@ -7,7 +7,7 @@ Displays the public resume at the site root and adapts the page for printing.
     - [`app.config.ts`](../../../../../../frontend/projects/recipient/src/app/app.config.ts) - Registers routing and browser error listeners with a public HTTP client.
     - [`app.html`](../../../../../../frontend/projects/recipient/src/app/app.html) - Renders the published bundle through the shared document preview and shows loading and availability states.
     - [`app.routes.ts`](../../../../../../frontend/projects/recipient/src/app/app.routes.ts) - Routes the homepage and lazily loads the shared web and PDF pages.
-    - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Sets the homepage reading width and hides the masthead in print.
+    - [`app.scss`](../../../../../../frontend/projects/recipient/src/app/app.scss) - Frames the public resume at a responsive reading width and removes the masthead and shadow in print.
     - [`app.spec.ts`](../../../../../../frontend/projects/recipient/src/app/app.spec.ts) - Checks recipient-only rendering, invalid bundles and withdrawal.
     - [`app.ts`](../../../../../../frontend/projects/recipient/src/app/app.ts) - Loads the versioned homepage publication through the anonymous endpoint and validates its document with the shared parser.
     - [`hosted-reference.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-reference.ts) - Validates the opaque reference and builds the share API path.

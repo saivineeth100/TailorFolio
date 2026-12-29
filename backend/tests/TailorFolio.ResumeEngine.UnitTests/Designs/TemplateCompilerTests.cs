@@ -11,8 +11,8 @@ namespace TailorFolio.ResumeEngine.UnitTests.Designs;
 
 public sealed class TemplateCompilerTests
 {
-    private static TemplateRecipe Preset(TemplateLayout layout) =>
-        Assert.Single(TemplatePresets.All, preset => preset.Recipe.Layout == layout).Recipe;
+    private static TemplateRecipe Preset(string id) =>
+        Assert.Single(TemplatePresets.All, preset => preset.Id == id).Recipe;
 
     [Fact]
     public void TransfersSidebarStructureAndKeepsOnlyStudentSelectionsAndCaptions()
@@ -75,17 +75,19 @@ public sealed class TemplateCompilerTests
     }
 
     [Theory]
-    [InlineData(TemplateLayout.SingleColumn, "about-record,project-record,education-record,certification-record")]
-    [InlineData(TemplateLayout.SequentialColumns, "about-record,project-record,education-record,certification-record")]
-    [InlineData(TemplateLayout.Sidebar, "about-record,project-record,certification-record")]
-    public void CompilesPinnedPresetsInRegionOrder(TemplateLayout layout, string readingOrder)
+    [InlineData("single-column", "about-record,project-record,education-record,certification-record")]
+    [InlineData("sequential-columns", "about-record,project-record,education-record,certification-record")]
+    [InlineData("sidebar", "about-record,project-record,certification-record")]
+    [InlineData("professional", "about-record,project-record,education-record,certification-record")]
+    [InlineData("graduate", "about-record,education-record,project-record")]
+    [InlineData("technical-portfolio", "about-record,project-record,certification-record,education-record")]
+    [InlineData("impact-first", "about-record,project-record,education-record,certification-record")]
+    [InlineData("credentials-first", "about-record,certification-record,education-record")]
+    [InlineData("research", "about-record,education-record,project-record")]
+    public void CompilesPinnedPresetsInRegionOrder(string id, string readingOrder)
     {
-        var recipe = layout switch
-        {
-            TemplateLayout.SingleColumn => Preset(TemplateLayout.SingleColumn),
-            TemplateLayout.SequentialColumns => Preset(TemplateLayout.SequentialColumns),
-            _ => Preset(TemplateLayout.Sidebar)
-        };
+        var recipe = Preset(id);
+        var layout = recipe.Layout;
         var degree = new DraftItemId(Draft, "selected-degree");
         var current = Tree(("cert", Record("certification-record", Certificate, "cert")),
             ("degree", Record("education-record", degree, "degree")),
@@ -98,6 +100,8 @@ public sealed class TemplateCompilerTests
         var active = result.ActiveOrder.Select(id => result.Nodes[id]).ToArray();
         Assert.Equal(readingOrder.Split(','), active.Where(node => node.Item is not null).Select(node => node.Component.Id));
         Assert.Equal(layout == TemplateLayout.SingleColumn ? 0 : 2, active.Count(node => node.ColumnWeight is not null));
+        Assert.Equal(4 - readingOrder.Split(',').Length, plan.Review.Length);
+        Assert.All(plan.Review, review => Assert.Equal(TemplateReviewReason.NeedsPlacement, review.Reason));
         Assert.Equal(layout == TemplateLayout.Sidebar, active.Any(node => node.Component.Id == "sidebar"));
         var portable = TemplateExporter.Export(plan.Tree, inputs, new()).Recipe;
         Assert.Equal(layout, Assert.IsType<TemplateRecipe>(portable).Layout);
@@ -114,7 +118,7 @@ public sealed class TemplateCompilerTests
             ("demo-one", Node("link") with { LinkKey = "demo" }),
             ("demo-two", Node("link") with { LinkKey = "demo" }))
             .Change("body", _ => Node("stack", "main", "highlight"));
-        var plan = Applied(Preset(TemplateLayout.SingleColumn), current, Inputs);
+        var plan = Applied(Preset("single-column"), current, Inputs);
         var review = Assert.Single(plan.Review);
         Assert.Equal(TemplateReviewReason.ExtraPlacement, review.Reason);
         Assert.Equal(Placement("first"), review.ActivePlacement);
@@ -146,7 +150,7 @@ public sealed class TemplateCompilerTests
             Themes = Inputs.Themes.Add(destination, new(null, Tokens((StyleToken.Accent, new StyleColor("#16305B")))))
                 .Add(suggested, new(null, Tokens((StyleToken.Accent, new StyleColor("#552516")))))
         };
-        var recipe = Preset(TemplateLayout.SequentialColumns) with { SuggestedTheme = suggested };
+        var recipe = Preset("sequential-columns") with { SuggestedTheme = suggested };
         var plan = Applied(recipe, current, inputs);
         Assert.Equal(destination, plan.Tree.Theme);
         Assert.Equal(new FieldKey("text"), plan.Tree.Nodes[Id("wording")].Fields["text"]);
@@ -235,11 +239,11 @@ public sealed class TemplateCompilerTests
     {
         var current = Tree(("intro", Record("about-record", About, "intro")),
             ("project", Record("project-record", Project, "project")));
-        var main = Preset(TemplateLayout.Sidebar).Regions[0] with
+        var main = Preset("sidebar").Regions[0] with
         {
             Overrides = Tokens((StyleToken.Accent, new StyleColor("#223344")))
         };
-        var recipe = Preset(TemplateLayout.Sidebar) with { Regions = Preset(TemplateLayout.Sidebar).Regions.SetItem(0, main) };
+        var recipe = Preset("sidebar") with { Regions = Preset("sidebar").Regions.SetItem(0, main) };
         var plan = Applied(recipe, current, Inputs);
         var resolved = Resolved(plan, Inputs);
         Assert.Equal(new StyleColor("#244A82"), resolved.Styles[Id("intro")].Tokens[StyleToken.Accent].Value);
@@ -254,10 +258,10 @@ public sealed class TemplateCompilerTests
     {
         var current = Tree(("intro", Record("about-record", About, "intro", "summary")),
             ("summary", Record("summary-block", About, "summary"))).Change("body", _ => Node("stack", "intro"));
-        var withoutSummary = Applied(Preset(TemplateLayout.SingleColumn) with { Summary = false }, current, Inputs);
+        var withoutSummary = Applied(Preset("single-column") with { Summary = false }, current, Inputs);
         Assert.Equal(Placement("summary"), Assert.Single(withoutSummary.Review).Placement);
         Assert.Equal(Id("summary"), Assert.Single(withoutSummary.Tree.Unplaced));
-        var restored = Applied(Preset(TemplateLayout.SingleColumn), withoutSummary.Tree, Inputs);
+        var restored = Applied(Preset("single-column"), withoutSummary.Tree, Inputs);
         Assert.Empty(restored.Review);
         Assert.Equal(Id("summary"), Assert.Single(restored.Tree.Nodes[Id("intro")].Children).Node);
         Assert.Equal(Placement("summary"), restored.Tree.Nodes[Id("summary")].Placement);

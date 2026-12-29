@@ -212,8 +212,21 @@ public sealed class DesignPersistence(IntegrationHost host)
         var text = samples[0].Where(node => node.Text is not null).Select(node => node.Text).Order().ToArray();
         Assert.Contains("Jordan Lee", text);
         Assert.DoesNotContain("Private project overview", text);
-        Assert.All(samples, nodes =>
-            Assert.Equal(text, nodes.Where(node => node.Text is not null).Select(node => node.Text).Order()));
+        // Specialized layouts intentionally omit some sample sections.
+        foreach (var (preset, nodes) in TemplatePresets.All.Zip(samples))
+        {
+            var kinds = preset.Recipe.Regions.SelectMany(region => region.Sections).Select(section => section.Kind).ToHashSet();
+            var shown = nodes.Where(node => node.Text is not null).Select(node => node.Text).Order().ToArray();
+            Assert.Contains("Jordan Lee", shown);
+            Assert.Contains("Harbor Studio", shown);
+            Assert.Equal(kinds.Contains(RecordKind.Project), shown.Contains("Inventory Dashboard"));
+            Assert.Equal(kinds.Contains(RecordKind.Skill), shown.Contains("Process mapping"));
+            Assert.Equal(kinds.Contains(RecordKind.Certification), shown.Contains("Bay Learning"));
+            if (kinds.IsSupersetOf([RecordKind.Project, RecordKind.Skill, RecordKind.Certification]))
+                Assert.Equal(text, shown);
+            else
+                Assert.All(shown, value => Assert.Contains(value, text));
+        }
         Assert.DoesNotContain(samples[0], node => node.Role == SemanticRole.Columns);
         Assert.Contains(samples[1], node => node.Role == SemanticRole.Columns);
         Assert.Contains(samples[2], node => node.Role == SemanticRole.Sidebar && node.Weight == 1);

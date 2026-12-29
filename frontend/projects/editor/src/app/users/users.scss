@@ -24,7 +24,7 @@ section {
 }
 p {
   margin: 0.25rem 0;
-  color: #435d52;
+  color: var(--workspace-muted);
 }
 .confirm {
   width: 100%;
@@ -33,4 +33,32 @@ p {
 }
 button:disabled {
   opacity: 0.65;
+}
+.bar {
+  margin: 1rem 0;
+  border-bottom: 1px solid var(--workspace-border);
+}
+.bar button {
+  color: var(--workspace-action);
+}
+section > div:first-child {
+  min-width: 0;
+}
+section > div:nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+button[aria-pressed] {
+  border: 1px solid var(--workspace-border);
+}
+button[aria-pressed='true'] {
+  background: white;
+  color: #992c2c;
+}
+button[aria-pressed='false'] {
+  color: var(--workspace-action);
+}
+.confirm {
+  padding-top: 0.875rem;
 }

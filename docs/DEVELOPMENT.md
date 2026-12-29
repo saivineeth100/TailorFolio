@@ -798,6 +798,8 @@ The suite records case results and captures the first editor and PDF page and th
 
 ### Visual resume blocks (E13)
 
+The layout gallery keeps Single column, Ordered columns and Main and sidebar. Six additional starters prioritize different sections. Professional leads with employment, Graduate with education and projects, Technical portfolio with projects and contributions, Impact first with achievements, Credentials first with licenses and certifications, and Research with education and publications. Each new layout accepts a separate Contact record after About. Review unmatched records under Needs placement before saving. Trials use the private draft and the gallery thumbnails use an isolated fictional profile.
+
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
 
 Open a draft in Design Studio, select an Experience record and choose Standard, Compact or Timeline. Standard stacks the title and employer and aligns the dates. Compact places the title and employer on one line when space permits. Timeline adds a decorative marker to the record heading. Select a skill to try Tags. Use paper preview and the PDF worker to compare the same visible text, links and layout.
