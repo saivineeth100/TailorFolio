@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229174633_EngagementDecisions";
+    public override string LastMigrationId => "20261229180932_EngagementReportCoverage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -486,6 +486,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("MeasurementRequested")
                     .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("MeasurementStartedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid?>("PdfJob")
                     .HasColumnType("uuid");

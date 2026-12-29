@@ -3,6 +3,7 @@
 Defines matching operations, batch validation, work leases and the shared catalog query.
 
 - `Engagement/`
+  - [IEngagementReports.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/IEngagementReports.cs) - Defines the owner engagement query, local-date boundaries, coverage, filters and aggregate projections.
   - [EngagementClassifier.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/EngagementClassifier.cs) - Produces a versioned classification and reason from bounded server-derived evidence and surface approval.
   - [ActivitySeries.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/ActivitySeries.cs) - Counts qualified web sessions, hosted viewer starts, unique session pages and explicit downloads using each signal's own timestamp for the report window.
   - [EngagementHistory.cs](../../../../../../backend/src/TailorFolio.Application/Engagement/EngagementHistory.cs) - Defines first, repeat and first observed labels for covered or compacted activity history.
