@@ -15,7 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { exhaustMap, filter, finalize, interval } from 'rxjs';
+import { exhaustMap, filter, finalize, interval, Subject, switchMap, EMPTY } from 'rxjs';
 import { Account, type AuthAction } from 'core';
 import { TextField } from 'ui-kit';
 import { App } from '../app';
@@ -63,7 +63,20 @@ export class Access {
   protected readonly settingsOpen = signal(false);
   protected readonly settingsVisited = signal(false);
 
+  private readonly visibilityChecks = new Subject<boolean>();
+  protected readonly returning = signal(false);
+
   constructor() {
+    this.visibilityChecks
+      .pipe(
+        switchMap((visible) => {
+          if (!visible) return EMPTY;
+          this.returning.set(true);
+          return this.account.heartbeat(true).pipe(finalize(() => this.returning.set(false)));
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
     // Remove editor nodes on expiry, retaining only this tab's view for the original account.
     effect(() => {
       const session = this.session();
@@ -88,7 +101,9 @@ export class Access {
     this.destroyRef.onDestroy(() => this.parked?.destroy());
     interval(60_000)
       .pipe(
-        filter(() => 'id' in this.session() && !document.hidden && !this.pending()),
+        filter(
+          () => 'id' in this.session() && !document.hidden && !this.pending() && !this.returning(),
+        ),
         exhaustMap(() => this.account.heartbeat()),
         takeUntilDestroyed(),
       )
@@ -117,9 +132,10 @@ export class Access {
     if (event.persisted) this.recheck();
   }
   protected visibility() {
-    if (document.hidden && 'id' in this.session()) this.suspend();
-    else if (!document.hidden && this.session().page === 'checking' && !this.pending())
-      this.recheck();
+    if (this.pending()) return;
+    if ('id' in this.session()) {
+      this.visibilityChecks.next(!document.hidden);
+    } else if (!document.hidden && this.session().page === 'checking') this.recheck();
   }
   protected recheck() {
     this.account.check().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();

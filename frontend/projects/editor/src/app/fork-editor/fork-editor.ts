@@ -13,6 +13,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
@@ -208,6 +209,7 @@ export class ForkEditor implements OnInit {
   protected readonly contentUnavailable = computed(
     () => this.busy() || !!this.attempt() || this.needsLatest() || this.conflicts().length > 0,
   );
+  private readonly designEditor = viewChild(DraftDesignEditor);
   protected readonly designOpen = computed(() => this.mode() === 'Design');
   protected readonly designVisited = signal(false);
   protected readonly designBusy = signal(false);
@@ -384,6 +386,7 @@ export class ForkEditor implements OnInit {
           const future = this.future();
           this.attempt.set(null);
           this.load(updated);
+          if (this.designOpen()) this.designEditor()?.refreshAfterContentSave();
           if (retainHistory) {
             this.past.set(past);
             this.future.set(future);
@@ -396,6 +399,7 @@ export class ForkEditor implements OnInit {
         },
         error: (error: unknown) => {
           const status = error instanceof HttpErrorResponse ? error.status : 0;
+          if (this.designOpen()) this.open('Content');
           if (this.confirmed) {
             this.feedback.set('Saved. Retry to load the confirmed version.');
           } else if ([400, 404, 409, 412, 422].includes(status)) {
@@ -498,6 +502,21 @@ export class ForkEditor implements OnInit {
       this.inspect(handle);
       return;
     }
+    this.showField(field, dialog);
+  }
+
+  protected editInDesign(target: { item: string; key: string }, dialog: HTMLDialogElement) {
+    if (this.blocked() || this.changed() || !this.designOpen()) return;
+    const field = this.fields().get(fieldId(target));
+    if (!field) return;
+    if (field.hidden || field.unavailable || typeof dialog.showModal !== 'function') {
+      this.select(field);
+      return;
+    }
+    this.showField(field, dialog);
+  }
+
+  private showField(field: DraftField, dialog: HTMLDialogElement) {
     const target = dialog.ownerDocument.activeElement?.getBoundingClientRect();
     this.active.set(fieldId(field));
     this.quickField.set(field);
@@ -532,7 +551,10 @@ export class ForkEditor implements OnInit {
     }
     dialog.close();
     this.quickField.set(null);
-    if (apply) this.focus('[data-preview]');
+    if (apply && this.designOpen()) {
+      if (this.validation()) this.open('Content');
+      else this.save();
+    } else if (apply) this.focus('[data-preview]');
   }
 
   protected inspect(handle: string) {

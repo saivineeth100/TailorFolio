@@ -69,6 +69,8 @@ export class Studio {
   readonly readComponent = output<VersionKey>();
   readonly designChange = output<DraftDesign>();
   readonly tryTemplate = output<{ template: StudioTemplate; applyTheme: boolean }>();
+  readonly editField = output<{ item: string; key: string }>();
+  readonly saveBeforeText = input(false);
   readonly trialChange = output<DraftDesign>();
   readonly applyTemplate = output<void>();
   readonly cancelTemplate = output<void>();
@@ -86,6 +88,10 @@ export class Studio {
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
+  protected readonly galleryOpen = signal(true);
+  protected readonly toolsHidden = signal(false);
+  protected readonly dragged = signal<DesignNode | null>(null);
+  protected readonly focusedKey = signal('');
   protected readonly collapsed = signal(false);
   protected readonly pickedTemplate = signal('');
   protected readonly templateName = signal('');
@@ -196,17 +202,23 @@ export class Studio {
     target?.scrollIntoView?.({ block: 'start' });
   }
 
-  protected inspect(id: string) {
+  protected inspect(id: string, key = '') {
+    this.focusedKey.set(key);
     this.active.set(id);
     afterNextRender(
       () => {
-        this.focusPanel(this.properties()?.nativeElement);
+        const heading = this.properties()?.nativeElement;
+        if (!heading) return;
+        heading.parentElement?.scrollTo({ top: 0 });
+        if (window.matchMedia('(max-width: 58rem)').matches) this.focusPanel(heading);
+        else heading.focus({ preventScroll: true });
       },
       { injector: this.injector },
     );
   }
 
   protected selectTool(view: string, navigation: HTMLElement) {
+    this.toolsHidden.set(false);
     this.tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout');
     this.mobilePreview.set(false);
     afterNextRender(
@@ -240,6 +252,12 @@ export class Studio {
   protected readonly selectedItem = computed(() =>
     this.items().find((item) => item.id === this.selected()?.item),
   );
+  protected readonly fieldKeys = computed(() => {
+    const keys = this.selectedItem()?.fields ?? [];
+    const key = this.focusedKey();
+    return keys.includes(key) ? [key, ...keys.filter((value) => value !== key)] : keys;
+  });
+  protected readonly parentNode = computed(() => this.parents().get(this.active()));
   protected readonly variants = computed(() => this.recordChoice(this.selected())?.variants ?? []);
   private readonly parents = computed(
     () => new Map(this.rows().map(({ node, parent }) => [node.id, parent])),
@@ -308,21 +326,10 @@ export class Studio {
   });
   protected readonly previewButtons = computed(() => {
     const labels = new Map<string, string>();
-    const seen = new Set<string>();
     const root = this.preview()?.owner.root;
     const visit = (element: DocumentElement) => {
-      const id = this.previewNodes().get(element.handle);
-      if (
-        id &&
-        !seen.has(id) &&
-        element.text &&
-        (element.role === 'Heading' ||
-          element.role === 'Text' ||
-          element.role === 'Detail' ||
-          element.role === 'Label')
-      ) {
+      if (element.text && this.previewNodes().has(element.handle)) {
         labels.set(element.handle, 'Style');
-        seen.add(id);
       }
       element.children.forEach(visit);
     };
@@ -371,7 +378,8 @@ export class Studio {
     if (!id) return;
     this.tab.set('Layout');
     this.mobilePreview.set(false);
-    this.inspect(id);
+    const field = this.preview()?.ownerReferences.find((ref) => ref.handle === handle)?.field;
+    this.inspect(id, field?.key.value);
   }
 
   protected readonly currentStyleLabel = computed(() => {
@@ -391,6 +399,9 @@ export class Studio {
     const node = this.selected();
     if (!node?.item && node?.component !== 'section') return null;
     const typography = [
+      'LinkColor',
+      'LinkDecoration',
+      'MutedColor',
       'BodyFont',
       'BodyColor',
       'BodySize',
@@ -467,6 +478,22 @@ export class Studio {
 
   protected patchNode(id: string, patch: Partial<DesignNode>) {
     this.designChange.emit(updateNode(this.design(), id, patch));
+  }
+
+  protected dropBlock(event: DragEvent, parent: DesignNode | undefined, target: DesignNode) {
+    const source = this.dragged();
+    if (!source || !parent || this.parents().get(source.id) !== parent) return;
+    event.preventDefault();
+    this.dragged.set(null);
+    const children = [...parent.children];
+    const from = children.findIndex((edge) => edge.node === source.id);
+    const to = children.findIndex((edge) => edge.node === target.id);
+    if (from < 0 || to < 0 || from === to) return;
+    const range = children.slice(Math.min(from, to), Math.max(from, to) + 1);
+    if (range.some((edge) => edge.slot !== children[from].slot)) return;
+    children.splice(to, 0, ...children.splice(from, 1));
+    this.patchNode(parent.id, { children });
+    this.inspect(source.id);
   }
 
   protected move(parent: DesignNode, node: DesignNode, offset: number, control: HTMLElement) {

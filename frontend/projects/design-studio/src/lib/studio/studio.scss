@@ -379,7 +379,7 @@ nav[hidden] {
 .tree .actions button[aria-disabled='true'] {
   border-color: transparent;
 }
-.gallery > p {
+#studio-presets > p {
   margin: 0;
   font-size: 0.81rem;
 }
@@ -626,5 +626,61 @@ nav[hidden] {
   .trial-controls {
     position: static;
     max-height: none;
+  }
+}
+
+.disclosure {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.gallery h2 {
+  margin: 0;
+}
+.tree button[draggable='true'] {
+  cursor: grab;
+}
+.block-actions {
+  margin-bottom: 0.75rem;
+  button {
+    font-size: 0.82rem;
+    padding: 0.35rem 0.55rem;
+    overflow-wrap: anywhere;
+  }
+  .selected-field {
+    color: var(--workspace-action);
+    background: var(--workspace-selected);
+  }
+}
+.properties details > summary {
+  font-weight: 600;
+}
+.rail-toggle {
+  display: none;
+}
+@media (width > 58rem) {
+  .rail-toggle {
+    display: block;
+    margin-left: auto;
+  }
+  .studio.wide-canvas {
+    grid-template-columns: minmax(0, 1fr);
+    > .tools {
+      display: none;
+    }
+    &:has(.properties:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) minmax(19rem, 24%);
+      .preview {
+        grid-area: 1/1;
+      }
+      .properties {
+        grid-area: 1/2;
+      }
+    }
   }
 }
