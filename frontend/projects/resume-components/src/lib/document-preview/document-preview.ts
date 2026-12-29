@@ -141,6 +141,7 @@ export class DocumentPreview {
   readonly document = input.required<ResumeDocument>();
   readonly paperLayout = input(false);
   readonly paginate = input(false);
+  readonly fallbackToPaper = input(false);
   readonly fitPaper = input(false);
   readonly onePageGoal = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */

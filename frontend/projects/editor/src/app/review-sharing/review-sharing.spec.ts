@@ -121,6 +121,7 @@ it('requires confirmation and publishes only the selected approved revision with
   fixture.componentRef.setInput('draft', draft);
   fixture.componentRef.setInput('draftVersion', 4);
   fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Select an approved revision');
   fixture.componentInstance['selected'].set(revision);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
@@ -228,6 +229,11 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   fixture.detectChanges();
 
   const root: HTMLElement = fixture.nativeElement;
+  expect(root.querySelector('.publication')?.textContent).toContain('Only an administrator');
+  const publish = root.querySelector<HTMLButtonElement>('.publication button');
+  expect(publish?.textContent?.trim()).toBe('Set as default resume');
+  expect(publish?.disabled).toBe(true);
+  expect(reviewSharing).toHaveBeenCalledTimes(1);
   const click = (scope: ParentNode, label: string) => {
     const button = Array.from(scope.querySelectorAll('button')).find(
       (item) => item.textContent.trim() === label,

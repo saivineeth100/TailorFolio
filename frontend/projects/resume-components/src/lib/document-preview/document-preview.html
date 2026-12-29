@@ -1,18 +1,19 @@
 @if (paperLayout()) {
+  @let paginating = paginate() && !(fallbackToPaper() && pageError());
   <div
     #paper
     class="paper"
-    [class.pagination-source]="paginate()"
-    [class.static-paper]="!paginate()"
-    [attr.aria-hidden]="paginate() ? 'true' : null"
-    [inert]="paginate()"
-    [attr.data-print-surface]="paginate() ? null : ''"
+    [class.pagination-source]="paginating"
+    [class.static-paper]="!paginating"
+    [attr.aria-hidden]="paginating ? 'true' : null"
+    [inert]="paginating"
+    [attr.data-print-surface]="paginating ? null : ''"
     [style]="paperStyle()"
   >
     <ng-container [ngTemplateOutlet]="content" />
   </div>
   @if (paginate()) {
-    <div class="print-status" role="status">
+    <div class="print-status" role="status" [hidden]="!paginating">
       @if (pagePlan(); as plan) {
         <p>{{ plan.pages === 1 ? '1 page' : plan.pages + ' pages' }}</p>
         @if (plan.relaxedLineBreak) {

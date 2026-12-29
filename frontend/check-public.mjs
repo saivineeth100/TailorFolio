@@ -8,14 +8,19 @@ import { chromium } from 'playwright-core';
 
 const expected = new URL('../fixtures/homepage-v1.json', import.meta.url);
 const assets = new URL('./dist/recipient/browser/', import.meta.url);
-const contentTypes = { html: 'text/html', js: 'application/javascript', css: 'text/css' };
+const contentTypes = {
+  html: 'text/html',
+  js: 'application/javascript',
+  css: 'text/css',
+  woff2: 'font/woff2',
+};
 
-test('public sample preserves recipient reading and keyboard order when its columns reflow', async () => {
+test('homepage fits the approved paper layout and preserves usable links on phones and in print', async () => {
   const bundle = await readFile(expected);
   const server = createServer(async (request, response) => {
     try {
       const path = request.url === '/' ? '/index.html' : request.url;
-      if (!/^\/[a-zA-Z0-9.-]+$/.test(path)) {
+      if (!/^\/(?:media\/)?[a-zA-Z0-9.-]+$/.test(path)) {
         response.writeHead(404).end();
         return;
       }
@@ -64,8 +69,21 @@ test('public sample preserves recipient reading and keyboard order when its colu
 
       const experience = main.getByRole('heading', { name: 'Experience', exact: true });
       const skills = main.getByRole('heading', { name: 'Skills', exact: true });
-      assert.ok(Math.abs((await experience.boundingBox()).y - (await skills.boundingBox()).y) < 1);
-      assert.ok((await skills.boundingBox()).x > (await experience.boundingBox()).x);
+      async function checkColumns() {
+        // The approved sidebar may start on a later page when the main column overflows.
+        assert.ok((await skills.boundingBox()).x > (await experience.boundingBox()).x);
+        for (const heading of [experience, skills]) {
+          const offset = await heading.evaluate(
+            (element) =>
+              element.getBoundingClientRect().top -
+              element.closest('.columns').getBoundingClientRect().top,
+          );
+          assert.ok(Math.abs(offset) < 1);
+        }
+      }
+      const papers = main.locator('.print-pages.fitted .paper');
+      assert.equal(await papers.count(), 2);
+      await checkColumns();
 
       const links = main.getByRole('link');
       const labels = [
@@ -91,15 +109,15 @@ test('public sample preserves recipient reading and keyboard order when its colu
       );
 
       await page.setViewportSize({ width: 320, height: 800 });
-      const projects = main.getByRole('heading', { name: 'Projects', exact: true });
-      assert.ok((await skills.boundingBox()).y > (await projects.boundingBox()).y);
-      assert.equal((await skills.boundingBox()).x, (await experience.boundingBox()).x);
+      const paper = papers.first();
+      assert.ok((await paper.boundingBox()).width <= 320);
+      await checkColumns();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ media: 'print' });
       assert.equal(await page.getByRole('banner').isVisible(), false);
-      assert.ok((await skills.boundingBox()).y > (await projects.boundingBox()).y);
+      await checkColumns();
       assert.equal(await links.count(), labels.length);
     } finally {
       await browser.close();

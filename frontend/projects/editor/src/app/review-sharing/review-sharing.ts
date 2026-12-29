@@ -134,14 +134,19 @@ export class ReviewSharing implements OnInit {
     const session = this.account.session();
     return session.page === 'editor' && session.roles.includes('Admin');
   });
+  protected readonly checkingHomepage = signal(false);
   protected readonly homepage = signal<Homepage | null>(null);
   protected readonly confirming = signal<string | null>(null);
   protected refreshHomepage() {
-    if (!this.admin()) return;
+    if (!this.admin() || this.checkingHomepage()) return;
+    this.checkingHomepage.set(true);
     this.confirming.set(null);
     this.api()
       .homepage()
-      .pipe(takeUntilDestroyed(this.destroy))
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.checkingHomepage.set(false)),
+      )
       .subscribe({
         next: (state) => this.homepage.set(state),
         error: () => this.homepage.set(null),

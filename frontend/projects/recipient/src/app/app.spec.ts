@@ -14,7 +14,7 @@ function openResume() {
   };
 }
 
-it('renders the published recipient bundle without owner controls', () => {
+it('renders the published recipient bundle without owner controls', async () => {
   const { view, page, request } = openResume();
   request.flush({
     formatVersion: 1,
@@ -47,7 +47,15 @@ it('renders the published recipient bundle without owner controls', () => {
     },
   });
   view.detectChanges();
+  expect(
+    page.querySelector('tf-document-preview.paper-layout.fit-paper .print-pages'),
+  ).toBeTruthy();
   expect(page.querySelector('[aria-level="1"]')?.textContent?.trim()).toBe('Published name');
+  // The test DOM cannot measure pages. Visitors must still get a visible, usable document.
+  await vi.waitFor(() => {
+    view.detectChanges();
+    expect(page.querySelector('.static-paper:not([inert]) [aria-level="1"]')).toBeTruthy();
+  });
   expect(page.querySelector('a[href="https://example.com/"]')).toBeTruthy();
   expect(page.querySelector('input,button,textarea,select')).toBeNull();
 });

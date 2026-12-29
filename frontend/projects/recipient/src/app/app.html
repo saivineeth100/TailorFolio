@@ -1,7 +1,13 @@
 <header class="masthead">TailorFolio</header>
 <main>
   @if (resume(); as document) {
-    <tf-document-preview class="recipient-document" [document]="document" />
+    <tf-document-preview
+      [document]="document"
+      [paperLayout]="true"
+      [paginate]="true"
+      [fitPaper]="true"
+      [fallbackToPaper]="true"
+    />
   } @else {
     <p role="status">{{ status() }}</p>
   }
