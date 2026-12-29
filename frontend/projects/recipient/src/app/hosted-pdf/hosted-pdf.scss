@@ -133,8 +133,12 @@ nav {
     align-items: start;
     gap: 1.5rem;
   }
+  .pdf-bar,
+  app-measurement-choice,
+  main:not(:has([aria-labelledby='pdf-links'])) canvas {
+    grid-column: 1 / -1;
+  }
   .pdf-bar {
-    grid-column: 1/-1;
     margin: 0;
   }
   canvas {
