@@ -31,6 +31,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
   const expiresAt = '2099-01-01T00:00:00Z';
   let active = true;
   let allowDownload = false;
+  let allowLinkMeasurement = false;
+  const linkSignals = [];
   let fileRequests = 0;
   let downloadRequests = 0;
   let downloadIntent;
@@ -42,6 +44,22 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     const pdf = await page.pdf();
     server = createServer(async (request, response) => {
       const path = new URL(request.url, 'http://localhost').pathname;
+      if (path === '/approved-destination') {
+        response.writeHead(200, { 'Content-Type': 'text/plain' }).end('Approved destination');
+        return;
+      }
+      if (path === measurement + '/link-request') {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        linkSignals.push({
+          method: request.method,
+          body: JSON.parse(Buffer.concat(chunks).toString()),
+          cookie: request.headers.cookie,
+          referer: request.headers.referer,
+        });
+        response.writeHead(503).end(() => server.emit('link-signal'));
+        return;
+      }
       if (path === shares || path === shares + '/pdf') {
         if (!active) {
           response.writeHead(404).end();
@@ -62,10 +80,23 @@ test('hosted recipient pages check access and keep viewing separate from downloa
                   text: 'Approved web resume',
                   children: [],
                 },
+                {
+                  role: 'Link',
+                  handle: 'web-link',
+                  style: {},
+                  text: 'Open approved link',
+                  link: 'approved-slot',
+                  children: [],
+                },
               ],
             },
             page: {},
-            destinations: [],
+            destinations: [
+              {
+                handle: 'approved-slot',
+                destination: 'http://' + request.headers.host + '/approved-destination',
+              },
+            ],
           },
         };
         response
@@ -128,9 +159,14 @@ test('hosted recipient pages check access and keep viewing separate from downloa
             }),
           );
         } else if (path === measurement) {
-          response
-            .writeHead(200, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ proof: 'consent', expiresAt }));
+          response.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              proof: 'consent',
+              expiresAt,
+              linkAllowed: allowLinkMeasurement,
+              webActivityAllowed: !allowLinkMeasurement,
+            }),
+          );
         } else if (path === measurement + '/page-request') {
           response
             .writeHead(204, {
@@ -344,6 +380,38 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
     assert.equal(observed.length, 16);
+
+    active = true;
+    allowLinkMeasurement = true;
+    const approvedLink = page.getByRole('link', { name: 'Open approved link' });
+    await page.goto(origin + web);
+    await Promise.all([
+      page.waitForURL(origin + '/approved-destination'),
+      approvedLink.press('Enter'),
+    ]);
+    assert.equal(linkSignals.length, 0);
+
+    await page.goto(origin + web);
+    await accept.press('Enter');
+    await page.getByText('Link measurement allowed for this visit.').waitFor();
+    const report = once(server, 'link-signal', { signal: AbortSignal.timeout(15_000) });
+    await Promise.all([
+      report,
+      page.waitForURL(origin + '/approved-destination'),
+      approvedLink.press('Enter'),
+    ]);
+    assert.equal(linkSignals.length, 1);
+    const [signal] = linkSignals;
+    assert.equal(signal.method, 'POST');
+    assert.equal(signal.cookie, undefined);
+    assert.equal(signal.referer, undefined);
+    assert.match(signal.body.intent, /^[a-f0-9-]{36}$/);
+    assert.deepEqual(signal.body, {
+      proof: 'consent',
+      slot: 'approved-slot',
+      intent: signal.body.intent,
+    });
+    assert.equal(observed.at(-1).path, measurement);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

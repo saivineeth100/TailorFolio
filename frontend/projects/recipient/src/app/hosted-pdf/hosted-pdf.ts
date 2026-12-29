@@ -18,7 +18,7 @@ import { hostedBundlePath, hostedReference } from '../hosted-reference';
 import {
   MeasurementChoice,
   measurementRequestOptions,
-  type ViewerConsent,
+  type MeasurementConsent,
 } from '../measurement-choice/measurement-choice';
 import { viewerPageVisibility } from './viewer-page-visibility';
 
@@ -35,7 +35,7 @@ export class HostedPdf {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
-  private readonly viewerConsent = signal<ViewerConsent | null>(null);
+  private readonly viewerConsent = signal<MeasurementConsent | null>(null);
   private readonly reportedPages = new Set<number>();
   private readonly destroy = inject(DestroyRef);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
@@ -53,7 +53,7 @@ export class HostedPdf {
   protected readonly text = signal('');
   protected readonly links = signal<readonly string[]>([]);
   protected readonly allowedDownload = signal(false);
-  protected readonly downloadConsent = signal<ViewerConsent | null>(null);
+  protected readonly downloadConsent = signal<MeasurementConsent | null>(null);
   protected readonly downloadPath = computed(() =>
     this.allowedDownload() ? '/viewer/' + this.reference() + '/download' : null,
   );
@@ -105,7 +105,7 @@ export class HostedPdf {
     intent.value = proof.value ? (globalThis.crypto?.randomUUID?.() ?? '') : '';
   }
 
-  protected startViewerMeasurement(consent: ViewerConsent) {
+  protected startViewerMeasurement(consent: MeasurementConsent) {
     this.viewerConsent.set(consent);
   }
 

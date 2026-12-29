@@ -26,6 +26,12 @@ DROP POLICY IF EXISTS expire_page_requests ON "WebPageRequests";
 CREATE POLICY expire_page_requests ON "WebPageRequests" TO tailorfolio_worker
     USING ("DetailUntil" <= statement_timestamp());
 
+REVOKE ALL ON "WebLinkRequests" FROM tailorfolio_worker;
+GRANT SELECT ("DetailUntil"), DELETE ON "WebLinkRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_web_link_requests ON "WebLinkRequests";
+CREATE POLICY expire_web_link_requests ON "WebLinkRequests" TO tailorfolio_worker
+    USING ("DetailUntil" <= statement_timestamp());
+
 REVOKE ALL ON "PdfViewerRequests" FROM tailorfolio_worker;
 GRANT SELECT ("DetailUntil"), DELETE ON "PdfViewerRequests" TO tailorfolio_worker;
 DROP POLICY IF EXISTS expire_viewer_requests ON "PdfViewerRequests";

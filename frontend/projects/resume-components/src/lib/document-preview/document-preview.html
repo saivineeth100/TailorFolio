@@ -90,7 +90,7 @@
             >
           </span>
         } @else {
-          <a [href]="href" [style]="style">{{ node.text }}</a>
+          <a [href]="href" [attr.data-resume-link]="node.link" [style]="style">{{ node.text }}</a>
         }
       } @else {
         <span

@@ -31,7 +31,7 @@ import {
 } from 'rxjs';
 import { hostedBundlePath } from '../hosted-reference';
 
-export type ViewerConsent = { proof: string; expiresAt: number };
+export type MeasurementConsent = { proof: string; expiresAt: number };
 
 type Notice = { text: string; challenge: string; expiresAt: string; sessionScope?: string };
 type Choice =
@@ -75,8 +75,9 @@ export class MeasurementChoice implements OnInit {
   readonly reference = input.required<string>();
   readonly resumeAvailable = input(false);
   readonly surface = input<'web' | 'viewer'>('web');
-  readonly viewerConsent = output<ViewerConsent>();
-  readonly downloadConsent = output<ViewerConsent>();
+  readonly viewerConsent = output<MeasurementConsent>();
+  readonly downloadConsent = output<MeasurementConsent>();
+  readonly linkConsent = output<MeasurementConsent>();
   private readonly available = toObservable(this.resumeAvailable);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
@@ -133,6 +134,18 @@ export class MeasurementChoice implements OnInit {
           ) {
             return of(downloadAllowed ? downloadMessage : unavailable);
           }
+          const linkAllowed = !viewer && 'linkAllowed' in response && response.linkAllowed === true;
+          const linkMessage = 'Link measurement allowed for this visit.';
+          if (linkAllowed) {
+            this.linkConsent.emit({ ...signal, expiresAt: Date.parse(response.expiresAt) });
+          }
+          if (
+            !viewer &&
+            'webActivityAllowed' in response &&
+            response.webActivityAllowed === false
+          ) {
+            return of(linkAllowed ? linkMessage : unavailable);
+          }
           return this.http
             .post<void>(url + (viewer ? '/viewer-request' : '/page-request'), signal, {
               ...measurementRequestOptions,
@@ -164,7 +177,11 @@ export class MeasurementChoice implements OnInit {
                 );
                 const pixel = headers.get('X-TailorFolio-Pixel');
                 return concat(
-                  of('Activity measurement allowed for this visit.'),
+                  of(
+                    linkAllowed
+                      ? 'Visit and link measurement allowed.'
+                      : 'Activity measurement allowed for this visit.',
+                  ),
                   merge(
                     isToken(pixel)
                       ? this.http
@@ -188,7 +205,9 @@ export class MeasurementChoice implements OnInit {
                   ).pipe(ignoreElements()),
                 );
               }),
-              catchError(() => of(downloadAllowed ? downloadMessage : unavailable)),
+              catchError(() =>
+                of(linkAllowed ? linkMessage : downloadAllowed ? downloadMessage : unavailable),
+              ),
             );
         }),
         catchError(() => of(unavailable)),

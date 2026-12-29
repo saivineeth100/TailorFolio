@@ -59,6 +59,14 @@ internal static class DistributionRows
         requests.HasOne<DistributionRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, Id = row.Distribution }).OnDelete(DeleteBehavior.Cascade);
 
+        var linkRequests = builder.Entity<WebLinkRequest>().ToTable("WebLinkRequests", table =>
+            table.HasCheckConstraint("web_link_request_retention",
+                """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));
+        linkRequests.HasKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence, row.Intent });
+        linkRequests.HasIndex(row => row.DetailUntil);
+        linkRequests.HasOne<DistributionLinkRow>().WithMany()
+            .HasForeignKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence }).OnDelete(DeleteBehavior.Cascade);
+
         var viewers = builder.Entity<PdfViewerRequest>().ToTable("PdfViewerRequests", table =>
             table.HasCheckConstraint("pdf_viewer_request_retention",
                 """ "ObservedAt" < "DetailUntil" AND "DetailUntil" <= "AggregateUntil" """));

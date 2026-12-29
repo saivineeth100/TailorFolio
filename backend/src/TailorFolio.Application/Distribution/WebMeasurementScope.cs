@@ -1,7 +1,7 @@
 namespace TailorFolio.Application.Distribution;
 
 public sealed record WebMeasurementScope(Guid Distribution, Guid Revision, int PolicyVersion, int CollectionVersion,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt, MeasurementSignals Signals = MeasurementSignals.WebActivity);
 
 public interface IWebMeasurementScopes
 {

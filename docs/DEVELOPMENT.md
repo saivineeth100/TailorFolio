@@ -728,8 +728,8 @@ removes measurement settings while preserving delivery records.
 
 In Review and Sharing, save or open a revision and expand **Measurement and
 destinations**. New links start with measurement requests off. The owner can
-request web or hosted PDF activity and, when PDF downloads are allowed,
-download requests. Each new link has its own expiry and selection. A retry
+request web or hosted PDF activity, direct web link activations and, when PDF
+downloads are allowed, download requests. Each new link has its own expiry and selection. A retry
 resumes the original request. **Copy link** reuses the existing share.
 **Prepare clean PDF** uses direct links and skips measurement requests.
 
@@ -869,6 +869,23 @@ has a bounded time budget, and the worker deletes expired download records.
 
 Recipients can download by GET. The attachment POST also serves the authorized
 PDF when its optional proof is expired, invalid, or unavailable.
+
+### Direct web link measurement (I10.j)
+
+Selecting **Direct links opened on the web resume** offers recipients an
+optional choice. After opt-in, a browser activation of a direct HTTP or HTTPS
+resume link sends the proof, approved slot handle and a fresh intent ID to
+`POST /v1/public/shares/{reference}/measurement/link-request`. The link
+navigates normally even if reporting fails. The database resolves the
+occurrence against the current share and rechecks policy and collection
+versions at insert time. Retries of the same intent and occurrence produce
+one raw request. Expired details are deleted by the worker.
+
+Email links, telephone links, unmeasured redirects and PDF link activations
+remain outside this intake. Link-only consent does not authorize page,
+foreground or pixel observations. Link observations store opaque handles and
+server time. They do not store an address or establish that a person reached
+the destination.
 
 ### Web and PDF link parity (E11)
 

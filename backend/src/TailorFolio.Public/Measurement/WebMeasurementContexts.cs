@@ -6,9 +6,10 @@ namespace TailorFolio.Public.Measurement;
 
 public sealed record WebMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt, Guid SessionScope);
 public sealed record WebMeasurementChoice(string? Challenge, bool Accepted, string? Session = null);
-public sealed record WebMeasurementConsent(string Proof, DateTimeOffset ExpiresAt);
+public sealed record WebMeasurementConsent(string Proof, DateTimeOffset ExpiresAt, bool WebActivityAllowed, bool LinkAllowed);
 
 public sealed record WebMeasurementSignal(string? Proof);
+public sealed record WebLinkSignal(string? Proof, string? Slot, Guid Intent);
 
 public sealed record WebMeasurementSession(string Handle, DateTimeOffset ExpiresAt);
 
@@ -32,8 +33,16 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         var now = clock.GetUtcNow();
         if (scope is null || scope.ExpiresAt <= now) return null;
         var expiry = Earlier(scope.ExpiresAt, now.Add(NoticeLifetime));
-        var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry, PixelAllowed: policy.PixelAvailable);
-        var notice = "Allow optional measurement of visits to this shared resume. Reloads in this tab can be grouped for 30 minutes after the last recorded visit.";
+        var webActivity = scope.Signals.HasFlag(MeasurementSignals.WebActivity);
+        var links = scope.Signals.HasFlag(MeasurementSignals.LinkRequests);
+        var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry, PixelAllowed: webActivity && policy.PixelAvailable);
+        var notice = (webActivity, links) switch
+        {
+            (true, true) => "Allow optional measurement of visits and opening direct web links in this shared resume.",
+            (true, false) => "Allow optional measurement of visits to this shared resume.",
+            _ => "Allow optional measurement when you open direct web links in this shared resume."
+        };
+        if (webActivity) notice += " Reloads in this tab can be grouped for 30 minutes after the last recorded visit.";
         if (ticket.PixelAllowed) notice += " Measurement includes a small image request from TailorFolio.";
         return new(notice, offers.Protect(JsonSerializer.Serialize(ticket)), expiry, scope.Distribution);
     }
@@ -49,7 +58,8 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         var continuation = previous is not null && previous.Scope == ticket.Scope &&
             previous.Session.ExpiresAt > clock.GetUtcNow() ? previous.Session : null;
         var consent = ticket with { ExpiresAt = expiry, Session = continuation };
-        return new(consents.Protect(JsonSerializer.Serialize(consent)), expiry);
+        return new(consents.Protect(JsonSerializer.Serialize(consent)), expiry,
+            ticket.Scope.Signals.HasFlag(MeasurementSignals.WebActivity), ticket.Scope.Signals.HasFlag(MeasurementSignals.LinkRequests));
     }
 
     public WebMeasurementSession? ContinueSession(WebMeasurementScope scope, WebPageRequestReceipt receipt)

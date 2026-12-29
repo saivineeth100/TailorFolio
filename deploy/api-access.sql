@@ -27,6 +27,14 @@ DECLARE
         "Navigation"::text = current_setting('app.web_navigation', true)
         AND "DetailUntil" > statement_timestamp()
     $navigation$;
+    web_link_share constant text := $link_share$
+        share."Reference" = current_setting('app.share_ref', true)
+        AND (share."MeasurementRequested" & 8) = 8
+        AND share."MeasurementPolicyVersion" IS NOT NULL
+        AND share."MeasurementDisabledAt" IS NULL
+        AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+        AND share."ExpiresAt" > statement_timestamp()
+    $link_share$;
     viewer_request_share constant text := $viewer$
         EXISTS (SELECT FROM "ResumeDistributions" share
         WHERE share."Reference" = current_setting('app.share_ref', true)
@@ -70,6 +78,28 @@ BEGIN
         GRANT USAGE ON SCHEMA public TO tailorfolio_api;
         REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
+        DROP POLICY IF EXISTS recipient_measurement_slot ON "DistributionLinks";
+        EXECUTE format('CREATE POLICY recipient_measurement_slot ON "DistributionLinks" FOR SELECT TO tailorfolio_api
+            USING ("Slot" = current_setting(''app.link_slot'', true) AND "Mode" = ''Direct''
+                AND NOT "Disabled" AND "ExpiresAt" > statement_timestamp()
+                AND EXISTS (SELECT FROM "ResumeDistributions" share
+                    WHERE share."WorkspaceId" = "DistributionLinks"."WorkspaceId"
+                        AND share."Id" = "DistributionLinks"."Distribution" AND %s))', web_link_share);
+        DROP POLICY IF EXISTS recipient_link_request ON "WebLinkRequests";
+        EXECUTE format('CREATE POLICY recipient_link_request ON "WebLinkRequests" FOR INSERT TO tailorfolio_api
+            WITH CHECK (EXISTS (SELECT FROM "ResumeDistributions" share
+                JOIN "DistributionLinks" slot ON slot."WorkspaceId" = share."WorkspaceId" AND slot."Distribution" = share."Id"
+                WHERE share."WorkspaceId" = "WebLinkRequests"."WorkspaceId"
+                    AND share."Id" = "WebLinkRequests"."Distribution"
+                    AND share."Revision" = "WebLinkRequests"."Revision"
+                    AND share."MeasurementPolicyVersion" = "WebLinkRequests"."PolicyVersion"
+                    AND share."CollectionVersion" = "WebLinkRequests"."CollectionVersion"
+                    AND "WebLinkRequests"."AggregateUntil" <= share."ExpiresAt"
+                    AND slot."Occurrence" = "WebLinkRequests"."Occurrence"
+                    AND slot."Slot" = current_setting(''app.link_slot'', true) AND slot."Mode" = ''Direct''
+                    AND NOT slot."Disabled" AND slot."ExpiresAt" > statement_timestamp()
+                    AND (slot."Destination" ILIKE ''https://%%'' OR slot."Destination" ILIKE ''http://%%'')
+                    AND %s))', web_link_share);
         DROP POLICY IF EXISTS recipient_page_request ON "WebPageRequests";
         DROP POLICY IF EXISTS recipient_page_read ON "WebPageRequests";
         DROP POLICY IF EXISTS recipient_page_visibility ON "WebPageRequests";
@@ -140,6 +170,7 @@ BEGIN
         ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
         ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
+        ('WebLinkRequests', 'INSERT', NULL, true),
         ('PdfViewerRequests', 'INSERT', NULL, true),
         ('PdfDownloadRequests', 'INSERT', NULL, true),
         ('PdfViewerPages', 'INSERT', NULL, true),

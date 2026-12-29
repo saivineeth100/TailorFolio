@@ -48,6 +48,7 @@ export const measurementOptions = [
   { value: 'WebActivity', label: 'Web page activity' },
   { value: 'ViewerActivity', label: 'Hosted PDF activity' },
   { value: 'DownloadRequests', label: 'PDF download requests' },
+  { value: 'LinkRequests', label: 'Direct links opened on the web resume' },
 ] as const;
 
 export type MeasurementSignal = (typeof measurementOptions)[number]['value'];
@@ -196,10 +197,7 @@ function measurementState(value: unknown): value is MeasurementState {
     (requested === 'None' ||
       requested === 'All' ||
       (new Set(signals).size === signals.length &&
-        signals.every(
-          (signal) =>
-            signal === 'LinkRequests' || measurementOptions.some(({ value }) => value === signal),
-        ))) &&
+        signals.every((signal) => measurementOptions.some(({ value }) => value === signal)))) &&
     (value['policyVersion'] === null || version(value['policyVersion'])) &&
     version(value['collectionVersion']) &&
     measurementStatuses.some((status) => status === value['status']) &&

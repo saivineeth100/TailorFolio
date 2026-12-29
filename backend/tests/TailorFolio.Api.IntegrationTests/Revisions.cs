@@ -985,6 +985,84 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(new[] { first, second }.Order(), (await observations.ToListAsync(Token)).Order());
     }
 
+    [Fact]
+    public async Task WebLinkMeasurementRequiresCurrentConsentAndApprovedDirectOccurrence()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton(new DistributionLinkOrigin("https://share.example.test"));
+            }));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor, repeatLinks: true);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(2),
+            Measurement: MeasurementSignals.LinkRequests);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var links = await GetAsync<DistributionLink[]>(editor, $"{shares}/{share.Id}/links");
+        Assert.Equal(2, links.Length);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var intake = url + "/link-request";
+
+        async Task<WebMeasurementConsent> Accept(string path)
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(reader, path);
+            Assert.Contains("direct web links", notice.Notice);
+            return await PostAsync<WebMeasurementConsent>(reader, path, new WebMeasurementChoice(notice.Challenge, true));
+        }
+
+        var consent = await Accept(url);
+        Assert.True(consent.LinkAllowed);
+        Assert.False(consent.WebActivityAllowed);
+        await ExpectAsync(reader, url + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+
+        var intent = new WebLinkSignal(consent.Proof, links[0].Slot, Guid.NewGuid());
+        await ExpectAsync(reader, intake, intent with { Proof = null }, HttpStatusCode.NotFound);
+        await ExpectAsync(reader, intake, intent with { Slot = "unknown-slot" }, HttpStatusCode.NotFound);
+        var copy = await PostAsync<DistributionReference>(editor, shares, request with
+        {
+            RequestId = Guid.NewGuid(),
+            Links = [new(links[0].Slot, LinkDelivery.Unmeasured)]
+        });
+        var copyUrl = $"/v1/public/shares/{copy.SharePath[3..]}/measurement";
+        var copyIntake = copyUrl + "/link-request";
+        await ExpectAsync(reader, copyIntake, intent, HttpStatusCode.NotFound);
+        await ExpectAsync(reader, copyIntake, intent with { Proof = (await Accept(copyUrl)).Proof }, HttpStatusCode.NotFound);
+        var redirect = Assert.Single(await GetAsync<DistributionLink[]>(editor, $"{shares}/{copy.Id}/links"),
+            link => link.Slot == links[0].Slot);
+        using var unmeasured = await reader.GetAsync(redirect.RedirectPath, Token);
+        Assert.Equal(HttpStatusCode.Found, unmeasured.StatusCode);
+        Assert.Equal(redirect.Destination, unmeasured.Headers.Location?.AbsoluteUri);
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observations = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Occurrence" AS "Value" FROM "WebLinkRequests"
+            WHERE "Distribution" IN ({share.Id}, {copy.Id})
+            """);
+        Assert.Empty(await observations.ToListAsync(Token));
+        await Task.WhenAll(
+            ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent),
+            ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent));
+        Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
+        await ExpectAsync(reader, intake, intent with { Slot = links[1].Slot, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(reader, intake, intent with { Intent = Guid.NewGuid() }, HttpStatusCode.NotFound);
+        Assert.Equal(links.Select(link => link.Occurrence).Order(), (await observations.ToListAsync(Token)).Order());
+        Assert.Contains(links[0].Destination, await reader.GetStringAsync(share.SharePath, Token));
+    }
+
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = start;

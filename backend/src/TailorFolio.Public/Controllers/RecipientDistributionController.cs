@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Public.Measurement;
@@ -17,7 +18,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     ILogger<RecipientDistributionController> logger) : ControllerBase
 {
     private const string PixelHeader = "X-TailorFolio-Pixel";
-    private static readonly TimeSpan PixelTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan OptionalMeasurementTimeout = TimeSpan.FromSeconds(2);
     private static readonly byte[] TransparentPixel =
         Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
 
@@ -80,7 +81,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
             !Request.Headers["Purpose"].ToString().Contains("prefetch", StringComparison.OrdinalIgnoreCase))
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(PixelTimeout);
+            timeout.CancelAfter(OptionalMeasurementTimeout);
             try
             {
                 var consent = await measurement.VerifyPixelAsync(reference, pixel, timeout.Token);
@@ -106,6 +107,32 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         PreventDisclosure();
         var consent = await measurement.VerifyAsync(reference, signal.Proof, token);
         return consent is not null && await requests.RecordVisibilityAsync(reference, consent, token) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/measurement/link-request")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The share-scoped proof authorizes this anonymous POST.
+    public async Task<IActionResult> RecordWebLink(string reference, WebLinkSignal signal, CancellationToken token)
+    {
+        PreventDisclosure();
+        if (signal.Slot is not { Length: > 0 and <= 64 } slot || slot.Contains('\0') || signal.Intent == Guid.Empty) return NotFound();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(OptionalMeasurementTimeout);
+        try
+        {
+            var consent = await measurement.VerifyAsync(reference, signal.Proof, timeout.Token);
+            return consent is not null && await requests.RecordLinkAsync(reference, consent, slot, signal.Intent, timeout.Token)
+                ? NoContent() : NotFound();
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+        catch (DbException)
+        {
+            logger.LogWarning("Optional web link measurement could not be recorded.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
     }
 
     [HttpGet("/v1/public/shares/{reference}/pdf")]
@@ -188,7 +215,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
             if (Guid.TryParseExact(intent, "D", out var id) && id != Guid.Empty)
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeout.CancelAfter(PixelTimeout);
+                timeout.CancelAfter(OptionalMeasurementTimeout);
                 var consent = await viewerMeasurement.VerifyAsync(reference, proof, timeout.Token);
                 if (consent is not null) await viewerRequests.RecordDownloadAsync(reference, consent, id, timeout.Token);
             }

@@ -43,7 +43,7 @@ internal sealed partial class DistributionStore
         var row = await ReadMeasurementAsync(shares, token);
         if (row is null) return null;
         var now = clock.GetUtcNow();
-        // B12 redirects are explicitly unmeasured. A future measured-link intake must verify the occurrence.
+        // Link intake validates the approved occurrence together with the recipient proof.
         if (context.Signal == MeasurementSignals.LinkRequests) return null;
         return MeasurementRules.Evaluate(measurementPolicy, State(row, now), row.ExpiresAt, context, now);
     }
@@ -53,9 +53,11 @@ internal sealed partial class DistributionStore
         if (!measurementPolicy.Available || !ValidReference(reference)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetScopeAsync("app.share_ref", reference, token);
-        return await MeasurableWebShare(reference)
+        const MeasurementSignals webSignals = MeasurementSignals.WebActivity | MeasurementSignals.LinkRequests;
+        return await ActiveShare(reference).Where(row => row.MeasurementDisabledAt == null &&
+                row.MeasurementPolicyVersion == measurementPolicy.Version && (row.MeasurementRequested & webSignals) != 0)
             .Select(row => new WebMeasurementScope(row.Id, row.Revision, measurementPolicy.Version,
-                row.CollectionVersion, row.ExpiresAt)).SingleOrDefaultAsync(token);
+                row.CollectionVersion, row.ExpiresAt, row.MeasurementRequested & webSignals)).SingleOrDefaultAsync(token);
     }
 
     private IQueryable<DistributionRow> MeasurableWebShare(string reference) =>
