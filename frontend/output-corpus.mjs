@@ -1,6 +1,6 @@
 import printFixture from '../fixtures/print-v1.json' with { type: 'json' };
 import componentFixture from '../fixtures/components-v1.json' with { type: 'json' };
-import layouts from '../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json' with { type: 'json' };
+import versions from '../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json' with { type: 'json' };
 
 const scripts = {
   latin: ['Engineering delivery', 'Documented release decisions', 'Reviewed build outcomes'],
@@ -9,6 +9,12 @@ const scripts = {
   mixed: [printFixture.pages[0][2], printFixture.pages[1][1], printFixture.pages[1][2]],
 };
 const paperSizes = ['a4', 'letter'];
+// Match the gallery while older versions remain resolvable by saved drafts.
+export const layouts = [
+  ...new Map(
+    versions.toSorted((a, b) => a.version - b.version).map((entry) => [entry.id, entry]),
+  ).values(),
+];
 const layoutIds = layouts.map(({ id }) => id);
 
 export const baseCases = layoutIds.flatMap((layout) =>

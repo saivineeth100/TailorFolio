@@ -17,7 +17,7 @@ Displays the public resume at the site root and adapts the page for printing.
       - [`hosted-share.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-share/hosted-share.spec.ts) - Checks rendering and withdrawal.
     - `hosted-pdf/`
       - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders the approved pages using the bundled PDF worker.
-      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.
+      - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Group page controls and permitted downloads in one toolbar, with accessible text and a responsive page link list.
       - [`hosted-pdf.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.spec.ts) - Checks that denied access stops PDF loading.
     - `recipient-shell/`
       - [`recipient-shell.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.ts) and [`recipient-shell.spec.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.spec.ts) - Provide and check the public router outlet.

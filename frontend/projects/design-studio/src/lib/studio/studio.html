@@ -277,146 +277,144 @@
         </section>
       }
     }
-    @if (tab() === 'Layout' && selected(); as node) {
-      <section aria-labelledby="studio-properties">
-        <h2 #properties id="studio-properties" tabindex="-1">
-          Properties for {{ nodeTitle(node) }}
-        </h2>
-        <h3>Style</h3>
-        @if (selectedItem(); as item) {
-          @if (item.kind) {
-            <label
-              >Component
-              <select
-                #componentChoice
-                [value]="componentKey(node.component, node.componentVersion)"
-                (change)="component(node, componentChoice.value)"
-              >
-                @if (!includesComponent(node)) {
-                  <option [value]="componentKey(node.component, node.componentVersion)">
-                    Pinned version {{ node.componentVersion }}
-                  </option>
-                }
-                @for (choice of allowedComponents(); track choice.id) {
-                  <option
-                    [value]="componentKey(choice.id, choice.version)"
-                    [selected]="
-                      choice.id === node.component && choice.version === node.componentVersion
-                    "
-                  >
-                    {{ choice.name }} / v{{ choice.version }}
-                  </option>
-                }
-              </select>
-            </label>
-            @if (variants().length) {
-              <label>
-                <span id="studio-block-style-label">{{ blockScopeLabel() }}</span>
-                <select
-                  #variant
-                  aria-labelledby="studio-block-style-label"
-                  [value]="node.variant ?? ''"
-                  (change)="patchNode(node.id, { variant: variant.value || null })"
+  </div>
+  @if (tab() === 'Layout' && selected(); as node) {
+    <section class="properties" [hidden]="!!layoutTrial()" aria-labelledby="studio-properties">
+      <h2 #properties id="studio-properties" tabindex="-1">Properties for {{ nodeTitle(node) }}</h2>
+      <h3>Style</h3>
+      @if (selectedItem(); as item) {
+        @if (item.kind) {
+          <label
+            >Component
+            <select
+              #componentChoice
+              [value]="componentKey(node.component, node.componentVersion)"
+              (change)="component(node, componentChoice.value)"
+            >
+              @if (!includesComponent(node)) {
+                <option [value]="componentKey(node.component, node.componentVersion)">
+                  Pinned version {{ node.componentVersion }}
+                </option>
+              }
+              @for (choice of allowedComponents(); track choice.id) {
+                <option
+                  [value]="componentKey(choice.id, choice.version)"
+                  [selected]="
+                    choice.id === node.component && choice.version === node.componentVersion
+                  "
                 >
-                  <option value="">Inherit {{ inheritedChoice()?.label }}</option>
-                  @for (option of variants(); track option.id) {
-                    <option [value]="option.id" [selected]="node.variant === option.id">
-                      {{ option.label }}
-                    </option>
-                  }
-                </select>
-              </label>
-            }
-            @if (canResetBlockStyle(node)) {
-              <button type="button" (click)="resetBlockStyle(node)">Reset to inherited</button>
-            }
-          }
-        }
-        @if (stylingSection(); as section) {
-          @if (sectionRecord(); as record) {
+                  {{ choice.name }} / v{{ choice.version }}
+                </option>
+              }
+            </select>
+          </label>
+          @if (variants().length) {
             <label>
-              <span id="studio-section-style-label">Section default</span>
+              <span id="studio-block-style-label">{{ blockScopeLabel() }}</span>
               <select
-                #defaultStyle
-                aria-labelledby="studio-section-style-label"
-                [value]="
-                  section.sectionDefault?.component?.id === record.component
-                    ? section.sectionDefault?.variant
-                    : ''
-                "
-                (change)="changeSectionStyle(section, record, defaultStyle.value)"
+                #variant
+                aria-labelledby="studio-block-style-label"
+                [value]="node.variant ?? ''"
+                (change)="patchNode(node.id, { variant: variant.value || null })"
               >
-                <option value="">Use component default</option>
-                @for (option of record.variants; track option.id) {
-                  <option
-                    [value]="option.id"
-                    [selected]="
-                      section.sectionDefault?.component?.id === record.component &&
-                      section.sectionDefault?.variant === option.id
-                    "
-                  >
+                <option value="">Inherit {{ inheritedChoice()?.label }}</option>
+                @for (option of variants(); track option.id) {
+                  <option [value]="option.id" [selected]="node.variant === option.id">
                     {{ option.label }}
                   </option>
                 }
               </select>
             </label>
           }
+          @if (canResetBlockStyle(node)) {
+            <button type="button" (click)="resetBlockStyle(node)">Reset to inherited</button>
+          }
         }
-        @if (node.component === 'column' || node.component === 'sidebar') {
-          <label
-            >Column weight
-            <input
-              #weight
-              type="number"
-              min="1"
-              max="12"
-              [value]="node.columnWeight || 1"
-              (change)="
-                weight.validity.valid && patchNode(node.id, { columnWeight: weight.valueAsNumber })
+      }
+      @if (stylingSection(); as section) {
+        @if (sectionRecord(); as record) {
+          <label>
+            <span id="studio-section-style-label">Section default</span>
+            <select
+              #defaultStyle
+              aria-labelledby="studio-section-style-label"
+              [value]="
+                section.sectionDefault?.component?.id === record.component
+                  ? section.sectionDefault?.variant
+                  : ''
               "
-            />
+              (change)="changeSectionStyle(section, record, defaultStyle.value)"
+            >
+              <option value="">Use component default</option>
+              @for (option of record.variants; track option.id) {
+                <option
+                  [value]="option.id"
+                  [selected]="
+                    section.sectionDefault?.component?.id === record.component &&
+                    section.sectionDefault?.variant === option.id
+                  "
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
           </label>
         }
+      }
+      @if (node.component === 'column' || node.component === 'sidebar') {
         <label
-          >Theme for this subtree
-          <select
-            #scopeTheme
-            [value]="node.scope?.preset?.id || ''"
-            (change)="selectTheme(scopeTheme.value, node)"
-          >
-            <option value="">Inherit</option>
-            @for (theme of library().themes; track theme.id) {
-              <option [value]="theme.id" [selected]="theme.id === node.scope?.preset?.id">
-                {{ theme.name }} / v{{ theme.version }}
-              </option>
-            }
-          </select>
-        </label>
-        @if (node.scope; as scope) {
-          <label class="check"
-            ><input
-              type="checkbox"
-              #replace
-              [checked]="scope.replace"
-              (change)="
-                patchNode(node.id, { scope: { preset: scope.preset, replace: replace.checked } })
-              "
-            />
-            Replace parent styles</label
-          >
-        }
-        <details>
-          <summary>Local style overrides</summary>
-          <tf-style-fields
-            [tokens]="node.overrides || {}"
-            [allowed]="styleControls()"
-            [fonts]="library().fonts"
-            (valuesChange)="patchNode(node.id, { overrides: $event })"
+          >Column weight
+          <input
+            #weight
+            type="number"
+            min="1"
+            max="12"
+            [value]="node.columnWeight || 1"
+            (change)="
+              weight.validity.valid && patchNode(node.id, { columnWeight: weight.valueAsNumber })
+            "
           />
-        </details>
-      </section>
-    }
-  </div>
+        </label>
+      }
+      <label
+        >Theme for this subtree
+        <select
+          #scopeTheme
+          [value]="node.scope?.preset?.id || ''"
+          (change)="selectTheme(scopeTheme.value, node)"
+        >
+          <option value="">Inherit</option>
+          @for (theme of library().themes; track theme.id) {
+            <option [value]="theme.id" [selected]="theme.id === node.scope?.preset?.id">
+              {{ theme.name }} / v{{ theme.version }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (node.scope; as scope) {
+        <label class="check"
+          ><input
+            type="checkbox"
+            #replace
+            [checked]="scope.replace"
+            (change)="
+              patchNode(node.id, { scope: { preset: scope.preset, replace: replace.checked } })
+            "
+          />
+          Replace parent styles</label
+        >
+      }
+      <details>
+        <summary>Local style overrides</summary>
+        <tf-style-fields
+          [tokens]="node.overrides || {}"
+          [allowed]="styleControls()"
+          [fonts]="library().fonts"
+          (valuesChange)="patchNode(node.id, { overrides: $event })"
+        />
+      </details>
+    </section>
+  }
   <section
     #previewPanel
     id="studio-preview-panel"

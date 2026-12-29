@@ -1,10 +1,10 @@
 main {
-  max-inline-size: 64rem;
+  max-inline-size: 54rem;
   margin: 0 auto 2rem;
   padding-inline: clamp(0.5rem, 3vw, 2rem);
 }
 header {
-  padding-block: 1.25rem;
+  padding-block: 0.85rem;
   border: 0;
 }
 tf-document-preview {
@@ -29,5 +29,23 @@ button {
   }
   tf-document-preview {
     box-shadow: none;
+  }
+}
+
+.masthead {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--workspace-muted);
+}
+tf-document-preview {
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.45rem;
+}
+@media print {
+  .masthead {
+    display: none;
+  }
+  tf-document-preview {
+    border: 0;
   }
 }

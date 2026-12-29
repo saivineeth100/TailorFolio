@@ -3,22 +3,6 @@
   color: var(--workspace-ink);
   overflow-wrap: anywhere;
 }
-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: white;
-  border-bottom: 1px solid var(--workspace-border);
-  padding: 0.4rem 3%;
-  gap: 0.25rem;
-}
-header div {
-  text-align: center;
-  font-size: 0.84rem;
-}
 main {
   display: grid;
   max-width: 76rem;
@@ -83,12 +67,6 @@ summary {
   gap: 0.6rem;
 }
 
-input:is([type='checkbox'], [type='radio']) {
-  flex: none;
-  width: 1.2rem;
-  height: 1.2rem;
-  accent-color: var(--workspace-action);
-}
 span {
   display: inline-block;
   padding: 0.2rem 0.65rem;
@@ -107,16 +85,6 @@ button:not(.primary) {
 :is(input, button, select, textarea, summary) {
   scroll-margin-top: 10rem;
 }
-@media (max-width: 48rem) {
-  header {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  header div {
-    grid-column: 1/-1;
-    grid-row: 2;
-  }
-}
 @media (max-width: 32rem) {
   .filters {
     grid-template-columns: minmax(0, 1fr);
@@ -126,11 +94,6 @@ main.manual {
   display: block;
   max-width: 49rem;
 }
-header button {
-  font-size: 0.9rem;
-  padding-inline: 0.65rem;
-}
-
 .creation-mode {
   display: grid;
   gap: 0.35rem;
@@ -242,15 +205,6 @@ section > p[role='status'] {
     padding: 0 0.65rem;
     margin: 0.7rem auto;
   }
-  header .primary {
-    padding: 0.45rem 0.35rem;
-  }
-  header button:not(.primary) {
-    padding: 0.35rem;
-  }
-  header div {
-    text-align: left;
-  }
 }
 @media (min-width: 38rem) {
   .manual .creation-mode {
@@ -262,5 +216,37 @@ section > p[role='status'] {
   main:not(.manual) aside {
     position: static;
     max-height: none;
+  }
+}
+
+.creation-mode legend {
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+@media (min-width: 64rem) {
+  .creation-mode {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--workspace-canvas);
+    padding: 0.25rem;
+    border-radius: 0.45rem;
+  }
+  .creation-mode .check {
+    font-size: 0.8rem;
+    padding: 0.3rem;
+    text-align: center;
+    justify-content: center;
+    border-color: transparent;
+  }
+  .creation-mode .check:has(:checked) {
+    background: white;
+    border-color: #8aa2ec;
+    color: var(--workspace-action);
+  }
+  .creation-mode input {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .creation-mode label:focus-within {
+    outline: 2px solid var(--workspace-focus);
   }
 }

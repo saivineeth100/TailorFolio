@@ -12,19 +12,20 @@
 }
 .workspace-bar,
 .account-bar {
-  gap: 0.25rem 2rem;
+  gap: 0.25rem 1rem;
   background: white;
   border-bottom: 1px solid var(--workspace-border);
-  padding: 0.5rem clamp(1rem, 4vw, 4rem);
+  padding: 0.35rem max(1.5rem, calc((100% - 87rem) / 2));
 }
 .account-actions {
   margin-inline-start: auto;
   gap: 0.25rem;
 }
 .workspace-bar nav {
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 .workspace-bar nav button[aria-current] {
+  border-color: #8aa2ec;
   color: var(--workspace-action);
   background: var(--workspace-selected);
 }
@@ -78,7 +79,7 @@ button.primary {
   padding-inline: 1.1rem;
 }
 button.primary:not(.inspect):enabled:not([aria-disabled='true']):hover {
-  background: #183aa7;
+  background: #1c3ca8;
   color: white;
 }
 button:disabled,
@@ -204,12 +205,15 @@ small {
     font-size: 0.78rem;
   }
 }
-app-editor:has(app-fork-editor) .workspace-bar {
-  padding-block: 0.12rem;
-  padding-inline: clamp(0.5rem, 2vw, 1.5rem);
+.workspace-bar.focused {
+  display: none;
 }
-app-editor:has(app-fork-editor) .brand {
-  font-size: 1.05rem;
+.workspace-bar button,
+.account-actions a {
+  font-weight: 500;
+}
+button:not(.inspect) {
+  border-radius: 0.375rem;
 }
 app-editor tf-document-preview button.inspect {
   min-height: 24px;
@@ -272,7 +276,226 @@ app-fork-editor tf-document-preview {
     outline: 0;
   }
   button.inspect.selected-text {
-    background: #dfe9ff;
-    box-shadow: 0 0 0 2px #dfe9ff;
+    text-decoration: none;
+    background: var(--workspace-selected);
+    box-shadow: 0 0 0 2px #8aa2ec;
+  }
+}
+
+app-fork-editor > .toolbar {
+  > button {
+    border-right-color: var(--workspace-border);
+    border-radius: 0;
+  }
+  > div:nth-child(2) {
+    flex: 1 1 9rem;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-inline: 0.5rem;
+  }
+  p {
+    margin: 0;
+    border-radius: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.18rem 0.4rem;
+    background: #fef3c7;
+    color: #78350f;
+    border: 1px solid #f59e0b;
+  }
+  .saved {
+    color: #14532d;
+    background: #ecfdf3;
+    border-color: #bbf7d0;
+  }
+  .views button[aria-pressed='true'] {
+    background: transparent;
+    color: var(--workspace-action);
+    border-radius: 0;
+    box-shadow: 0 2px var(--workspace-action);
+  }
+  .actions button[title] {
+    min-width: 2.25rem;
+    padding: 0.4rem;
+  }
+  .actions svg {
+    margin: 0;
+  }
+  @media (max-width: 46rem) {
+    > div:nth-child(2) {
+      flex: 1 1 5rem;
+      gap: 0.15rem;
+      padding: 0;
+    }
+    h1 {
+      font-size: 0.85rem;
+    }
+    p {
+      font-size: 0.7rem;
+      padding: 0.05rem 0.25rem;
+    }
+    .actions {
+      gap: 0;
+    }
+    .actions button[title] {
+      min-width: 1.75rem;
+      padding: 0.2rem;
+    }
+    .actions button.primary {
+      padding-inline: 0.45rem;
+    }
+  }
+  @media (max-width: 23rem) {
+    .actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+}
+app-fork-editor .content-list {
+  ol {
+    margin-top: 0.5rem;
+  }
+  ol > li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1fr auto;
+    padding: 0.45rem 0;
+  }
+  li h3 {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+  li .actions {
+    gap: 0;
+    margin: 0;
+  }
+  li .actions button {
+    padding: 0;
+    border: 0;
+    min-width: 1.6rem;
+    font-size: 1rem;
+  }
+  ul {
+    grid-column: 1/-1;
+  }
+  ul button {
+    width: 100%;
+    font-weight: 500;
+    font-size: 0.8rem;
+  }
+  ul button[aria-pressed='true'] {
+    border: 1px solid #8aa2ec;
+  }
+}
+app-fork-editor .preview:not(.preview-active *) .paper-toggle {
+  float: right;
+  margin-left: 1rem;
+}
+app-fork-editor .preview tf-document-preview {
+  clear: both;
+}
+app-fork-editor .inspector .actions button {
+  flex: 1 1 auto;
+}
+app-fork-editor .inspector details {
+  border-top: 1px solid var(--workspace-border);
+  padding-top: 0.5rem;
+}
+app-fork-editor .inspector .scope {
+  background: var(--workspace-selected);
+  padding: 0.45rem;
+  border-radius: 0.4rem;
+}
+@media (max-width: 64rem) {
+  app-fork-editor .workspace:not(.tools-open) .mobile-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    z-index: 2;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+    font-size: 0.8rem;
+    background: white;
+    border-top: 1px solid var(--workspace-border);
+    button {
+      margin-left: auto;
+      flex-shrink: 0;
+      padding-inline: 1.25rem;
+    }
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  app-fork-editor .workspace:not(.tools-open, .preview-active) {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  app-fork-editor .content-list li .actions button {
+    min-width: 44px;
+  }
+}
+app-fork-editor .content-list .up::before {
+  content: '\2191';
+}
+app-fork-editor .content-list .down::before {
+  content: '\2193';
+}
+.form-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: white;
+  border-bottom: 1px solid var(--workspace-border);
+  padding: 0.35rem 1rem;
+  h1 {
+    font-size: 1.1rem;
+    margin: 0;
+  }
+  [role='status'] {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--workspace-muted);
+    margin-right: auto;
+  }
+  strong {
+    background: var(--workspace-selected);
+    color: var(--workspace-action);
+    padding: 0.3rem;
+    border-radius: 0.35rem;
+  }
+  @media (max-width: 50rem) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.35rem 0.65rem;
+    gap: 0.3rem;
+    h1 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    button {
+      padding-inline: 0.2rem;
+    }
+    [role='status'] {
+      grid-column: 1/-1;
+      grid-row: 2;
+      font-size: 0.8rem;
+    }
+  }
+  @media (max-height: 34rem) {
+    position: static;
   }
 }

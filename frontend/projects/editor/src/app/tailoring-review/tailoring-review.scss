@@ -131,3 +131,16 @@ article dl > div:last-child {
     grid-column: 1/-1;
   }
 }
+
+.tailoring > section {
+  padding: 1.35rem;
+}
+.tailoring article {
+  background: #f8fafc;
+}
+.tailoring > section > h3 {
+  font-size: 1.1rem;
+}
+article dl > div:last-child {
+  border: 1px solid #8aa2ec;
+}

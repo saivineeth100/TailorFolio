@@ -1,46 +1,52 @@
 <main>
-  <header class="brand">TailorFolio</header>
-  <h1>Shared PDF</h1>
-  <p role="status">{{ status() }}</p>
-  @if (total()) {
-    <nav aria-label="PDF pages">
-      <button type="button" [attr.aria-disabled]="busy() || page() <= 1" (click)="show(page() - 1)">
-        Previous page
-      </button>
-      <form (submit)="jump($event, pageNumber.value)">
-        <label
-          >Page
-          <input
-            #pageNumber
-            type="number"
-            min="1"
-            [max]="total()"
-            [value]="page()"
-            [attr.aria-disabled]="busy()"
-            required
-        /></label>
-        <button type="submit" [attr.aria-disabled]="busy()">Go</button>
-      </form>
-      <button
-        type="button"
-        [attr.aria-disabled]="busy() || page() >= total()"
-        (click)="show(page() + 1)"
-      >
-        Next page
-      </button>
-    </nav>
-  }
-  @if (reference()) {
-    <div class="actions">
-      <a [href]="'/r/' + reference()">Read web version</a>
-      @if (downloadPath(); as path) {
-        <a [href]="path">Download PDF</a>
-      }
-      @if (!total() && status() === 'Could not load the shared PDF.') {
-        <button type="button" (click)="show(1)">Retry</button>
-      }
-    </div>
-  }
+  <div class="pdf-bar">
+    <strong>TailorFolio</strong>
+    <h1>Shared PDF</h1>
+    <p role="status">{{ status() }}</p>
+    @if (total()) {
+      <nav aria-label="PDF pages">
+        <button
+          type="button"
+          [attr.aria-disabled]="busy() || page() <= 1"
+          (click)="show(page() - 1)"
+        >
+          Previous page
+        </button>
+        <form (submit)="jump($event, pageNumber.value)">
+          <label
+            >Page
+            <input
+              #pageNumber
+              type="number"
+              min="1"
+              [max]="total()"
+              [value]="page()"
+              [attr.aria-disabled]="busy()"
+              required
+          /></label>
+          <button type="submit" [attr.aria-disabled]="busy()">Go</button>
+        </form>
+        <button
+          type="button"
+          [attr.aria-disabled]="busy() || page() >= total()"
+          (click)="show(page() + 1)"
+        >
+          Next page
+        </button>
+      </nav>
+    }
+    @if (reference()) {
+      <div class="actions">
+        <a [href]="'/r/' + reference()">Read web version</a>
+        @if (downloadPath(); as path) {
+          <a class="download" [href]="path">Download PDF</a>
+        }
+        @if (!total() && status() === 'Could not load the shared PDF.') {
+          <button type="button" (click)="show(1)">Retry</button>
+        }
+      </div>
+    }
+  </div>
   <canvas #canvas [hidden]="!ready()" aria-hidden="true"></canvas>
   @if (ready()) {
     <section class="page-text" [attr.aria-label]="'Page ' + page() + ' text'">

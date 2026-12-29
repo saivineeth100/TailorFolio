@@ -6,11 +6,12 @@ nav,
 }
 .studio {
   display: grid;
-  grid-template-columns: clamp(23rem, 34%, 31rem) minmax(0, 1fr);
+  grid-template-columns: clamp(19rem, 27%, 26rem) minmax(0, 1fr);
   align-items: start;
   gap: 1rem;
 }
 .tools > section,
+.properties,
 .preview {
   background: white;
   border: 1px solid var(--workspace-border);
@@ -79,6 +80,7 @@ summary {
     grid-template-columns: minmax(0, 1fr);
   }
   .preview,
+  :host(.mobile-preview) .properties,
   :host(.mobile-preview) .tools,
   :host(.mobile-preview) .design-tool {
     display: none;
@@ -293,7 +295,7 @@ button[aria-disabled='true'] {
 }
 .preview {
   padding: 1rem;
-  background: #e8edf5;
+  background: var(--workspace-canvas);
   border: 0;
 }
 .preview > tf-document-preview {
@@ -414,5 +416,30 @@ nav[hidden] {
   }
   .layout-card button {
     font-size: 0.84rem;
+  }
+}
+
+@media (width>58rem) {
+  .studio:has(.properties:not([hidden])) {
+    grid-template-columns: minmax(17rem, 21%) minmax(0, 1fr) minmax(17rem, 23%);
+  }
+  .studio:has(.properties:not([hidden])) .preview {
+    grid-area: 1/2;
+  }
+  .properties {
+    grid-area: 1/3;
+    position: sticky;
+    top: 7.5rem;
+    max-height: calc(100dvh - 8rem);
+    overflow: auto;
+  }
+  .layout-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 58rem) {
+  .properties {
+    max-width: 40rem;
+    margin: auto;
   }
 }

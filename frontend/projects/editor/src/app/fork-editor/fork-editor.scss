@@ -18,20 +18,6 @@
   background: white;
   border-bottom: 1px solid var(--workspace-border);
   padding: 0.35rem 1rem;
-  > div:nth-child(2) {
-    flex: 1 1 9rem;
-    min-width: 0;
-  }
-  > button {
-    padding-left: 0;
-    color: var(--workspace-action);
-    border-right-color: var(--workspace-border);
-    border-radius: 0;
-  }
-  p {
-    margin: 0;
-    font-size: 0.82rem;
-  }
 }
 .design-mode {
   position: static;
@@ -48,11 +34,11 @@ p {
   margin: 0 0 0.55rem;
 }
 h2 {
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 h3,
 textarea {
-  font-size: 1rem;
+  font-size: 0.9rem;
 }
 button {
   padding: 0.4rem 0.6rem;
@@ -61,7 +47,7 @@ button {
 }
 .workspace {
   display: grid;
-  grid-template-columns: clamp(14rem, 17vw, 16rem) minmax(0, 1fr) clamp(18rem, 22vw, 21rem);
+  grid-template-columns: clamp(14rem, 16.6vw, 16rem) minmax(0, 1fr) clamp(18rem, 22vw, 21rem);
   align-items: start;
   max-width: 106rem;
   margin: auto;
@@ -72,7 +58,7 @@ button {
 }
 .preview-active :is(.content-list, .inspector),
 [hidden],
-.tools-toggle,
+.mobile-tools,
 .field-picker {
   display: none;
 }
@@ -85,8 +71,8 @@ button {
 .preview {
   min-width: 0;
   background: white;
-  padding: 1.15rem;
-  min-height: calc(100dvh - 6.5rem);
+  padding: 1rem;
+  min-height: calc(100dvh - var(--bar, 3.5rem));
 }
 .content-list {
   border-right: 1px solid var(--workspace-border);
@@ -97,7 +83,7 @@ button {
 }
 .preview {
   overflow: auto;
-  background: #e8edf4;
+  background: var(--workspace-canvas);
   padding: clamp(0.8rem, 1.8vw, 1.8rem);
 }
 .preview > p {
@@ -114,6 +100,8 @@ button {
   margin-left: 0.7rem;
 }
 .preview tf-document-preview:not(.paper-layout) {
+  margin: auto;
+  max-width: 46rem;
   background: white;
   box-shadow: 0 3px 15px #22335214;
 }
@@ -209,8 +197,8 @@ fieldset label {
   .inspector,
   .content-list {
     position: sticky;
-    top: 6.5rem;
-    max-height: calc(100dvh - 6.5rem);
+    top: var(--bar, 3.5rem);
+    max-height: calc(100dvh - var(--bar, 3.5rem));
     overflow: auto;
   }
   [tabindex='-1'] {
@@ -218,6 +206,9 @@ fieldset label {
   }
 }
 @media (max-width: 78rem) {
+  .workspace {
+    --bar: 6.5rem;
+  }
   .views {
     order: 5;
     width: 100%;
@@ -240,10 +231,8 @@ fieldset label {
     padding: 0.6rem;
     gap: 0.55rem;
   }
-  .tools-toggle {
+  .mobile-tools {
     display: block;
-    color: var(--workspace-action);
-    background: var(--workspace-selected);
   }
   .workspace:not(.tools-open) :is(.content-list, .inspector),
   .tools-open:not(.preview-active) .preview {
@@ -263,6 +252,7 @@ fieldset label {
   }
 }
 @media (max-width: 46rem) {
+  .back-label,
   .sharing-label {
     position: absolute;
     clip-path: inset(50%);
@@ -270,8 +260,7 @@ fieldset label {
     height: 1px;
     overflow: hidden;
   }
-  .views,
-  .toolbar .actions {
+  .views {
     width: 100%;
     justify-content: space-between;
     gap: 0;
@@ -283,7 +272,6 @@ fieldset label {
 }
 @media (max-width: 30rem) {
   // Reserve space for wrapping status changes while typing.
-  .toolbar:not(.design-mode) p,
   .scope {
     line-height: 1.375rem;
     min-height: 2.75rem;

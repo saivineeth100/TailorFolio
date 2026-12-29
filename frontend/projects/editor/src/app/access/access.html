@@ -63,9 +63,13 @@
 } @else if (state.page === 'checking') {
   <p class="waiting" role="status">Checking access...</p>
 } @else if (state.page !== 'editor') {
+  @if (state.page === 'login') {
+    <header class="login-header">
+      <span class="brand">TailorFolio</span><a href="/">View public resume</a>
+    </header>
+  }
   <main>
     @if (state.page === 'login') {
-      <header class="brand">TailorFolio</header>
       @let action = mode();
       <h1 tabindex="-1">{{ titles[action] }}</h1>
       <form #form (submit)="submit($event, form)">
@@ -126,7 +130,7 @@
       <p>We couldn't confirm your permission to view this page.</p>
       <button class="primary" (click)="recheck()">Check again</button>
     }
-    @if (state.page !== 'admin') {
+    @if (state.page !== 'admin' && state.page !== 'login') {
       <a href="/">View public resume</a>
     }
   </main>

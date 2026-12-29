@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
-import starters from '../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json' with { type: 'json' };
+import { layouts as starters } from './output-corpus.mjs';
 
 test('Design Studio tries, cancels, applies, and reopens a layout across phone and desktop', async () => {
   const browser = await chromium.launch({

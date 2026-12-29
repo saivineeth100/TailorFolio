@@ -87,7 +87,7 @@ p {
 }
 
 .review-preview {
-  background: #e8edf5;
+  background: var(--workspace-canvas);
   border-radius: var(--workspace-panel-radius);
   padding: 1.25rem;
 }
@@ -177,8 +177,39 @@ details > summary {
 @media (min-width: 66rem) and (min-height: 42rem) {
   .review-preview {
     position: sticky;
-    top: 8rem;
-    max-height: calc(100dvh - 9rem);
+    top: 4rem;
+    max-height: calc(100dvh - 5rem);
     overflow: auto;
   }
+}
+
+@media (min-width: 55.01rem) {
+  .review {
+    padding: 0;
+    max-inline-size: 90rem;
+    grid-template-columns: minmax(20rem, 27%) minmax(0, 1fr);
+  }
+  .review-controls {
+    background: white;
+    min-height: calc(100dvh - 3.5rem);
+    padding: 1rem;
+    border-right: 1px solid var(--workspace-border);
+  }
+  .review-preview {
+    max-width: 48rem;
+    width: 100%;
+    margin-inline: auto;
+  }
+  .review-controls > fieldset:not(.publication) {
+    border: 0;
+    border-bottom: 1px solid var(--workspace-border);
+    border-radius: 0;
+    padding: 1rem 0;
+  }
+}
+.history button[aria-pressed='true'] {
+  border: 1px solid #8aa2ec;
+}
+.review-controls .primary {
+  width: 100%;
 }

@@ -15,9 +15,9 @@ section,
   flex-wrap: wrap;
 }
 section {
-  margin-bottom: 0.65rem;
+  margin: 0;
   padding: 1.25rem;
-  border-radius: var(--workspace-panel-radius);
+  border-radius: 0;
   border: 1px solid var(--workspace-border);
   background: var(--workspace-surface);
   overflow-wrap: anywhere;
@@ -28,8 +28,11 @@ p {
 }
 .confirm {
   width: 100%;
-  border-top: 1px solid var(--workspace-border);
-  padding-top: 1rem;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  padding: 0.75rem;
+  border-radius: 0.45rem;
+  color: #78350f;
 }
 button:disabled {
   opacity: 0.65;
@@ -61,4 +64,21 @@ button[aria-pressed='false'] {
 }
 .confirm {
   padding-top: 0.875rem;
+}
+
+section + section {
+  border-top: 0;
+}
+section:first-of-type {
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+section:last-of-type {
+  border-radius: 0 0 0.5rem 0.5rem;
+}
+section p {
+  font-size: 0.82rem;
+}
+.bar button {
+  background: white;
+  border: 1px solid var(--workspace-border);
 }

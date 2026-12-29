@@ -74,14 +74,26 @@ public sealed class TemplateCompilerTests
         Assert.Contains(Resolved(afterReview, studentInputs).Tree.ActiveOrder, id => afterReview.Tree.Nodes[id].Item == degree);
     }
 
+    [Fact]
+    public void GalleryOffersCurrentLayoutsButPreservesPinnedRecipes()
+    {
+        var impact = Assert.Single(TemplatePresets.All, preset => preset.Id == "impact-first");
+        Assert.Equal(2, impact.Version);
+        Assert.Equal(TemplateLayout.Sidebar, impact.Recipe.Layout);
+        Assert.Equal("timeline", impact.Recipe.Regions[0].Sections[1].Variant);
+        Assert.Equal(TemplateLayout.SingleColumn, TemplatePresets.Find(impact.Id, 1)?.Recipe.Layout);
+        Assert.Null(TemplatePresets.Find(impact.Id, 3));
+        Assert.Equal("Credentials first", TemplatePresets.Find("credentials-first", 1)?.Name);
+    }
+
     [Theory]
     [InlineData("single-column", "about-record,project-record,education-record,certification-record")]
     [InlineData("sequential-columns", "about-record,project-record,education-record,certification-record")]
     [InlineData("sidebar", "about-record,project-record,certification-record")]
     [InlineData("professional", "about-record,project-record,education-record,certification-record")]
-    [InlineData("graduate", "about-record,education-record,project-record")]
-    [InlineData("technical-portfolio", "about-record,project-record,certification-record,education-record")]
-    [InlineData("impact-first", "about-record,project-record,education-record,certification-record")]
+    [InlineData("graduate", "about-record,education-record,project-record,certification-record")]
+    [InlineData("technical-portfolio", "about-record,project-record,education-record,certification-record")]
+    [InlineData("impact-first", "about-record,education-record,certification-record")]
     [InlineData("credentials-first", "about-record,certification-record,education-record")]
     [InlineData("research", "about-record,education-record,project-record")]
     public void CompilesPinnedPresetsInRegionOrder(string id, string readingOrder)

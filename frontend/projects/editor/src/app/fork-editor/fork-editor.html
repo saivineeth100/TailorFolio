@@ -2,17 +2,21 @@
   <button type="button" [disabled]="busy() || designBusy() || panelBusy()" (click)="leaveEditor()">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M20 12H4m7-7-7 7 7 7" /></svg
-    >My resumes
+    ><span class="back-label">My resumes</span>
   </button>
   <div>
     <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
-    <p role="status" [hidden]="designOpen() && !feedback() && !changed() && !busy()">
+    <p
+      role="status"
+      [class.saved]="!changed() && !busy() && !feedback()"
+      [hidden]="designOpen() && !feedback() && !changed() && !busy()"
+    >
       @if (feedback()) {
         {{ feedback() }}
       } @else if (busy()) {
         {{ attempt() ? 'Saving this resume...' : 'Loading this resume...' }}
       } @else if (snapshot()) {
-        {{ changed() ? 'Unsaved changes in this resume' : 'Private resume / Saved' }}
+        {{ changed() ? 'Unsaved changes in this resume' : 'Saved' }}
       }
     </p>
   </div>
@@ -45,15 +49,20 @@
   }
   @if (snapshot() && !panelOpen()) {
     <div class="actions">
-      <button type="button" [disabled]="blocked() || !past().length" (click)="undo()">
+      <button type="button" [disabled]="blocked() || !past().length" title="Undo" (click)="undo()">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 4v7h7M4 11c4-9 16-7 16 2a8 8 0 0 1-8 8" /></svg
-        >Undo
+        ><span class="sr">Undo</span>
       </button>
-      <button type="button" [disabled]="blocked() || !future().length" (click)="redo()">
+      <button
+        type="button"
+        [disabled]="blocked() || !future().length"
+        title="Redo"
+        (click)="redo()"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M20 4v7h-7M20 11C16 2 4 4 4 13a8 8 0 0 0 8 8" /></svg
-        >Redo
+        ><span class="sr">Redo</span>
       </button>
       @if (needsLatest()) {
         <button type="button" [disabled]="busy()" (click)="refresh()">Load latest version</button>
@@ -169,15 +178,20 @@
     [class.tools-open]="toolsOpen()"
   >
     @if (mode() === 'Content') {
-      <button
-        type="button"
-        class="tools-toggle"
-        data-tools-toggle
-        [attr.aria-expanded]="toolsOpen()"
-        (click)="toggleTools()"
-      >
-        {{ toolsOpen() ? 'Back to page' : 'Edit content' }}
-      </button>
+      <div class="mobile-tools">
+        @if (!toolsOpen() && selected(); as field) {
+          <span>Selected: {{ label(field) }}</span>
+        }
+        <button
+          type="button"
+          class="tools-toggle primary"
+          data-tools-toggle
+          [attr.aria-expanded]="toolsOpen()"
+          (click)="toggleTools()"
+        >
+          {{ toolsOpen() ? 'Back to page' : 'Edit content' }}
+        </button>
+      </div>
     }
     @if (designDirty()) {
       <p class="notice" role="status">Unsaved design changes. Open Design to save or undo them.</p>
@@ -212,7 +226,7 @@
                 #up
                 (click)="move(position, -1, up)"
               >
-                Move up
+                <span aria-hidden="true" class="up"></span><span class="sr">Move up</span>
               </button>
               <button
                 type="button"
@@ -220,7 +234,7 @@
                 #down
                 (click)="move(position, 1, down)"
               >
-                Move down
+                <span aria-hidden="true" class="down"></span><span class="sr">Move down</span>
               </button>
             </div>
             <ul>
@@ -286,9 +300,9 @@
       }
     </dialog>
     <section class="preview" aria-labelledby="preview-title">
-      <h2 id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
+      <h2 class="sr" id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
       @let phase = previewState().phase;
-      <p role="status">
+      <p role="status" [class.sr]="phase === 'ready' && !changed()">
         @if (phase === 'unavailable') {
           This resume preview is unavailable.
         } @else if (changed()) {

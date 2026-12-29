@@ -23,7 +23,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 - [`package.json`](../../../../../frontend/package.json) - Declares npm scripts, package manager, Angular runtime, compiler, CLI, test tools, exact print browser and font dependencies and compatible TypeScript range.
 - `public/`
   - [`favicon.svg`](../../../../../frontend/public/favicon.svg) - Supplies the shared green tab icon for the editor and recipient pages.
-- [`styles.scss`](../../../../../frontend/styles.scss) - Shares application typography, workspace colors, the TailorFolio mark and print background. Document colors and fonts come from the resume.
+- [`styles.scss`](../../../../../frontend/styles.scss) - Loads local Inter for the application and shares workspace colors, the TailorFolio mark and print background. Document colors and fonts come from the resume.
 - [`tsconfig.json`](../../../../../frontend/tsconfig.json) - Enables strict TypeScript and template checks, maps library imports to built public entry points and lists the project configurations.
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.

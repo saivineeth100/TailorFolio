@@ -1,5 +1,5 @@
 <section aria-label="Custom components">
-  <button type="button" (click)="edit()">New component</button>
+  <button type="button" class="primary" (click)="edit()">New component</button>
   @if (library().components.length) {
     <ul class="components">
       @for (component of library().components; track component.id) {

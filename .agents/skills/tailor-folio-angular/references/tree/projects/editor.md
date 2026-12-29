@@ -7,7 +7,7 @@ Checks workspace access before showing administration or the saved profile and p
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
     - Lists private resumes and distinguishes copy sources by title, creation time and list position.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
-    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Sizes the private resume grid, card actions, empty library and copy form.
+    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Aligns the resume count and library actions, full-page cards, unsaved profile warning, empty state and copy form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
     - Loads the workspace, saves profile parents before children and suggests distinct names for private copies.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
@@ -61,7 +61,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
       - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps edits, selection and undo history across views. Maps the active field to its exact document fragments in Content reading view. Coordinates design and tailoring against the same draft version and handles drag ordering and wording edits.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Puts the draft canvas between the content outline and inspector, with Content, Design, Preview, Tailoring and Review navigation. Includes a mobile wording sheet and accessible move buttons.
-      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the canvas and inspector to phone tools and preserves stable save and scope labels.
+      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the outline, canvas and inspector to the phone selection bar and editing tools.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers editing and recovery, exact selection of repeated text across Content and Preview, provisional wording, rejection of newer previews, summary review, scoped reset and tailoring refresh.
     - `tailoring-review/`
       - [`tailoring-review.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.ts) - Loads the linked job, reviews interpreted criteria and coordinates scoped evidence and single-field decisions.

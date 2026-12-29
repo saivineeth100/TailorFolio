@@ -620,5 +620,452 @@
         }
       ]
     }
+  },
+  {
+    "id": "professional",
+    "version": 2,
+    "name": "Professional",
+    "recipe": {
+      "layout": "SingleColumn",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        }
+      },
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "compact"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "graduate",
+    "version": 2,
+    "name": "Graduate",
+    "recipe": {
+      "layout": "SingleColumn",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#244A82"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        }
+      },
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "compact"
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "technical-portfolio",
+    "version": 2,
+    "name": "Technical portfolio",
+    "recipe": {
+      "layout": "Sidebar",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#244A82"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        },
+        "ColumnGap": {
+          "$type": "length",
+          "value": 6,
+          "unit": "Mm"
+        }
+      },
+      "regions": [
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              },
+              "variant": "inline-links"
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              },
+              "variant": "compact"
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "tags"
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "impact-first",
+    "version": 2,
+    "name": "Impact first",
+    "recipe": {
+      "layout": "Sidebar",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#244A82"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        },
+        "ColumnGap": {
+          "$type": "length",
+          "value": 6,
+          "unit": "Mm"
+        }
+      },
+      "regions": [
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              },
+              "variant": "timeline"
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            }
+          ]
+        },
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "compact"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "credentials-first",
+    "version": 2,
+    "name": "Regulated profession",
+    "recipe": {
+      "layout": "SequentialColumns",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#244A82"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        },
+        "ColumnGap": {
+          "$type": "length",
+          "value": 6,
+          "unit": "Mm"
+        }
+      },
+      "regions": [
+        {
+          "weight": 3,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Certification",
+              "component": {
+                "id": "certification-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            }
+          ]
+        },
+        {
+          "weight": 2,
+          "sections": [
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Publication",
+              "component": {
+                "id": "publication-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Skill",
+              "component": {
+                "id": "skill-record",
+                "version": 1
+              },
+              "variant": "compact"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "research",
+    "version": 2,
+    "name": "Research",
+    "recipe": {
+      "layout": "SingleColumn",
+      "layoutOverrides": {
+        "HeadingColor": {
+          "$type": "color",
+          "hex": "#244A82"
+        },
+        "BodyColor": {
+          "$type": "color",
+          "hex": "#202B38"
+        }
+      },
+      "regions": [
+        {
+          "weight": 1,
+          "sections": [
+            {
+              "kind": "Contact",
+              "component": {
+                "id": "contact-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Education",
+              "component": {
+                "id": "education-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Publication",
+              "component": {
+                "id": "publication-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Project",
+              "component": {
+                "id": "project-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Employment",
+              "component": {
+                "id": "employment-record",
+                "version": 1
+              }
+            },
+            {
+              "kind": "Award",
+              "component": {
+                "id": "award-record",
+                "version": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
   }
 ]

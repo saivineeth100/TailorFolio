@@ -798,7 +798,18 @@ The suite records case results and captures the first editor and PDF page and th
 
 ### Visual resume blocks (E13)
 
-The layout gallery keeps Single column, Ordered columns and Main and sidebar. Six additional starters prioritize different sections. Professional leads with employment, Graduate with education and projects, Technical portfolio with projects and contributions, Impact first with achievements, Credentials first with licenses and certifications, and Research with education and publications. Each new layout accepts a separate Contact record after About. Review unmatched records under Needs placement before saving. Trials use the private draft and the gallery thumbnails use an isolated fictional profile.
+The gallery lists the newest version of each starter. Keep previous versions in the seed so existing designs resolve their original recipes and cover labels. Single column, Ordered columns and Main and sidebar retain version 1. Each additional starter places Contact after About. The version 2 layouts follow the Stitch region map.
+
+| Starter | Main reading order after Contact | Supporting region |
+| --- | --- | --- |
+| Professional | Experience, projects, education, certifications, compact skills | None |
+| Graduate | Education, experience, projects, compact skills, certifications, awards | None |
+| Technical portfolio | Projects with inline links, compact experience | Skills tags, education, certifications (2 to 1) |
+| Impact first | Timeline experience, awards | Education, certifications, compact skills (2 to 1) |
+| Regulated profession | Certifications, experience | Education, publications, compact skills (3 to 2) |
+| Research | Education, publications, projects, experience, awards | None |
+
+Review unmatched records under Needs placement before saving. Trials use the private draft and gallery thumbnails use an isolated fictional profile. The application bundles Inter for controls. Resumes retain their own authorized font choices and block overrides.
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
 

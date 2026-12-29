@@ -1,4 +1,7 @@
-<header class="workspace-bar">
+<header
+  class="workspace-bar"
+  [class.focused]="ready() && (picking() || savedDraft() || screen() === 'profile')"
+>
   <span class="brand">TailorFolio</span>
   @if (ready() && !picking() && !savedDraft() && screen() === 'home') {
     <nav aria-label="Workspace" [inert]="sampleBusy()">
@@ -47,10 +50,31 @@
   <main>
     @switch (screen()) {
       @case ('home') {
+        @if (changes().length) {
+          <div class="warning" role="status">
+            <span
+              >{{ changes().length }} unsaved in Master profile. Existing drafts keep their saved
+              copies until you update them.</span
+            ><button (click)="navigate('profile')">Review profile</button>
+          </div>
+        }
         <div class="intro">
           <div>
             <h1>My resumes</h1>
+            @if (!listBusy() && !listError()) {
+              <span
+                >{{ savedDrafts().length }} private
+                {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}</span
+              >
+            }
           </div>
+          @if (savedDrafts().length) {
+            <button (click)="beginCopy()">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
+              >Copy a draft
+            </button>
+          }
           <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 4v16M4 12h16" />
@@ -61,9 +85,6 @@
         @if (sampleMessage()) {
           <p role="status">{{ sampleMessage() }}</p>
         }
-        @if (changes().length) {
-          <p role="status">{{ changes().length }} profile entries have unsaved changes.</p>
-        }
         @if (listBusy()) {
           <p role="status">Loading saved resumes...</p>
         }
@@ -73,19 +94,6 @@
           </p>
         }
         @if (savedDrafts().length) {
-          <div class="library-tools">
-            <p>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3" /></svg
-              >{{ savedDrafts().length }} private
-              {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}
-            </p>
-            <button (click)="beginCopy()">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
-              >Copy a draft
-            </button>
-          </div>
           <ul class="cards" aria-label="Private resumes">
             @for (item of savedDrafts(); track item.id) {
               <li class="card">
@@ -95,29 +103,33 @@
                   <div class="cover-placeholder" aria-hidden="true"></div>
                 }
                 <div class="caption">
+                  <div>
+                    <strong>{{ item.title }}</strong><time [dateTime]="item.created"
+                      >Created {{ item.created | date: 'mediumDate' }}</time
+                    >
+                  </div>
                   <button
                     class="card-copy"
                     type="button"
                     [attr.aria-label]="'Copy draft ' + ($index + 1)"
                     (click)="beginCopy(item.id)"
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
-                    >Copy
+                    Copy
                   </button>
-                  <button type="button" class="open-draft" (click)="openSaved(item.id)">
-                    {{ item.title }}
-                  </button>
-                  <time [dateTime]="item.created"
-                    >Created {{ item.created | date: 'mediumDate' }}</time
+                  <button
+                    type="button"
+                    class="open-draft primary"
+                    [attr.aria-label]="item.title"
+                    (click)="openSaved(item.id)"
                   >
+                    Open draft
+                  </button>
                 </div>
               </li>
             }
           </ul>
         } @else if (!listBusy() && !listError()) {
           <section class="empty-library" aria-labelledby="empty-library">
-            <span class="empty-paper" aria-hidden="true"></span>
             <h2 id="empty-library">Create your first resume</h2>
             @if (profile().entries.length) {
               <p>Choose saved profile entries or add text for this resume.</p>
@@ -125,7 +137,7 @@
               <p>Start with your profile or write content directly in a private resume.</p>
             }
             <div class="empty-actions">
-              <button [disabled]="sampleBusy()" (click)="navigate('profile')">
+              <button class="primary" [disabled]="sampleBusy()" (click)="navigate('profile')">
                 Build my profile
               </button>
               @if (!profile().entries.length) {
