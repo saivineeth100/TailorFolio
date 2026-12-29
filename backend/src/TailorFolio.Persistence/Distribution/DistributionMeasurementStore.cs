@@ -59,9 +59,11 @@ internal sealed partial class DistributionStore
     }
 
     private IQueryable<DistributionRow> MeasurableWebShare(string reference) =>
+        MeasurableShare(reference, MeasurementSignals.WebActivity);
+
+    private IQueryable<DistributionRow> MeasurableShare(string reference, MeasurementSignals signal) =>
         ActiveShare(reference).Where(row => row.MeasurementDisabledAt == null &&
-            row.MeasurementPolicyVersion == measurementPolicy.Version &&
-            (row.MeasurementRequested & MeasurementSignals.WebActivity) == MeasurementSignals.WebActivity);
+            row.MeasurementPolicyVersion == measurementPolicy.Version && (row.MeasurementRequested & signal) == signal);
 
     private sealed record MeasurementRow(MeasurementSignals Requested, int? PolicyVersion, int CollectionVersion,
         DateTimeOffset? DisabledAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);

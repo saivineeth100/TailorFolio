@@ -13,11 +13,13 @@ import { ActivatedRoute } from '@angular/router';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { firstValueFrom } from 'rxjs';
 import { hostedBundlePath, hostedReference } from '../hosted-reference';
+import { MeasurementChoice } from '../measurement-choice/measurement-choice';
 
 const canvasLimit = 1600;
 
 @Component({
   selector: 'app-hosted-pdf',
+  imports: [MeasurementChoice],
   host: { '(document:visibilitychange)': 'visibility()' },
   templateUrl: './hosted-pdf.html',
   styleUrl: './hosted-pdf.scss',
@@ -34,6 +36,7 @@ export class HostedPdf {
   protected readonly reference = signal('');
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
+  protected readonly measurementReferences = signal<readonly string[]>([]);
   protected readonly status = signal('');
   protected readonly page = signal(1);
   protected readonly total = signal(0);
@@ -135,6 +138,7 @@ export class HostedPdf {
       this.total.set(this.pdf.numPages);
       this.page.set(number);
       this.ready.set(true);
+      this.measurementReferences.set([reference]);
       this.status.set('Page ' + number + ' of ' + this.total());
     } catch (error: unknown) {
       if (this.generation !== generation) return;
@@ -157,6 +161,7 @@ export class HostedPdf {
     this.loading = undefined;
     this.pdf = undefined;
     this.ready.set(false);
+    this.measurementReferences.set([]);
     this.busy.set(false);
     this.allowedDownload.set(false);
     this.total.set(0);

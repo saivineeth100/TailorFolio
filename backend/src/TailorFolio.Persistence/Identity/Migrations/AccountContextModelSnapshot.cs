@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228184308_WebPagePixel";
+    public override string LastMigrationId => "20261228190528_PdfViewerRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -498,6 +498,48 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("distribution_measurement_versions", "\"MeasurementRequested\" BETWEEN 0 AND 15\nAND (\"MeasurementPolicyVersion\" IS NULL OR (\"MeasurementPolicyVersion\" > 0 AND \"MeasurementRequested\" <> 0))\nAND (NOT \"PrivateExport\" OR \"MeasurementRequested\" = 0)\nAND ((\"MeasurementDisabledAt\" IS NULL AND \"CollectionVersion\" = 1)\n     OR (\"MeasurementDisabledAt\" IS NOT NULL AND \"CollectionVersion\" = 2 AND \"MeasurementRequested\" <> 0))");
 
                         t.HasCheckConstraint("distribution_pdf_ready_requires_job", "NOT \"PdfReady\" OR \"PdfJob\" IS NOT NULL");
+                    });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.PdfViewerRequest", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Session")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("AggregateUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("CollectionVersion")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("DetailUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ObservedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("PdfJob")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("PolicyVersion")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("Revision")
+                    .HasColumnType("uuid");
+
+                b.HasKey("WorkspaceId", "Distribution", "Session");
+
+                b.HasIndex("DetailUntil");
+
+                b.ToTable("PdfViewerRequests", t =>
+                    {
+                        t.HasCheckConstraint("pdf_viewer_request_retention", " \"ObservedAt\" < \"DetailUntil\" AND \"DetailUntil\" <= \"AggregateUntil\" ");
                     });
             });
 
@@ -1615,6 +1657,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Revision")
                     .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.PdfViewerRequest", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Distribution.DistributionRow", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 

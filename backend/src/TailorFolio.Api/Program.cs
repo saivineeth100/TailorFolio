@@ -53,6 +53,7 @@ builder.Services.AddScoped<GenerateProposal>();
 builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<WebMeasurementContexts>();
+builder.Services.AddScoped<ViewerMeasurementContexts>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 var mail = builder.Configuration.GetSection("Mail");

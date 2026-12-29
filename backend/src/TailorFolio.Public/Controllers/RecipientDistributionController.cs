@@ -13,6 +13,7 @@ namespace TailorFolio.Public.Controllers;
 [Route("/r/{reference}")]
 public sealed class RecipientDistributionController(IRecipientDistributions distributions,
     WebMeasurementContexts measurement, IWebMeasurementRequests requests,
+    ViewerMeasurementContexts viewerMeasurement, IViewerMeasurement viewerRequests,
     ILogger<RecipientDistributionController> logger) : ControllerBase
 {
     private const string PixelHeader = "X-TailorFolio-Pixel";
@@ -113,6 +114,36 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         PreventDisclosure();
         var access = await distributions.ReadPdfAccessAsync(reference, token);
         return access is null ? NotFound() : Ok(access);
+    }
+
+    [HttpGet("/v1/public/shares/{reference}/pdf/measurement")]
+    public async Task<ActionResult<ViewerMeasurementNotice>> ReadViewerNotice(string reference, CancellationToken token)
+    {
+        PreventDisclosure();
+        var notice = await viewerMeasurement.OfferAsync(reference, token);
+        return notice is null ? NotFound() : Ok(notice);
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/pdf/measurement")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The viewer challenge authorizes this anonymous POST.
+    public async Task<ActionResult<ViewerMeasurementConsent>> ChooseViewerMeasurement(string reference,
+        ViewerMeasurementChoice choice, CancellationToken token)
+    {
+        PreventDisclosure();
+        if (!choice.Accepted) return NoContent();
+        var consent = await viewerMeasurement.AcceptAsync(reference, choice.Challenge, token);
+        return consent is null ? NotFound() : Ok(consent);
+    }
+
+    [HttpPost("/v1/public/shares/{reference}/pdf/measurement/viewer-request")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The viewer-scoped proof authorizes this anonymous POST.
+    public async Task<IActionResult> RecordViewerRequest(string reference, ViewerMeasurementSignal signal, CancellationToken token)
+    {
+        PreventDisclosure();
+        var session = await viewerMeasurement.VerifyAsync(reference, signal.Proof, token);
+        return session is not null && await viewerRequests.RecordViewerAsync(reference, session, token) ? NoContent() : NotFound();
     }
 
     [HttpGet("/viewer/{reference}/file")]

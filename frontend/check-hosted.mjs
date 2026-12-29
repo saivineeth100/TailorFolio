@@ -26,6 +26,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
   const viewer = '/viewer/' + reference;
   const shares = '/v1/public/shares/' + reference;
   const measurement = shares + '/measurement';
+  const viewerMeasurement = shares + '/pdf/measurement';
   const observed = [];
   const expiresAt = '2099-01-01T00:00:00Z';
   let active = true;
@@ -72,6 +73,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         return;
       }
       if (
+        path === viewerMeasurement ||
+        path === viewerMeasurement + '/viewer-request' ||
         path === measurement ||
         path === measurement + '/page-request' ||
         path === measurement + '/page-visible' ||
@@ -96,6 +99,18 @@ test('hosted recipient pages check access and keep viewing separate from downloa
           response
             .writeHead(200, { 'Content-Type': 'image/gif' })
             .end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+        } else if (path === viewerMeasurement && request.method === 'GET') {
+          response.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              notice: 'Allow viewer measurement.',
+              challenge: 'viewer-offer',
+              expiresAt,
+            }),
+          );
+        } else if (path === viewerMeasurement) {
+          response
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ proof: 'viewer-consent', expiresAt }));
         } else if (request.method === 'GET') {
           response.writeHead(200, { 'Content-Type': 'application/json' }).end(
             JSON.stringify({
@@ -236,7 +251,6 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.ok(observed.every(({ cookie, referer }) => !cookie && !referer));
 
     await page.goto(origin + viewer);
-    assert.equal(await page.getByRole('button', { name: 'Allow measurement' }).count(), 0);
     await page.getByText('Page 1 of 2', { exact: true }).waitFor();
     assert.match(
       await page.getByRole('region', { name: 'Page 1 text' }).textContent(),
@@ -245,6 +259,20 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(await page.getByRole('link', { name: 'Download PDF' }).count(), 0);
     assert.ok(fileRequests > 0);
     assert.equal(downloadRequests, 0);
+    await accept.waitFor();
+    assert.deepEqual(
+      observed.slice(11).map(({ method, path }) => ({ method, path })),
+      [{ method: 'GET', path: viewerMeasurement }],
+    );
+    await accept.press('Enter');
+    await page.getByText('Viewer measurement allowed for this visit.').waitFor();
+    assert.deepEqual(
+      observed.slice(12).map(({ path, body }) => ({ path, body })),
+      [
+        { path: viewerMeasurement, body: { challenge: 'viewer-offer', accepted: true } },
+        { path: viewerMeasurement + '/viewer-request', body: { proof: 'viewer-consent' } },
+      ],
+    );
 
     allowDownload = true;
     await page.getByRole('spinbutton', { name: 'Page' }).fill('2');
@@ -255,6 +283,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
       /Second PDF page/,
     );
     assert.equal(downloadRequests, 0);
+    await page.getByText('Viewer measurement allowed for this visit.').waitFor();
+    assert.equal(observed.length, 14);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('link', { name: 'Download PDF' }).click(),
@@ -271,7 +301,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
-    assert.equal(observed.length, 11);
+    assert.equal(observed.length, 14);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

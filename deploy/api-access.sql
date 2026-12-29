@@ -49,6 +49,21 @@ BEGIN
             USING (%s AND %s)', web_request_share, web_request_navigation);
         EXECUTE format('CREATE POLICY recipient_page_signal ON "WebPageRequests" FOR UPDATE TO tailorfolio_api
             USING (%s AND %s)', web_request_share, web_request_navigation);
+        DROP POLICY IF EXISTS recipient_viewer_request ON "PdfViewerRequests";
+        CREATE POLICY recipient_viewer_request ON "PdfViewerRequests" FOR INSERT TO tailorfolio_api WITH CHECK (
+            EXISTS (SELECT FROM "ResumeDistributions" share
+                WHERE share."Reference" = current_setting('app.share_ref', true)
+                    AND share."WorkspaceId" = "PdfViewerRequests"."WorkspaceId"
+                    AND share."Id" = "PdfViewerRequests"."Distribution"
+                    AND share."Revision" = "PdfViewerRequests"."Revision"
+                    AND share."PdfReady" AND share."PdfJob" = "PdfViewerRequests"."PdfJob"
+                    AND share."MeasurementPolicyVersion" = "PdfViewerRequests"."PolicyVersion"
+                    AND share."CollectionVersion" = "PdfViewerRequests"."CollectionVersion"
+                    AND (share."MeasurementRequested" & 2) = 2
+                    AND share."MeasurementDisabledAt" IS NULL
+                    AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+                    AND share."ExpiresAt" > statement_timestamp()
+                    AND "PdfViewerRequests"."AggregateUntil" <= share."ExpiresAt"));
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
     ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
@@ -91,6 +106,7 @@ BEGIN
         ('DraftProposals', 'SELECT, INSERT', ARRAY['State','AppliedVersion','PreviousReplacement'], true),
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
         ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
+        ('PdfViewerRequests', 'INSERT', NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP

@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { hostedBundlePath, hostedReference } from '../hosted-reference';
-import { MeasurementChoice } from './measurement-choice/measurement-choice';
+import { MeasurementChoice } from '../measurement-choice/measurement-choice';
 
 const unavailable = 'This share is unavailable.';
 

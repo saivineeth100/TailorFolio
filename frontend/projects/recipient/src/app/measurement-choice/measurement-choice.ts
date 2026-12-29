@@ -28,7 +28,7 @@ import {
   takeUntil,
   timer,
 } from 'rxjs';
-import { hostedBundlePath } from '../../hosted-reference';
+import { hostedBundlePath } from '../hosted-reference';
 
 type Notice = { text: string; challenge: string; expiresAt: string; sessionScope?: string };
 type Choice =
@@ -71,6 +71,7 @@ function isToken(value: unknown): value is string {
 export class MeasurementChoice implements OnInit {
   readonly reference = input.required<string>();
   readonly resumeAvailable = input(false);
+  readonly surface = input<'web' | 'viewer'>('web');
   private readonly available = toObservable(this.resumeAvailable);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
@@ -99,8 +100,9 @@ export class MeasurementChoice implements OnInit {
 
     this.choice.set({ kind: 'sending' });
     const url = this.measurementPath();
+    const viewer = this.surface() === 'viewer';
     const { challenge, sessionScope } = current.notice;
-    const session = this.readSession(sessionScope);
+    const session = viewer ? null : this.readSession(sessionScope);
     this.http
       .post<unknown>(
         url,
@@ -114,9 +116,14 @@ export class MeasurementChoice implements OnInit {
           }
           const signal = { proof: response.proof };
           return this.http
-            .post<void>(url + '/page-request', signal, { ...anonymousRequest, observe: 'response' })
+            .post<void>(url + (viewer ? '/viewer-request' : '/page-request'), signal, {
+              ...anonymousRequest,
+              observe: 'response',
+            })
             .pipe(
               switchMap(({ headers }) => {
+                if (viewer) return of('Viewer measurement allowed for this visit.');
+
                 this.storeSession(
                   sessionScope,
                   headers.get('X-TailorFolio-Session'),
@@ -198,6 +205,7 @@ export class MeasurementChoice implements OnInit {
               challenge: response.challenge,
               expiresAt: response.expiresAt,
               sessionScope:
+                this.surface() === 'web' &&
                 'sessionScope' in response &&
                 typeof response.sessionScope === 'string' &&
                 /^[a-f0-9-]{36}$/.test(response.sessionScope)
@@ -246,6 +254,9 @@ export class MeasurementChoice implements OnInit {
   }
 
   private measurementPath() {
-    return hostedBundlePath(this.reference()) + '/measurement';
+    return (
+      hostedBundlePath(this.reference()) +
+      (this.surface() === 'viewer' ? '/pdf/measurement' : '/measurement')
+    );
   }
 }

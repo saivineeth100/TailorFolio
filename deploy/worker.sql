@@ -26,6 +26,12 @@ DROP POLICY IF EXISTS expire_page_requests ON "WebPageRequests";
 CREATE POLICY expire_page_requests ON "WebPageRequests" TO tailorfolio_worker
     USING ("DetailUntil" <= statement_timestamp());
 
+REVOKE ALL ON "PdfViewerRequests" FROM tailorfolio_worker;
+GRANT SELECT ("DetailUntil"), DELETE ON "PdfViewerRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_viewer_requests ON "PdfViewerRequests";
+CREATE POLICY expire_viewer_requests ON "PdfViewerRequests" TO tailorfolio_worker
+    USING ("DetailUntil" <= statement_timestamp());
+
 -- Only this administrator-owned projection crosses RLS for discovery. No payloads or lease tokens.
 CREATE OR REPLACE VIEW public.worker_schedule WITH (security_barrier=true) AS
 SELECT r."Actor", e."WorkspaceId" AS "Workspace", r."Client", e."At",

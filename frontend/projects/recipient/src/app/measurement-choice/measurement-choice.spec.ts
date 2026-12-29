@@ -5,15 +5,17 @@ import { MeasurementChoice } from './measurement-choice';
 
 const reference = 'a'.repeat(64);
 const url = '/v1/public/shares/' + reference + '/measurement';
+const viewerUrl = '/v1/public/shares/' + reference + '/pdf/measurement';
 const expiresAt = '2099-01-01T00:00:00Z';
 const notice = { notice: 'Allow optional measurement of visits.', challenge: 'offer', expiresAt };
 
-function setup() {
+function setup(surface: 'web' | 'viewer' = 'web') {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(MeasurementChoice);
   fixture.componentRef.setInput('reference', reference);
+  fixture.componentRef.setInput('surface', surface);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
   const element: HTMLElement = fixture.nativeElement;
@@ -23,7 +25,7 @@ function setup() {
     http,
     element,
     showNotice: () => {
-      http.expectOne({ method: 'GET', url }).flush(notice);
+      http.expectOne({ method: 'GET', url: surface === 'viewer' ? viewerUrl : url }).flush(notice);
       fixture.detectChanges();
     },
     click: (label: string) => {
@@ -214,4 +216,23 @@ it('keeps a different share session out of the consent request', () => {
   } finally {
     sessionStorage.removeItem(key);
   }
+});
+
+it('records one viewer start with its own proof after opt-in', () => {
+  const { fixture, http, element, showNotice, click } = setup('viewer');
+  showNotice();
+  http.expectNone({ method: 'POST', url: viewerUrl + '/viewer-request' });
+  click('Allow measurement');
+  const choice = http.expectOne({ method: 'POST', url: viewerUrl });
+  expect(choice.request.body).toEqual({ challenge: 'offer', accepted: true });
+  choice.flush({ proof: 'viewer-proof', expiresAt });
+  const request = http.expectOne({ method: 'POST', url: viewerUrl + '/viewer-request' });
+  expect(request.request.body).toEqual({ proof: 'viewer-proof' });
+  expect(request.request.credentials).toBe('omit');
+  request.flush(null, { status: 204, statusText: 'No Content' });
+  fixture.detectChanges();
+  expect(element.querySelector('[role="status"]')?.textContent).toContain(
+    'Viewer measurement allowed for this visit.',
+  );
+  http.verify();
 });

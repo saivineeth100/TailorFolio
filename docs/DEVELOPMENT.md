@@ -825,6 +825,23 @@ outcomes. Only a regular GET with a valid ticket can record a pixel. The
 recipient's foreground signal runs independently of the image request. A
 recorded pixel represents an image fetch.
 
+### Hosted PDF viewer consent (I10.g)
+
+A ready hosted PDF with viewer activity enabled can offer independent consent
+at `GET /v1/public/shares/{reference}/pdf/measurement`. The viewer requests the
+notice after rendering a page. Post the challenge with `accepted: true` to
+receive a proof bound to the share, staged PDF, policy and collection version.
+The challenge lasts up to five minutes. The proof lasts up to 30 minutes from
+the notice request, bounded by share expiry.
+
+After opt-in the viewer posts the proof to
+`/v1/public/shares/{reference}/pdf/measurement/viewer-request` and receives
+204 for a recorded start or eligible replay. The same challenge keeps one
+session across retries. Page changes keep the viewer's choice in memory.
+PDF byte ranges use their delivery route. Viewer page visibility and explicit
+download observations are separate checkpoints. The worker removes raw viewer
+requests after their detail deadline.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

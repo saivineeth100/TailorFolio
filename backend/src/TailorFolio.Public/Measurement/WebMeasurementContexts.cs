@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using TailorFolio.Application.Distribution;
@@ -16,7 +15,6 @@ public sealed record WebMeasurementSession(string Handle, DateTimeOffset Expires
 public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataProtectionProvider protection, TimeProvider clock,
     MeasurementPolicy policy)
 {
-    private const int MaxProofLength = 4096;
     private static readonly TimeSpan NoticeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan NavigationLifetime = TimeSpan.FromMinutes(30);
 
@@ -47,7 +45,7 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
 
         // Keep retries for the same challenge on the same navigation and expiry.
         var expiry = Earlier(ticket.Scope.ExpiresAt, ticket.ExpiresAt.Add(NavigationLifetime - NoticeLifetime));
-        var previous = Unprotect<SessionTicket>(session, sessions);
+        var previous = MeasurementTickets.Read<SessionTicket>(session, sessions);
         var continuation = previous is not null && previous.Scope == ticket.Scope &&
             previous.Session.ExpiresAt > clock.GetUtcNow() ? previous.Session : null;
         var consent = ticket with { ExpiresAt = expiry, Session = continuation };
@@ -81,23 +79,10 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
     private async Task<WebNavigationConsent?> ReadCurrentAsync(string reference, string? value,
         IDataProtector protector, CancellationToken token)
     {
-        var ticket = Unprotect<WebNavigationConsent>(value, protector);
+        var ticket = MeasurementTickets.Read<WebNavigationConsent>(value, protector);
         if (ticket is null || ticket.ExpiresAt <= clock.GetUtcNow()) return null;
         var current = await scopes.ReadWebScopeAsync(reference, token);
         return current == ticket.Scope && clock.GetUtcNow() < ticket.ExpiresAt ? ticket : null;
-    }
-
-    private static T? Unprotect<T>(string? value, IDataProtector protector) where T : class
-    {
-        if (value is not { Length: > 0 and <= MaxProofLength }) return null;
-        try
-        {
-            return JsonSerializer.Deserialize<T>(protector.Unprotect(value));
-        }
-        catch (Exception error) when (error is CryptographicException or FormatException or JsonException)
-        {
-            return null;
-        }
     }
 
     private sealed record SessionTicket(WebMeasurementScope Scope, WebSessionContinuation Session);
