@@ -25,6 +25,10 @@ test('hosted recipient pages check access and keep viewing separate from downloa
   const web = '/r/' + reference;
   const viewer = '/viewer/' + reference;
   const shares = '/v1/public/shares/' + reference;
+  const measurement = shares + '/measurement';
+  const viewerMeasurement = shares + '/pdf/measurement';
+  const observed = [];
+  const expiresAt = '2099-01-01T00:00:00Z';
   let active = true;
   let allowDownload = false;
   let fileRequests = 0;
@@ -66,6 +70,71 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         response
           .writeHead(200, { 'Content-Type': 'application/json' })
           .end(JSON.stringify(path === shares ? bundle : { allowDownload }));
+        return;
+      }
+      if (
+        path === viewerMeasurement ||
+        path === viewerMeasurement + '/viewer-request' ||
+        path === measurement ||
+        path === measurement + '/page-request' ||
+        path === measurement + '/page-visible' ||
+        path === measurement + '/pixel'
+      ) {
+        if (!active) {
+          response.writeHead(404).end();
+          return;
+        }
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const raw = Buffer.concat(chunks).toString();
+        observed.push({
+          method: request.method,
+          path,
+          body: raw ? JSON.parse(raw) : null,
+          cookie: request.headers.cookie,
+          referer: request.headers.referer,
+          pixel: request.headers['x-tailorfolio-pixel'],
+        });
+        if (path === measurement + '/pixel') {
+          response
+            .writeHead(200, { 'Content-Type': 'image/gif' })
+            .end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+        } else if (path === viewerMeasurement && request.method === 'GET') {
+          response.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              notice: 'Allow viewer measurement.',
+              challenge: 'viewer-offer',
+              expiresAt,
+            }),
+          );
+        } else if (path === viewerMeasurement) {
+          response
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ proof: 'viewer-consent', expiresAt }));
+        } else if (request.method === 'GET') {
+          response.writeHead(200, { 'Content-Type': 'application/json' }).end(
+            JSON.stringify({
+              notice: 'Allow optional measurement.',
+              challenge: 'offer',
+              expiresAt,
+              sessionScope: 'acef23ae-7f8e-4588-9c40-93b40ff1aaab',
+            }),
+          );
+        } else if (path === measurement) {
+          response
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ proof: 'consent', expiresAt }));
+        } else if (path === measurement + '/page-request') {
+          response
+            .writeHead(204, {
+              'X-TailorFolio-Session': 'opaque-session-handle',
+              'X-TailorFolio-Session-Expires': expiresAt,
+              'X-TailorFolio-Pixel': 'pixel-ticket',
+            })
+            .end();
+        } else {
+          response.writeHead(204).end();
+        }
         return;
       }
       if (path === viewer + '/file' || path === viewer + '/download') {
@@ -115,8 +184,72 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
 
+    await page.context().addCookies([{ name: 'session', value: 'synthetic', url: origin }]);
     await page.goto(origin + web);
     await page.getByText('Approved web resume').waitFor();
+    const decline = page.getByRole('button', { name: 'Continue without measurement' });
+    await decline.press('Enter');
+    await page.getByText('Activity measurement is off for this visit.').waitFor();
+    assert.deepEqual(
+      observed.map(({ method }) => method),
+      ['GET'],
+    );
+
+    await page.reload();
+    const accept = page.getByRole('button', { name: 'Allow measurement' });
+    const visible = page.waitForResponse(
+      (response) =>
+        response.url() === origin + measurement + '/page-visible' && response.status() === 204,
+    );
+    await accept.press('Enter');
+    await page.getByText('Activity measurement allowed for this visit.').waitFor();
+    await visible;
+    await page.getByText('Approved web resume').waitFor();
+    assert.deepEqual(
+      observed.map(({ method, path, body }) => ({ method, path, body })),
+      [
+        { method: 'GET', path: measurement, body: null },
+        { method: 'GET', path: measurement, body: null },
+        { method: 'POST', path: measurement, body: { challenge: 'offer', accepted: true } },
+        { method: 'POST', path: measurement + '/page-request', body: { proof: 'consent' } },
+        { method: 'GET', path: measurement + '/pixel', body: null },
+        { method: 'POST', path: measurement + '/page-visible', body: { proof: 'consent' } },
+      ],
+    );
+    assert.equal(
+      observed.find(({ path }) => path === measurement + '/pixel').pixel,
+      'pixel-ticket',
+    );
+    let blockedPixels = 0;
+    await page.route(origin + measurement + '/pixel', (route) => {
+      blockedPixels++;
+      return route.abort();
+    });
+    await page.reload();
+    const reloadedVisible = page.waitForResponse(
+      (response) =>
+        response.url() === origin + measurement + '/page-visible' && response.status() === 204,
+    );
+    await accept.waitFor();
+    assert.deepEqual(
+      observed.slice(6).map(({ method }) => method),
+      ['GET'],
+    );
+    await accept.press('Enter');
+    await reloadedVisible;
+    assert.equal(blockedPixels, 1);
+    assert.deepEqual(observed[7].body, {
+      challenge: 'offer',
+      accepted: true,
+      session: 'opaque-session-handle',
+    });
+
+    await page.reload();
+    await decline.press('Enter');
+    await page.getByText('Activity measurement is off for this visit.').waitFor();
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    assert.ok(observed.every(({ cookie, referer }) => !cookie && !referer));
+
     await page.goto(origin + viewer);
     await page.getByText('Page 1 of 2', { exact: true }).waitFor();
     assert.match(
@@ -126,6 +259,20 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(await page.getByRole('link', { name: 'Download PDF' }).count(), 0);
     assert.ok(fileRequests > 0);
     assert.equal(downloadRequests, 0);
+    await accept.waitFor();
+    assert.deepEqual(
+      observed.slice(11).map(({ method, path }) => ({ method, path })),
+      [{ method: 'GET', path: viewerMeasurement }],
+    );
+    await accept.press('Enter');
+    await page.getByText('Viewer measurement allowed for this visit.').waitFor();
+    assert.deepEqual(
+      observed.slice(12).map(({ path, body }) => ({ path, body })),
+      [
+        { path: viewerMeasurement, body: { challenge: 'viewer-offer', accepted: true } },
+        { path: viewerMeasurement + '/viewer-request', body: { proof: 'viewer-consent' } },
+      ],
+    );
 
     allowDownload = true;
     await page.getByRole('spinbutton', { name: 'Page' }).fill('2');
@@ -136,6 +283,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
       /Second PDF page/,
     );
     assert.equal(downloadRequests, 0);
+    await page.getByText('Viewer measurement allowed for this visit.').waitFor();
+    assert.equal(observed.length, 14);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('link', { name: 'Download PDF' }).click(),
@@ -152,6 +301,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
+    assert.equal(observed.length, 14);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

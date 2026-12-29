@@ -757,8 +757,90 @@ The proof expires within 30 minutes of the notice request and by share expiry.
 Retries of a challenge reuse its navigation and proof expiry. Verification
 checks the live share, frozen revision, approved policy and collection version.
 The API uses ASP.NET Core Data Protection and issues no measurement cookie.
-The next I10 slices wire the recipient UI and verify individual signals before
-event intake. This API records no observations.
+
+### Web page request intake (I10.b)
+
+After opting in, a recipient client can send the proof in a JSON body to
+`POST /v1/public/shares/{reference}/measurement/page-request`. A request
+accepted for an eligible web navigation returns 204. Its retries also return
+204 and keep the original observation time. An invalid proof or unavailable
+measurement returns 404. The share bundle, notice and choice routes leave
+event creation to this endpoint.
+
+Intake checks the proof and revalidates the share and collection version before
+writing. PostgreSQL checks the live share again under the API role's insert
+policy. Each raw request is stored with server-issued identifiers, server time
+and policy deadlines. The worker deletes raw rows after their detail deadline,
+which can be earlier than the share expiry. This signal measures a request.
+The recipient UI (I10.c) offers the choice once on an eligible web share. The
+reader can continue without measurement or explicitly allow a raw page request.
+Returning to the same tab keeps the current choice while the page rechecks
+access. The choice and proof stay in memory for the current navigation.
+
+### Foreground web visibility (I10.d)
+
+Once the raw page request succeeds, the browser waits until the resume is
+available in the foreground for one continuous second. Hiding the tab or
+rechecking resume access resets the interval. The browser sends the same consent
+proof to `POST /v1/public/shares/{reference}/measurement/page-visible` once
+per navigation. It stops waiting at proof expiry or when the share view closes.
+
+The API rechecks the live share, requires a matching page request at least one
+second old, and stamps the first accepted signal with server time. Replays keep
+that timestamp. The signal records observed foreground state. Classification
+is later work.
+
+### Web session correlation (I10.e)
+
+After a raw page request is recorded, its 204 response includes an opaque
+`X-TailorFolio-Session` handle and `X-TailorFolio-Session-Expires` timestamp.
+The handle expires 30 minutes after the recorded request or at share expiry,
+whichever comes first. A retry uses the original request time. A later eligible
+navigation renews the window while keeping the same server-issued session ID.
+
+The recipient client keeps one scoped handle in tab session storage. On a
+reload, the browser sends it only after a fresh opt-in to the same share.
+Declining clears the matching handle. A navigation with an expired, mismatched
+or unavailable handle starts a separate session when its consented request is
+recorded. The stored ID groups eligible navigations for reporting within that
+share.
+
+### Optional web pixel (I10.f)
+
+Set `Measurement__WebPixelEnabled=true` on deployments with an approved
+measurement policy to enable the pixel. The default is off. The recipient
+notice describes the image request when enabled, and an admitted page request
+returns a separate, short-lived `X-TailorFolio-Pixel` ticket when the recipient
+opted in to that notice.
+
+The browser requests the first-party GIF at
+`GET /v1/public/shares/{reference}/measurement/pixel` with the ticket in the
+same header. The ticket expires at the earlier of five minutes after the
+original page request or the consent deadline. The API checks the live share
+and matching navigation, and records at most one pixel timestamp on that page
+request. The existing detail retention deadline covers both observations.
+
+The endpoint returns the same transparent, uncached GIF for all ticket
+outcomes. Only a regular GET with a valid ticket can record a pixel. The
+recipient's foreground signal runs independently of the image request. A
+recorded pixel represents an image fetch.
+
+### Hosted PDF viewer consent (I10.g)
+
+A ready hosted PDF with viewer activity enabled can offer independent consent
+at `GET /v1/public/shares/{reference}/pdf/measurement`. The viewer requests the
+notice after rendering a page. Post the challenge with `accepted: true` to
+receive a proof bound to the share, staged PDF, policy and collection version.
+The challenge lasts up to five minutes. The proof lasts up to 30 minutes from
+the notice request, bounded by share expiry.
+
+After opt-in the viewer posts the proof to
+`/v1/public/shares/{reference}/pdf/measurement/viewer-request` and receives
+204 for a recorded start or eligible replay. The same challenge keeps one
+session across retries. Page changes keep the viewer's choice in memory.
+PDF byte ranges use their delivery route. Viewer page visibility and explicit
+download observations are separate checkpoints. The worker removes raw viewer
+requests after their detail deadline.
 
 ### Web and PDF link parity (E11)
 

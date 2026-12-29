@@ -14,6 +14,7 @@ using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
+using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Profiles;
 using TailorFolio.Public.Measurement;
@@ -481,6 +482,420 @@ public sealed class Revisions(IntegrationHost host)
         using var withdrawnNotice = await anonymous.GetAsync(url, Token);
         Assert.Equal(HttpStatusCode.NotFound, withdrawnNotice.StatusCode);
         Assert.Equal(before, await anonymous.GetStringAsync(share.SharePath, Token));
+    }
+
+    [Fact]
+    public async Task WebPageRequestsRequireConsentDeduplicateAndExpire()
+    {
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true"));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, endpoint, request);
+        var other = await PostAsync<DistributionReference>(editor, endpoint, request with { RequestId = Guid.NewGuid() });
+        var reference = share.SharePath[3..];
+        var url = $"/v1/public/shares/{reference}/measurement";
+        var intake = $"{url}/page-request";
+        var bundle = await anonymous.GetStringAsync(share.SharePath, Token);
+        var offer = await GetAsync<WebMeasurementNotice>(anonymous, url);
+        await ExpectAsync(anonymous, intake, new WebMeasurementSignal(offer.Challenge), HttpStatusCode.NotFound);
+
+        var operations = new Operations(host);
+        await using var admin = operations.Independent("postgres");
+        var observations = admin.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT "ObservedAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Empty(await observations.ToListAsync(Token));
+
+        var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(offer.Challenge, true));
+        var signal = new WebMeasurementSignal(consent.Proof);
+        Assert.Empty(await observations.ToListAsync(Token));
+        await ExpectAsync(anonymous, $"/v1/public/shares/{other.SharePath[3..]}/measurement/page-request",
+            signal, HttpStatusCode.NotFound);
+        var earliest = DateTimeOffset.UtcNow.AddMilliseconds(-1);
+        await Task.WhenAll(
+            ExpectAsync(anonymous, intake, signal, HttpStatusCode.NoContent),
+            ExpectAsync(anonymous, intake, signal, HttpStatusCode.NoContent));
+        using var replay = await anonymous.PostAsJsonAsync(intake, signal, Web, Token);
+        Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
+        Assert.False(replay.Headers.Contains("X-TailorFolio-Pixel"));
+        var observed = Assert.Single(await observations.ToListAsync(Token));
+        Assert.InRange(observed, earliest, DateTimeOffset.UtcNow);
+        var retention = await admin.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT "DetailUntil" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            """).SingleAsync(Token);
+        Assert.Equal(share.ExpiresAt, retention);
+
+        using var scope = app.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<WebMeasurementContexts>();
+        var unused = await GetAsync<WebMeasurementNotice>(anonymous, url);
+        var unusedConsent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(unused.Challenge, true));
+        var stale = Assert.IsType<WebNavigationConsent>(await service.VerifyAsync(reference, unusedConsent.Proof, Token));
+        using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(anonymous, intake, new WebMeasurementSignal(unusedConsent.Proof), HttpStatusCode.NotFound);
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>().RecordAsync(reference, stale, Token));
+        Assert.Equal(observed, await observations.SingleAsync(Token));
+        Assert.Equal(bundle, await anonymous.GetStringAsync(share.SharePath, Token));
+
+        await using var worker = operations.Independent("tailorfolio_worker");
+        var cleanup = new MeasurementCleanup(worker, TimeProvider.System);
+        await cleanup.RemoveExpiredAsync(Token);
+        Assert.Equal(observed, await observations.SingleAsync(Token));
+        await admin.Database.ExecuteSqlAsync($"""
+            UPDATE "WebPageRequests" SET "ObservedAt" = now() - interval '2 hours',
+                "DetailUntil" = now() - interval '1 hour' WHERE "Distribution" = {share.Id}
+            """, Token);
+        await cleanup.RemoveExpiredAsync(Token);
+        Assert.Empty(await observations.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task WebVisibilityRequiresAnEligibleRecordedNavigationAndKeepsItsFirstTime()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, endpoint, request);
+        var other = await PostAsync<DistributionReference>(editor, endpoint, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var visibility = url + "/page-visible";
+        var offer = await GetAsync<WebMeasurementNotice>(anonymous, url);
+        var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(offer.Challenge, true));
+        var signal = new WebMeasurementSignal(consent.Proof);
+
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        await ExpectAsync(anonymous, url + "/page-request", signal, HttpStatusCode.NoContent);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        clock.Now = clock.Now.AddMilliseconds(999);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+
+        clock.Now = clock.Now.AddMilliseconds(1);
+        var firstVisible = clock.Now;
+        await Task.WhenAll(
+            ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent),
+            ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent));
+        await ExpectAsync(anonymous, $"/v1/public/shares/{other.SharePath[3..]}/measurement/page-visible",
+            signal, HttpStatusCode.NotFound);
+
+        clock.Now = clock.Now.AddMinutes(1);
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NoContent);
+        using var scope = app.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<WebMeasurementContexts>();
+        var stale = Assert.IsType<WebNavigationConsent>(await context.VerifyAsync(share.SharePath[3..], consent.Proof, Token));
+        // A share scope alone cannot read a recipient's observation.
+        var operations = new Operations(host);
+        await using (var recipient = operations.Independent())
+        await using (var tx = await recipient.Database.BeginTransactionAsync(Token))
+        {
+            await recipient.Database.ExecuteSqlAsync(
+                $"SELECT set_config('app.share_ref', {share.SharePath[3..]}, true)", Token);
+            var scoped = recipient.Database.SqlQuery<DateTimeOffset?>($"""
+                SELECT "VisibleAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+                """);
+            Assert.Empty(await scoped.ToListAsync(Token));
+            await recipient.Database.ExecuteSqlAsync(
+                $"SELECT set_config('app.web_navigation', {stale.Navigation.ToString()}, true)", Token);
+            Assert.Equal(firstVisible, await scoped.SingleAsync(Token));
+        }
+
+        using var disabled = await editor.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(anonymous, visibility, signal, HttpStatusCode.NotFound);
+        Assert.False(await scope.ServiceProvider.GetRequiredService<IWebMeasurementRequests>()
+            .RecordVisibilityAsync(share.SharePath[3..], stale, Token));
+
+        await using var admin = operations.Independent("postgres");
+        var observed = await admin.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT "VisibleAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            """).SingleAsync(Token);
+        Assert.Equal(firstVisible, observed);
+    }
+
+    [Fact]
+    public async Task WebSessionsReuseEligibleReloadsAndExpireFromTheLastAcceptedRequest()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(3),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var other = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var otherUrl = $"/v1/public/shares/{other.SharePath[3..]}/measurement";
+
+        async Task<WebMeasurementConsent> Accept(string path, string? session = null)
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(anonymous, path);
+            return await PostAsync<WebMeasurementConsent>(anonymous, path,
+                new WebMeasurementChoice(notice.Challenge, true, session));
+        }
+
+        async Task<(string Handle, DateTimeOffset Expires)> Record(string path, WebMeasurementConsent consent)
+        {
+            using var response = await anonymous.PostAsJsonAsync(path + "/page-request",
+                new WebMeasurementSignal(consent.Proof), Web, Token);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(response.Headers.Contains("Set-Cookie"));
+            return (Assert.Single(response.Headers.GetValues("X-TailorFolio-Session")),
+                DateTimeOffset.Parse(Assert.Single(response.Headers.GetValues("X-TailorFolio-Session-Expires")),
+                    System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        var firstConsent = await Accept(url);
+        var first = await Record(url, firstConsent);
+        Assert.Equal(clock.Now.AddMinutes(30), first.Expires);
+        clock.Now = first.Expires.AddMinutes(-1);
+        var duplicate = await Record(url, firstConsent);
+        Assert.Equal(first.Expires, duplicate.Expires);
+
+        var reload = await Record(url, await Accept(url, first.Handle));
+        Assert.Equal(clock.Now.AddMinutes(30), reload.Expires);
+        clock.Now = first.Expires.AddMinutes(1);
+        var secondReload = await Record(url, await Accept(url, reload.Handle));
+        Assert.Equal(clock.Now.AddMinutes(30), secondReload.Expires);
+        await Record(otherUrl, await Accept(otherUrl, secondReload.Handle));
+
+        clock.Now = secondReload.Expires.AddSeconds(-1);
+        var delayed = await Accept(url, secondReload.Handle);
+        clock.Now = secondReload.Expires;
+        await Record(url, delayed);
+
+        var operations = new Operations(host);
+        await using var admin = operations.Independent("postgres");
+        var sessionIds = await admin.Database.SqlQuery<Guid?>($"""
+            SELECT "Session" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id}
+            ORDER BY "ObservedAt"
+            """).ToListAsync(Token);
+        Assert.Equal(4, sessionIds.Count);
+        Assert.All(sessionIds, id => Assert.NotNull(id));
+        Assert.Equal(sessionIds[0], sessionIds[1]);
+        Assert.Equal(sessionIds[0], sessionIds[2]);
+        Assert.NotEqual(sessionIds[0], sessionIds[3]);
+        var otherSession = await admin.Database.SqlQuery<Guid?>($"""
+            SELECT "Session" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {other.Id}
+            """).SingleAsync(Token);
+        Assert.NotNull(otherSession);
+        Assert.NotEqual(sessionIds[0], otherSession);
+    }
+
+    [Fact]
+    public async Task WebPixelIsCorrelatedOnlyForAnEligibleNonPrefetchedImageRequest()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .UseSetting("Measurement:WebPixelEnabled", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var anonymous = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(1),
+            Measurement: MeasurementSignals.WebActivity);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var other = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var otherPixel = $"/v1/public/shares/{other.SharePath[3..]}/measurement/pixel";
+
+        async Task<(string Pixel, WebMeasurementConsent Consent)> PreparePixel()
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(anonymous, url);
+            Assert.Contains("small image request", notice.Notice);
+            var consent = await PostAsync<WebMeasurementConsent>(anonymous, url, new WebMeasurementChoice(notice.Challenge, true));
+            using var page = await anonymous.PostAsJsonAsync(url + "/page-request", new WebMeasurementSignal(consent.Proof), Web, Token);
+            Assert.Equal(HttpStatusCode.NoContent, page.StatusCode);
+            return (Assert.Single(page.Headers.GetValues("X-TailorFolio-Pixel")), consent);
+        }
+
+        async Task<byte[]> ReadPixel(HttpMethod method, string path, string? token, bool prefetch = false)
+        {
+            using var image = new HttpRequestMessage(method, path);
+            if (token is not null) image.Headers.Add("X-TailorFolio-Pixel", token);
+            if (prefetch) image.Headers.Add("Sec-Purpose", "prefetch");
+            using var response = await anonymous.SendAsync(image, Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/gif", response.Content.Headers.ContentType?.MediaType);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            Assert.False(response.Headers.Contains("Set-Cookie"));
+            return await response.Content.ReadAsByteArrayAsync(Token);
+        }
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observed = admin.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT "PixelAt" AS "Value" FROM "WebPageRequests" WHERE "Distribution" = {share.Id} ORDER BY "ObservedAt"
+            """);
+        var first = await PreparePixel();
+        var image = await ReadPixel(HttpMethod.Get, url + "/pixel", null);
+        Assert.NotEmpty(image);
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, otherPixel, first.Pixel));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Consent.Proof));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel, prefetch: true));
+        Assert.Empty(await ReadPixel(HttpMethod.Head, url + "/pixel", first.Pixel));
+        Assert.Null(await observed.SingleAsync(Token));
+
+        clock.Now = clock.Now.AddSeconds(1);
+        var firstPixelAt = clock.Now;
+        await Task.WhenAll(
+            ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel),
+            ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel));
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", first.Pixel));
+        Assert.Equal(firstPixelAt, await observed.SingleAsync(Token));
+
+        var second = await PreparePixel();
+        clock.Now = clock.Now.AddMinutes(5);
+        using var replay = await anonymous.PostAsJsonAsync(url + "/page-request",
+            new WebMeasurementSignal(second.Consent.Proof), Web, Token);
+        Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
+        Assert.False(replay.Headers.Contains("X-TailorFolio-Pixel"));
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", second.Pixel));
+
+        var third = await PreparePixel();
+        using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        Assert.Equal(image, await ReadPixel(HttpMethod.Get, url + "/pixel", third.Pixel));
+        Assert.Equal(new DateTimeOffset?[] { firstPixelAt, null, null }, await observed.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task HostedViewerRecordsOneSessionAfterIndependentConsent()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        var files = new TestSharePdfFiles();
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<ISharePdfFiles>(files);
+            }));
+        using var editor = Accounts.Client(app);
+        using var recipient = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var expiresAt = clock.Now.AddHours(2);
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, expiresAt,
+            Measurement: MeasurementSignals.WebActivity | MeasurementSignals.ViewerActivity);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var webOnly = await PostAsync<DistributionReference>(editor, shares,
+            request with { RequestId = Guid.NewGuid(), Measurement = MeasurementSignals.WebActivity });
+        var second = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var web = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/pdf/measurement";
+        var intake = url + "/viewer-request";
+        using var pending = await recipient.GetAsync(url, Token);
+        Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
+        var pdf = await PostAsync<DistributionPdf>(editor, $"{shares}/{share.Id}/pdf", new { });
+        var pdfJob = Assert.Single(files.Attempts);
+        await PostAsync<DistributionPdf>(editor, $"{shares}/{webOnly.Id}/pdf", new { });
+        await PostAsync<DistributionPdf>(editor, $"{shares}/{second.Id}/pdf", new { });
+        using var off = await recipient.GetAsync($"/v1/public/shares/{webOnly.SharePath[3..]}/pdf/measurement", Token);
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+
+        var webNotice = await GetAsync<WebMeasurementNotice>(recipient, web);
+        var webChoice = await PostAsync<WebMeasurementConsent>(recipient, web, new WebMeasurementChoice(webNotice.Challenge, true));
+        using var noticeResponse = await recipient.GetAsync(url, Token);
+        noticeResponse.EnsureSuccessStatusCode();
+        Assert.True(noticeResponse.Headers.CacheControl?.NoStore);
+        Assert.False(noticeResponse.Headers.Contains("Set-Cookie"));
+        var notice = Assert.IsType<ViewerMeasurementNotice>(await noticeResponse.Content.ReadFromJsonAsync<ViewerMeasurementNotice>(Web, Token));
+        await ExpectAsync(recipient, url, new ViewerMeasurementChoice(notice.Challenge, false), HttpStatusCode.NoContent);
+        await ExpectAsync(recipient, url, new ViewerMeasurementChoice(webNotice.Challenge, true), HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, intake, new ViewerMeasurementSignal(webChoice.Proof), HttpStatusCode.NotFound);
+
+        using var range = new HttpRequestMessage(HttpMethod.Get, pdf.ViewerPath);
+        range.Headers.Range = new RangeHeaderValue(0, 4);
+        using var partial = await recipient.SendAsync(range, Token);
+        Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+        await using var admin = new Operations(host).Independent("postgres");
+        var recorded = admin.Database.SqlQuery<Guid>($"""
+            SELECT "PdfJob" AS "Value" FROM "PdfViewerRequests" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Empty(await recorded.ToListAsync(Token));
+        var consent = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(notice.Challenge, true));
+        Assert.Equal(clock.Now.AddMinutes(30), consent.ExpiresAt);
+        Assert.Empty(await recorded.ToListAsync(Token));
+        await ExpectAsync(recipient, web + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, $"/v1/public/shares/{second.SharePath[3..]}/pdf/measurement/viewer-request",
+            new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+        await Task.WhenAll(
+            ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NoContent),
+            ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NoContent));
+        Assert.Equal(pdfJob, await recorded.SingleAsync(Token));
+
+        clock.Now = consent.ExpiresAt;
+        await ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+        var nextNotice = await GetAsync<ViewerMeasurementNotice>(recipient, url);
+        var next = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(nextNotice.Challenge, true));
+        using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(recipient, intake, new ViewerMeasurementSignal(next.Proof), HttpStatusCode.NotFound);
+        Assert.Equal(TestSharePdfFiles.Bytes, await recipient.GetByteArrayAsync(pdf.ViewerPath, Token));
+        Assert.Equal(pdfJob, await recorded.SingleAsync(Token));
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        var cleanup = new MeasurementCleanup(worker, clock);
+        await cleanup.RemoveExpiredAsync(Token);
+        Assert.Equal(pdfJob, await recorded.SingleAsync(Token));
+        await admin.Database.ExecuteSqlAsync($"""
+            UPDATE "PdfViewerRequests" SET "ObservedAt" = now() - interval '2 hours',
+                "DetailUntil" = now() - interval '1 hour' WHERE "Distribution" = {share.Id}
+            """, Token);
+        await cleanup.RemoveExpiredAsync(Token);
+        Assert.Empty(await recorded.ToListAsync(Token));
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

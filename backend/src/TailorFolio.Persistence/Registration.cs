@@ -81,6 +81,8 @@ public static class Registration
         services.AddScoped<IRecipientDistributions>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IMeasurementEligibility>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IWebMeasurementScopes>(provider => provider.GetRequiredService<DistributionStore>());
+        services.AddScoped<IWebMeasurementRequests>(provider => provider.GetRequiredService<DistributionStore>());
+        services.AddScoped<IViewerMeasurement>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IDraftRevisions>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDocuments>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<ICustomComponents, CustomComponentStore>();
