@@ -129,8 +129,8 @@ public sealed partial class DraftStore
     private async Task<TemplateRecipe?> StudioTemplateAsync(Owner owner, StudioVersion version, CancellationToken token)
     {
         if (version.Version <= 0 || string.IsNullOrWhiteSpace(version.Id)) return null;
-        var preset = TemplatePresets.All.FirstOrDefault(preset => preset.Id == version.Id);
-        if (preset is not null) return preset.Version == version.Version ? preset.Recipe : null;
+        var preset = TemplatePresets.Find(version.Id, version.Version);
+        if (preset is not null) return preset.Recipe;
         var row = await FindTemplateAssetAsync(owner, version, token);
         return row is null ? null : JsonSerializer.Deserialize<TemplateRecipe>(row.Body, DesignJson);
     }

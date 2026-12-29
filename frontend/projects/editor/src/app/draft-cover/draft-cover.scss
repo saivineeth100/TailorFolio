@@ -1,28 +1,26 @@
 :host {
   display: block;
 }
-
 .thumbnail {
   display: grid;
-  justify-items: center;
-  align-items: start;
-  height: 13rem;
+  place-items: center;
+  aspect-ratio: 8.5/11;
   overflow: hidden;
-  padding: 0.8rem 0.8rem 0;
-  border-radius: 0.8rem 0.8rem 0 0;
-  background: var(--workspace-canvas, #eef3ef);
+  background: #f8fafc;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.45rem;
+  color: var(--workspace-muted);
 }
-
+.thumbnail:has(tf-document-preview) {
+  background: white;
+  box-shadow: 0 3px 10px #17203310;
+}
 tf-document-preview {
-  width: min(100%, 13rem);
+  width: 100%;
+  align-self: start;
 }
-
-.thumbnail span {
-  align-self: center;
-}
-
 .layout {
-  margin: 0.6rem 1rem 0;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  margin: 0.55rem 0 -0.55rem;
+  color: var(--workspace-muted);
 }

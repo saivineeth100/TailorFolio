@@ -34,11 +34,10 @@ it('restores an unplaced node without changing its placement identity', () => {
   fixture.componentInstance.designChange.subscribe((value) => changes.push(value));
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelector('.unplaced')?.textContent).toContain('Choose a location');
-  const button = [...root.querySelectorAll('button')].find(
-    (entry) => entry.textContent?.trim() === 'Place item',
-  );
-  button?.click();
+  expect(root.textContent).toContain('Choose a location');
+  const destination = root.querySelector<HTMLSelectElement>('.unplaced select')!;
+  destination.value = 'root';
+  destination.dispatchEvent(new Event('change'));
   expect(changes[0]?.unplaced).toEqual([]);
   expect(changes[0]?.nodes[0].children).toEqual([{ node: 'project', slot: 5 }]);
   expect(changes[0]?.nodes[1].placement).toBe('place');
@@ -151,11 +150,22 @@ it('selects a role in the preview and edits its own style separately from the se
   fixture.componentRef.setInput('items', [{ id: 'item', kind: 'Employment', fields: [] }]);
   fixture.componentRef.setInput('preview', {
     owner: {
-      root: { handle: 'role-title', role: 'Heading', text: 'Role title', style: {}, children: [] },
+      root: {
+        handle: 'record',
+        role: 'Article',
+        style: {},
+        children: [
+          { handle: 'role-title', role: 'Heading', text: 'Role title', style: {}, children: [] },
+          { handle: 'description', role: 'Text', text: 'Job details', style: {}, children: [] },
+        ],
+      },
       page: {},
       destinations: [],
     },
-    ownerReferences: [{ handle: 'role-title', node: { value: 'role' } }],
+    ownerReferences: ['role-title', 'description'].map((handle) => ({
+      handle,
+      node: { value: 'role' },
+    })),
     diagnostics: [],
   });
   let edited = design;
@@ -165,7 +175,9 @@ it('selects a role in the preview and edits its own style separately from the se
   });
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
-  root.querySelector<HTMLButtonElement>('tf-document-preview button')?.click();
+  const blocks = root.querySelectorAll<HTMLButtonElement>('tf-document-preview button');
+  expect(blocks.length).toBe(2);
+  blocks[1].click();
   fixture.detectChanges();
   expect(root.querySelector('tf-document-preview .highlighted')?.textContent).toContain(
     'Role title',

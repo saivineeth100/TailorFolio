@@ -9,7 +9,8 @@
 .tailoring {
   display: grid;
   gap: 1rem;
-  width: min(100% - 2rem, 58rem);
+  width: min(100% - 2rem, 78rem);
+  align-items: start;
   margin: 1.25rem auto;
   overflow-wrap: anywhere;
 }
@@ -29,10 +30,10 @@ fieldset {
   display: grid;
   min-width: 0;
   gap: 0.9rem;
-  padding: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.4rem);
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
-  border-radius: 0.5rem;
+  border-radius: var(--workspace-panel-radius);
 }
 
 article,
@@ -66,10 +67,9 @@ input:not([type='checkbox']) {
   min-height: 44px;
   max-width: 100%;
   padding: 0.4rem 0.65rem;
-  font: inherit;
-  color: inherit;
+  font-size: 0.875rem;
   background: var(--workspace-surface);
-  border: 1px solid #82958c;
+  border: 1px solid #acb7c9;
   border-radius: 0.4rem;
 }
 
@@ -100,4 +100,47 @@ dt {
 dd {
   margin: 0.3rem 0 0;
   white-space: pre-wrap;
+}
+.tailoring > p:empty {
+  display: none;
+}
+.tailoring > section > h3 {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--workspace-border);
+}
+.tailoring > section > div.actions label {
+  flex: 1 1 13rem;
+}
+.tailoring label {
+  margin: 0;
+}
+article dl > div {
+  background: white;
+  border-radius: 0.4rem;
+  padding: 0.75rem;
+  min-width: 0;
+}
+article dl > div:last-child {
+  background: var(--workspace-selected);
+}
+@media (min-width: 64rem) {
+  .tailoring:has(#requirements-heading) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tailoring > :not(section) {
+    grid-column: 1/-1;
+  }
+}
+
+.tailoring > section {
+  padding: 1.35rem;
+}
+.tailoring article {
+  background: #f8fafc;
+}
+.tailoring > section > h3 {
+  font-size: 1.1rem;
+}
+article dl > div:last-child {
+  border: 1px solid #8aa2ec;
 }

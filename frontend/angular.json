@@ -46,6 +46,11 @@
               },
               {
                 "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/inter",
+                "output": "licenses/inter"
+              },
+              {
+                "glob": "LICENSE",
                 "input": "node_modules/@fontsource-variable/noto-sans-devanagari",
                 "output": "licenses/noto-sans-devanagari"
               },
@@ -152,6 +157,11 @@
                 "glob": "**/*",
                 "input": "node_modules/pdfjs-dist/wasm",
                 "output": "pdfjs/wasm"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/inter",
+                "output": "licenses/inter"
               },
               {
                 "glob": "LICENSE",

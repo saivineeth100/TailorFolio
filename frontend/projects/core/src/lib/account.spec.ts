@@ -92,3 +92,26 @@ it('validates target IDs and uses antiforgery for delivery control writes', asyn
   request.flush(null, { status: 204, statusText: 'OK' });
   await disable;
 });
+
+it('rechecks access without interrupting saves and locks on a different identity', () => {
+  const api = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  api.check('editor').subscribe();
+  const access = () =>
+    http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  const session = (userId: string) =>
+    http.expectOne('/v1/auth/session').flush({ userId, roles: ['User'] });
+  access();
+  session('owner');
+  api.saveProfile('w', { id: 'one', expectedVersion: 2, requestId: 'key' }).subscribe();
+  const pending = http.expectOne('/v1/auth/csrf');
+  api.heartbeat(true).subscribe();
+  access();
+  session('owner');
+  expect(pending.cancelled).toBe(false);
+  api.heartbeat(true).subscribe();
+  access();
+  session('other');
+  expect(pending.cancelled).toBe(true);
+  expect(api.session().page).toBe('forbidden');
+});

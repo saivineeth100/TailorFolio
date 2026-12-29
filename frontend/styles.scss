@@ -20,24 +20,71 @@
   unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D;
 }
 
+// Application chrome is shared across both entry points. Resumes own their theme.
+@font-face {
+  font-family: Inter;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+:root {
+  --workspace-canvas: #f3f5f8;
+  --workspace-surface: #fff;
+  --workspace-ink: #172033;
+  --workspace-muted: #526071;
+  --workspace-action: #244ac7;
+  --workspace-selected: #ebf0ff;
+  --workspace-focus: #244ac7;
+  --workspace-border: #d9dfe8;
+  --workspace-panel-radius: 0.5rem;
+}
 body {
   margin: 0;
-  background: #f1f4f0;
-  color: #18342d;
+  background: var(--workspace-canvas);
+  color: var(--workspace-ink);
   font:
-    1rem/1.55 system-ui,
+    0.875rem/1.45 Inter,
+    system-ui,
     sans-serif;
 }
 h1 {
-  font:
-    500 clamp(2.2rem, 6vw, 3.1rem)/1.1 Georgia,
-    serif;
-  letter-spacing: -0.03em;
-  margin: 3rem 0 1rem;
+  font-size: clamp(1.5rem, 3vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
 }
-p {
-  color: #4a6059;
-  margin: 0 0 2rem;
+h2,
+h3 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+p:where(:not(tf-document-preview *)) {
+  color: var(--workspace-muted);
+  margin: 0 0 1rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 750;
+  font-size: 1.125rem;
+  letter-spacing: -0.025em;
+  color: var(--workspace-ink);
+}
+.brand::before {
+  content: 'T';
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 0.35em;
+  background: var(--workspace-action);
+  color: white;
+  font-style: italic;
+  line-height: 1;
+  font-weight: 750;
 }
 @media print {
   body {

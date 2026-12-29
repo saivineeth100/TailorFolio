@@ -1,3 +1,6 @@
+.toolbar[hidden] {
+  display: none;
+}
 .toolbar,
 .actions {
   display: flex;
@@ -9,17 +12,17 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  background: #103d35;
-  color: white;
+  background: white;
+  color: var(--workspace-ink);
   padding: 0.35rem max(1rem, calc((100% - 98rem) / 2));
   justify-content: space-between;
-  box-shadow: 0 2px 5px #143f3214;
+  border-bottom: 1px solid var(--workspace-border);
   > div:first-child {
     flex: 1 1 9rem;
   }
   p {
     margin: 0;
-    color: #f1faf7;
+    color: var(--workspace-muted);
     font-size: 0.9rem;
     overflow-wrap: anywhere;
   }
@@ -27,23 +30,6 @@
     padding: 0.4rem 0.8rem;
     font-size: 0.875rem;
     border-radius: 0.5rem;
-  }
-  button:hover {
-    background: #24534b;
-  }
-  button.primary {
-    background: #b7f1d7;
-    color: #103d35;
-  }
-  button.primary:hover {
-    background: #dbffec;
-  }
-  button:disabled {
-    opacity: 0.58;
-    cursor: default;
-  }
-  button:focus-visible {
-    outline-color: white;
   }
 }
 main {

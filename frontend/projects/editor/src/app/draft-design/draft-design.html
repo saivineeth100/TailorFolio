@@ -1,11 +1,11 @@
-<header class="toolbar">
+<header class="toolbar" [hidden]="!!layoutTrial() && !status() && !previewError() && !stale()">
   <div>
     <h1 class="sr">Design for {{ title() }}</h1>
-    <p role="status">
+    <p role="status" [class.preview-busy]="busy()">
       {{ status() || (edited() ? 'Unsaved design' : 'Design studio') }}
     </p>
   </div>
-  @if (design()) {
+  @if (design() && !layoutTrial()) {
     <div class="actions">
       <button
         type="button"
@@ -13,6 +13,13 @@
         (click)="undo()"
       >
         Undo<span class="sr"> design change</span>
+      </button>
+      <button
+        type="button"
+        [disabled]="busy() || !!retry() || !future().length || stale()"
+        (click)="redo()"
+      >
+        Redo<span class="sr"> design change</span>
       </button>
       <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
         Refresh<span class="sr"> preview</span>
@@ -27,6 +34,9 @@
       </button>
     </div>
   }
+  @if (layoutTrial() && previewError() && !stale()) {
+    <button type="button" (click)="showPreview()">Retry preview</button>
+  }
   @if (retry(); as retrySave) {
     <button type="button" [disabled]="busy()" (click)="retrySave()">Retry save</button>
   }
@@ -38,13 +48,16 @@
   @if (snapshot(); as source) {
     @if (library(); as resources) {
       <main>
-        @if (readOnly()) {
+        @if (readOnly() && !busy()) {
           <p role="status">Save or undo the content changes before editing the design.</p>
+          <div class="actions"><ng-content /></div>
         }
         <fieldset [disabled]="readOnly() || busy() || !!retry() || (stale() && !layoutTrial())">
           <legend>Private resume design</legend>
           <tf-studio
             [design]="current"
+            [saveBeforeText]="edited()"
+            (editField)="editField.emit($event)"
             [items]="source.items"
             [itemNames]="itemNames()"
             [styleTarget]="styleTarget()"
@@ -58,6 +71,7 @@
             [comparison]="comparison()"
             (readComponent)="compareComponent($event)"
             (designChange)="change($event)"
+            (trialChange)="arrangeTrial($event)"
             (tryTemplate)="tryLayout($event)"
             (applyTemplate)="applyLayout()"
             (cancelTemplate)="cancelLayout()"

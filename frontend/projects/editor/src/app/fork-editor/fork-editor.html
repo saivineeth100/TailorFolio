@@ -1,16 +1,22 @@
 <header class="toolbar" [class.design-mode]="designOpen()">
   <button type="button" [disabled]="busy() || designBusy() || panelBusy()" (click)="leaveEditor()">
-    My resumes
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20 12H4m7-7-7 7 7 7" /></svg
+    ><span class="back-label">My resumes</span>
   </button>
   <div>
     <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
-    <p role="status" [hidden]="designOpen() && !feedback() && !changed() && !busy()">
+    <p
+      role="status"
+      [class.saved]="!changed() && !busy() && !feedback()"
+      [hidden]="designOpen() && !feedback() && !changed() && !busy()"
+    >
       @if (feedback()) {
         {{ feedback() }}
       } @else if (busy()) {
         {{ attempt() ? 'Saving this resume...' : 'Loading this resume...' }}
       } @else if (snapshot()) {
-        {{ changed() ? 'Unsaved changes in this resume' : 'Private resume / Saved' }}
+        {{ changed() ? 'Unsaved changes in this resume' : 'Saved' }}
       }
     </p>
   </div>
@@ -43,9 +49,20 @@
   }
   @if (snapshot() && !panelOpen()) {
     <div class="actions">
-      <button type="button" [disabled]="blocked() || !past().length" (click)="undo()">Undo</button>
-      <button type="button" [disabled]="blocked() || !future().length" (click)="redo()">
-        Redo
+      <button type="button" [disabled]="blocked() || !past().length" title="Undo" (click)="undo()">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 4v7h7M4 11c4-9 16-7 16 2a8 8 0 0 1-8 8" /></svg
+        ><span class="sr">Undo</span>
+      </button>
+      <button
+        type="button"
+        [disabled]="blocked() || !future().length"
+        title="Redo"
+        (click)="redo()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M20 4v7h-7M20 11C16 2 4 4 4 13a8 8 0 0 0 8 8" /></svg
+        ><span class="sr">Redo</span>
       </button>
       @if (needsLatest()) {
         <button type="button" [disabled]="busy()" (click)="refresh()">Load latest version</button>
@@ -102,6 +119,50 @@
   }
 }
 
+<dialog
+  #quickEditor
+  class="quick-editor"
+  aria-labelledby="quick-title"
+  (cancel)="$event.preventDefault(); finishEdit(quickEditor, false)"
+>
+  @if (quickField(); as field) {
+    <h2 id="quick-title">{{ label(field) }}</h2>
+    @if (field.allowsWording) {
+      <label
+        >Only in this resume
+        <textarea
+          #inline
+          rows="5"
+          maxlength="16000"
+          [value]="quickText()"
+          (input)="quickText.set(inline.value)"
+        ></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" (click)="finishEdit(quickEditor, false)">Cancel</button>
+        <button
+          type="button"
+          class="primary"
+          [disabled]="
+            !quickDirty() || !quickText().trim() || quickText().includes('\u0000') || blocked()
+          "
+          (click)="finishEdit(quickEditor, true)"
+        >
+          {{ designOpen() ? 'Save wording' : 'Apply wording' }}
+        </button>
+      </div>
+    } @else {
+      <p class="value">{{ wording(field) }}</p>
+      <p>Update this fact in Master profile.</p>
+      <button type="button" (click)="finishEdit(quickEditor, false)">Close</button>
+    }
+    @if (!quickDirty()) {
+      <button type="button" (click)="finishEdit(quickEditor, false); select(field)">
+        More field options
+      </button>
+    }
+  }
+</dialog>
 @if (designVisited()) {
   <app-draft-design
     [hidden]="!designOpen()"
@@ -110,11 +171,19 @@
     [title]="snapshot()?.draft?.title ?? 'Private resume'"
     [itemNames]="itemNames()"
     [styleTarget]="styleTarget()"
+    (editField)="editInDesign($event, quickEditor)"
     [readOnly]="designReadOnly()"
     (dirtyChange)="designDirty.set($event)"
     (busyChange)="designBusy.set($event)"
     (savedVersion)="designSaved($event)"
-  />
+  >
+    @if (changed() && !blocked() && !validation()) {
+      <button type="button" class="primary" (click)="save()">Save content and continue</button>
+    }
+    <button type="button" [disabled]="busy()" (click)="open('Content')">
+      Review content changes
+    </button>
+  </app-draft-design>
 }
 
 @if (!panelOpen() && validation()) {
@@ -161,15 +230,20 @@
     [class.tools-open]="toolsOpen()"
   >
     @if (mode() === 'Content') {
-      <button
-        type="button"
-        class="tools-toggle"
-        data-tools-toggle
-        [attr.aria-expanded]="toolsOpen()"
-        (click)="toggleTools()"
-      >
-        {{ toolsOpen() ? 'Back to page' : 'Edit content' }}
-      </button>
+      <div class="mobile-tools">
+        @if (!toolsOpen() && selected(); as field) {
+          <span>Selected: {{ label(field) }}</span>
+        }
+        <button
+          type="button"
+          class="tools-toggle primary"
+          data-tools-toggle
+          [attr.aria-expanded]="toolsOpen()"
+          (click)="toggleTools()"
+        >
+          {{ toolsOpen() ? 'Back to page' : 'Edit content' }}
+        </button>
+      </div>
     }
     @if (designDirty()) {
       <p class="notice" role="status">Unsaved design changes. Open Design to save or undo them.</p>
@@ -204,7 +278,7 @@
                 #up
                 (click)="move(position, -1, up)"
               >
-                Move up
+                <span aria-hidden="true" class="up"></span><span class="sr">Move up</span>
               </button>
               <button
                 type="button"
@@ -212,7 +286,7 @@
                 #down
                 (click)="move(position, 1, down)"
               >
-                Move down
+                <span aria-hidden="true" class="down"></span><span class="sr">Move down</span>
               </button>
             </div>
             <ul>
@@ -235,52 +309,10 @@
       </ol>
     </aside>
 
-    <dialog
-      #quickEditor
-      class="quick-editor"
-      aria-labelledby="quick-title"
-      (cancel)="$event.preventDefault(); finishEdit(quickEditor, false)"
-    >
-      @if (quickField(); as field) {
-        <h2 id="quick-title">{{ label(field) }}</h2>
-        @if (field.allowsWording) {
-          <label
-            >Only in this resume
-            <textarea
-              #inline
-              rows="5"
-              maxlength="16000"
-              [value]="quickText()"
-              (input)="quickText.set(inline.value)"
-            ></textarea>
-          </label>
-          <div class="actions">
-            <button type="button" (click)="finishEdit(quickEditor, false)">Cancel</button>
-            <button
-              type="button"
-              class="primary"
-              [disabled]="!quickDirty() || !quickText().trim() || blocked()"
-              (click)="finishEdit(quickEditor, true)"
-            >
-              Apply wording
-            </button>
-          </div>
-        } @else {
-          <p class="value">{{ wording(field) }}</p>
-          <p>Update this fact in Master profile.</p>
-          <button type="button" (click)="finishEdit(quickEditor, false)">Close</button>
-        }
-        @if (!quickDirty()) {
-          <button type="button" (click)="finishEdit(quickEditor, false); select(field)">
-            More field options
-          </button>
-        }
-      }
-    </dialog>
     <section class="preview" aria-labelledby="preview-title">
-      <h2 id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
+      <h2 class="sr" id="preview-title" tabindex="-1" data-preview>Resume preview</h2>
       @let phase = previewState().phase;
-      <p role="status">
+      <p role="status" [class.sr]="phase === 'ready' && !changed()">
         @if (phase === 'unavailable') {
           This resume preview is unavailable.
         } @else if (changed()) {
@@ -332,6 +364,7 @@
           [paginate]="true"
           [onePageGoal]="onePageGoal()"
           [inspectionLabels]="inspectionLabels()"
+          [highlighted]="selectedHandles()"
           (inspected)="editOnPage($event, quickEditor)"
         />
         @if (diagnostics().length) {
@@ -371,10 +404,12 @@
             }
           </select></label
         >
-        <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
-        <button class="style-field" type="button" [disabled]="busy()" (click)="openStyle(field)">
-          Style
-        </button>
+        <div class="field-title">
+          <h2 data-inspector tabindex="-1">{{ label(field) }}</h2>
+          <button class="style-field" type="button" [disabled]="busy()" (click)="openStyle(field)">
+            Style
+          </button>
+        </div>
         <p class="scope">
           This resume only /
           {{

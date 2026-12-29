@@ -7,7 +7,7 @@ Checks workspace access before showing administration or the saved profile and p
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
     - Lists private resumes and distinguishes copy sources by title, creation time and list position.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
-    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Sizes the resume library and styles responsive draft cards and the creation form.
+    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Aligns the resume count and library actions, full-page cards, unsaved profile warning, empty state and copy form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
     - Loads the workspace, saves profile parents before children and suggests distinct names for private copies.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
@@ -26,7 +26,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, verification and recovery. Projects role-aware account actions and print settings into the workspace header.
       - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the focused access and recovery panel and account status messages.
       - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry, sign-out warnings and removal of private forms on account switching.
-      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Manages authentication, session checks, sign-out warnings and same-account focus and edit recovery.
+      - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Leaves initial sign-in focus to the browser. Keeps the editor mounted while verifying tab returns. Suspends on history navigation or expiry and recovers edits for the same account.
     - `users/`
       - [`users.ts`](../../../../../../frontend/projects/editor/src/app/users/users.ts) - Confirms role changes and refreshes the list after server approval.
       - [`users.html`](../../../../../../frontend/projects/editor/src/app/users/users.html) - Shows email, account ID and verification status and identifies the target again at role confirmation.
@@ -51,18 +51,18 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-cover.scss`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.scss) - Fits the private paper thumbnail to its library card.
       - [`draft-cover.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-cover/draft-cover.spec.ts) - Checks rendering and cancellation when the workspace changes.
     - `draft-design/`
-      - Coordinates design history, private trials, preview and saves with confirmation for omitted items.
-      - Keeps save, undo, refresh and recovery controls available while editing.
+      - Coordinates design history, private trials, preview and saves with confirmation for omitted items. Keeps section changes for each starter during comparison until the user applies or cancels the trial.
+      - Keeps save, undo, redo, refresh and recovery controls available while editing. Reloads the saved design after a wording update.
       - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps design actions in normal flow below the workspace navigation.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
       - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, section defaults, owner style targets, reusable library versions and sample renders.
     - `fork-editor/`
       - [`draft-api.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-api.ts) - Validates owner draft and sample pages, direct field bindings, snapshot scope and version receipts.
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
-      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps draft edits, selection and undo history across workspace views. Coordinates content, design and tailoring decisions against the same draft version. Handles drag ordering and on-page wording edits.
+      - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps edits, selection and undo history across views. Maps the active field to its exact document fragments in Content reading view. Coordinates design and tailoring against the same draft version and handles drag ordering and the shared wording dialog for Content and Design.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Puts the draft canvas between the content outline and inspector, with Content, Design, Preview, Tailoring and Review navigation. Includes a mobile wording sheet and accessible move buttons.
-      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the canvas and inspector to phone tools and preserves stable save and scope labels.
-      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers draft editing and recovery, exact inspection of repeated text, provisional wording, rejection of newer previews and the v4-to-v5 summary review, scoped reset and the tailoring entry and refresh flow.
+      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the outline, canvas and inspector to the phone selection bar and editing tools.
+      - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers editing and recovery, exact selection of repeated text across Content and Preview, provisional wording, rejection of newer previews, summary review, scoped reset and tailoring refresh.
     - `tailoring-review/`
       - [`tailoring-review.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.ts) - Loads the linked job, reviews interpreted criteria and coordinates scoped evidence and single-field decisions.
       - [`tailoring-review.html`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.html) - Presents editable requirements, evidence reasons, field eligibility and wording comparisons.
@@ -90,7 +90,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`review-sharing.spec.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.spec.ts) - Checks that history remains available while unsaved edits block approval. Tests blocked reviews and first review with and without an existing design. Checks homepage confirmation, cancellation and publication tokens. Verifies opt-in defaults, separate delivery copies and independent measurement and link disablement.
       - [`review-api.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-api.ts) - Validates review, revision and share responses before using them in the UI. Passes the selected revision and optional share cursor. Validates homepage publication identifiers, measurement state, and per-occurrence link plans. Defines the direct web link measurement choice.
     - `shell/`
-      - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Hosts the router outlet while the workspace checks access.
+      - [`shell.ts`](../../../../../../frontend/projects/editor/src/app/shell/shell.ts) - Displays startup progress until the route activates.
   - [`index.html`](../../../../../../frontend/projects/editor/src/index.html) - Sets the editor document title, viewport, base URL and favicon, and provides the `app-root` mount point.
   - [`main.ts`](../../../../../../frontend/projects/editor/src/main.ts) - Bootstraps the routing shell with its Angular providers and reports startup errors to the console.
   - [`styles.scss`](../../../../../../frontend/projects/editor/src/styles.scss) - Defines workspace colors, typography, navigation, form controls and focus treatment. Styles the preview canvas, drag handles and wording dialog.

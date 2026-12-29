@@ -7,9 +7,12 @@ Authors draft layouts, themes and custom components and presents shared previews
   - `lib/`
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - Coordinates tool navigation, placement of text-only trials, style scopes and block selection.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied style choices and inheritance, sample thumbnails and measured private layout trials.
-      - Places the gallery beside the live preview on desktop and switches between tools and live view on phones.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates tool navigation, starter comparisons, trial edits, sibling drag ordering and field selection from the canvas.
+      - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Moves sections between named layout regions while retaining their identities and controls order within each region.
+      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Offers a destination picker for each section, including omitted items.
+      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Fits the placement controls to the panel width and highlights omitted content.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied style choices and inheritance, a collapsible layout gallery, field actions, a style inspector and measured private layout trials.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Places selected properties to the right of the desktop preview, constrains gallery thumbnails and switches between tools and live view on phones. Places the layout controls next to the preview on desktop and above it on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.
@@ -18,7 +21,7 @@ Authors draft layouts, themes and custom components and presents shared previews
       - [`component-authoring.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.spec.ts) - Verifies that save emits field selectors and keeps synthetic preview text out of the recipe.
     - `style-fields/`
       - [`style-fields.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.ts) - Edits bounded typed theme or page declarations and removes one override at a time.
-      - Displays saved style selections when options load and exposes inheritance resets.
+      - Pairs the color picker with a hex input, distinguishes inherited values and offers local resets.
       - [`style-fields.scss`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.scss) - Fits tokens into a responsive control grid.
       - Tests initial saved font selection and resetting a local token.
     - `preview/`

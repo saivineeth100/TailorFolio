@@ -4,6 +4,11 @@ import { RouterOutlet } from '@angular/router';
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet],
-  template: '<router-outlet />',
+  template: `
+    @if (!outlet.isActivated) {
+      <p class="workspace-loading" role="status">Opening workspace...</p>
+    }
+    <router-outlet #outlet="outlet" />
+  `,
 })
 export class Shell {}

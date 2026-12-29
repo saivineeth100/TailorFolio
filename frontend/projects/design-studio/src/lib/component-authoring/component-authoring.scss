@@ -4,7 +4,7 @@
 }
 .components li,
 .builder {
-  border: 1px solid #dce1d9;
+  border: 1px solid var(--workspace-border);
   padding: 0.7rem;
   margin-block: 0.6rem;
   border-radius: 0.5rem;
@@ -21,4 +21,17 @@
 }
 label {
   margin-bottom: 0.65rem;
+}
+
+.components li {
+  background: #f8fafc;
+}
+.components li:focus-within,
+.builder {
+  border-color: #8aa2ec;
+  background: var(--workspace-selected);
+}
+.actions button:not(.primary) {
+  background: white;
+  border: 1px solid var(--workspace-border);
 }

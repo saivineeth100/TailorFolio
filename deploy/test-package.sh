@@ -150,7 +150,18 @@ for attempt in 1 2; do
 done
 request "$resumes/$draft" | jq -e '.draft.version == 2 and ([.fields[].baseText] == ["Closing", "Middle", "Opening"])' >/dev/null
 studio="workspaces/$workspace/design-studio"
-request "$studio/library" | jq -e '.templates | length == 3' >/dev/null
+request "$studio/library" | jq -e '
+  (.templates | map([.id, .version]) | sort) == [
+    ["credentials-first", 3],
+    ["graduate", 3],
+    ["impact-first", 3],
+    ["professional", 3],
+    ["research", 3],
+    ["sequential-columns", 2],
+    ["sidebar", 2],
+    ["single-column", 2],
+    ["technical-portfolio", 3]
+  ]' >/dev/null
 candidate=$(request "$studio/drafts/$draft" | jq -ce '{expectedVersion:.reference.draftVersion,design}')
 request "$studio/drafts/$draft/preview" -H "X-CSRF-TOKEN: $token" --json "$candidate" |
   jq -e '([.owner.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null

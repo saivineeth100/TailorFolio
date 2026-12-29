@@ -7,13 +7,32 @@
       </label>
       @switch (control.type) {
         @case ('color') {
-          <input
-            [id]="prefix + control.key"
-            type="color"
-            #picker
-            [value]="value(tokens()[control.key]) || '#244a82'"
-            (change)="change(control, picker.value)"
-          />
+          @let local = value(tokens()[control.key]).toString();
+          <div class="color-entry">
+            <span class="swatch" [class.inherited]="!local">
+              <input
+                type="color"
+                #picker
+                [attr.aria-label]="'Pick ' + nameFor(control.key)"
+                [value]="local || '#244a82'"
+                (change)="change(control, picker.value)"
+              />
+            </span>
+            <input
+              type="text"
+              [id]="prefix + control.key"
+              #hex
+              [value]="local"
+              placeholder="Inherited"
+              maxlength="7"
+              pattern="#[0-9a-fA-F]{6}"
+              autocomplete="off"
+              spellcheck="false"
+              (change)="
+                change(control, hex.value); hex.value = hex.validity.valid ? hex.value : local
+              "
+            />
+          </div>
         }
         @case ('number') {
           <input
@@ -92,8 +111,6 @@
         >
           Reset
         </button>
-      } @else if (control.type === 'color') {
-        <small>Inherited</small>
       }
     </div>
   }

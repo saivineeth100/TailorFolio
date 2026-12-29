@@ -11,9 +11,37 @@ input[type='color'] {
   min-height: 44px;
   padding: 0.2rem;
 }
-label span,
-small {
+label span {
   font-size: 0.8rem;
   font-weight: normal;
-  color: #436155;
+  color: var(--workspace-muted);
+}
+
+.color-entry {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.25rem;
+  input {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.25rem;
+    font-size: 0.83rem;
+  }
+}
+.swatch {
+  display: grid;
+  input {
+    cursor: pointer;
+  }
+  &:focus-within {
+    outline: 2px solid var(--workspace-focus);
+  }
+}
+.swatch.inherited {
+  border: 1px dashed var(--workspace-muted);
+  border-radius: 0.35rem;
+  background: linear-gradient(135deg, white 48%, var(--workspace-border) 48% 52%, white 52%);
+  input {
+    opacity: 0;
+  }
 }
