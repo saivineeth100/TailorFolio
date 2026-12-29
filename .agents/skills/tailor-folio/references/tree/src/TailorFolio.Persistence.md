@@ -80,6 +80,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [WebPagePixel migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228184308_WebPagePixel.cs) - Adds a nullable first pixel timestamp bounded by the page request and its detail deadline.
 - [PdfViewerRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228190528_PdfViewerRequests.cs) - Adds artifact-bound viewer request storage with a session key and indexed detail expiry.
 - [PdfViewerPages migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229034253_PdfViewerPages.cs) and [PdfViewerPage.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PdfViewerPage.cs) - Store a distinct page per consented viewer session and expire it with the parent request.
+- [EngagementDecisions migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229174633_EngagementDecisions.cs) - Adds an append-only versioned decision history tied to retained web and processed link observations.
 - [QueueWebLinkRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229120438_QueueWebLinkRequests.cs) - Adds a pending marker and processing index while preserving processed observations.
 - [WebLinkRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229105003_WebLinkRequests.cs) - Adds a retained raw observation table for approved direct web link activations.
 - [PdfDownloadRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229044426_PdfDownloadRequests.cs) and [PdfDownloadRequest.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PdfDownloadRequest.cs) - Store explicit download intents with replay protection and detail expiry.
@@ -92,3 +93,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
   - [LayoutSampleSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/LayoutSampleSeed.cs) - Supplies fictional records for starter thumbnails.
   - [SampleProfileSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/SampleProfileSeed.cs) - Creates workspace-specific master records on request.
   - [SampleResumeSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/SampleResumeSeed.cs) - Defines the two editable draft titles and summaries.
+
+- `Engagement/`
+  - [EngagementDecisionRow.cs](../../../../../../backend/src/TailorFolio.Persistence/Engagement/EngagementDecisionRow.cs) - Maps versioned decisions to retained web or link observations and removes them when the underlying detail expires.
+  - [EngagementClassificationBatch.cs](../../../../../../backend/src/TailorFolio.Persistence/Engagement/EngagementClassificationBatch.cs) - Appends decisions for current rule versions in bounded batches and handles competing writers.

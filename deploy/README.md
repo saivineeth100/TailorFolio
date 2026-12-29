@@ -112,6 +112,8 @@ Pause deployments before disabling the worker. Before rollback to a release with
 
 The worker reads pending link metadata and the restricted worker_measurement_links view, which exposes current opaque scope and retention fields. The worker promotes eligible pending rows and discards stale pending rows. Store shared measurement settings in the optional `/etc/tailorfolio-measurement.conf` loaded by both services.
 
+The worker also appends versioned engagement decisions for retained web navigations and processed links. It reads only the opaque event keys and timing fields needed for classification, and raw detail expiry removes the associated history. Reapply the target release's grants when downgrading the classification schema.
+
 For a database downgrade that removes the link queue, stop API intake and the worker first. Drain or discard rows still marked `Pending` in `WebLinkRequests` before running the downgrade. The migration checks for pending rows and removes the worker view and dependent access policies before removing their schema dependencies. Reapply the target release's grants before restarting it.
 
 ## B04 profile storage and B05 matching context

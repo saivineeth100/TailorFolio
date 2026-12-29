@@ -904,6 +904,16 @@ In the systemd deployment both can load `/etc/tailorfolio-measurement.conf`.
 Restart the API after changing policy settings and let the next worker run
 resolve the queued events against that policy.
 
+### Engagement classification history (I11.c)
+
+After processing queued link activations and expiring raw details, the
+restricted worker scans retained web navigations and processed link events in
+bounded batches. It appends one decision per observation and classifier rule
+version. The current rules leave unvalidated surfaces unknown. Older decisions
+remain available alongside newer rule versions until the underlying raw detail
+expires, at which point PostgreSQL removes the associated decisions. A pending
+link activation becomes eligible for classification after promotion.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.

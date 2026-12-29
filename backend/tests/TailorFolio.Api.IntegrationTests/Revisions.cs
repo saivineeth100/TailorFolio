@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
@@ -16,6 +17,7 @@ using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Engagement;
 using TailorFolio.Persistence.Profiles;
 using TailorFolio.Public.Measurement;
 using TailorFolio.ResumeEngine.Designs;
@@ -1109,6 +1111,85 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await pending.ToListAsync(Token));
         Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
         Assert.Contains(links[0].Destination, await reader.GetStringAsync(share.SharePath, Token));
+    }
+
+    [Fact]
+    public async Task ClassificationHistoryTracksRetainedWebActivityAndProcessedLinks()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
+        var shares = $"{fixture.Workspace}/distributions";
+        var share = await PostAsync<DistributionReference>(editor, shares, new CreateDistribution(Guid.NewGuid(), frozen.Id,
+            clock.Now.AddHours(2), Measurement: MeasurementSignals.WebActivity | MeasurementSignals.LinkRequests));
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var notice = await GetAsync<WebMeasurementNotice>(reader, url);
+        var consent = await PostAsync<WebMeasurementConsent>(reader, url, new WebMeasurementChoice(notice.Challenge, true));
+        await ExpectAsync(reader, url + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NoContent);
+        var link = Assert.Single(await GetAsync<DistributionLink[]>(editor, $"{shares}/{share.Id}/links"));
+        var intent = Guid.NewGuid();
+        await ExpectAsync(reader, url + "/link-request", new WebLinkSignal(consent.Proof, link.Slot, intent), HttpStatusCode.NoContent);
+
+        await using var admin = new Operations(host).Independent("postgres");
+        await admin.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "EngagementDecisions" ("WorkspaceId", "Id", "Distribution", "Navigation", "RuleVersion",
+                "Classification", "Reason", "DecidedAt")
+            SELECT "WorkspaceId", {{Guid.NewGuid()}}, "Distribution", "Navigation", 'earlier-rules',
+                'Unknown', 'NoCorroboratingSignal', "ObservedAt"
+            FROM "WebPageRequests" WHERE "Distribution" = {{share.Id}}
+            """, Token);
+        var versions = admin.Database.SqlQuery<string>($$"""
+            SELECT "RuleVersion" AS "Value" FROM "EngagementDecisions"
+            WHERE "Distribution" = {{share.Id}} AND "Navigation" IS NOT NULL
+            """);
+        var classifications = admin.Database.SqlQuery<string>($$"""
+            SELECT "Classification" || ':' || "Reason" AS "Value" FROM "EngagementDecisions"
+            WHERE "Distribution" = {{share.Id}} AND "RuleVersion" = 'rules-1'
+            """);
+        var classifiedLinks = admin.Database.SqlQuery<Guid>($$"""
+            SELECT "Intent" AS "Value" FROM "EngagementDecisions" WHERE "Distribution" = {{share.Id}} AND "Intent" IS NOT NULL
+            """);
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        await using var otherWorker = new Operations(host).Independent("tailorfolio_worker");
+        var policy = new MeasurementPolicy(3, 30, 90, RetentionAvailable: true);
+        var first = new EngagementClassificationBatch(worker, clock, policy);
+        var second = new EngagementClassificationBatch(otherWorker, clock, policy);
+        await first.CheckAccessAsync(Token);
+        await Task.WhenAll(first.ProcessAsync(Token), second.ProcessAsync(Token));
+        Assert.Equal(new[] { "earlier-rules", "rules-1" }, (await versions.ToListAsync(Token)).Order());
+        Assert.Equal("Unknown:SurfaceUnvalidated", await classifications.SingleAsync(Token));
+        Assert.Empty(await classifiedLinks.ToListAsync(Token));
+
+        Assert.Equal(new WebLinkBatch(1, 0), await new WebLinkQueue(worker, clock, policy).ProcessAsync(Token));
+        await first.ProcessAsync(Token);
+        await second.ProcessAsync(Token);
+        Assert.Equal(intent, await classifiedLinks.SingleAsync(Token));
+        Assert.Equal(new[] { "Unknown:SurfaceUnvalidated", "Unknown:SurfaceUnvalidated" },
+            await classifications.ToListAsync(Token));
+
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => worker.Database.ExecuteSqlRawAsync(
+            """UPDATE "EngagementDecisions" SET "Reason" = 'InternalActivity' WHERE false""", Token));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, denied.SqlState);
+
+        await admin.Database.ExecuteSqlAsync($$"""
+            UPDATE "WebPageRequests"
+            SET "ObservedAt" = now() - interval '2 hours', "DetailUntil" = now() - interval '1 hour'
+            WHERE "Distribution" = {{share.Id}}
+            """, Token);
+        await new MeasurementCleanup(worker, clock).RemoveExpiredAsync(Token);
+        Assert.Empty(await versions.ToListAsync(Token));
+        Assert.Equal(intent, await classifiedLinks.SingleAsync(Token));
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

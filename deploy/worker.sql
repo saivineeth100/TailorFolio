@@ -21,10 +21,14 @@ GRANT SELECT ("Id", "EmailConfirmed", "LockoutEnd"), UPDATE ("Id") ON "AspNetUse
 GRANT SELECT, UPDATE ("UserId") ON "AspNetUserRoles" TO tailorfolio_worker;
 GRANT SELECT, INSERT, UPDATE ON "Work" TO tailorfolio_worker;
 REVOKE ALL ON "WebPageRequests" FROM tailorfolio_worker;
-GRANT SELECT ("DetailUntil"), DELETE ON "WebPageRequests" TO tailorfolio_worker;
+GRANT SELECT ("WorkspaceId", "Distribution", "Navigation", "ObservedAt", "DetailUntil"),
+    DELETE ON "WebPageRequests" TO tailorfolio_worker;
 DROP POLICY IF EXISTS expire_page_requests ON "WebPageRequests";
 CREATE POLICY expire_page_requests ON "WebPageRequests" TO tailorfolio_worker
     USING ("DetailUntil" <= statement_timestamp());
+DROP POLICY IF EXISTS classify_web_page_requests ON "WebPageRequests";
+CREATE POLICY classify_web_page_requests ON "WebPageRequests" FOR SELECT TO tailorfolio_worker
+    USING ("DetailUntil" > statement_timestamp());
 
 -- The worker can compare opaque identifiers against live eligibility without reading share secrets or URLs.
 CREATE OR REPLACE VIEW public.worker_measurement_links WITH (security_barrier=true) AS
@@ -64,6 +68,33 @@ CREATE POLICY promote_web_link_queue ON "WebLinkRequests" FOR UPDATE TO tailorfo
             AND link."ExpiresAt" >= "WebLinkRequests"."AggregateUntil"));
 CREATE POLICY delete_web_link_queue ON "WebLinkRequests" FOR DELETE TO tailorfolio_worker
     USING ("Pending" OR "DetailUntil" <= statement_timestamp());
+
+-- Classification history follows the underlying observation's detail lifetime through its foreign key.
+REVOKE ALL ON "EngagementDecisions" FROM tailorfolio_worker;
+GRANT SELECT ("WorkspaceId", "Distribution", "Navigation", "Occurrence", "Intent", "RuleVersion"),
+    INSERT ON "EngagementDecisions" TO tailorfolio_worker;
+DROP POLICY IF EXISTS read_engagement_decision_keys ON "EngagementDecisions";
+DROP POLICY IF EXISTS classify_retained_observation ON "EngagementDecisions";
+CREATE POLICY read_engagement_decision_keys ON "EngagementDecisions" FOR SELECT TO tailorfolio_worker
+    USING (true);
+CREATE POLICY classify_retained_observation ON "EngagementDecisions" FOR INSERT TO tailorfolio_worker
+    WITH CHECK (
+        ("Navigation" IS NOT NULL AND EXISTS (
+            SELECT FROM public."WebPageRequests" request
+            WHERE request."WorkspaceId" = "EngagementDecisions"."WorkspaceId"
+                AND request."Distribution" = "EngagementDecisions"."Distribution"
+                AND request."Navigation" = "EngagementDecisions"."Navigation"
+                AND request."ObservedAt" <= "EngagementDecisions"."DecidedAt"
+                AND request."DetailUntil" > statement_timestamp()))
+        OR ("Intent" IS NOT NULL AND EXISTS (
+            SELECT FROM public."WebLinkRequests" request
+            WHERE request."WorkspaceId" = "EngagementDecisions"."WorkspaceId"
+                AND request."Distribution" = "EngagementDecisions"."Distribution"
+                AND request."Occurrence" = "EngagementDecisions"."Occurrence"
+                AND request."Intent" = "EngagementDecisions"."Intent"
+                AND NOT request."Pending" AND request."ObservedAt" <= "EngagementDecisions"."DecidedAt"
+                AND request."DetailUntil" > statement_timestamp()))
+    );
 
 REVOKE ALL ON "PdfViewerRequests" FROM tailorfolio_worker;
 GRANT SELECT ("DetailUntil"), DELETE ON "PdfViewerRequests" TO tailorfolio_worker;
