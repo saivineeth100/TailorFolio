@@ -33,7 +33,7 @@
             <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
           }
         } @else {
-          <p>Select a layout to try it.</p>
+          <p>Choose a layout to preview your resume.</p>
         }
         @if (hasSamples()) {
           <p>Thumbnails use sample content.</p>
@@ -64,19 +64,17 @@
             <p>No layouts in the design library yet.</p>
           }
         </div>
-        @if (picked(); as template) {
+        @if (picked()?.hasSuggestedTheme && picked(); as template) {
           <div class="gallery-actions">
-            @if (template.hasSuggestedTheme) {
-              <label class="check">
-                <input
-                  type="checkbox"
-                  #fromTemplate
-                  [checked]="templateTheme()"
-                  (change)="templateTheme.set(fromTemplate.checked)"
-                />
-                Try the template's theme
-              </label>
-            }
+            <label class="check">
+              <input
+                type="checkbox"
+                #fromTemplate
+                [checked]="templateTheme()"
+                (change)="templateTheme.set(fromTemplate.checked)"
+              />
+              Try the template's theme
+            </label>
             <button type="button" class="primary" (click)="tryLayout()">
               Try {{ template.name }}
             </button>
@@ -108,31 +106,19 @@
     }
     @switch (tab()) {
       @case ('Layout') {
-        @if (unplaced().length) {
-          <section aria-labelledby="studio-unplaced">
-            <h2 #placementHeading tabindex="-1" id="studio-unplaced">Needs placement</h2>
-            <p>These items are missing from the preview. Choose a destination for each one.</p>
-            @for (node of unplaced(); track node.id) {
-              <div class="unplaced">
-                <button type="button" (click)="inspect(node.id)">{{ nodeTitle(node) }}</button>
-                <p>{{ describeReview(node) }}</p>
-                <label
-                  >Destination
-                  <select #destination>
-                    @for (parent of targets(); track parent.id; let index = $index) {
-                      <option [value]="parent.id">{{ nodeTitle(parent) }} {{ index + 1 }}</option>
-                    }
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  [disabled]="!targets().length"
-                  (click)="place(node, destination.value)"
-                >
-                  Place item
-                </button>
-              </div>
-            }
+        @if (!layoutTrial()) {
+          <section
+            #placementHeading
+            tabindex="-1"
+            id="studio-unplaced"
+            aria-label="Section placement"
+          >
+            <tf-section-placement
+              [design]="design()"
+              [review]="review()"
+              [itemNames]="itemNames()"
+              (changed)="designChange.emit($event)"
+            />
           </section>
         }
         <section aria-labelledby="studio-tree">
@@ -423,44 +409,78 @@
     tabindex="0"
     aria-labelledby="studio-preview"
   >
-    <h2 id="studio-preview">{{ layoutTrial()?.name || 'Design preview' }}</h2>
-    <p role="status">{{ previewMessage() }}</p>
-    @if (!layoutTrial() && currentStyleLabel()) {
-      <p>Previewing {{ currentStyleLabel() }}</p>
-    }
-    @if (layoutTrial()) {
-      @if (trialUnplaced().length) {
-        <h3>Needs placement</h3>
-        <p>Apply the layout, then place these items to include them in the resume.</p>
-        <ul>
-          @for (node of trialUnplaced(); track node.id) {
-            <li>{{ nodeTitle(node) }}</li>
-          }
-        </ul>
-      }
-      @if (trialStyles().length) {
-        <h3>Style changes</h3>
-        <ul>
-          @for (review of trialStyles(); track review.node) {
-            <li>{{ styleChange(review) }}</li>
-          }
-        </ul>
-      }
-      <div class="actions trial-actions">
-        <button type="button" (click)="finishTrial(false)">Cancel trial</button>
+    @if (layoutTrial(); as trial) {
+      <div class="trial-controls">
+        <h2 id="studio-preview">{{ trial.name }}</h2>
+        <p role="status">{{ previewMessage() }}</p>
+        @if (!currentTrialSaved()) {
+          <div class="compare" role="group" aria-label="Compare layouts">
+            @for (template of library().templates; track template.id) {
+              @if (!template.saved && !template.hasSuggestedTheme) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="trial.design.template?.id === template.id"
+                  (click)="compareLayout(template)"
+                >
+                  <span class="diagram" [attr.data-layout]="template.id" aria-hidden="true"></span>
+                  {{ template.name }}
+                </button>
+              }
+            }
+          </div>
+        }
+        <div class="actions trial-actions">
+          <button type="button" (click)="finishTrial(false)">Cancel trial</button>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="
+              previewPending() ||
+              !preview() ||
+              (!trialPaper()?.measuredPages() && !needsInitialPlacement())
+            "
+            (click)="finishTrial(true)"
+          >
+            Apply layout
+          </button>
+        </div>
         <button
           type="button"
-          class="primary"
-          [disabled]="
-            previewPending() ||
-            !preview() ||
-            (!trialPaper()?.measuredPages() && !needsInitialPlacement())
-          "
-          (click)="finishTrial(true)"
+          class="arrange-toggle"
+          aria-controls="trial-arrange"
+          [attr.aria-expanded]="!collapsed()"
+          (click)="collapsed.set(!collapsed())"
         >
-          Apply layout
+          {{ collapsed() ? 'Show section controls' : 'Hide section controls' }}
+          @if (trialUnplaced().length) {
+            ({{ trialUnplaced().length }} not included)
+          }
         </button>
+        <tf-section-placement
+          id="trial-arrange"
+          [class.collapsed]="collapsed()"
+          [design]="trial.design"
+          [review]="trial.review"
+          [itemNames]="itemNames()"
+          (changed)="trialChange.emit($event)"
+        />
+        @if (trialStyles().length) {
+          <div class="trial-notes">
+            <h3>Style changes</h3>
+            <ul>
+              @for (review of trialStyles(); track review.node) {
+                <li>{{ styleChange(review) }}</li>
+              }
+            </ul>
+          </div>
+        }
       </div>
+    } @else {
+      <h2 id="studio-preview">Design preview</h2>
+      <p role="status">{{ previewMessage() }}</p>
+      @if (currentStyleLabel()) {
+        <p>Previewing {{ currentStyleLabel() }}</p>
+      }
     }
     @if (preview(); as current) {
       @if (layoutTrial()) {

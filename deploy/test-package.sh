@@ -152,15 +152,15 @@ request "$resumes/$draft" | jq -e '.draft.version == 2 and ([.fields[].baseText]
 studio="workspaces/$workspace/design-studio"
 request "$studio/library" | jq -e '
   (.templates | map([.id, .version]) | sort) == [
-    ["credentials-first", 2],
-    ["graduate", 2],
-    ["impact-first", 2],
-    ["professional", 2],
-    ["research", 2],
-    ["sequential-columns", 1],
-    ["sidebar", 1],
-    ["single-column", 1],
-    ["technical-portfolio", 2]
+    ["credentials-first", 3],
+    ["graduate", 3],
+    ["impact-first", 3],
+    ["professional", 3],
+    ["research", 3],
+    ["sequential-columns", 2],
+    ["sidebar", 2],
+    ["single-column", 2],
+    ["technical-portfolio", 3]
   ]' >/dev/null
 candidate=$(request "$studio/drafts/$draft" | jq -ce '{expectedVersion:.reference.draftVersion,design}')
 request "$studio/drafts/$draft/preview" -H "X-CSRF-TOKEN: $token" --json "$candidate" |

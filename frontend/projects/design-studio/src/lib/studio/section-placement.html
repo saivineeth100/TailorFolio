@@ -1,0 +1,51 @@
+@if (sections().length) {
+  @if (design().unplaced.length) {
+    <h3>Needs placement</h3>
+    <p role="status">Choose a location to include each item.</p>
+  } @else {
+    <h3>Arrange sections</h3>
+  }
+  @for (section of sections(); track section.node.id) {
+    <div class="placement" [class.unplaced]="!section.parent">
+      <label>
+        <span>{{ section.label }}</span>
+        <select
+          #where
+          [attr.aria-label]="'Place ' + section.label"
+          (change)="relocate(section.node, section.parent, where.value)"
+        >
+          <option value="" [selected]="!section.parent">Not included</option>
+          @for (target of targets(); track target.node.id) {
+            <option [value]="target.node.id" [selected]="section.parent?.id === target.node.id">
+              {{ target.label }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (section.parent; as parent) {
+        <div class="order">
+          <button
+            #up
+            type="button"
+            [attr.aria-label]="'Move ' + section.label + ' up'"
+            [attr.aria-disabled]="!canMove(parent, section.node.id, -1)"
+            (click)="reorder(parent, section.node.id, -1, up)"
+          >
+            &#8593;
+          </button>
+          <button
+            #down
+            type="button"
+            [attr.aria-label]="'Move ' + section.label + ' down'"
+            [attr.aria-disabled]="!canMove(parent, section.node.id, 1)"
+            (click)="reorder(parent, section.node.id, 1, down)"
+          >
+            &#8595;
+          </button>
+        </div>
+      } @else if (section.note) {
+        <small>{{ section.note }}</small>
+      }
+    </div>
+  }
+}

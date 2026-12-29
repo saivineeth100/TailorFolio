@@ -7,9 +7,12 @@ Authors draft layouts, themes and custom components and presents shared previews
   - `lib/`
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - Coordinates tool navigation, placement of text-only trials, style scopes and block selection.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates tool navigation, starter comparisons, trial edits and block selection.
+      - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Moves sections between named layout regions while retaining their identities and controls order within each region.
+      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Offers a destination picker for each section, including omitted items.
+      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Fits the placement controls to the panel width and highlights omitted content.
       - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows catalog-supplied style choices and inheritance, sample thumbnails and measured private layout trials.
-      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Places selected properties to the right of the desktop preview, constrains gallery thumbnails and switches between tools and live view on phones.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Places selected properties to the right of the desktop preview, constrains gallery thumbnails and switches between tools and live view on phones. Places the layout controls next to the preview on desktop and above it on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks that placing an unplaced node retains its placement ID.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.

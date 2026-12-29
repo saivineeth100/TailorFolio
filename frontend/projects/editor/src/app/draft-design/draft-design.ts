@@ -58,6 +58,7 @@ export class DraftDesignEditor implements OnInit {
   protected readonly savedComponent = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly comparison = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly review = signal<readonly PlacementReview[]>([]);
+  private readonly arrangements = new Map<string, LayoutTrial>();
   protected readonly layoutTrial = signal<LayoutTrial | null>(null);
   protected readonly preview = signal<StudioPreview | null>(null);
   protected readonly previewPending = signal(false);
@@ -81,7 +82,7 @@ export class DraftDesignEditor implements OnInit {
       return this.preview()
         ? 'Provisional preview. Updating the design.'
         : 'Loading design preview.';
-    if (this.layoutTrial()) return 'Private layout trial. Your design is unchanged.';
+    if (this.layoutTrial()) return 'Preview only. Apply the layout, then save your design.';
     return this.edited()
       ? 'Provisional preview of the unsaved design.'
       : 'Select text to edit its block.';
@@ -142,7 +143,7 @@ export class DraftDesignEditor implements OnInit {
       this.library.set(value.library);
       this.history.set([]);
       this.review.set([]);
-      this.layoutTrial.set(null);
+      this.endTrial();
       this.stale.set(false);
       this.retry.set(null);
       this.preview.set(null);
@@ -174,7 +175,14 @@ export class DraftDesignEditor implements OnInit {
 
   protected tryLayout({ template, applyTheme }: { template: StudioTemplate; applyTheme: boolean }) {
     const candidate = this.candidate();
-    if (!candidate || this.layoutTrial() || this.readOnly() || this.stale()) return;
+    if (!candidate || this.busy() || this.readOnly() || this.stale()) return;
+    const arranged = this.arrangements.get(template.id);
+    if (arranged) {
+      this.status.set('');
+      this.preview.set(null);
+      this.layoutTrial.set(arranged);
+      return;
+    }
     this.read(
       this.api().layout({
         ...candidate,
@@ -188,18 +196,31 @@ export class DraftDesignEditor implements OnInit {
     );
   }
 
+  protected arrangeTrial(design: DraftDesign) {
+    const current = this.layoutTrial();
+    if (!current || this.busy() || this.stale() || this.readOnly()) return;
+    const arranged = { ...current, design };
+    if (design.template) this.arrangements.set(design.template.id, arranged);
+    this.layoutTrial.set(arranged);
+  }
+
+  private endTrial() {
+    this.arrangements.clear();
+    this.layoutTrial.set(null);
+  }
+
   protected applyLayout() {
     const trial = this.layoutTrial();
     if (!trial || !this.preview() || this.previewPending() || this.stale() || this.readOnly())
       return;
     this.change(trial.design);
     this.review.set(trial.review);
-    this.layoutTrial.set(null);
+    this.endTrial();
     this.status.set('Layout applied. Save the design to keep it.');
   }
 
   protected cancelLayout() {
-    this.layoutTrial.set(null);
+    this.endTrial();
     this.preview.set(null);
     this.status.set('Layout trial canceled.');
   }
