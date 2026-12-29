@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
   DestroyRef,
   ElementRef,
+  effect,
   inject,
   signal,
   viewChild,
@@ -11,9 +13,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { firstValueFrom } from 'rxjs';
+import { catchError, EMPTY, firstValueFrom, switchMap, take, takeUntil, timer } from 'rxjs';
 import { hostedBundlePath, hostedReference } from '../hosted-reference';
-import { MeasurementChoice } from '../measurement-choice/measurement-choice';
+import {
+  MeasurementChoice,
+  measurementRequestOptions,
+  type MeasurementConsent,
+} from '../measurement-choice/measurement-choice';
+import { viewerPageVisibility } from './viewer-page-visibility';
 
 const canvasLimit = 1600;
 
@@ -27,6 +34,9 @@ const canvasLimit = 1600;
 export class HostedPdf {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
+  private readonly viewerConsent = signal<MeasurementConsent | null>(null);
+  private readonly reportedPages = new Set<number>();
   private readonly destroy = inject(DestroyRef);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private loading?: PDFDocumentLoadingTask;
@@ -43,12 +53,43 @@ export class HostedPdf {
   protected readonly text = signal('');
   protected readonly links = signal<readonly string[]>([]);
   protected readonly allowedDownload = signal(false);
+  protected readonly downloadConsent = signal<MeasurementConsent | null>(null);
   protected readonly downloadPath = computed(() =>
     this.allowedDownload() ? '/viewer/' + this.reference() + '/download' : null,
   );
 
   constructor() {
     this.destroy.onDestroy(() => this.reset());
+    effect((onCleanup) => {
+      const consent = this.viewerConsent();
+      const canvas = this.canvas()?.nativeElement;
+      const page = this.page();
+      const reference = this.reference();
+      if (
+        !consent ||
+        !canvas ||
+        !this.ready() ||
+        this.reportedPages.has(page) ||
+        Date.now() >= consent.expiresAt
+      )
+        return;
+
+      const report = viewerPageVisibility(canvas, this.document)
+        .pipe(
+          take(1),
+          switchMap(() =>
+            this.http.post<void>(
+              hostedBundlePath(reference) + '/pdf/measurement/page-visible',
+              { proof: consent.proof, page },
+              measurementRequestOptions,
+            ),
+          ),
+          takeUntil(timer(new Date(consent.expiresAt))),
+          catchError(() => EMPTY),
+        )
+        .subscribe(() => this.reportedPages.add(page));
+      onCleanup(() => report.unsubscribe());
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       this.reset();
       const reference = params.get('reference');
@@ -56,6 +97,16 @@ export class HostedPdf {
       this.page.set(1);
       void this.show(1);
     });
+  }
+
+  protected prepareDownload(proof: HTMLInputElement, intent: HTMLInputElement) {
+    const consent = this.downloadConsent();
+    proof.value = consent && Date.now() < consent.expiresAt ? consent.proof : '';
+    intent.value = proof.value ? (globalThis.crypto?.randomUUID?.() ?? '') : '';
+  }
+
+  protected startViewerMeasurement(consent: MeasurementConsent) {
+    this.viewerConsent.set(consent);
   }
 
   protected visibility() {
@@ -162,6 +213,9 @@ export class HostedPdf {
     this.pdf = undefined;
     this.ready.set(false);
     this.measurementReferences.set([]);
+    this.viewerConsent.set(null);
+    this.downloadConsent.set(null);
+    this.reportedPages.clear();
     this.busy.set(false);
     this.allowedDownload.set(false);
     this.total.set(0);

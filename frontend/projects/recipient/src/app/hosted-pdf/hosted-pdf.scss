@@ -112,9 +112,11 @@ nav {
   padding: 0;
   border: 0;
 }
-.download {
+.download,
+button.download:hover {
   background: var(--workspace-action);
   color: white;
+  border-color: var(--workspace-action);
   padding: 0.5rem 0.8rem;
   border-radius: 0.35rem;
   text-decoration: none;

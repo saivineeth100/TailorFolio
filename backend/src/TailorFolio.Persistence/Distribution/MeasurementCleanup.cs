@@ -9,7 +9,11 @@ public sealed class MeasurementCleanup(AccountContext db, TimeProvider clock)
     {
         await db.Set<WebPageRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
             .ExecuteDeleteAsync(token);
+        await db.Set<WebLinkRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
+            .ExecuteDeleteAsync(token);
         await db.Set<PdfViewerRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
+            .ExecuteDeleteAsync(token);
+        await db.Set<PdfDownloadRequest>().Where(row => row.DetailUntil < DateTimeOffset.MinValue)
             .ExecuteDeleteAsync(token);
     }
 
@@ -17,7 +21,9 @@ public sealed class MeasurementCleanup(AccountContext db, TimeProvider clock)
     {
         var now = clock.GetUtcNow();
         var web = await db.Set<WebPageRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
+        var links = await db.Set<WebLinkRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
         var viewer = await db.Set<PdfViewerRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
-        return web + viewer;
+        var downloads = await db.Set<PdfDownloadRequest>().Where(row => row.DetailUntil <= now).ExecuteDeleteAsync(token);
+        return web + links + viewer + downloads;
     }
 }

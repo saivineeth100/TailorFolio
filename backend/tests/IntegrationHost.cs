@@ -70,8 +70,6 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         var workspace = await identity.Workspaces.AsNoTracking().SingleAsync(w => w.OwnerId == editor.Id, token);
         Assert.Equal("User", await identity.UserRoles.Where(r => r.UserId == editor.Id).Select(r => r.RoleId).SingleAsync(token));
 
-        await CheckMeasurementMigrationAsync(identity, identity.GetService<IMigrator>(), workspace.Id, token);
-
         // Replaying a populated installation must preserve owner state and the original identity.
         var settings = new Persistence.Operations.PrintDefaults(workspace.Id, 1, "letter", "portrait");
         identity.Defaults.Add(settings);
@@ -87,17 +85,23 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             CREATE ROLE tailorfolio_api LOGIN;
             CREATE ROLE tailorfolio_worker LOGIN;
             """, token);
-        var deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
-        foreach (var script in new[] { "api-access.sql", "worker.sql" })
-        {
-            var sql = await File.ReadAllTextAsync(Path.Combine(deploy, script), token);
-            await identity.Database.ExecuteSqlRawAsync(sql, token);
-        }
+        await CheckMeasurementMigrationAsync(identity, identity.GetService<IMigrator>(), workspace.Id, token);
+        await ApplyDeploymentGrantsAsync(identity, token);
         accounts = new NpgsqlConnectionStringBuilder(connection)
         {
             Options = "-c role=tailorfolio_api",
             MaxPoolSize = 1
         }.ConnectionString;
+    }
+
+    private static async Task ApplyDeploymentGrantsAsync(AccountContext db, CancellationToken token)
+    {
+        var deploy = Path.GetFullPath("../../../../../../deploy", AppContext.BaseDirectory);
+        foreach (var script in new[] { "api-access.sql", "worker.sql" })
+        {
+            var sql = await File.ReadAllTextAsync(Path.Combine(deploy, script), token);
+            await db.Database.ExecuteSqlRawAsync(sql, token);
+        }
     }
 
     private static async Task CheckMeasurementMigrationAsync(AccountContext db, IMigrator migrator, Guid workspace,
@@ -134,7 +138,25 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             UPDATE "ResumeDistributions" SET "MeasurementRequested" = 1, "MeasurementPolicyVersion" = 3,
                 "MeasurementDisabledAt" = now(), "CollectionVersion" = 2 WHERE "Id" = {{distribution}}
             """, token);
+        await ApplyDeploymentGrantsAsync(db, token);
+        Assert.True(await db.Database.SqlQuery<bool>(
+            $"SELECT to_regclass('public.worker_measurement_links') IS NOT NULL AS \"Value\"").SingleAsync(token));
+        var occurrence = Guid.NewGuid();
+        var intent = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "DistributionLinks" ("WorkspaceId", "Distribution", "Occurrence", "Slot", "Destination", "Mode", "ExpiresAt", "Disabled")
+            VALUES ({{workspace}}, {{distribution}}, {{occurrence}}, 'fixture', 'https://example.test/', 'Direct', now() + interval '1 hour', false);
+            INSERT INTO "WebLinkRequests" ("WorkspaceId", "Distribution", "Occurrence", "Intent", "Revision", "Navigation",
+                "PolicyVersion", "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "Pending")
+            VALUES ({{workspace}}, {{distribution}}, {{occurrence}}, {{intent}}, {{revision}}, {{Guid.NewGuid()}}, 3, 1,
+                now(), now() + interval '1 minute', now() + interval '1 hour', true);
+            """, token);
+        var pending = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, token));
+        Assert.Contains("Drain or discard pending web link events", pending.MessageText);
+        await db.Database.ExecuteSqlAsync($"DELETE FROM \"WebLinkRequests\" WHERE \"Intent\" = {intent}", token);
         await migrator.MigrateAsync(previous, token);
+        Assert.True(await db.Database.SqlQuery<bool>(
+            $"SELECT to_regclass('public.worker_measurement_links') IS NULL AS \"Value\"").SingleAsync(token));
         Assert.True(await db.Database.SqlQuery<bool>($$"""
             SELECT ("Reference" = {{reference}} AND "RevokedAt" IS NULL AND "Bundle" = '{"approved":true}'::jsonb)
                 AS "Value" FROM "ResumeDistributions" WHERE "Id" = {{distribution}}
@@ -144,6 +166,8 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
             SELECT "MeasurementRequested" AS "Value" FROM "ResumeDistributions" WHERE "Id" = {{distribution}}
             """).SingleAsync(token));
         await db.Database.ExecuteSqlAsync($$"""
+            DELETE FROM "DistributionLinks" WHERE "WorkspaceId" = {{workspace}} AND "Distribution" = {{distribution}}
+                AND "Occurrence" = {{occurrence}};
             DELETE FROM "ResumeDistributions" WHERE "Id" = {{distribution}};
             DELETE FROM "ResumeRevisions" WHERE "Id" = {{revision}};
             DELETE FROM "DraftDesignVersions" WHERE "DraftId" = {{draft}};

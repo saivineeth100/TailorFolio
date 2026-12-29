@@ -5,10 +5,15 @@
       [reference]="reference"
       [resumeAvailable]="!!resume()"
       [hidden]="!resume()"
+      (linkConsent)="linkConsent.set($event)"
     />
   }
   @if (resume(); as shared) {
-    <tf-document-preview [document]="shared" />
+    <tf-document-preview
+      [document]="shared"
+      (click)="reportLink($event)"
+      (auxclick)="reportLink($event)"
+    />
   } @else {
     <h1>Shared resume</h1>
     <p role="status">{{ status() }}</p>

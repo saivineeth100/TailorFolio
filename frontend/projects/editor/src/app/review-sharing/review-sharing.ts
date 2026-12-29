@@ -389,12 +389,10 @@ export class ReviewSharing implements OnInit {
 
   protected selectedSignals(state: MeasurementState) {
     const requested = state.requested.split(', ');
-    const names: string[] = measurementOptions
+    return measurementOptions
       .filter(({ value }) => state.requested === 'All' || requested.includes(value))
-      .map(({ label }) => label);
-    if (state.requested === 'All' || requested.includes('LinkRequests'))
-      names.push('Link requests');
-    return names.join(', ');
+      .map(({ label }) => label)
+      .join(', ');
   }
 
   protected openDelivery(share: Share) {

@@ -356,7 +356,7 @@ async function render(input, files) {
     check(!errors.length && pdf.length <= 32 * 1024 * 1024);
     inspect(pdf, plan, input);
     await inspectAnnotations(pdf, plan);
-    return pdf;
+    return { pdf, pageCount: plan.length };
   } finally {
     await browser.close();
   }
@@ -364,7 +364,12 @@ async function render(input, files) {
 
 try {
   const input = await readPackage();
-  const pdf = await render(input, await assets(process.argv[2]));
+  const { pdf, pageCount } = await render(input, await assets(process.argv[2]));
+  if (process.argv[3] === '--page-count-prefix') {
+    const count = Buffer.alloc(4);
+    count.writeUInt32BE(pageCount);
+    stdout.write(count);
+  }
   stdout.write(pdf);
 } catch {
   // Normal diagnostics never include the private payload, links, file names or extraction output.

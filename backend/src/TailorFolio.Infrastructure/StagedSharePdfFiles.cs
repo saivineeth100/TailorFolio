@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json;
 using TailorFolio.Application.Distribution;
 
 namespace TailorFolio.Infrastructure;
@@ -89,6 +90,29 @@ public sealed class StagedSharePdfFiles(string? executable, string? worker, stri
         catch (InvalidOperationException)
         {
             // The worker can exit between the check and the signal.
+        }
+    }
+
+    public async Task<int?> ReadPageCountAsync(Guid job, CancellationToken token)
+    {
+        if (stage is null || !Path.IsPathFullyQualified(stage)) return null;
+        try
+        {
+            await using var pdf = Open(job);
+            if (pdf is null) return null;
+            await using var manifest = File.OpenRead(Path.Combine(stage, job.ToString("N"), "manifest.json"));
+            if (manifest.Length > 1024) return null;
+            using var metadata = await JsonDocument.ParseAsync(manifest, cancellationToken: token);
+            var root = metadata.RootElement;
+            return root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("Length", out var length) && length.ValueKind == JsonValueKind.Number &&
+                length.TryGetInt64(out var bytes) && bytes == pdf.Length &&
+                root.TryGetProperty("PageCount", out var count) && count.ValueKind == JsonValueKind.Number &&
+                count.TryGetInt32(out var pages) && pages > 0 ? pages : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
         }
     }
 

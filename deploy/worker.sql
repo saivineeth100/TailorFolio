@@ -8,7 +8,7 @@ BEGIN
         RAISE EXCEPTION 'Expected a restricted worker login';
     END IF;
     IF EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
-        AND relname IN ('worker_schedule', 'worker_finished')
+        AND relname IN ('worker_schedule', 'worker_finished', 'worker_measurement_links')
         AND (relkind <> 'v' OR relowner <> current_user::regrole)) THEN
         RAISE EXCEPTION 'Unexpected worker view type or owner';
     END IF;
@@ -26,10 +26,55 @@ DROP POLICY IF EXISTS expire_page_requests ON "WebPageRequests";
 CREATE POLICY expire_page_requests ON "WebPageRequests" TO tailorfolio_worker
     USING ("DetailUntil" <= statement_timestamp());
 
+-- The worker can compare opaque identifiers against live eligibility without reading share secrets or URLs.
+CREATE OR REPLACE VIEW public.worker_measurement_links WITH (security_barrier=true) AS
+SELECT share."WorkspaceId", share."Id" AS "Distribution", link."Occurrence", share."Revision",
+       share."MeasurementPolicyVersion" AS "PolicyVersion", share."CollectionVersion",
+       LEAST(share."ExpiresAt", link."ExpiresAt") AS "ExpiresAt"
+FROM public."ResumeDistributions" share
+JOIN public."DistributionLinks" link ON link."WorkspaceId" = share."WorkspaceId" AND link."Distribution" = share."Id"
+WHERE NOT share."PrivateExport" AND share."RevokedAt" IS NULL AND share."ExpiresAt" > statement_timestamp()
+  AND share."MeasurementDisabledAt" IS NULL AND share."MeasurementPolicyVersion" IS NOT NULL
+  AND (share."MeasurementRequested" & 8) = 8
+  AND link."Mode" = 'Direct' AND NOT link."Disabled" AND link."ExpiresAt" > statement_timestamp()
+  AND (link."Destination" ILIKE 'https://%' OR link."Destination" ILIKE 'http://%');
+REVOKE ALL ON public.worker_measurement_links FROM PUBLIC;
+GRANT SELECT ON public.worker_measurement_links TO tailorfolio_worker;
+
+REVOKE ALL ON "WebLinkRequests" FROM tailorfolio_worker;
+GRANT SELECT ("WorkspaceId", "Distribution", "Occurrence", "Intent", "Revision", "PolicyVersion",
+    "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "Pending"),
+    UPDATE ("Pending"), DELETE ON "WebLinkRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_web_link_requests ON "WebLinkRequests";
+DROP POLICY IF EXISTS read_web_link_queue ON "WebLinkRequests";
+DROP POLICY IF EXISTS promote_web_link_queue ON "WebLinkRequests";
+DROP POLICY IF EXISTS delete_web_link_queue ON "WebLinkRequests";
+CREATE POLICY read_web_link_queue ON "WebLinkRequests" FOR SELECT TO tailorfolio_worker
+    USING (true);
+CREATE POLICY promote_web_link_queue ON "WebLinkRequests" FOR UPDATE TO tailorfolio_worker
+    USING ("Pending")
+    WITH CHECK (NOT "Pending" AND "DetailUntil" > statement_timestamp() AND EXISTS (
+        SELECT FROM public.worker_measurement_links link
+        WHERE link."WorkspaceId" = "WebLinkRequests"."WorkspaceId"
+            AND link."Distribution" = "WebLinkRequests"."Distribution"
+            AND link."Occurrence" = "WebLinkRequests"."Occurrence"
+            AND link."Revision" = "WebLinkRequests"."Revision"
+            AND link."PolicyVersion" = "WebLinkRequests"."PolicyVersion"
+            AND link."CollectionVersion" = "WebLinkRequests"."CollectionVersion"
+            AND link."ExpiresAt" >= "WebLinkRequests"."AggregateUntil"));
+CREATE POLICY delete_web_link_queue ON "WebLinkRequests" FOR DELETE TO tailorfolio_worker
+    USING ("Pending" OR "DetailUntil" <= statement_timestamp());
+
 REVOKE ALL ON "PdfViewerRequests" FROM tailorfolio_worker;
 GRANT SELECT ("DetailUntil"), DELETE ON "PdfViewerRequests" TO tailorfolio_worker;
 DROP POLICY IF EXISTS expire_viewer_requests ON "PdfViewerRequests";
 CREATE POLICY expire_viewer_requests ON "PdfViewerRequests" TO tailorfolio_worker
+    USING ("DetailUntil" <= statement_timestamp());
+
+REVOKE ALL ON "PdfDownloadRequests" FROM tailorfolio_worker;
+GRANT SELECT ("DetailUntil"), DELETE ON "PdfDownloadRequests" TO tailorfolio_worker;
+DROP POLICY IF EXISTS expire_download_requests ON "PdfDownloadRequests";
+CREATE POLICY expire_download_requests ON "PdfDownloadRequests" TO tailorfolio_worker
     USING ("DetailUntil" <= statement_timestamp());
 
 -- Only this administrator-owned projection crosses RLS for discovery. No payloads or lease tokens.

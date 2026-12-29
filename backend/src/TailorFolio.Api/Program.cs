@@ -22,7 +22,8 @@ if (args is ["--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage
 
 if (args is ["--queue-once" or "--check-worker"])
 {
-    Environment.ExitCode = await QueueBatch.RunAsync(checkOnly: args[0] == "--check-worker");
+    Environment.ExitCode = await QueueBatch.RunAsync(checkOnly: args[0] == "--check-worker",
+        ReadMeasurementPolicy(Host.CreateApplicationBuilder().Configuration));
     return;
 }
 
@@ -34,13 +35,7 @@ builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
 builder.Services.AddSingleton(new DistributionLinkOrigin(builder.Configuration["DistributionLinks:Origin"]));
-var measurement = builder.Configuration.GetSection("Measurement");
-_ = int.TryParse(measurement["PolicyVersion"], out var policyVersion);
-_ = int.TryParse(measurement["DetailDays"], out var detailDays);
-_ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
-_ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
-_ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
-builder.Services.AddSingleton(new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled));
+builder.Services.AddSingleton(ReadMeasurementPolicy(builder.Configuration));
 var pdf = builder.Configuration.GetSection("SharePdf");
 builder.Services.AddSingleton<ISharePdfFiles>(new StagedSharePdfFiles(pdf["Host"], pdf["Worker"], pdf["Stage"],
     pdf["Node"], pdf["Script"], pdf["Assets"]));
@@ -134,5 +129,16 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 app.MapTailorFolioMcp();
 await app.RunAsync();
+
+static MeasurementPolicy ReadMeasurementPolicy(IConfiguration configuration)
+{
+    var measurement = configuration.GetSection("Measurement");
+    _ = int.TryParse(measurement["PolicyVersion"], out var policyVersion);
+    _ = int.TryParse(measurement["DetailDays"], out var detailDays);
+    _ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
+    _ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
+    _ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
+    return new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled);
+}
 
 public partial class Program;

@@ -14,6 +14,7 @@ EnvironmentFile=-/etc/tailorfolio-mail.conf
 EnvironmentFile=-/etc/tailorfolio-render.conf
 StateDirectory=tailorfolio
 StateDirectoryMode=0700
+EnvironmentFile=-/etc/tailorfolio-measurement.conf
 ExecStart=/opt/tailorfolio/dotnet TailorFolio.Api.dll
 Restart=on-failure
 RestartSec=5

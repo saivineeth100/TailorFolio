@@ -116,11 +116,15 @@ test('stages immutable A4 and Letter PDFs with ordered multilingual text and nat
       const first = run(folder, job, input);
       assert.ifError(first.error);
       assert.equal(first.status, 0, first.stderr);
-      const path = join(folder, job.replaceAll('-', ''), 'resume.pdf');
-      const pdf = await readFile(path);
+      const artifact = join(folder, job.replaceAll('-', ''));
+      const pdf = await readFile(join(artifact, 'resume.pdf'));
+      const manifest = JSON.parse(await readFile(join(artifact, 'manifest.json'), 'utf8'));
       const report = inspectPdf(pdf, 'pdfinfo', ['-']);
       assert.match(report, size === 0 ? /Page size:.*\(A4\)/ : /Page size:.*\(letter\)/i);
-      assert.ok(Number(/^Pages:\s+(\d+)/m.exec(report)[1]) > 1);
+      const pageCount = Number(/^Pages:\s+(\d+)/m.exec(report)[1]);
+      assert.ok(pageCount > 1);
+      assert.equal(manifest.PageCount, pageCount);
+      assert.equal(manifest.Length, pdf.length);
       const text = inspectPdf(pdf, 'pdftotext', ['-raw', '-enc', 'UTF-8', '-', '-']);
       assert.match(
         text,
@@ -143,7 +147,7 @@ test('stages immutable A4 and Letter PDFs with ordered multilingual text and nat
       assert.ok(text.includes('<img src="https://example.test/blocked">'));
       assert.ok(!annotations.includes('https://example.test/blocked'));
       assert.equal(run(folder, job, input).stdout, first.stdout);
-      assert.deepEqual(await readFile(path), pdf);
+      assert.deepEqual(await readFile(join(artifact, 'resume.pdf')), pdf);
       assert.equal(run(folder, job, bundle(1 - size)).status, 1);
     }
   } finally {

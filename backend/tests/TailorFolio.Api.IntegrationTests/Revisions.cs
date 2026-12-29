@@ -836,6 +836,7 @@ public sealed class Revisions(IntegrationHost host)
         var web = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
         var url = $"/v1/public/shares/{share.SharePath[3..]}/pdf/measurement";
         var intake = url + "/viewer-request";
+        var pageVisible = url + "/page-visible";
         using var pending = await recipient.GetAsync(url, Token);
         Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
         var pdf = await PostAsync<DistributionPdf>(editor, $"{shares}/{share.Id}/pdf", new { });
@@ -867,6 +868,9 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await recorded.ToListAsync(Token));
         var consent = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(notice.Challenge, true));
         Assert.Equal(clock.Now.AddMinutes(30), consent.ExpiresAt);
+        Assert.True(consent.PageVisibilityAllowed);
+        var pageOne = new ViewerPageSignal(consent.Proof, 1);
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
         Assert.Empty(await recorded.ToListAsync(Token));
         await ExpectAsync(recipient, web + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
         await ExpectAsync(recipient, $"/v1/public/shares/{second.SharePath[3..]}/pdf/measurement/viewer-request",
@@ -876,7 +880,23 @@ public sealed class Revisions(IntegrationHost host)
             ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NoContent));
         Assert.Equal(pdfJob, await recorded.SingleAsync(Token));
 
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
+        clock.Now = clock.Now.AddSeconds(1);
+        await ExpectAsync(recipient, pageVisible, pageOne with { Page = 3 }, HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, pageVisible, pageOne with { Proof = webChoice.Proof }, HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, $"/v1/public/shares/{second.SharePath[3..]}/pdf/measurement/page-visible",
+            pageOne, HttpStatusCode.NotFound);
+        await Task.WhenAll(
+            ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NoContent),
+            ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NoContent));
+        await ExpectAsync(recipient, pageVisible, pageOne with { Page = 2 }, HttpStatusCode.NoContent);
+        var pages = admin.Database.SqlQuery<int>($"""
+            SELECT "Page" AS "Value" FROM "PdfViewerPages" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Equal(new[] { 1, 2 }, await pages.OrderBy(page => page).ToListAsync(Token));
+
         clock.Now = consent.ExpiresAt;
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
         await ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
         var nextNotice = await GetAsync<ViewerMeasurementNotice>(recipient, url);
         var next = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(nextNotice.Challenge, true));
@@ -896,6 +916,199 @@ public sealed class Revisions(IntegrationHost host)
             """, Token);
         await cleanup.RemoveExpiredAsync(Token);
         Assert.Empty(await recorded.ToListAsync(Token));
+        Assert.Empty(await pages.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task ExplicitPdfDownloadsDeduplicateAndDeliverWithExpiredConsent()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton<ISharePdfFiles>(new TestSharePdfFiles());
+            }));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(2),
+            AllowPdfDownload: true, Measurement: MeasurementSignals.DownloadRequests);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var pdf = await PostAsync<DistributionPdf>(editor, $"{shares}/{share.Id}/pdf", new { });
+        var path = Assert.IsType<string>(pdf.DownloadPath);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/pdf/measurement";
+        var notice = await GetAsync<ViewerMeasurementNotice>(reader, url);
+        var consent = await PostAsync<ViewerMeasurementConsent>(reader, url, new ViewerMeasurementChoice(notice.Challenge, true));
+        Assert.True(consent.DownloadAllowed);
+        Assert.False(consent.ViewerActivityAllowed);
+        await ExpectAsync(reader, url + "/viewer-request", new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+
+        async Task Download(Guid intent, string proof)
+        {
+            using var body = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["proof"] = proof,
+                ["intent"] = intent.ToString()
+            });
+            using var response = await reader.PostAsync(path, body, Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.Equal(TestSharePdfFiles.Bytes, await response.Content.ReadAsByteArrayAsync(Token));
+        }
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observations = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Intent" AS "Value" FROM "PdfDownloadRequests" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Equal(TestSharePdfFiles.Bytes, await reader.GetByteArrayAsync(path, Token));
+        Assert.Equal(TestSharePdfFiles.Bytes, await reader.GetByteArrayAsync(pdf.ViewerPath, Token));
+        await Download(Guid.NewGuid(), "invalid");
+        Assert.Empty(await observations.ToListAsync(Token));
+
+        var first = Guid.NewGuid();
+        await Task.WhenAll(Download(first, consent.Proof), Download(first, consent.Proof));
+        Assert.Equal(first, await observations.SingleAsync(Token));
+        var second = Guid.NewGuid();
+        await Download(second, consent.Proof);
+        clock.Now = consent.ExpiresAt;
+        await Download(Guid.NewGuid(), consent.Proof);
+        Assert.Equal(new[] { first, second }.Order(), (await observations.ToListAsync(Token)).Order());
+    }
+
+    [Fact]
+    public async Task WebLinkMeasurementRequiresCurrentConsentAndApprovedDirectOccurrence()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.AddSingleton(new DistributionLinkOrigin("https://share.example.test"));
+            }));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor, repeatLinks: true);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, clock.Now.AddHours(2),
+            Measurement: MeasurementSignals.LinkRequests);
+        var share = await PostAsync<DistributionReference>(editor, shares, request);
+        var links = await GetAsync<DistributionLink[]>(editor, $"{shares}/{share.Id}/links");
+        Assert.Equal(2, links.Length);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var intake = url + "/link-request";
+
+        async Task<WebMeasurementConsent> Accept(string path)
+        {
+            var notice = await GetAsync<WebMeasurementNotice>(reader, path);
+            Assert.Contains("direct web links", notice.Notice);
+            return await PostAsync<WebMeasurementConsent>(reader, path, new WebMeasurementChoice(notice.Challenge, true));
+        }
+
+        var consent = await Accept(url);
+        Assert.True(consent.LinkAllowed);
+        Assert.False(consent.WebActivityAllowed);
+        await ExpectAsync(reader, url + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
+
+        var intent = new WebLinkSignal(consent.Proof, links[0].Slot, Guid.NewGuid());
+        await ExpectAsync(reader, intake, intent with { Proof = null }, HttpStatusCode.NotFound);
+        await ExpectAsync(reader, intake, intent with { Slot = "unknown-slot" }, HttpStatusCode.NotFound);
+        var copy = await PostAsync<DistributionReference>(editor, shares, request with
+        {
+            RequestId = Guid.NewGuid(),
+            Links = [new(links[0].Slot, LinkDelivery.Unmeasured)]
+        });
+        var copyUrl = $"/v1/public/shares/{copy.SharePath[3..]}/measurement";
+        var copyIntake = copyUrl + "/link-request";
+        await ExpectAsync(reader, copyIntake, intent, HttpStatusCode.NotFound);
+        await ExpectAsync(reader, copyIntake, intent with { Proof = (await Accept(copyUrl)).Proof }, HttpStatusCode.NotFound);
+        var redirect = Assert.Single(await GetAsync<DistributionLink[]>(editor, $"{shares}/{copy.Id}/links"),
+            link => link.Slot == links[0].Slot);
+        using var unmeasured = await reader.GetAsync(redirect.RedirectPath, Token);
+        Assert.Equal(HttpStatusCode.Found, unmeasured.StatusCode);
+        Assert.Equal(redirect.Destination, unmeasured.Headers.Location?.AbsoluteUri);
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var observations = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Occurrence" AS "Value" FROM "WebLinkRequests"
+            WHERE NOT "Pending" AND "Distribution" IN ({share.Id}, {copy.Id})
+            """);
+        var pending = admin.Database.SqlQuery<Guid>($"""
+            SELECT "Intent" AS "Value" FROM "WebLinkRequests" WHERE "Pending"
+            """);
+        Assert.Empty(await observations.ToListAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        await using var otherWorker = new Operations(host).Independent("tailorfolio_worker");
+        var policy = new MeasurementPolicy(3, 30, 90, RetentionAvailable: true);
+        var queue = new WebLinkQueue(worker, clock, policy);
+        var parallelQueue = new WebLinkQueue(otherWorker, clock, policy);
+        await queue.CheckAccessAsync(Token);
+
+        await Task.WhenAll(
+            ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent),
+            ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent));
+        Assert.Equal(intent.Intent, await pending.SingleAsync(Token));
+        Assert.Empty(await observations.ToListAsync(Token));
+        var batches = await Task.WhenAll(queue.ProcessAsync(Token), parallelQueue.ProcessAsync(Token));
+        Assert.Equal(1, batches.Sum(batch => batch.Recorded));
+        Assert.Equal(0, batches.Sum(batch => batch.Discarded));
+        Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
+        await ExpectAsync(reader, intake, intent, HttpStatusCode.NoContent);
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        // A policy rollout between admission and processing invalidates the queued observation.
+        var second = intent with { Slot = links[1].Slot, Intent = Guid.NewGuid() };
+        await ExpectAsync(reader, intake, second, HttpStatusCode.NoContent);
+        var updatedPolicy = new WebLinkQueue(worker, clock, policy with { Version = 4 });
+        Assert.Equal(new WebLinkBatch(0, 1), await updatedPolicy.ProcessAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+
+        await ExpectAsync(reader, intake, second with { Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        using var disabled = await editor.DeleteAsync($"{shares}/{share.Id}/measurement", Token);
+        disabled.EnsureSuccessStatusCode();
+        await ExpectAsync(reader, intake, intent with { Intent = Guid.NewGuid() }, HttpStatusCode.NotFound);
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+
+        var copyConsent = await Accept(copyUrl);
+        await ExpectAsync(reader, copyIntake, second with { Proof = copyConsent.Proof, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        using var withdrawn = await editor.DeleteAsync($"{shares}/{copy.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+
+        var expiring = await PostAsync<DistributionReference>(editor, shares, request with
+        {
+            RequestId = Guid.NewGuid(),
+            ExpiresAt = clock.Now.AddMinutes(10)
+        });
+        var expiringUrl = $"/v1/public/shares/{expiring.SharePath[3..]}/measurement";
+        var expiringConsent = await Accept(expiringUrl);
+        await ExpectAsync(reader, expiringUrl + "/link-request",
+            intent with { Proof = expiringConsent.Proof, Intent = Guid.NewGuid() }, HttpStatusCode.NoContent);
+        clock.Now = expiring.ExpiresAt;
+        Assert.Equal(new WebLinkBatch(0, 1), await queue.ProcessAsync(Token));
+        Assert.Equal(new WebLinkBatch(0, 0), await parallelQueue.ProcessAsync(Token));
+        Assert.Empty(await pending.ToListAsync(Token));
+        Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
+        Assert.Contains(links[0].Destination, await reader.GetStringAsync(share.SharePath, Token));
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider
@@ -1262,6 +1475,9 @@ public sealed class Revisions(IntegrationHost host)
 
         public Stream? Open(Guid job) =>
             staged.TryGetValue(job, out var bytes) ? new MemoryStream(bytes, writable: false) : null;
+
+        public Task<int?> ReadPageCountAsync(Guid job, CancellationToken token) =>
+            Task.FromResult<int?>(staged.ContainsKey(job) ? 2 : null);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

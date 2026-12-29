@@ -728,8 +728,8 @@ removes measurement settings while preserving delivery records.
 
 In Review and Sharing, save or open a revision and expand **Measurement and
 destinations**. New links start with measurement requests off. The owner can
-request web or hosted PDF activity and, when PDF downloads are allowed,
-download requests. Each new link has its own expiry and selection. A retry
+request web or hosted PDF activity, direct web link activations and, when PDF
+downloads are allowed, download requests. Each new link has its own expiry and selection. A retry
 resumes the original request. **Copy link** reuses the existing share.
 **Prepare clean PDF** uses direct links and skips measurement requests.
 
@@ -838,9 +838,71 @@ After opt-in the viewer posts the proof to
 `/v1/public/shares/{reference}/pdf/measurement/viewer-request` and receives
 204 for a recorded start or eligible replay. The same challenge keeps one
 session across retries. Page changes keep the viewer's choice in memory.
-PDF byte ranges use their delivery route. Viewer page visibility and explicit
-download observations are separate checkpoints. The worker removes raw viewer
+PDF byte ranges use their delivery route. The worker removes raw viewer
 requests after their detail deadline.
+
+### Hosted PDF page visibility (I10.h)
+
+When the staging manifest includes a verified page count, the viewer notice
+offers page visibility measurement. After a consented viewer start, a
+foreground page qualifies when its canvas
+occupies at least half of the smaller of its area and the viewport area for a
+continuous second. Hiding the tab, changing pages, or falling below that
+threshold resets the interval. The viewer posts the session proof and page
+number to `/v1/public/shares/{reference}/pdf/measurement/page-visible`.
+
+The API checks the current PDF share, recorded viewer start, and page number
+against the page count verified by the isolated renderer. It records each
+distinct page once per viewer session. Page observations expire with that
+session's retained details. Page measurement requires a staging manifest
+with a verified page count.
+
+### Explicit PDF downloads (I10.i)
+
+When the hosted PDF allows downloads and its owner requests download
+measurement, the recipient notice offers that choice. An opted-in download
+button submits the consent proof and a new intent ID in the attachment POST
+body. The server opens the authorized PDF before attempting measurement,
+rechecks consent and policy against the active share, and records one request
+per intent. The event represents an accepted attachment request. Measurement
+has a bounded time budget, and the worker deletes expired download records.
+
+Recipients can download by GET. The attachment POST also serves the authorized
+PDF when its optional proof is expired, invalid, or unavailable.
+
+### Direct web link measurement (I10.j)
+
+Selecting **Direct links opened on the web resume** offers recipients an
+optional choice. After opt-in, a browser activation of a direct HTTP or HTTPS
+resume link sends the proof, approved slot handle and a fresh intent ID to
+`POST /v1/public/shares/{reference}/measurement/link-request`. The link
+navigates normally even if reporting fails. The database resolves the
+occurrence against the current share and rechecks policy and collection
+versions at insert time. Retries of the same intent and occurrence produce
+one raw request. Expired details are deleted by the worker.
+
+Email links, telephone links, unmeasured redirects and PDF link activations
+remain outside this intake. Link-only consent does not authorize page,
+foreground or pixel observations. Link observations store opaque handles and
+server time. They do not store an address or establish that a person reached
+the destination.
+
+### Queue processing and stale measurement (I10.k)
+
+Link intake stores an idempotent pending event with the admission time, frozen
+revision, approved occurrence, policy and collection versions, and retention
+deadlines. A pending row is outside the processed observation set. The worker
+processes bounded batches under its restricted database role. It promotes an
+event only when the current worker policy, share, approved occurrence and
+retention still match. It discards stale and expired events. Promotion and
+discard update the queue transactionally, and a retry after promotion keeps
+the same processed observation. Observations already recorded before the
+migration retain their processed status.
+
+The API and worker should use the same deployment measurement settings.
+In the systemd deployment both can load `/etc/tailorfolio-measurement.conf`.
+Restart the API after changing policy settings and let the next worker run
+resolve the queued events against that policy.
 
 ### Web and PDF link parity (E11)
 
