@@ -218,6 +218,9 @@ test('preserves wrapped and repeated link slots across web, clean PDF and separa
         return route.abort();
       }
       if (url.pathname === bundlePath) return route.fulfill({ json: input });
+      if (url.pathname === bundlePath + '/measurement' && route.request().method() === 'GET') {
+        return route.fulfill({ status: 404 });
+      }
       const path = url.pathname === sharePath ? 'index.html' : url.pathname.slice(1);
       if (!/^(?:media\/)?[a-zA-Z0-9_.-]+$/.test(path) || path.includes('..')) {
         fileRequests.push(url.pathname);
