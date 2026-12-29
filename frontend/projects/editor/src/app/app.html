@@ -13,7 +13,7 @@
 </header>
 <ng-content select="[workspace-settings]" />
 @if (!ready()) {
-  <main role="status">
+  <main role="status" [class.workspace-loading]="busy()">
     @if (busy()) {
       Loading your profile...
     } @else {

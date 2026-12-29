@@ -499,3 +499,38 @@ app-fork-editor .content-list .down::before {
     position: static;
   }
 }
+
+.workspace-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-height: 45dvh;
+  margin: 0 auto;
+  color: var(--workspace-muted);
+}
+.workspace-loading::before,
+.preview-busy::before {
+  display: inline-block;
+  content: '';
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 3px solid var(--workspace-border);
+  border-top-color: var(--workspace-action);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.preview-busy::before {
+  margin-right: 0.45rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-loading::before,
+  .preview-busy::before {
+    animation: workspace-spin 0.8s linear infinite;
+  }
+}
+@keyframes workspace-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

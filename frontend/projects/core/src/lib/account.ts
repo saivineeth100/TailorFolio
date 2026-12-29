@@ -94,11 +94,7 @@ export class Account {
     this.destination = target;
     this.suspend();
     const scope = target === 'editor' ? 'editor' : 'admin';
-    return this.http.get('/v1/access/' + scope, { observe: 'response', responseType: 'text' }).pipe(
-      switchMap((response) => {
-        if (response.status !== 204) throw new Error('Invalid access response');
-        return this.http.get<unknown>('/v1/auth/session');
-      }),
+    return this.readSession(scope).pipe(
       timeout(15000),
       map((data) => {
         if (
@@ -119,10 +115,23 @@ export class Account {
     );
   }
 
-  heartbeat() {
+  private readSession(scope?: 'editor' | 'admin') {
+    const session = this.http.get<unknown>('/v1/auth/session');
+    if (!scope) return session;
+    return this.http.get('/v1/access/' + scope, { observe: 'response', responseType: 'text' }).pipe(
+      switchMap((response) => {
+        if (response.status !== 204) throw new Error('Invalid access response');
+        return session;
+      }),
+    );
+  }
+
+  /** On tab return, recheck the route without interrupting an active save. */
+  heartbeat(verifyAccess = false) {
     const current = this.state();
     if (!('id' in current)) return of(null);
-    return this.http.get<unknown>('/v1/auth/session').pipe(
+    const scope = current.page === 'editor' ? 'editor' : 'admin';
+    return this.readSession(verifyAccess ? scope : undefined).pipe(
       timeout(15000),
       takeUntil(this.stop),
       tap((data) => {
@@ -130,12 +139,13 @@ export class Account {
           !object(data) ||
           data['userId'] !== current.id ||
           !roles(data['roles']) ||
-          !data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin')
+          !data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin') ||
+          (verifyAccess && current.roles.includes('Admin') && !data['roles'].includes('Admin'))
         )
           this.lock('forbidden');
       }),
       catchError((error) => {
-        this.lock(error.status === 401 ? 'login' : 'denied');
+        this.lock(error.status === 401 ? 'login' : error.status === 403 ? 'forbidden' : 'denied');
         return of(null);
       }),
     );

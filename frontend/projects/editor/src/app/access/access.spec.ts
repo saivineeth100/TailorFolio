@@ -45,6 +45,7 @@ it.each([
   await vi.waitFor(() => {
     harness.detectChanges();
     expect(root.querySelector('h1')?.textContent).toBe(heading);
+    if (status === 401) expect(document.activeElement).not.toBe(root.querySelector('h1'));
   });
   if (page === 'editor' && status === 204) {
     expect(root.querySelector('app-editor')).not.toBeNull();
@@ -113,6 +114,22 @@ it('keeps an expired edit detached until the same account returns and drops it o
   name.dispatchEvent(new Event('input'));
   name.focus();
   harness.detectChanges();
+  // Normal tab switches keep the working editor and focus mounted during verification.
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  harness.detectChanges();
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  harness.detectChanges();
+  expect(root.querySelector('input')).toBe(name);
+  expect(root.querySelector('.session-progress')).toBeTruthy();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  approve('owner');
+  harness.detectChanges();
+  expect(root.querySelector('.session-progress')).toBeNull();
+  expect(document.activeElement).toBe(name);
+  hidden.mockRestore();
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   Array.from(root.querySelectorAll('button'))
     .find((b) => b.textContent.includes('Sign out'))!

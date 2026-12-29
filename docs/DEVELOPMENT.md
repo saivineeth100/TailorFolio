@@ -54,7 +54,7 @@ The editor at `/admin/editor/` requires the `User` role. Administration at `/adm
 Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply InitialAccount before using the README credentials. The shared account cannot request or redeem password recovery codes.
 
 - Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
-- Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Check permissions again on tab return and browser history restoration.
+- Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Switch tabs while typing. The editor should keep focus and content during the background permission and identity check. Browser history restoration still requires full access verification.
 - From the admin dashboard, open **Manage users & roles** at `/admin/users/`. Review the account ID and confirm a grant or removal. The server enforces role restrictions. The UI reloads membership after a successful write.
 
 Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. The editor saves master profiles, job context, print settings and [private drafts](#independent-drafts-b06) on the server.
@@ -894,6 +894,10 @@ The gallery lists the newest version of each starter. Keep previous versions in 
 Review unmatched records under Needs placement before saving. Trials use the private draft and gallery thumbnails use an isolated fictional profile. The application bundles Inter for controls. Resumes retain their own authorized font choices and block overrides.
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
+
+In **Design**, select a mapped line on the canvas or a block in the layout tree. Expand **Component and theme** for variants. Adjust typography, color or spacing in the properties panel. Empty values inherit from the design. Drag blocks within a compatible sibling group or use the move buttons. Use **Undo** and **Redo** before saving the design. Collapse **Resume layouts** to keep the section controls in view, or use **Hide layout panel** on desktop for more canvas space.
+
+Select a field under **Content** in properties to edit its wording. Save or undo design edits first because both operations advance the same draft version. **Save wording** updates only this resume and refreshes the design. Source facts remain managed in Master profile.
 
 Choose a starter in **Design > Layout** to preview the selected draft. Under **Arrange sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. A highlighted item can be placed directly in the preview before applying. Switching between starters keeps each arrangement until you apply or cancel. **Apply layout** updates the editable design. **Save design** keeps it on the draft. **Cancel trial** leaves the previous design intact.
 

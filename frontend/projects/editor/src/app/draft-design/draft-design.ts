@@ -45,6 +45,7 @@ export class DraftDesignEditor implements OnInit {
   readonly styleTarget = input<{ item: string } | null>(null);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly dirtyChange = output<boolean>();
+  readonly editField = output<{ item: string; key: string }>();
   readonly savedVersion = output<number>();
   readonly busyChange = output<boolean>();
   readonly readOnly = input(false);
@@ -68,6 +69,7 @@ export class DraftDesignEditor implements OnInit {
   protected readonly status = signal('');
   protected readonly retry = signal<(() => void) | null>(null);
   protected readonly stale = signal(false);
+  protected readonly future = signal<readonly LayoutCandidate[]>([]);
   protected readonly history = signal<readonly LayoutCandidate[]>([]);
   protected readonly edited = computed(
     () => !!this.design() && this.design() !== this.snapshot()?.design,
@@ -142,6 +144,7 @@ export class DraftDesignEditor implements OnInit {
       this.design.set(value.snapshot.design);
       this.library.set(value.library);
       this.history.set([]);
+      this.future.set([]);
       this.review.set([]);
       this.endTrial();
       this.stale.set(false);
@@ -150,7 +153,16 @@ export class DraftDesignEditor implements OnInit {
     });
   }
 
+  /** Content saves advance the shared version. Reopen before accepting more edits. */
+  refreshAfterContentSave() {
+    if (!this.unsaved()) {
+      this.stale.set(true);
+      this.load();
+    }
+  }
+
   protected change(design: DraftDesign) {
+    this.future.set([]);
     const previous = this.design();
     if (previous) {
       const entry = { design: previous, review: this.review() };
@@ -162,11 +174,24 @@ export class DraftDesignEditor implements OnInit {
 
   protected undo() {
     const previous = this.history().at(-1);
-    if (!previous) return;
+    const current = this.design();
+    if (!previous || !current) return;
+    this.future.update((items) => [...items, { design: current, review: this.review() }]);
     this.design.set(previous.design);
     this.history.update((items) => items.slice(0, -1));
     this.review.set(previous.review);
     this.status.set('Design change undone.');
+  }
+
+  protected redo() {
+    const next = this.future().at(-1);
+    const current = this.design();
+    if (!next || !current) return;
+    this.history.update((items) => [...items, { design: current, review: this.review() }]);
+    this.future.update((items) => items.slice(0, -1));
+    this.design.set(next.design);
+    this.review.set(next.review);
+    this.status.set('Design change redone.');
   }
 
   protected showPreview() {
@@ -253,6 +278,7 @@ export class DraftDesignEditor implements OnInit {
         this.snapshot.set({ ...previous, reference, design: candidate.design });
         this.stale.set(false);
         this.history.set([]);
+        this.future.set([]);
         this.status.set('Design saved to this resume.');
         this.savedVersion.emit(reference.draftVersion);
       },

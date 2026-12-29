@@ -163,8 +163,28 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
         return route.fulfill({
           json: {
             reference: { draft: draft.id, draftVersion: draft.version, version: 1 },
-            design: { schema: 1, root: 'root', nodes: [], unplaced: [] },
-            items: [],
+            design: {
+              schema: 1,
+              root: 'root',
+              unplaced: [],
+              nodes: [
+                {
+                  id: 'root',
+                  component: 'stack',
+                  componentVersion: 1,
+                  children: order.map((node) => ({ node, slot: 5 })),
+                },
+                ...order.map((item) => ({
+                  id: item,
+                  component: 'text',
+                  componentVersion: 1,
+                  item,
+                  placement: item,
+                  children: [],
+                })),
+              ],
+            },
+            items: order.map((id) => ({ id, kind: null, fields: ['text'] })),
           },
         });
       if (pathname === studio + '/preview') {
@@ -189,7 +209,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                         {
                           handle: item,
                           role: 'Text',
-                          text: fields.get(item).baseText,
+                          text: fields.get(item).replacement ?? fields.get(item).baseText,
                           style: {},
                           children: [],
                         },
@@ -210,6 +230,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
             },
             ownerReferences: order.map((item) => ({
               handle: item,
+              node: { draft: fields.get(item).target.item.draft, value: item },
               field: fields.get(item).target,
             })),
             diagnostics: [{ code: 'SLOT_UNPLACED' }],
@@ -218,6 +239,15 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       }
       if (pathname === resource + '/commands') {
         const body = request.postDataJSON();
+        if (body.commands.length) {
+          assert.equal(body.expectedVersion, 2);
+          assert.deepEqual(body.commands, [
+            { action: 'replace', item: first, key: 'text', text: 'Revised opening' },
+          ]);
+          fields.get(first).replacement = body.commands[0].text;
+          draft.version++;
+          return route.fulfill({ json: { id: draft.id, version: draft.version } });
+        }
         assert.equal(body.expectedVersion, 1);
         assert.deepEqual(body.commands, []);
         assert.deepEqual(body.itemOrder, [second, first]);
@@ -491,6 +521,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Design').tap();
     await page.getByText('Save or undo the content changes before editing the design.').waitFor();
     assert.equal(await button('Save design to resume').isDisabled(), true);
+    await button('Save content and continue').waitFor();
     await button('Content').tap();
     assert.equal(await wording.inputValue(), 'Opening text!');
     await button('Undo').tap();
@@ -555,6 +586,50 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       webPath,
     );
     await clean.waitFor();
+
+    await button('Design').tap();
+    const studioPanel = page.locator('tf-studio');
+    await button('Resume layouts').tap();
+    await studioPanel.locator('.layout-cards').waitFor({ state: 'hidden' });
+    await button('Live view').tap();
+    await button('Opening text / Inspect Style').tap();
+    const properties = studioPanel.locator('.properties');
+    await properties.getByLabel('Body Size (pt)', { exact: true }).fill('13');
+    await properties.getByLabel('Body Size (pt)', { exact: true }).press('Tab');
+    await button('Undo design change').tap();
+    await button('Redo design change').tap();
+    await properties.getByRole('button', { name: 'Reset Body Size to inherited' }).waitFor();
+    assert.equal(await properties.getByLabel('Body Size (pt)', { exact: true }).inputValue(), '13');
+    await button('Undo design change').tap();
+    await properties.getByRole('button', { name: 'Text', exact: true }).tap();
+    await page.getByRole('dialog').locator('textarea').fill('Revised opening');
+    await button('Save wording').tap();
+    await button('Live view').tap();
+    await button('Revised opening / Inspect Style').waitFor();
+    assert.equal(draft.version, 3);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await page.setViewportSize({ width: 1440, height: 920 });
+    await button('Hide layout panel').click();
+    await studioPanel.locator('.tools').waitFor({ state: 'hidden' });
+    assert.equal(await properties.isVisible(), true);
+    await button('Show layout panel').click();
+    const blocks = studioPanel.locator('.tree button[draggable="true"]');
+    const before = await blocks.allTextContents();
+    assert.equal(before.length, 2);
+    await blocks.first().dragTo(blocks.last());
+    await button('Undo design change').click({ trial: true });
+    assert.deepEqual(await blocks.allTextContents(), before.reverse());
+    await button('Undo design change').click();
+    const color = properties.getByLabel('Body Color', { exact: true });
+    await color.fill('#18417b');
+    await color.press('Tab');
+    await properties.getByRole('button', { name: 'Reset Body Color to inherited' }).click();
+    await properties
+      .getByRole('button', { name: 'Reset Body Color to inherited' })
+      .waitFor({ state: 'hidden' });
+    assert.equal(await color.inputValue(), '');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally {
     await browser.close();
   }
