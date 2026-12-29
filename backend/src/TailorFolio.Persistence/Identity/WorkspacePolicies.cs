@@ -20,22 +20,33 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
     {
         var result = operations.ToList();
         var drops = operations.OfType<DropTableOperation>().Select(table => table.Name).ToHashSet();
+        List<string> teardown = [];
         if (drops.Contains("PublishedResume"))
-            result.Insert(0, new SqlOperation { Sql = "DROP FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid);" });
+            teardown.Add("DROP FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid);");
+
+        var dropsPending = operations.OfType<DropColumnOperation>()
+            .Any(column => column.Table == "WebLinkRequests" && column.Name == "Pending");
+        if (dropsPending)
+            teardown.Add(WebLinkQueueRollback);
+        if (dropsPending || drops.Contains("DistributionLinks") || drops.Contains("ResumeDistributions"))
+            teardown.Add("DROP VIEW IF EXISTS public.worker_measurement_links;");
+        if (drops.Contains("WebLinkRequests"))
+            teardown.Add("""DROP POLICY IF EXISTS recipient_measurement_slot ON public."DistributionLinks";""");
         if (drops.Contains("DistributionLinks"))
-            result.Insert(0, new SqlOperation { Sql = """
+            teardown.Add("""
                 DROP TRIGGER withdraw_distribution_links ON "ResumeDistributions";
                 DROP FUNCTION public.withdraw_distribution_links();
-                """ });
+                """);
+
         if (drops.Contains("Workspaces"))
         {
             // Owner policies depend on Workspaces even after EF has dropped foreign keys.
-            result.Insert(0, new SqlOperation { Sql = """
-                DROP VIEW IF EXISTS public.worker_schedule, public.worker_finished;
-                """ });
+            teardown.Add("DROP VIEW IF EXISTS public.worker_schedule, public.worker_finished;");
             foreach (var name in drops.Where(name => name != "Workspaces"))
-                result.Insert(0, new SqlOperation { Sql = $"DROP POLICY IF EXISTS owner_only ON {Dependencies.SqlGenerationHelper.DelimitIdentifier(name)};" });
+                teardown.Add($"DROP POLICY IF EXISTS owner_only ON {Dependencies.SqlGenerationHelper.DelimitIdentifier(name)};");
         }
+        if (teardown.Count > 0)
+            result.Insert(0, new SqlOperation { Sql = string.Join("\n", teardown) });
 
         foreach (var table in operations.OfType<CreateTableOperation>())
         {
@@ -70,6 +81,23 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
         }
         return base.Generate(result, model, options);
     }
+
+    // The prior schema treats every row as processed. Refuse rollback while pending rows remain.
+    private const string WebLinkQueueRollback = """
+        LOCK TABLE public."WebLinkRequests" IN ACCESS EXCLUSIVE MODE;
+        SET LOCAL row_security = off;
+        DO $link_queue$
+        BEGIN
+            IF EXISTS (SELECT FROM public."WebLinkRequests" WHERE "Pending") THEN
+                RAISE EXCEPTION 'Drain or discard pending web link events before downgrading';
+            END IF;
+        END
+        $link_queue$;
+        DROP POLICY IF EXISTS recipient_link_request ON public."WebLinkRequests";
+        DROP POLICY IF EXISTS promote_web_link_queue ON public."WebLinkRequests";
+        DROP POLICY IF EXISTS delete_web_link_queue ON public."WebLinkRequests";
+        DROP POLICY IF EXISTS read_web_link_queue ON public."WebLinkRequests";
+        """;
 
     // Allow publication of an approved revision without direct API write access.
     private const string HomepagePolicy = """
