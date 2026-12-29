@@ -5,4 +5,5 @@ public interface ISharePdfFiles
 {
     Task<bool> StageAsync(Guid job, string bundle, CancellationToken token);
     Stream? Open(Guid job);
+    Task<int?> ReadPageCountAsync(Guid job, CancellationToken token);
 }

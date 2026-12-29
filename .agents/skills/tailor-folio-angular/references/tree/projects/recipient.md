@@ -23,6 +23,7 @@ Displays the public resume at the site root and adapts the page for printing.
       - [`hosted-pdf.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.ts) - Rechecks access on navigation and renders approved pages through the bundled PDF worker. Keeps the active viewer choice when pages change.
       - [`hosted-pdf.html`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.html) and [`hosted-pdf.scss`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.scss) - Present the PDF, page controls, accessible text and optional download.
       - [`hosted-pdf.spec.ts`](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/hosted-pdf.spec.ts) - Checks that denied access stops PDF loading.
+      - [viewer-page-visibility.ts](../../../../../../frontend/projects/recipient/src/app/hosted-pdf/viewer-page-visibility.ts) - Applies the viewport and continuous foreground interval before a page is eligible for measurement.
     - `recipient-shell/`
       - [`recipient-shell.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.ts) and [`recipient-shell.spec.ts`](../../../../../../frontend/projects/recipient/src/app/recipient-shell/recipient-shell.spec.ts) - Provide and check the public router outlet.
   - [`index.html`](../../../../../../frontend/projects/recipient/src/index.html) - Sets the public page title, viewport, base URL and favicon, and provides the `app-root` mount point.

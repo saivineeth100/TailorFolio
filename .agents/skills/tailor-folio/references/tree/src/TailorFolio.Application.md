@@ -8,9 +8,9 @@ Defines matching operations, batch validation, work leases and the shared catalo
   - [MeasurementPolicy.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/MeasurementPolicy.cs) - Defines opt-in signals, policy and collection versions, trusted recipient context and retention decisions.
   - [WebMeasurementScope.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/WebMeasurementScope.cs) - Defines live share scope and version binding for anonymous web consent.
   - [IWebMeasurementRequests.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IWebMeasurementRequests.cs) - Defines the verified web navigation consent and raw request, foreground signal and optional pixel intake contract, with session continuation and request receipts.
-  - [IViewerMeasurement.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IViewerMeasurement.cs) - Defines artifact-bound viewer scopes, consent sessions and raw viewer request intake.
+  - [IViewerMeasurement.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IViewerMeasurement.cs) - Defines artifact-bound viewer scopes, consent sessions raw viewer requests and page visibility intake.
   - [IDistributions.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IDistributions.cs) - Defines owner issuance, withdrawal, measurement controls, private PDF export and anonymous bundle, PDF access and PDF delivery contracts.
-  - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles and reopens private PDFs by assigned job.
+  - [ISharePdfFiles.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/ISharePdfFiles.cs) - Stages approved bundles, reopens private PDFs by assigned job and reads verified page counts.
   - [IPublishedResume.cs](../../../../../../backend/src/TailorFolio.Application/Distribution/IPublishedResume.cs) - Reads the explicitly published recipient bundle for the homepage. Defines versioned publication for an approved revision.
 - `Catalog/`
   - [`CustomComponents.cs`](../../../../../../backend/src/TailorFolio.Application/Catalog/CustomComponents.cs) - Defines the expected version, operation key and declarative payload for immutable workspace components.

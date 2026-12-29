@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228190528_PdfViewerRequests";
+    public override string LastMigrationId => "20261229034253_PdfViewerPages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -498,6 +498,31 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("distribution_measurement_versions", "\"MeasurementRequested\" BETWEEN 0 AND 15\nAND (\"MeasurementPolicyVersion\" IS NULL OR (\"MeasurementPolicyVersion\" > 0 AND \"MeasurementRequested\" <> 0))\nAND (NOT \"PrivateExport\" OR \"MeasurementRequested\" = 0)\nAND ((\"MeasurementDisabledAt\" IS NULL AND \"CollectionVersion\" = 1)\n     OR (\"MeasurementDisabledAt\" IS NOT NULL AND \"CollectionVersion\" = 2 AND \"MeasurementRequested\" <> 0))");
 
                         t.HasCheckConstraint("distribution_pdf_ready_requires_job", "NOT \"PdfReady\" OR \"PdfJob\" IS NOT NULL");
+                    });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.PdfViewerPage", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Session")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Page")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("ObservedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("WorkspaceId", "Distribution", "Session", "Page");
+
+                b.ToTable("PdfViewerPages", t =>
+                    {
+                        t.HasCheckConstraint("pdf_viewer_page_number", " \"Page\" >= 1 ");
                     });
             });
 
@@ -1657,6 +1682,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "Revision")
                     .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Distribution.PdfViewerPage", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Distribution.PdfViewerRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution", "Session")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 

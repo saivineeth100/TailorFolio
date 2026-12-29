@@ -7,5 +7,5 @@ Stages verified PDFs from one approved recipient bundle in an isolated worker.
 - [`packages.lock.json`](../../../../../../backend/src/TailorFolio.RenderWorker/packages.lock.json) - Pins the Contracts graph used by the isolated renderer.
 
 - `Rendering/`
-  - [BrowserRenderer.cs](../../../../../../backend/src/TailorFolio.RenderWorker/Rendering/BrowserRenderer.cs) - Runs the private browser renderer with a fresh home, no inherited credentials, bounded output and cancellation.
-  - [PdfStage.cs](../../../../../../backend/src/TailorFolio.RenderWorker/Rendering/PdfStage.cs) - Atomically stages the PDF and its manifest and reopens the original bytes on replay.
+  - [BrowserRenderer.cs](../../../../../../backend/src/TailorFolio.RenderWorker/Rendering/BrowserRenderer.cs) - Runs the private browser renderer with a fresh home, no inherited credentials, bounded output and cancellation. Reads the verified page count from the private renderer output.
+  - [PdfStage.cs](../../../../../../backend/src/TailorFolio.RenderWorker/Rendering/PdfStage.cs) - Atomically stages the PDF and its manifest with the verified page count and reopens the original bytes on replay.

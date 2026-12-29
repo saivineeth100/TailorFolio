@@ -146,6 +146,17 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         return session is not null && await viewerRequests.RecordViewerAsync(reference, session, token) ? NoContent() : NotFound();
     }
 
+    [HttpPost("/v1/public/shares/{reference}/pdf/measurement/page-visible")]
+    [RequestSizeLimit(8192)]
+    [IgnoreAntiforgeryToken] // The viewer-scoped proof authorizes this anonymous POST.
+    public async Task<IActionResult> RecordViewerPage(string reference, ViewerPageSignal signal, CancellationToken token)
+    {
+        PreventDisclosure();
+        var session = await viewerMeasurement.VerifyAsync(reference, signal.Proof, token);
+        return session is not null && await viewerRequests.RecordPageAsync(reference, session, signal.Page, token)
+            ? NoContent() : NotFound();
+    }
+
     [HttpGet("/viewer/{reference}/file")]
     public async Task<IActionResult> ReadPdf(string reference, CancellationToken token)
     {

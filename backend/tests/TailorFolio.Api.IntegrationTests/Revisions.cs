@@ -836,6 +836,7 @@ public sealed class Revisions(IntegrationHost host)
         var web = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
         var url = $"/v1/public/shares/{share.SharePath[3..]}/pdf/measurement";
         var intake = url + "/viewer-request";
+        var pageVisible = url + "/page-visible";
         using var pending = await recipient.GetAsync(url, Token);
         Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
         var pdf = await PostAsync<DistributionPdf>(editor, $"{shares}/{share.Id}/pdf", new { });
@@ -867,6 +868,9 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await recorded.ToListAsync(Token));
         var consent = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(notice.Challenge, true));
         Assert.Equal(clock.Now.AddMinutes(30), consent.ExpiresAt);
+        Assert.True(consent.PageVisibilityAllowed);
+        var pageOne = new ViewerPageSignal(consent.Proof, 1);
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
         Assert.Empty(await recorded.ToListAsync(Token));
         await ExpectAsync(recipient, web + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
         await ExpectAsync(recipient, $"/v1/public/shares/{second.SharePath[3..]}/pdf/measurement/viewer-request",
@@ -876,7 +880,23 @@ public sealed class Revisions(IntegrationHost host)
             ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NoContent));
         Assert.Equal(pdfJob, await recorded.SingleAsync(Token));
 
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
+        clock.Now = clock.Now.AddSeconds(1);
+        await ExpectAsync(recipient, pageVisible, pageOne with { Page = 3 }, HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, pageVisible, pageOne with { Proof = webChoice.Proof }, HttpStatusCode.NotFound);
+        await ExpectAsync(recipient, $"/v1/public/shares/{second.SharePath[3..]}/pdf/measurement/page-visible",
+            pageOne, HttpStatusCode.NotFound);
+        await Task.WhenAll(
+            ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NoContent),
+            ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NoContent));
+        await ExpectAsync(recipient, pageVisible, pageOne with { Page = 2 }, HttpStatusCode.NoContent);
+        var pages = admin.Database.SqlQuery<int>($"""
+            SELECT "Page" AS "Value" FROM "PdfViewerPages" WHERE "Distribution" = {share.Id}
+            """);
+        Assert.Equal(new[] { 1, 2 }, await pages.OrderBy(page => page).ToListAsync(Token));
+
         clock.Now = consent.ExpiresAt;
+        await ExpectAsync(recipient, pageVisible, pageOne, HttpStatusCode.NotFound);
         await ExpectAsync(recipient, intake, new ViewerMeasurementSignal(consent.Proof), HttpStatusCode.NotFound);
         var nextNotice = await GetAsync<ViewerMeasurementNotice>(recipient, url);
         var next = await PostAsync<ViewerMeasurementConsent>(recipient, url, new ViewerMeasurementChoice(nextNotice.Challenge, true));
@@ -896,6 +916,7 @@ public sealed class Revisions(IntegrationHost host)
             """, Token);
         await cleanup.RemoveExpiredAsync(Token);
         Assert.Empty(await recorded.ToListAsync(Token));
+        Assert.Empty(await pages.ToListAsync(Token));
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider
@@ -1262,6 +1283,9 @@ public sealed class Revisions(IntegrationHost host)
 
         public Stream? Open(Guid job) =>
             staged.TryGetValue(job, out var bytes) ? new MemoryStream(bytes, writable: false) : null;
+
+        public Task<int?> ReadPageCountAsync(Guid job, CancellationToken token) =>
+            Task.FromResult<int?>(staged.ContainsKey(job) ? 2 : null);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

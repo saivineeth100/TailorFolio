@@ -6,6 +6,7 @@ import {
   DestroyRef,
   inject,
   input,
+  output,
   type OnInit,
   signal,
 } from '@angular/core';
@@ -30,6 +31,8 @@ import {
 } from 'rxjs';
 import { hostedBundlePath } from '../hosted-reference';
 
+export type ViewerConsent = { proof: string; expiresAt: number };
+
 type Notice = { text: string; challenge: string; expiresAt: string; sessionScope?: string };
 type Choice =
   | { kind: 'hidden' }
@@ -37,7 +40,7 @@ type Choice =
   | { kind: 'sending' }
   | { kind: 'finished'; message: string };
 
-const anonymousRequest = {
+export const measurementRequestOptions = {
   credentials: 'omit',
   referrerPolicy: 'no-referrer',
   timeout: 5_000,
@@ -72,6 +75,7 @@ export class MeasurementChoice implements OnInit {
   readonly reference = input.required<string>();
   readonly resumeAvailable = input(false);
   readonly surface = input<'web' | 'viewer'>('web');
+  readonly viewerConsent = output<ViewerConsent>();
   private readonly available = toObservable(this.resumeAvailable);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
@@ -107,7 +111,7 @@ export class MeasurementChoice implements OnInit {
       .post<unknown>(
         url,
         { challenge, accepted: true, ...(session ? { session } : {}) },
-        anonymousRequest,
+        measurementRequestOptions,
       )
       .pipe(
         switchMap((response) => {
@@ -117,12 +121,23 @@ export class MeasurementChoice implements OnInit {
           const signal = { proof: response.proof };
           return this.http
             .post<void>(url + (viewer ? '/viewer-request' : '/page-request'), signal, {
-              ...anonymousRequest,
+              ...measurementRequestOptions,
               observe: 'response',
             })
             .pipe(
               switchMap(({ headers }) => {
-                if (viewer) return of('Viewer measurement allowed for this visit.');
+                if (viewer) {
+                  if (
+                    'pageVisibilityAllowed' in response &&
+                    response.pageVisibilityAllowed === true
+                  ) {
+                    this.viewerConsent.emit({
+                      ...signal,
+                      expiresAt: Date.parse(response.expiresAt),
+                    });
+                  }
+                  return of('Viewer measurement allowed for this visit.');
+                }
 
                 this.storeSession(
                   sessionScope,
@@ -136,7 +151,7 @@ export class MeasurementChoice implements OnInit {
                     isToken(pixel)
                       ? this.http
                           .get(url + '/pixel', {
-                            ...anonymousRequest,
+                            ...measurementRequestOptions,
                             headers: { 'X-TailorFolio-Pixel': pixel },
                             responseType: 'blob',
                           })
@@ -144,7 +159,11 @@ export class MeasurementChoice implements OnInit {
                       : EMPTY,
                     this.waitForForeground(Date.parse(response.expiresAt)).pipe(
                       switchMap(() =>
-                        this.http.post<void>(url + '/page-visible', signal, anonymousRequest),
+                        this.http.post<void>(
+                          url + '/page-visible',
+                          signal,
+                          measurementRequestOptions,
+                        ),
                       ),
                       catchError(() => EMPTY),
                     ),
@@ -184,7 +203,7 @@ export class MeasurementChoice implements OnInit {
   private loadNotice() {
     this.choice.set({ kind: 'hidden' });
     this.http
-      .get<unknown>(this.measurementPath(), anonymousRequest)
+      .get<unknown>(this.measurementPath(), measurementRequestOptions)
       .pipe(
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroy),

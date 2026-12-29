@@ -75,6 +75,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
       if (
         path === viewerMeasurement ||
         path === viewerMeasurement + '/viewer-request' ||
+        path === viewerMeasurement + '/page-visible' ||
         path === measurement ||
         path === measurement + '/page-request' ||
         path === measurement + '/page-visible' ||
@@ -110,7 +111,9 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         } else if (path === viewerMeasurement) {
           response
             .writeHead(200, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ proof: 'viewer-consent', expiresAt }));
+            .end(
+              JSON.stringify({ proof: 'viewer-consent', expiresAt, pageVisibilityAllowed: true }),
+            );
         } else if (request.method === 'GET') {
           response.writeHead(200, { 'Content-Type': 'application/json' }).end(
             JSON.stringify({
@@ -267,12 +270,35 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     await accept.press('Enter');
     await page.getByText('Viewer measurement allowed for this visit.').waitFor();
     assert.deepEqual(
-      observed.slice(12).map(({ path, body }) => ({ path, body })),
+      observed.slice(12, 14).map(({ path, body }) => ({ path, body })),
       [
         { path: viewerMeasurement, body: { challenge: 'viewer-offer', accepted: true } },
         { path: viewerMeasurement + '/viewer-request', body: { proof: 'viewer-consent' } },
       ],
     );
+
+    async function checkVisiblePage(pageNumber) {
+      if (
+        observed.some(
+          ({ path, body }) =>
+            path === viewerMeasurement + '/page-visible' &&
+            body?.proof === 'viewer-consent' &&
+            body?.page === pageNumber,
+        )
+      )
+        return;
+
+      const reported = page.waitForResponse(
+        (response) =>
+          response.url() === origin + viewerMeasurement + '/page-visible' &&
+          response.request().postDataJSON().page === pageNumber &&
+          response.status() === 204,
+      );
+      await page.locator('canvas').scrollIntoViewIfNeeded();
+      await reported;
+      assert.deepEqual(observed.at(-1).body, { proof: 'viewer-consent', page: pageNumber });
+    }
+    await checkVisiblePage(1);
 
     allowDownload = true;
     await page.getByRole('spinbutton', { name: 'Page' }).fill('2');
@@ -284,7 +310,8 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     );
     assert.equal(downloadRequests, 0);
     await page.getByText('Viewer measurement allowed for this visit.').waitFor();
-    assert.equal(observed.length, 14);
+    await checkVisiblePage(2);
+    assert.equal(observed.length, 16);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('link', { name: 'Download PDF' }).click(),
@@ -301,7 +328,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
     assert.equal(downloadRequests, 1);
     await page.goto(origin + web);
     await page.getByText('This share is unavailable.').waitFor();
-    assert.equal(observed.length, 14);
+    assert.equal(observed.length, 16);
   } finally {
     await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

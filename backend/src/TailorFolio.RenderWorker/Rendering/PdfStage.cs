@@ -4,7 +4,8 @@ using TailorFolio.Contracts.Rendering;
 
 namespace TailorFolio.RenderWorker.Rendering;
 
-public sealed record StagedPdf(string InputSha256, string PdfSha256, int Length);
+public sealed record RenderedPdf(byte[] Bytes, int PageCount);
+public sealed record StagedPdf(string InputSha256, string PdfSha256, int Length, int? PageCount = null);
 
 /// <summary>Stages a checked PDF under the broker's private job key. Concurrent successful attempts converge.</summary>
 public sealed class PdfStage(string directory)
@@ -16,7 +17,7 @@ public sealed class PdfStage(string directory)
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     public async Task<StagedPdf> SaveAsync(Guid job, ReadOnlyMemory<byte> package,
-        Func<ReadOnlyMemory<byte>, CancellationToken, Task<byte[]>> render, CancellationToken token)
+        Func<ReadOnlyMemory<byte>, CancellationToken, Task<RenderedPdf>> render, CancellationToken token)
     {
         if (job == Guid.Empty || !PdfRenderPackage.IsSupported(package))
             throw new InvalidDataException("Unsupported recipient bundle.");
@@ -29,10 +30,11 @@ public sealed class PdfStage(string directory)
         var destination = Path.Combine(directory, job.ToString("N"));
         if (Directory.Exists(destination)) return await OpenAsync(destination, digest, token);
 
-        var pdf = await render(package, token);
-        if (pdf.Length > MaxPdfBytes || !pdf.AsSpan().StartsWith("%PDF-"u8))
+        var rendered = await render(package, token);
+        var pdf = rendered.Bytes;
+        if (rendered.PageCount < 1 || pdf.Length > MaxPdfBytes || !pdf.AsSpan().StartsWith("%PDF-"u8))
             throw new InvalidDataException("Invalid render output.");
-        var manifest = new StagedPdf(digest, Convert.ToHexString(SHA256.HashData(pdf)), pdf.Length);
+        var manifest = new StagedPdf(digest, Convert.ToHexString(SHA256.HashData(pdf)), pdf.Length, rendered.PageCount);
         var attempt = Path.Combine(directory, "." + Guid.NewGuid().ToString("N"));
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(attempt);
         else Directory.CreateDirectory(attempt, OwnerDirectory);

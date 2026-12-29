@@ -64,6 +64,53 @@ internal sealed partial class DistributionStore
         }
     }
 
+    public async Task<bool> RecordPageAsync(string reference, ViewerMeasurementSession session, int page, CancellationToken token)
+    {
+        if (!session.PageVisibilityAllowed || !measurementPolicy.Available || !ValidReference(reference) ||
+            session.Session == Guid.Empty || page < 1 || session.Scope.PolicyVersion != measurementPolicy.Version) return false;
+        var scope = session.Scope;
+        var count = await pdfFiles.ReadPageCountAsync(scope.PdfJob, token);
+        if (count is null || page > count) return false;
+
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        await db.SetScopeAsync("app.share_ref", reference, token);
+        await db.SetScopeAsync("app.viewer_session", session.Session.ToString(), token);
+        var now = DatabaseTime(clock.GetUtcNow());
+        if (session.ExpiresAt <= now) return false;
+
+        var latestStart = now.AddSeconds(-1);
+        var share = MeasurableViewerShare(reference).Where(row => row.Id == scope.Distribution &&
+            row.Revision == scope.Revision && row.PdfJob == scope.PdfJob &&
+            row.CollectionVersion == scope.CollectionVersion && row.ExpiresAt == scope.ExpiresAt);
+        var workspace = await db.Set<PdfViewerRequest>().Where(row => row.Distribution == scope.Distribution &&
+            row.Session == session.Session && row.ObservedAt <= latestStart && row.DetailUntil > now &&
+            share.Any(current => current.WorkspaceId == row.WorkspaceId))
+            .Select(row => (Guid?)row.WorkspaceId).SingleOrDefaultAsync(token);
+        if (!workspace.HasValue) return false;
+
+        var observation = db.Add(new PdfViewerPage(workspace.Value, scope.Distribution, session.Session, page, now));
+        try
+        {
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return true;
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_PdfViewerPages" })
+        {
+            return true;
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return false;
+        }
+        finally
+        {
+            observation.State = EntityState.Detached;
+        }
+    }
+
     private IQueryable<DistributionRow> MeasurableViewerShare(string reference) =>
         MeasurableShare(reference, MeasurementSignals.ViewerActivity).Where(row => row.PdfReady && row.PdfJob.HasValue);
 }

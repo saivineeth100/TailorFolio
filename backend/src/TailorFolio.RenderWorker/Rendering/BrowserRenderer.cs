@@ -1,10 +1,11 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 
 namespace TailorFolio.RenderWorker.Rendering;
 
 internal sealed class BrowserRenderer(string node, string script, string assets)
 {
-    internal async Task<byte[]> RenderAsync(ReadOnlyMemory<byte> package, CancellationToken token)
+    internal async Task<RenderedPdf> RenderAsync(ReadOnlyMemory<byte> package, CancellationToken token)
     {
         var scratch = Directory.CreateTempSubdirectory("tailorfolio-print-");
         try
@@ -24,6 +25,7 @@ internal sealed class BrowserRenderer(string node, string script, string assets)
             start.Environment["LC_ALL"] = "C.UTF-8";
             start.ArgumentList.Add(script);
             start.ArgumentList.Add(assets);
+            start.ArgumentList.Add("--page-count-prefix");
             using var process = Process.Start(start) ?? throw new IOException("Unable to start renderer.");
             try
             {
@@ -53,9 +55,12 @@ internal sealed class BrowserRenderer(string node, string script, string assets)
         await input.WriteAsync(package, token);
     }
 
-    private static async Task<byte[]> ReadAsync(Process process, CancellationToken token)
+    private static async Task<RenderedPdf> ReadAsync(Process process, CancellationToken token)
     {
         var stream = process.StandardOutput.BaseStream;
+        var countBytes = new byte[sizeof(int)];
+        await stream.ReadExactlyAsync(countBytes, token);
+        var pageCount = BinaryPrimitives.ReadInt32BigEndian(countBytes);
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         while (await stream.ReadAsync(buffer, token) is var count && count > 0)
@@ -67,7 +72,7 @@ internal sealed class BrowserRenderer(string node, string script, string assets)
             }
             output.Write(buffer, 0, count);
         }
-        return output.ToArray();
+        return new(output.ToArray(), pageCount);
     }
 
     private static void Stop(Process process)

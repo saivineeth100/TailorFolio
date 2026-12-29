@@ -838,9 +838,24 @@ After opt-in the viewer posts the proof to
 `/v1/public/shares/{reference}/pdf/measurement/viewer-request` and receives
 204 for a recorded start or eligible replay. The same challenge keeps one
 session across retries. Page changes keep the viewer's choice in memory.
-PDF byte ranges use their delivery route. Viewer page visibility and explicit
-download observations are separate checkpoints. The worker removes raw viewer
+PDF byte ranges use their delivery route. Explicit download observations are a separate checkpoint. The worker removes raw viewer
 requests after their detail deadline.
+
+### Hosted PDF page visibility (I10.h)
+
+When the staging manifest includes a verified page count, the viewer notice
+offers page visibility measurement. After a consented viewer start, a
+foreground page qualifies when its canvas
+occupies at least half of the smaller of its area and the viewport area for a
+continuous second. Hiding the tab, changing pages, or falling below that
+threshold resets the interval. The viewer posts the session proof and page
+number to `/v1/public/shares/{reference}/pdf/measurement/page-visible`.
+
+The API checks the current PDF share, recorded viewer start, and page number
+against the page count verified by the isolated renderer. It records each
+distinct page once per viewer session. Page observations expire with that
+session's retained details. Page measurement requires a staging manifest
+with a verified page count.
 
 ### Web and PDF link parity (E11)
 

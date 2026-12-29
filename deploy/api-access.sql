@@ -27,6 +27,21 @@ DECLARE
         "Navigation"::text = current_setting('app.web_navigation', true)
         AND "DetailUntil" > statement_timestamp()
     $navigation$;
+    viewer_request_share constant text := $viewer$
+        EXISTS (SELECT FROM "ResumeDistributions" share
+        WHERE share."Reference" = current_setting('app.share_ref', true)
+            AND share."WorkspaceId" = "PdfViewerRequests"."WorkspaceId"
+            AND share."Id" = "PdfViewerRequests"."Distribution"
+            AND share."Revision" = "PdfViewerRequests"."Revision"
+            AND share."PdfReady" AND share."PdfJob" = "PdfViewerRequests"."PdfJob"
+            AND share."MeasurementPolicyVersion" = "PdfViewerRequests"."PolicyVersion"
+            AND share."CollectionVersion" = "PdfViewerRequests"."CollectionVersion"
+            AND (share."MeasurementRequested" & 2) = 2
+            AND share."MeasurementDisabledAt" IS NULL
+            AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
+            AND share."ExpiresAt" > statement_timestamp()
+            AND "PdfViewerRequests"."AggregateUntil" <= share."ExpiresAt")
+    $viewer$;
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tailorfolio_api' AND rolcanlogin
         AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)) THEN
@@ -50,20 +65,20 @@ BEGIN
         EXECUTE format('CREATE POLICY recipient_page_signal ON "WebPageRequests" FOR UPDATE TO tailorfolio_api
             USING (%s AND %s)', web_request_share, web_request_navigation);
         DROP POLICY IF EXISTS recipient_viewer_request ON "PdfViewerRequests";
-        CREATE POLICY recipient_viewer_request ON "PdfViewerRequests" FOR INSERT TO tailorfolio_api WITH CHECK (
-            EXISTS (SELECT FROM "ResumeDistributions" share
-                WHERE share."Reference" = current_setting('app.share_ref', true)
-                    AND share."WorkspaceId" = "PdfViewerRequests"."WorkspaceId"
-                    AND share."Id" = "PdfViewerRequests"."Distribution"
-                    AND share."Revision" = "PdfViewerRequests"."Revision"
-                    AND share."PdfReady" AND share."PdfJob" = "PdfViewerRequests"."PdfJob"
-                    AND share."MeasurementPolicyVersion" = "PdfViewerRequests"."PolicyVersion"
-                    AND share."CollectionVersion" = "PdfViewerRequests"."CollectionVersion"
-                    AND (share."MeasurementRequested" & 2) = 2
-                    AND share."MeasurementDisabledAt" IS NULL
-                    AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
-                    AND share."ExpiresAt" > statement_timestamp()
-                    AND "PdfViewerRequests"."AggregateUntil" <= share."ExpiresAt"));
+        DROP POLICY IF EXISTS recipient_viewer_session ON "PdfViewerRequests";
+        DROP POLICY IF EXISTS recipient_viewer_page ON "PdfViewerPages";
+        EXECUTE format('CREATE POLICY recipient_viewer_request ON "PdfViewerRequests" FOR INSERT TO tailorfolio_api
+            WITH CHECK (%s)', viewer_request_share);
+        EXECUTE format('CREATE POLICY recipient_viewer_session ON "PdfViewerRequests" FOR SELECT TO tailorfolio_api
+            USING (%s AND "Session"::text = current_setting(''app.viewer_session'', true)
+                AND "DetailUntil" > statement_timestamp())', viewer_request_share);
+        CREATE POLICY recipient_viewer_page ON "PdfViewerPages" FOR INSERT TO tailorfolio_api WITH CHECK (
+            EXISTS (SELECT FROM "PdfViewerRequests" viewer
+                WHERE viewer."WorkspaceId" = "PdfViewerPages"."WorkspaceId"
+                    AND viewer."Distribution" = "PdfViewerPages"."Distribution"
+                    AND viewer."Session" = "PdfViewerPages"."Session"
+                    AND "PdfViewerPages"."ObservedAt" >= viewer."ObservedAt" + interval '1 second'
+                    AND "PdfViewerPages"."ObservedAt" < viewer."DetailUntil"));
     ELSIF current_user <> 'tailorfolio_api' THEN
         RAISE EXCEPTION 'Unexpected database role for API access checks';
     ELSIF NOT has_function_privilege('public.publish_homepage(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
@@ -107,13 +122,16 @@ BEGIN
         ('ResumeDistributions', 'SELECT, INSERT', ARRAY['RevokedAt','PdfJob','PdfReady','MeasurementDisabledAt','CollectionVersion'], true),
         ('WebPageRequests', 'INSERT', ARRAY['VisibleAt','PixelAt'], true),
         ('PdfViewerRequests', 'INSERT', NULL, true),
+        ('PdfViewerPages', 'INSERT', NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP
         target := format('public.%I', rule.relation)::regclass;
-        readable := CASE WHEN rule.relation = 'WebPageRequests' THEN
-            ARRAY['WorkspaceId','Distribution','Navigation','Revision','PolicyVersion','CollectionVersion',
-                'ObservedAt','DetailUntil','VisibleAt','Session','PixelAt'] ELSE ARRAY[]::text[] END;
+        readable := CASE rule.relation
+            WHEN 'WebPageRequests' THEN ARRAY['WorkspaceId','Distribution','Navigation','Revision',
+                'PolicyVersion','CollectionVersion','ObservedAt','DetailUntil','VisibleAt','Session','PixelAt']
+            WHEN 'PdfViewerRequests' THEN ARRAY['WorkspaceId','Distribution','Session','ObservedAt','DetailUntil']
+            ELSE ARRAY[]::text[] END;
         IF repair THEN
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
             EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);
