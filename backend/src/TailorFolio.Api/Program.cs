@@ -5,6 +5,7 @@ using TailorFolio.Api;
 using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Distribution;
+using TailorFolio.Application.Engagement;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Proposals;
 using TailorFolio.Domain.Matching;
@@ -80,6 +81,8 @@ builder.Services.AddControllersWithViews(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<MeasurementSignals>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<MeasurementStatus>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<EngagementClass>(allowIntegerValues: false));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<EngagementCoverage>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LinkDelivery>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ProposalState>(allowIntegerValues: false));
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<RecordKind>(allowIntegerValues: false));

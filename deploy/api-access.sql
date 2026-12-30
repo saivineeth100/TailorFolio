@@ -174,6 +174,7 @@ BEGIN
         ('PdfViewerRequests', 'INSERT', NULL, true),
         ('PdfDownloadRequests', 'INSERT', NULL, true),
         ('PdfViewerPages', 'INSERT', NULL, true),
+        ('EngagementDecisions', NULL, NULL, true),
         ('DistributionLinks', 'SELECT, INSERT', ARRAY['Disabled'], true)
     ) AS policy(relation, permissions, editable, scoped)
     LOOP
@@ -181,11 +182,18 @@ BEGIN
         readable := CASE rule.relation
             WHEN 'WebPageRequests' THEN ARRAY['WorkspaceId','Distribution','Navigation','Revision',
                 'PolicyVersion','CollectionVersion','ObservedAt','DetailUntil','VisibleAt','Session','PixelAt']
+            WHEN 'WebLinkRequests' THEN ARRAY['WorkspaceId','Distribution','Occurrence','Intent','ObservedAt','DetailUntil','Pending']
             WHEN 'PdfViewerRequests' THEN ARRAY['WorkspaceId','Distribution','Session','ObservedAt','DetailUntil']
+            WHEN 'PdfViewerPages' THEN ARRAY['WorkspaceId','Distribution','Session','Page','ObservedAt']
+            WHEN 'PdfDownloadRequests' THEN ARRAY['WorkspaceId','Distribution','Intent','ObservedAt','DetailUntil']
+            WHEN 'EngagementDecisions' THEN ARRAY['WorkspaceId','Distribution','Navigation','Occurrence','Intent','RuleVersion',
+                'Classification','DecidedAt']
             ELSE ARRAY[]::text[] END;
         IF repair THEN
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
-            EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);
+            IF rule.permissions IS NOT NULL THEN
+                EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);
+            END IF;
             FOREACH field IN ARRAY readable LOOP
                 EXECUTE format('GRANT SELECT (%I) ON TABLE %s TO tailorfolio_api', field, target);
             END LOOP;
@@ -200,7 +208,7 @@ BEGIN
             RAISE EXCEPTION 'Check forced workspace isolation on %', target;
         END IF;
         FOREACH action IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] LOOP
-            expected := action = ANY(string_to_array(rule.permissions, ', '));
+            expected := action = ANY(string_to_array(coalesce(rule.permissions, ''), ', '));
             IF has_table_privilege(target, action) <> expected THEN
                 RAISE EXCEPTION 'Unexpected % privilege on %', action, target;
             END IF;

@@ -9,13 +9,16 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
+using TailorFolio.Application.Engagement;
 using TailorFolio.Application.Operations;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Engagement;
 using TailorFolio.Persistence.Profiles;
 using TailorFolio.Public.Measurement;
 using TailorFolio.ResumeEngine.Designs;
@@ -33,7 +36,8 @@ public sealed class Revisions(IntegrationHost host)
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(), new JsonStringEnumConverter<LinkDelivery>(),
-            new JsonStringEnumConverter<MeasurementSignals>(), new JsonStringEnumConverter<MeasurementStatus>() }
+            new JsonStringEnumConverter<MeasurementSignals>(), new JsonStringEnumConverter<MeasurementStatus>(),
+            new JsonStringEnumConverter<EngagementClass>(), new JsonStringEnumConverter<EngagementCoverage>() }
     };
     private readonly Operations accounts = new(host);
 
@@ -1109,6 +1113,240 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Empty(await pending.ToListAsync(Token));
         Assert.Equal(links[0].Occurrence, await observations.SingleAsync(Token));
         Assert.Contains(links[0].Destination, await reader.GetStringAsync(share.SharePath, Token));
+    }
+
+    [Fact]
+    public async Task ClassificationHistoryTracksRetainedWebActivityAndProcessedLinks()
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
+        var shares = $"{fixture.Workspace}/distributions";
+        var share = await PostAsync<DistributionReference>(editor, shares, new CreateDistribution(Guid.NewGuid(), frozen.Id,
+            clock.Now.AddHours(2), Measurement: MeasurementSignals.WebActivity | MeasurementSignals.LinkRequests));
+        var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+        var notice = await GetAsync<WebMeasurementNotice>(reader, url);
+        var consent = await PostAsync<WebMeasurementConsent>(reader, url, new WebMeasurementChoice(notice.Challenge, true));
+        await ExpectAsync(reader, url + "/page-request", new WebMeasurementSignal(consent.Proof), HttpStatusCode.NoContent);
+        var link = Assert.Single(await GetAsync<DistributionLink[]>(editor, $"{shares}/{share.Id}/links"));
+        var intent = Guid.NewGuid();
+        await ExpectAsync(reader, url + "/link-request", new WebLinkSignal(consent.Proof, link.Slot, intent), HttpStatusCode.NoContent);
+
+        await using var admin = new Operations(host).Independent("postgres");
+        await admin.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "EngagementDecisions" ("WorkspaceId", "Id", "Distribution", "Navigation", "RuleVersion",
+                "Classification", "Reason", "DecidedAt")
+            SELECT "WorkspaceId", {{Guid.NewGuid()}}, "Distribution", "Navigation", 'earlier-rules',
+                'Unknown', 'NoCorroboratingSignal', "ObservedAt"
+            FROM "WebPageRequests" WHERE "Distribution" = {{share.Id}}
+            """, Token);
+        var versions = admin.Database.SqlQuery<string>($$"""
+            SELECT "RuleVersion" AS "Value" FROM "EngagementDecisions"
+            WHERE "Distribution" = {{share.Id}} AND "Navigation" IS NOT NULL
+            """);
+        var classifications = admin.Database.SqlQuery<string>($$"""
+            SELECT "Classification" || ':' || "Reason" AS "Value" FROM "EngagementDecisions"
+            WHERE "Distribution" = {{share.Id}} AND "RuleVersion" = 'rules-1'
+            """);
+        var classifiedLinks = admin.Database.SqlQuery<Guid>($$"""
+            SELECT "Intent" AS "Value" FROM "EngagementDecisions" WHERE "Distribution" = {{share.Id}} AND "Intent" IS NOT NULL
+            """);
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        await using var otherWorker = new Operations(host).Independent("tailorfolio_worker");
+        var policy = new MeasurementPolicy(3, 30, 90, RetentionAvailable: true);
+        var first = new EngagementClassificationBatch(worker, clock, policy);
+        var second = new EngagementClassificationBatch(otherWorker, clock, policy);
+        var today = DateOnly.FromDateTime(clock.Now.UtcDateTime);
+        var reportPath = $"{fixture.Workspace}/revisions/{frozen.Id}/engagement?from={today:yyyy-MM-dd}&until={today.AddDays(1):yyyy-MM-dd}";
+        var waiting = await GetAsync<EngagementReport>(editor, reportPath);
+        Assert.Equal(2, waiting.AwaitingClassification);
+        Assert.Equal(0, waiting.LinkTotals.Requests);
+        Assert.Equal(EngagementCoverage.Partial, Assert.Single(waiting.Distributions).Coverage);
+
+        await first.CheckAccessAsync(Token);
+        await Task.WhenAll(first.ProcessAsync(Token), second.ProcessAsync(Token));
+        Assert.Equal(new[] { "earlier-rules", "rules-1" }, (await versions.ToListAsync(Token)).Order());
+        Assert.Equal("Unknown:SurfaceUnvalidated", await classifications.SingleAsync(Token));
+        Assert.Empty(await classifiedLinks.ToListAsync(Token));
+
+        Assert.Equal(new WebLinkBatch(1, 0), await new WebLinkQueue(worker, clock, policy).ProcessAsync(Token));
+        await first.ProcessAsync(Token);
+        await second.ProcessAsync(Token);
+        Assert.Equal(intent, await classifiedLinks.SingleAsync(Token));
+        Assert.Equal(new[] { "Unknown:SurfaceUnvalidated", "Unknown:SurfaceUnvalidated" },
+            await classifications.ToListAsync(Token));
+
+        var liveReport = await GetAsync<EngagementReport>(editor, reportPath);
+        Assert.Equal(0, liveReport.AwaitingClassification);
+        Assert.Equal(1, liveReport.Web.PageRequests);
+        Assert.Equal(new LinkCounts(1, 0, 0, 0, 0, 1), liveReport.LinkTotals);
+        Assert.True(Assert.Single(liveReport.Distributions).InsufficientEvidence);
+
+        var denied = await Assert.ThrowsAsync<PostgresException>(() => worker.Database.ExecuteSqlRawAsync(
+            """UPDATE "EngagementDecisions" SET "Reason" = 'InternalActivity' WHERE false""", Token));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, denied.SqlState);
+
+        await admin.Database.ExecuteSqlAsync($$"""
+            UPDATE "WebPageRequests"
+            SET "ObservedAt" = now() - interval '2 hours', "DetailUntil" = now() - interval '1 hour'
+            WHERE "Distribution" = {{share.Id}}
+            """, Token);
+        await new MeasurementCleanup(worker, clock).RemoveExpiredAsync(Token);
+        Assert.Empty(await versions.ToListAsync(Token));
+        Assert.Equal(intent, await classifiedLinks.SingleAsync(Token));
+    }
+
+    [Fact]
+    public async Task OwnerEngagementReportUsesLocalWindowsAndKeepsEventSeriesIndependent()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        const string zone = "America/Los_Angeles";
+        var window = Assert.IsType<EngagementWindow>(EngagementWindow.Resolve(today, today.AddDays(1), zone));
+        var wallTime = DateTimeOffset.UtcNow;
+        var clock = new MeasurementTime(wallTime);
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var otherOwner = Accounts.Client(app);
+        await accounts.Register(otherOwner);
+        var fixture = await PrepareAsync(editor, repeatLinks: true);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
+        var shares = $"{fixture.Workspace}/distributions";
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, wallTime.AddHours(2),
+            AllowPdfDownload: true, Measurement: MeasurementSignals.All);
+        var firstCopy = await PostAsync<DistributionReference>(editor, shares, request);
+        var secondCopy = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
+        var off = await PostAsync<DistributionReference>(editor, shares,
+            request with { RequestId = Guid.NewGuid(), Measurement = MeasurementSignals.None });
+        var links = await GetAsync<DistributionLink[]>(editor, $"{shares}/{firstCopy.Id}/links");
+        Assert.Equal(2, links.Length);
+        var secondLink = (await GetAsync<DistributionLink[]>(editor, $"{shares}/{secondCopy.Id}/links"))[0];
+        await using var admin = new Operations(host).Independent("postgres");
+        var workspace = await admin.Database.SqlQuery<Guid>($"""
+            SELECT "WorkspaceId" AS "Value" FROM "ResumeDistributions" WHERE "Id" = {firstCopy.Id}
+            """).SingleAsync(Token);
+        await admin.Database.ExecuteSqlAsync($$"""
+            UPDATE "ResumeDistributions" SET "MeasurementStartedAt" = {{window.Start.AddHours(-1)}}
+            WHERE "Id" IN ({{firstCopy.Id}}, {{secondCopy.Id}});
+            """, Token);
+        var observed = window.Start;
+        var detail = wallTime.AddHours(1);
+        var revision = frozen.Id;
+        var originalFirst = Guid.NewGuid();
+
+        async Task RecordLink(Guid copy, Guid occurrence, Guid intent, int minute, string classification)
+        {
+            var at = observed.AddMinutes(minute);
+            await admin.Database.ExecuteSqlAsync($$"""
+                INSERT INTO "WebLinkRequests" ("WorkspaceId", "Distribution", "Occurrence", "Intent", "Revision", "Navigation",
+                    "PolicyVersion", "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "Pending")
+                VALUES ({{workspace}}, {{copy}}, {{occurrence}}, {{intent}}, {{revision}}, {{Guid.NewGuid()}}, 3, 1,
+                    {{at}}, {{detail}}, {{detail}}, false) ON CONFLICT DO NOTHING;
+                INSERT INTO "EngagementDecisions" ("WorkspaceId", "Id", "Distribution", "Occurrence", "Intent", "RuleVersion",
+                    "Classification", "Reason", "DecidedAt", "Automation")
+                VALUES ({{workspace}}, {{Guid.NewGuid()}}, {{copy}}, {{occurrence}}, {{intent}}, 'rules-1', {{classification}},
+                    'NoCorroboratingSignal', {{wallTime}}, CASE WHEN {{classification}} = 'SuspectedAutomation' THEN 'SecurityScanner' END)
+                    ON CONFLICT DO NOTHING;
+                """, Token);
+        }
+
+        // Use the supplied fixture labels as decisions without approving unvalidated production surfaces.
+        var first = links[0].Occurrence;
+        await RecordLink(firstCopy.Id, first, Guid.NewGuid(), -3, "SuspectedAutomation");
+        await RecordLink(firstCopy.Id, first, Guid.NewGuid(), -2, "Unknown");
+        await RecordLink(firstCopy.Id, first, originalFirst, -1, "LikelyHuman");
+        await RecordLink(firstCopy.Id, first, Guid.NewGuid(), 0, "LikelyHuman");
+        await RecordLink(firstCopy.Id, first, Guid.NewGuid(), 1, "SuspectedAutomation");
+        var repeat = Guid.NewGuid();
+        await RecordLink(firstCopy.Id, first, repeat, 2, "LikelyHuman");
+        await RecordLink(firstCopy.Id, first, repeat, 2, "LikelyHuman");
+        await RecordLink(firstCopy.Id, links[1].Occurrence, Guid.NewGuid(), 3, "LikelyHuman");
+        await RecordLink(secondCopy.Id, secondLink.Occurrence, Guid.NewGuid(), 4, "LikelyHuman");
+
+        var webSession = Guid.NewGuid();
+        var observedLater = observed.AddMinutes(5);
+        foreach (var (session, at, pixel) in new (Guid, DateTimeOffset, DateTimeOffset?)[]
+            { (webSession, observed, observed.AddSeconds(1)), (webSession, observedLater, null), (Guid.NewGuid(), observedLater, null) })
+        {
+            var navigation = Guid.NewGuid();
+            await admin.Database.ExecuteSqlAsync($$"""
+                INSERT INTO "WebPageRequests" ("WorkspaceId", "Distribution", "Navigation", "Revision", "PolicyVersion",
+                    "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "VisibleAt", "Session", "PixelAt")
+                VALUES ({{workspace}}, {{firstCopy.Id}}, {{navigation}}, {{revision}}, 3, 1,
+                    {{at}}, {{detail}}, {{detail}}, {{at.AddSeconds(2)}}, {{session}}, {{pixel}});
+                INSERT INTO "EngagementDecisions" ("WorkspaceId", "Id", "Distribution", "Navigation", "RuleVersion",
+                    "Classification", "Reason", "DecidedAt")
+                VALUES ({{workspace}}, {{Guid.NewGuid()}}, {{firstCopy.Id}}, {{navigation}}, 'rules-1', 'LikelyHuman',
+                    'ForegroundActivation', {{wallTime}});
+                """, Token);
+        }
+        var viewer = Guid.NewGuid();
+        var job = Guid.NewGuid();
+        var download = Guid.NewGuid();
+        await admin.Database.ExecuteSqlAsync($$"""
+            INSERT INTO "PdfViewerRequests" ("WorkspaceId", "Distribution", "Session", "Revision", "PdfJob", "PolicyVersion",
+                "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil")
+            VALUES ({{workspace}}, {{firstCopy.Id}}, {{viewer}}, {{revision}}, {{job}}, 3, 1, {{observed}}, {{detail}}, {{detail}});
+            INSERT INTO "PdfViewerPages" ("WorkspaceId", "Distribution", "Session", "Page", "ObservedAt")
+            VALUES ({{workspace}}, {{firstCopy.Id}}, {{viewer}}, 1, {{observed.AddSeconds(2)}}),
+                   ({{workspace}}, {{firstCopy.Id}}, {{viewer}}, 2, {{observed.AddSeconds(3)}}),
+                   ({{workspace}}, {{firstCopy.Id}}, {{viewer}}, 1, {{observed.AddSeconds(4)}})
+            ON CONFLICT DO NOTHING;
+            INSERT INTO "PdfDownloadRequests" ("WorkspaceId", "Distribution", "Intent", "Revision", "PdfJob", "PolicyVersion",
+                "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil")
+            VALUES ({{workspace}}, {{firstCopy.Id}}, {{download}}, {{revision}}, {{job}}, 3, 1, {{observed}}, {{detail}}, {{detail}}),
+                   ({{workspace}}, {{firstCopy.Id}}, {{download}}, {{revision}}, {{job}}, 3, 1, {{observed}}, {{detail}}, {{detail}})
+            ON CONFLICT DO NOTHING;
+            """, Token);
+
+        var route = $"{fixture.Workspace}/revisions/{revision}/engagement";
+        var dates = $"?from={today:yyyy-MM-dd}&until={today.AddDays(1):yyyy-MM-dd}";
+        var path = route + dates + "&timeZone=America%2FLos_Angeles";
+        var report = await GetAsync<EngagementReport>(editor, path);
+        Assert.Equal(window, report.Filters.Window);
+        Assert.Equal(new LinkCounts(5, 2, 2, 0, 1, 0), report.LinkTotals);
+        Assert.Equal(new WebActivityCounts(3, 1, 3, 1, 1, 0), report.Web);
+        Assert.Equal(new HostedPdfActivityCounts(1, 2, 1), report.HostedPdf);
+        Assert.Equal(EngagementCoverage.TrackingOff, Assert.Single(report.Distributions, item => item.Distribution == off.Id).Coverage);
+        Assert.All(report.Links, link => Assert.Equal("example.test", link.Host));
+
+        var occurrencePath = path + $"&distribution={firstCopy.Id}&occurrence={first}";
+        var single = await GetAsync<EngagementReport>(editor, occurrencePath);
+        Assert.Equal(new LinkCounts(3, 0, 2, 0, 1, 0), single.LinkTotals);
+        Assert.Equal(first, Assert.Single(single.Links).Occurrence);
+        var filtered = await GetAsync<EngagementReport>(editor, occurrencePath + "&linkClassification=LikelyHuman");
+        Assert.Equal(new LinkCounts(2, 0, 2, 0, 0, 0), filtered.LinkTotals);
+        var utc = await GetAsync<EngagementReport>(editor, route + dates + $"&distribution={firstCopy.Id}&occurrence={first}");
+        Assert.Equal(new LinkCounts(6, 1, 2, 0, 2, 1), utc.LinkTotals);
+
+        await admin.Database.ExecuteSqlAsync($$"""
+            UPDATE "EngagementDecisions" SET "RuleVersion" = 'fixture-prior' WHERE "Intent" = {{originalFirst}};
+            """, Token);
+        await RecordLink(firstCopy.Id, first, originalFirst, -1, "SuspectedAutomation");
+        var revised = await GetAsync<EngagementReport>(editor, occurrencePath);
+        Assert.Equal(new LinkCounts(3, 1, 1, 0, 1, 0), revised.LinkTotals);
+
+        using var denied = await otherOwner.GetAsync(path, Token);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var invalid = await editor.GetAsync(route + dates + "&timeZone=missing-zone", Token);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
     }
 
     private sealed class MeasurementTime(DateTimeOffset start) : TimeProvider

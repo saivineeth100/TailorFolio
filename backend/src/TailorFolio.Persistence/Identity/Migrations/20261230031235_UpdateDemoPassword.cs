@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TailorFolio.Persistence.Identity.Migrations;
 
 /// <inheritdoc />
-public partial class _20261229173122_UpdateDemoPassword : Migration
+public partial class _20261230031235_UpdateDemoPassword : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

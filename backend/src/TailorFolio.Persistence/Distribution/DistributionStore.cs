@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using TailorFolio.Application.Distribution;
+using TailorFolio.Application.Engagement;
 using TailorFolio.Application.Operations;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
@@ -13,12 +14,13 @@ internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision,
     public MeasurementSignals MeasurementRequested { get; init; }
     public int? MeasurementPolicyVersion { get; init; }
     public int CollectionVersion { get; init; } = 1;
+    public DateTimeOffset? MeasurementStartedAt { get; init; }
     public DateTimeOffset? MeasurementDisabledAt { get; init; }
 }
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin,
     MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes,
-    IWebMeasurementRequests, IViewerMeasurement
+    IWebMeasurementRequests, IViewerMeasurement, IEngagementReports
 {
     private const int PageSize = 50;
     private const int SecretBytes = 32;
@@ -40,7 +42,8 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
                 prior.MeasurementRequested == request.Measurement &&
                 await SameChoicesAsync(owner, request.RequestId, choices, token)
                 ? new(Result(prior), null) : new(null, "KEY_REUSED");
-        if (expires <= clock.GetUtcNow()) return new(null, "INVALID_EXPIRY");
+        var now = clock.GetUtcNow();
+        if (expires <= now) return new(null, "INVALID_EXPIRY");
 
         // Copy only the approved recipient projection. Public reads never query the revision table.
         var bundle = await db.Set<RevisionRow>().AsNoTracking()
@@ -51,12 +54,13 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         if (PlanLinks(owner, request.RequestId, bundle, expires, choices) is not { } plan)
             return new(null, "INVALID_LINK_PLAN");
 
+        var measured = request.Measurement != MeasurementSignals.None && measurementPolicy.Available;
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
             Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), plan.Bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport)
         {
             MeasurementRequested = request.Measurement,
-            MeasurementPolicyVersion = request.Measurement != MeasurementSignals.None && measurementPolicy.Available
-                ? measurementPolicy.Version : null
+            MeasurementPolicyVersion = measured ? measurementPolicy.Version : null,
+            MeasurementStartedAt = measured ? DatabaseTime(now) : null
         };
         db.Add(share);
         db.AddRange(plan.Rows);

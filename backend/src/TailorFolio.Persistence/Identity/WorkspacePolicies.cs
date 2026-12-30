@@ -30,6 +30,8 @@ internal sealed class WorkspacePolicies(MigrationsSqlGeneratorDependencies depen
             teardown.Add(WebLinkQueueRollback);
         if (dropsPending || drops.Contains("DistributionLinks") || drops.Contains("ResumeDistributions"))
             teardown.Add("DROP VIEW IF EXISTS public.worker_measurement_links;");
+        if (drops.Contains("EngagementDecisions"))
+            teardown.Add("""DROP POLICY IF EXISTS classify_web_page_requests ON public."WebPageRequests";""");
         if (drops.Contains("WebLinkRequests"))
             teardown.Add("""DROP POLICY IF EXISTS recipient_measurement_slot ON public."DistributionLinks";""");
         if (drops.Contains("DistributionLinks"))

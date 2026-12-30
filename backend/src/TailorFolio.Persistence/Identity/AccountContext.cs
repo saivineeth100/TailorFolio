@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using TailorFolio.Persistence.Designs;
 using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
+using TailorFolio.Persistence.Engagement;
 using TailorFolio.Persistence.Matching;
 using TailorFolio.Persistence.Operations;
 using TailorFolio.Persistence.Profiles;
@@ -40,6 +41,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         builder.ConfigureDesigns();
         builder.ConfigureRevisions();
         builder.ConfigureDistributions();
+        builder.ConfigureEngagement();
         builder.ConfigureOperations();
         builder.ConfigureMatching();
         var grants = builder.Entity<ClientGrant>().ToTable("ClientGrants");

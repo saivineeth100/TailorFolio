@@ -12,8 +12,8 @@ using TailorFolio.Persistence.Identity;
 namespace TailorFolio.Persistence.Identity.Migrations;
 
 [DbContext(typeof(AccountContext))]
-[Migration("20261229173122_UpdateDemoPassword")]
-partial class _20261229173122_UpdateDemoPassword
+[Migration("20261229174633_EngagementDecisions")]
+partial class _20261229174633_EngagementDecisions
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -160,15 +160,15 @@ partial class _20261229173122_UpdateDemoPassword
                     {
                         Id = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
                         AccessFailedCount = 0,
-                        ConcurrencyStamp = "d6e25877-9d30-4cfc-9272-722ff3c91ed7",
+                        ConcurrencyStamp = "a372dd27-2e48-40cc-8caf-1db262365e14",
                         Email = "demo@user.com",
                         EmailConfirmed = true,
                         LockoutEnabled = true,
                         NormalizedEmail = "DEMO@USER.COM",
                         NormalizedUserName = "DEMO@USER.COM",
-                        PasswordHash = "AQAAAAIAAYagAAAAEDj3585YNc1Re/Xmo9lIBM8i85lujMy+heAQ3xwMgtQrjlo9FDo4i99k6n4/vYacPw==",
+                        PasswordHash = "AQAAAAIAAYagAAAAELYsRr8rmNCXqjI9je/TfR+yYRGmzhqgiO7ycdSonmt+xK9xCwdvJAkfnTYpsPqkDA==",
                         PhoneNumberConfirmed = false,
-                        SecurityStamp = "850da588-cbb5-48d5-a603-ba5ae84e2860",
+                        SecurityStamp = "752f2619-463b-423a-a10d-589628129832",
                         TwoFactorEnabled = false,
                         UserName = "demo@user.com"
                     });
@@ -1015,6 +1015,68 @@ partial class _20261229173122_UpdateDemoPassword
                 b.HasIndex("WorkspaceId", "Record", "SourceVersion", "Key");
 
                 b.ToTable("WordingOptions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Engagement.EngagementDecisionRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Automation")
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<string>("Classification")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<DateTimeOffset>("DecidedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Intent")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Navigation")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Occurrence")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("RuleVersion")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "Distribution", "Navigation", "RuleVersion")
+                    .IsUnique()
+                    .HasDatabaseName("engagement_navigation_version")
+                    .HasFilter(" \"Navigation\" IS NOT NULL ");
+
+                b.HasIndex("WorkspaceId", "Distribution", "Occurrence", "Intent", "RuleVersion")
+                    .IsUnique()
+                    .HasDatabaseName("engagement_link_version")
+                    .HasFilter(" \"Occurrence\" IS NOT NULL ");
+
+                b.ToTable("EngagementDecisions", t =>
+                    {
+                        t.HasCheckConstraint("engagement_decision_automation", " (\"Classification\" = 'SuspectedAutomation') = (\"Automation\" IS NOT NULL) ");
+
+                        t.HasCheckConstraint("engagement_decision_source", "(\"Navigation\" IS NOT NULL AND \"Occurrence\" IS NULL AND \"Intent\" IS NULL)\nOR (\"Navigation\" IS NULL AND \"Occurrence\" IS NOT NULL AND \"Intent\" IS NOT NULL)");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
@@ -1926,6 +1988,19 @@ partial class _20261229173122_UpdateDemoPassword
                     .HasForeignKey("WorkspaceId", "Record", "SourceVersion", "Key")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Engagement.EngagementDecisionRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Distribution.WebPageRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution", "Navigation")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("TailorFolio.Persistence.Distribution.WebLinkRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution", "Occurrence", "Intent")
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>

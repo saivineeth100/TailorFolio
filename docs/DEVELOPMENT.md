@@ -904,6 +904,40 @@ In the systemd deployment both can load `/etc/tailorfolio-measurement.conf`.
 Restart the API after changing policy settings and let the next worker run
 resolve the queued events against that policy.
 
+### Engagement classification history (I11.c)
+
+After processing queued link activations and expiring raw details, the
+restricted worker scans retained web navigations and processed link events in
+bounded batches. It appends one decision per observation and classifier rule
+version. The current rules leave unvalidated surfaces unknown. Older decisions
+remain available alongside newer rule versions until the underlying raw detail
+expires, at which point PostgreSQL removes the associated decisions. A pending
+link activation becomes eligible for classification after promotion.
+
+### Owner engagement reports (I11.d)
+
+Authorized owners can read `GET /v1/workspaces/{workspace}/revisions/{revision}/engagement`
+with required `from` and `until` local dates. The start date is inclusive and
+the end date is exclusive. Supply an IANA time zone with `timeZone` or use the
+UTC default. The response includes the corresponding UTC boundaries. Optional
+`distribution`, `occurrence` and `linkClassification` filters narrow the
+report. An occurrence requires its distribution. The occurrence and
+classification filters apply to link metrics.
+
+The report computes first and repeat labels across retained history before
+applying the display window. Newly measured copies record when collection
+began. Earlier copies and copies with expired detail or pending classification
+can show partial history and a first-observed label. Unapproved traffic
+supports request counts and an insufficient-evidence indicator. Offline opens
+are unavailable. The response shows when the report was computed and the
+latest contributing classification decision. The pending classification count
+includes retained observations through the end of the report window.
+
+The report reads a consistent, owner-authorized snapshot and omits raw event
+identifiers and share URLs. It accepts windows of up to 366 local days.
+Scope requests to one distribution or an earlier end date if a report exceeds
+its distribution or retained observation limits.
+
 ### Web and PDF link parity (E11)
 
 The web share and private print worker use the same approved link inventory for a distribution. A clean copy uses the approved destination. A redirect copy uses the opaque URL assigned to its logical slot. A disabled slot keeps its label and produces no hyperlink. Email and telephone actions use their direct destinations in either copy.
