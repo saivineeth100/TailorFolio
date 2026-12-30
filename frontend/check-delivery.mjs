@@ -191,6 +191,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
       await guest.getByRole('heading', { name: 'Sign in' }).waitFor();
     }
     await page.goto(origin.href);
+    await page.getByText('No resume has been published.', { exact: true }).waitFor();
+    assert.equal(await page.locator('tf-document-preview').count(), 0);
     await page.getByRole('link', { name: 'My resumes' }).click();
     await button('Sign in').waitFor();
     await page.goBack();

@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Api.Controllers;
+using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Profiles;
 using TailorFolio.Domain.Profiles;
@@ -75,6 +79,42 @@ public sealed class SampleResumes(IntegrationHost host)
         await PostAsync<DraftsController.Page>(client, sample, new { });
         var reopened = await GetAsync<DraftSnapshot>(client, path);
         Assert.Equal("My sample edit", Assert.Single(reopened.Fields, field => field.Target.Key.Value == "summary").Text);
+    }
+
+    [Fact]
+    public async Task AnySampleCanReplaceTheHomepageOnlyThroughAnApprovedRevision()
+    {
+        using var client = Accounts.Client(host);
+        using var visitor = Accounts.Client(host);
+        var owner = await new Operations(host).Register(client);
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByIdAsync(owner.Actor))!, "Admin")).Succeeded);
+        var root = $"/v1/workspaces/{owner.Workspace}";
+        var before = await Revisions.HomepageAsync(visitor);
+        var samples = await PostAsync<DraftsController.Page>(client, root + "/resumes/sample", new { });
+        Assert.Equal(2, samples.Drafts.Count);
+
+        foreach (var draft in samples.Drafts)
+        {
+            var path = $"{root}/resumes/{draft.Id}";
+            var studio = await GetAsync<StudioDraft>(client, $"{root}/design-studio/drafts/{draft.Id}");
+            var design = await PostAsync<DraftDesignVersion>(client, path + "/design",
+                new SaveDraftDesign(Guid.NewGuid(), draft.Version, studio.Design));
+            var review = await PostAsync<RevisionReview>(client, path + "/revisions/review", new ReviewRevision());
+            var revision = await PostAsync<RevisionSummary>(client, path + "/revisions",
+                new FreezeRevision(Guid.NewGuid(), design.DraftVersion, design.Version, Assert.IsType<string>(review.Approval)));
+            var approved = await GetAsync<JsonObject>(client, $"{path}/revisions/{revision.Id}/recipient");
+            Assert.Equal(before, await Revisions.HomepageAsync(visitor));
+            if (before is not null) Assert.False(JsonNode.DeepEquals(approved, JsonNode.Parse(before)));
+
+            var current = await GetAsync<HomepageState>(client, path + "/revisions/homepage");
+            var published = await PostAsync<HomepageState>(client, $"{path}/revisions/{revision.Id}/homepage",
+                new { expectedPublication = current.PublicationId });
+            Assert.Equal(revision.Id, published.RevisionId);
+            before = await visitor.GetStringAsync("/v1/public/resume", Token);
+            Assert.True(JsonNode.DeepEquals(approved, JsonNode.Parse(before)));
+        }
     }
 
     [Theory]

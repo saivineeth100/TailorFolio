@@ -40,14 +40,7 @@ test('homepage fits the approved paper layout and preserves usable links on phon
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       page.setDefaultTimeout(15_000);
       await page.route('**/v1/public/resume', async (route) => {
-        const api = process.env.TAILORFOLIO_PUBLIC_CHECK_API;
-        if (api) {
-          const response = await route.fetch({ url: new URL('/v1/public/resume', api).href });
-          assert.deepEqual(await response.json(), JSON.parse(bundle));
-          await route.fulfill({ response });
-        } else {
-          await route.fulfill({ contentType: 'application/json', body: bundle });
-        }
+        await route.fulfill({ contentType: 'application/json', body: bundle });
       });
       const privateRequests = [];
       page.on('request', (request) => {

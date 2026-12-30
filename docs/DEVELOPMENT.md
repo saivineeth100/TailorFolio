@@ -44,7 +44,7 @@ done
 TAILORFOLIO_API=http://127.0.0.1:5101 npx ng serve editor --proxy-config aspire.proxy.cjs
 ```
 
-Open `http://localhost:4200/` and choose **My resumes**. The same build serves the homepage, workspace, shared resume and PDF viewer. The proxy forwards API, redirect and PDF byte requests to the backend. Follow the [deployment guide](../deploy/README.md#publish-the-homepage-resume) to replace the public homepage with a frozen revision.
+Open `http://localhost:4200/` and choose **My resumes**. The same build serves the homepage, workspace, shared resume and PDF viewer. The proxy forwards API, redirect and PDF byte requests to the backend. Follow the [deployment guide](../deploy/README.md#publish-the-homepage-resume) to publish your first approved revision or change the default.
 
 ## Test the editor prototype
 
@@ -93,7 +93,7 @@ dotnet restore --locked-mode
 dotnet run --project src/TailorFolio.Api -- --urls http://127.0.0.1:5101
 ```
 
-[API startup](../backend/src/TailorFolio.Api/Program.cs) applies the catalog and account migrations in order. EF creates missing databases, tables and initial data. Set `ConnectionStrings__Accounts` only for a separate account database. Both histories are checked on restart. Existing demo credentials, owner content and publication decisions survive. Sample drafts are created only when requested. A migration failure stops startup. Correct the connection or permissions and restart. For a pre-reset database, follow [baseline adoption](../deploy/README.md#baseline-adoption) first.
+[API startup](../backend/src/TailorFolio.Api/Program.cs) applies the catalog and account migrations in order. EF creates missing databases, tables and initial data. Set `ConnectionStrings__Accounts` only for a separate account database. Both histories are checked on restart. The PublishOnlyApprovedResumes migration clears the previous homepage once. After that migration, restarts leave the selected revision or unpublished state in place. Sample drafts are created only when requested. A migration failure stops startup. Correct the connection or permissions and restart. For a pre-reset database, follow [baseline adoption](../deploy/README.md#baseline-adoption) first.
 
 With the API running, check for HTTP 204 with `curl -i http://127.0.0.1:5101/health/live`. For a separate installation check, `dotnet run --project src/TailorFolio.Api -- --migrate-only` applies and verifies the migrations without serving HTTP.
 

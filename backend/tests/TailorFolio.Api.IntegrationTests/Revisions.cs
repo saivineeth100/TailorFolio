@@ -88,8 +88,8 @@ public sealed class Revisions(IntegrationHost host)
         Assert.NotNull(share.SharePath);
         var url = $"/v1/public/shares/{share.SharePath[3..]}";
         var expected = await owner.GetStringAsync($"{fixture.Revisions}/{revision.Id}/recipient", Token);
-        var homepage = await visitor.GetStringAsync("/v1/public/resume", Token);
-        Assert.Equal(homepage, await owner.GetStringAsync("/v1/public/resume", Token));
+        var homepage = await HomepageAsync(visitor);
+        Assert.Equal(homepage, await HomepageAsync(owner));
         using var denied = await visitor.GetAsync($"{fixture.Workspace}/profile", Token);
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
 
@@ -111,7 +111,7 @@ public sealed class Revisions(IntegrationHost host)
             using var unavailable = await session.GetAsync(url, Token);
             Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
             Assert.True(unavailable.Headers.CacheControl?.NoStore);
-            Assert.Equal(homepage, await session.GetStringAsync("/v1/public/resume", Token));
+            Assert.Equal(homepage, await HomepageAsync(session));
         }
     }
 
@@ -1879,6 +1879,14 @@ public sealed class Revisions(IntegrationHost host)
         new(Guid.NewGuid(), record, version, RecordKind.Project, [new("name", "Synthetic build tools", Visibility.Eligible),
             new("overview", overview, policy, ManualOnly: manualOnly), new("links", "https://example.test/project", Visibility.Eligible),
             new("role", "synthetic-hidden-role", Visibility.Eligible)]);
+
+    internal static async Task<string?> HomepageAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/v1/public/resume", Token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(Token);
+    }
 
     private static async Task<T> GetAsync<T>(HttpClient client, string path) =>
         Assert.IsType<T>(await client.GetFromJsonAsync<T>(path, Web, Token));
