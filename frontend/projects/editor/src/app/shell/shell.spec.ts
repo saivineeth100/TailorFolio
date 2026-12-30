@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { RecipientShell } from './recipient-shell';
+import { Shell } from './shell';
 
-it('hosts the public routing outlet', () => {
+it('hosts the shared routing outlet', () => {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
-  const fixture = TestBed.createComponent(RecipientShell);
+  const fixture = TestBed.createComponent(Shell);
   fixture.detectChanges();
   expect((fixture.nativeElement as HTMLElement).querySelector('router-outlet')).not.toBeNull();
 });

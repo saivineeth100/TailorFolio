@@ -3,7 +3,6 @@
 set -euo pipefail
 umask 077
 repository=$PWD
-homepage=$(realpath fixtures/homepage-v1.json)
 delivery=${1:-}
 if [[ -n $delivery && $delivery != --delivery ]]; then exit 2; fi
 stage=$(mktemp -d)
@@ -183,14 +182,10 @@ fi
 
 
 public_resume() { curl -q -4 -fsS --noproxy '*' --max-time 10 "$url/v1/public/resume"; }
-public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
-public_resume | jq -e '
-  ([keys[]] == ["document", "formatVersion"]) and .formatVersion == 1 and
-  (.document.root.children[0].children as $sections |
-    ($sections[0].role == "Header" and $sections[0].children[0].text == "Sai Vineeth Tallapudi") and
-    ($sections[0].children[3].children | map(.text) == ["Accounting Companion", "GitHub", "LinkedIn"]) and
-    ($sections[2].children | map(.role) == ["Column", "Sidebar"]))
-' >/dev/null
+expect_unpublished() {
+  [[ $(curl -q -4 -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$url/v1/public/resume") == 404 ]]
+}
+expect_unpublished
 owner=$(request auth/session | jq -er .userId)
 operator_command() {
   HOME="$stage" ConnectionStrings__Operator="$connection;Username=postgres;Password=$admin_password" \
@@ -217,7 +212,7 @@ if operator_command --bootstrap-admin "$publisher" >admin.log; then exit 1; fi
 grep -Fxq 'Allowed=False' admin.log
 [[ $(sql postgres -Atc 'SELECT count(*) FROM "RoleChanges"') == 3 ]]
 if operator_command --publish-homepage "$workspace" "$revision"; then exit 1; fi
-public_resume | jq -e --slurpfile expected "$homepage" '. == $expected[0]' >/dev/null
+expect_unpublished
 operator_command --publish-homepage "$publisher" "$revision"
 publication=$(sql postgres -Atc 'SELECT "PublicationId" FROM "PublishedResume"')
 [[ -n $publication && $(sql postgres -Atc 'SELECT "RevisionId" FROM "PublishedResume"') == "$revision" ]]
@@ -231,5 +226,5 @@ replacement=$(sql postgres -Atc 'SELECT "PublicationId" FROM "PublishedResume"')
 public_resume | jq -e '[.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"]' >/dev/null
 operator_command --withdraw-homepage
 migrate
-[[ $(curl -q -4 -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$url/v1/public/resume") == 404 ]]
+expect_unpublished
 echo 'Verified admin bootstrap, refusal audit, publication, demo exclusion, replacement and withdrawal.'

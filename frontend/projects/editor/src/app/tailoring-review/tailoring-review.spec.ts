@@ -91,7 +91,7 @@ function setup() {
     fixture.detectChanges();
   }
   function select(field: Pick<DraftField, 'item' | 'key'>) {
-    const control = root.querySelector<HTMLSelectElement>('#suggestions-heading + .actions select');
+    const control = root.querySelector<HTMLSelectElement>('#suggestions-heading ~ .actions select');
     if (!control) throw Error('Missing field control');
     control.value = fieldId(field);
     control.dispatchEvent(new Event('change'));

@@ -21,10 +21,8 @@ test('mobile profile keeps save and retry visible while editing the last field',
     await page.route('**/*', (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
-      if (pathname.startsWith('/admin/')) {
-        const asset = request.isNavigationRequest()
-          ? 'index.html'
-          : pathname.slice('/admin/'.length);
+      if (request.isNavigationRequest() || /^\/(?:media\/)?[\w.-]+$/.test(pathname)) {
+        const asset = request.isNavigationRequest() ? 'index.html' : pathname.slice(1);
         return route.fulfill({ path: 'dist/editor/browser/' + asset });
       }
       if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });
@@ -98,8 +96,8 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
       const request = route.request();
       const path = new URL(request.url()).pathname;
       const post = request.method() === 'POST';
-      if (path.startsWith('/admin/')) {
-        const asset = request.isNavigationRequest() ? 'index.html' : path.slice('/admin/'.length);
+      if (request.isNavigationRequest() || /^\/(?:media\/)?[\w.-]+$/.test(path)) {
+        const asset = request.isNavigationRequest() ? 'index.html' : path.slice(1);
         return route.fulfill({ path: 'dist/editor/browser/' + asset });
       }
       if (path === '/v1/access/editor') return route.fulfill({ status: signedIn ? 204 : 401 });

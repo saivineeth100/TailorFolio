@@ -1,0 +1,101 @@
+:host {
+  display: block;
+  width: min(100%, 58rem);
+  margin-inline: auto;
+  padding-inline: clamp(0.5rem, 3vw, 2rem);
+  box-sizing: border-box;
+}
+
+.masthead,
+nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.masthead {
+  justify-content: space-between;
+  padding-block: 0.65rem;
+}
+
+button,
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 600;
+  color: var(--workspace-action);
+  background: transparent;
+  text-decoration: none;
+  border: 0;
+  border-radius: 0.45rem;
+  padding-inline: 0.8rem;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--workspace-selected);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--workspace-focus);
+  }
+}
+
+a {
+  background: white;
+  border: 1px solid var(--workspace-border);
+}
+
+main {
+  margin-bottom: 2rem;
+}
+
+@media screen {
+  .reading {
+    background: white;
+  }
+  // Print pagination needs a measurable surface even on a phone's first load.
+  .paper-hidden {
+    position: absolute;
+    visibility: hidden;
+    inset-inline: 0;
+    height: 0;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 27rem) {
+  .brand {
+    font-size: 0.94rem;
+  }
+  nav {
+    margin-inline-start: auto;
+  }
+  button,
+  a {
+    font-size: 0.8rem;
+    padding-inline: 0.45rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .brand::before {
+    display: none;
+  }
+}
+
+@media print {
+  :host {
+    width: auto;
+    padding: 0;
+  }
+  .masthead,
+  .reading {
+    display: none;
+  }
+  main {
+    margin: 0;
+  }
+}

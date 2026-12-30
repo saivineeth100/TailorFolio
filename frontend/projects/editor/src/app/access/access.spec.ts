@@ -28,7 +28,7 @@ it.each([
   ['admin', 200, 'Access restricted'],
 ] as const)('checks %s access before rendering for status %i', async (page, status, heading) => {
   const harness = await RouterTestingHarness.create();
-  const navigation = harness.navigateByUrl(page === 'editor' ? '/editor' : '/');
+  const navigation = harness.navigateByUrl(page === 'editor' ? '/admin/editor' : '/admin');
   const http = TestBed.inject(HttpTestingController);
   const request = await vi.waitFor(() =>
     http.expectOne({ url: '/v1/access/' + page, method: 'GET' }),
@@ -66,7 +66,7 @@ it.each([
 
 it('posts the entered credentials with an antiforgery token and keeps denied content hidden', async () => {
   const harness = await RouterTestingHarness.create();
-  const navigation = harness.navigateByUrl('/editor');
+  const navigation = harness.navigateByUrl('/admin/editor');
   const http = TestBed.inject(HttpTestingController);
   const check = await vi.waitFor(() => http.expectOne('/v1/access/editor'));
   check.flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -90,7 +90,7 @@ it('posts the entered credentials with an antiforgery token and keeps denied con
 it('keeps an expired edit detached until the same account returns and drops it on a switch', async () => {
   const harness = await RouterTestingHarness.create();
   const http = TestBed.inject(HttpTestingController);
-  const navigation = harness.navigateByUrl('/editor');
+  const navigation = harness.navigateByUrl('/admin/editor');
   const access = await vi.waitFor(() => http.expectOne('/v1/access/editor'));
   function approve(userId: string) {
     http.expectOne('/v1/auth/session').flush({ userId, roles: ['User'] });
@@ -174,7 +174,7 @@ it.each([
 ])('completes %s with a single-use code', async (button, first, second) => {
   const harness = await RouterTestingHarness.create();
   const http = TestBed.inject(HttpTestingController);
-  const navigation = harness.navigateByUrl('/editor');
+  const navigation = harness.navigateByUrl('/admin/editor');
   (await vi.waitFor(() => http.expectOne('/v1/access/editor'))).flush(null, {
     status: 401,
     statusText: 'login',

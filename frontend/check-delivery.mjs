@@ -126,10 +126,249 @@ async function annotations(bytes) {
   }
 }
 
-test('serves the approved revision and staged PDF through the real hosted viewer', async () => {
+function packagedOrigin() {
   const origin = new URL(process.env.DELIVERY_ORIGIN);
   assert.equal(origin.hostname, 'localhost', 'The packaged host must be on loopback');
   origin.hostname = '127.0.0.1';
+  return origin;
+}
+
+// Supply the production SPA exactly where Nginx would. API requests go to the
+// packaged host, including cookies, CSRF checks and recipient authorization.
+async function openPage(browser, origin, unexpectedOrigins) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  page.setDefaultTimeout(20_000);
+  const assets = new URL('./dist/editor/browser/', import.meta.url);
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin.origin) {
+      unexpectedOrigins.push(url.origin);
+      return route.abort();
+    }
+    if (/^\/(?:admin(?:\/(?:editor|users))?\/?|(?:r|viewer)\/[a-f0-9]{64}\/?)?$/.test(url.pathname))
+      return route.fulfill({ path: new URL('index.html', assets).pathname });
+    if (
+      /^\/(?:media\/|pdfjs\/(?:wasm\/)?)?[a-zA-Z0-9_.-]+\.(?:js|mjs|css|woff2|wasm|svg|ico)$/.test(
+        url.pathname,
+      )
+    )
+      return route.fulfill({ path: new URL(url.pathname.slice(1), assets).pathname });
+    return route.continue();
+  });
+  return page;
+}
+
+test('builds a profile and custom resume, prints a revision and withdraws its link in the UI', async () => {
+  const browser = await launchPrintBrowser();
+  try {
+    const origin = packagedOrigin();
+    const unexpectedOrigins = [];
+    const page = await openPage(browser, origin, unexpectedOrigins);
+    const guest = await openPage(browser, origin, unexpectedOrigins);
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const click = (name) => button(name).click();
+    const field = (name) => page.getByLabel(name, { exact: true });
+    const view = (name) =>
+      page
+        .getByRole('navigation', { name: 'Resume views' })
+        .getByRole('button', { name, exact: true })
+        .click();
+    const mobile = { width: 360, height: 800 };
+    const title = 'Product engineer';
+    const summary = 'I design accessible maps.';
+    const revised = 'I build route planners for cyclists.';
+    const note = 'Private profile note';
+    const project = 'Maple Atlas';
+    const detail = 'Mapped local cycle paths.';
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    await page.setViewportSize(mobile);
+    for (const path of ['/admin/', '/admin/users/']) {
+      const check = guest.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/v1/access/admin',
+      );
+      await guest.goto(new URL(path, origin).href);
+      assert.equal((await check).status(), 401);
+      await guest.getByRole('heading', { name: 'Sign in' }).waitFor();
+    }
+    await page.goto(origin.href);
+    await page.getByText('No resume has been published.', { exact: true }).waitFor();
+    assert.equal(await page.locator('tf-document-preview').count(), 0);
+    await page.getByRole('link', { name: 'My resumes' }).click();
+    await button('Sign in').waitFor();
+    await page.goBack();
+    await page.getByRole('link', { name: 'My resumes' }).click();
+    await field('Email').fill('demo@user.com');
+    await field('Password').fill('Demo@123456');
+    await click('Sign in');
+    await click('Master profile');
+    await field('Display name').fill('Jordan Park');
+    await field('Summary').fill(summary);
+    await field('Private note').fill(note);
+    for (const name of ['Display name', 'Summary'])
+      await field(name + ' visibility').selectOption({ label: 'Eligible' });
+    await field('Profile section').selectOption('Project');
+    await field('Project name').fill(project);
+    await field('Overview').fill(detail);
+    await field('Start date').fill('2024');
+    await field('End date').fill('2021');
+    await page.getByText('End date cannot be before start date.').waitFor();
+    await page.getByRole('textbox', { name: /^End date/ }).fill('2025');
+    for (const name of ['Project name', 'Overview'])
+      await field(name + ' visibility').selectOption({ label: 'Eligible' });
+    await click('Save profile');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.reload();
+    await click('Create a resume');
+    await field('Target role').fill(title);
+    await page.getByText('2 of 2 profile entries selected.').waitFor();
+    assert.equal(await page.getByText(note).count(), 0);
+    await click('Create draft');
+    await button(summary + ' / Inspect Summary').click();
+    await field('Only in this resume').fill(revised);
+    await click('Apply wording');
+    await click('Undo');
+    await button(summary + ' / Inspect Summary').waitFor();
+    await click('Redo');
+    await click('Save this resume');
+    await page.getByText('Saved.', { exact: true }).waitFor();
+    await view('Design');
+    await click('Components');
+    await page.getByRole('combobox', { name: 'Record type' }).selectOption({ label: 'Project' });
+    await click('New component');
+    await field('Component name').fill('Project brief');
+    await click('Heading');
+    await click('Elements');
+    await click('Text');
+    await page
+      .locator('.builder select:has(option[value="overview"])')
+      .selectOption({ label: 'Overview' });
+    assert.equal(await overflow(), false);
+    for (const width of [1025, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await overflow(), false);
+      const lines = await button('Back to resume')
+        .locator('span')
+        .evaluate((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return range.getClientRects().length;
+        });
+      assert.equal(lines, 1, 'The builder back label should fit on one line');
+      assert.ok(await page.locator('.builder .stage').isVisible());
+    }
+    await click('Save component');
+    await field('Apply Project brief to').selectOption({ index: 1 });
+    await click('Save design to resume');
+    await page.getByText('Design saved to this resume.').waitFor();
+    await page.reload();
+    await click(title);
+    await page.setViewportSize(mobile);
+    await view('Preview');
+    await click('Show print layout');
+    const printed = async () => {
+      await button('Print resume').waitFor();
+      const output = await annotations(await page.pdf({ preferCSSPageSize: true }));
+      assert.equal(output.pages, 1);
+      for (const text of [revised, project, detail])
+        assert.ok(output.text.includes(text), 'Missing resume content');
+      for (const text of [
+        note,
+        summary,
+        'One-page goal',
+        'Review and sharing',
+        'Sign out',
+        'Print resume',
+        'Revision history',
+      ])
+        assert.ok(!output.text.includes(text), 'Unexpected content in printed resume');
+    };
+    await printed();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await view('Review and sharing');
+    await click('Review saved draft');
+    await page.setViewportSize(mobile);
+    await click('View print preview');
+    assert.ok(await page.locator('.review-preview:focus').isVisible());
+    await click('Back to review');
+    assert.ok(await page.locator('#review-heading:focus').isVisible());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await click('Approve and save revision');
+    await button('Create web link').waitFor();
+    await printed();
+    await click('Prepare clean PDF');
+    await page.getByText('Preparing clean PDF...', { exact: true }).waitFor();
+    assert.equal(await button('Retry preparing PDF').count(), 0);
+    const cleanDownload = page.getByRole('link', { name: 'Download clean PDF' });
+    await cleanDownload.waitFor({ timeout: 95_000 });
+    const [download] = await Promise.all([page.waitForEvent('download'), cleanDownload.click()]);
+    const clean = await annotations(await readFile(await download.path()));
+    assert.equal(clean.pages, 1);
+    assert.ok(clean.text.includes(revised) && clean.text.includes(detail));
+    assert.ok(!clean.text.includes(note));
+    await click('Create web link');
+    const link = await page.getByRole('link', { name: 'Open web link' }).getAttribute('href');
+    assert.ok(/^\/r\/[a-f0-9]{64}$/.test(link));
+    await guest.setViewportSize(mobile);
+    await guest.goto(new URL(link, origin).href);
+    await guest.getByText(revised, { exact: true }).waitFor();
+    assert.equal(await guest.getByText(note).count(), 0);
+    assert.equal(await guest.locator('app-editor, app-access').count(), 0);
+    await click('Withdraw link');
+    await page.getByText('Web link withdrawn.', { exact: true }).waitFor();
+    await guest.reload();
+    await guest.getByText('This share is unavailable.').waitFor();
+    assert.equal(await guest.getByText(revised).count(), 0);
+    await click('My resumes');
+    await click('Copy a draft');
+    await field('New resume title').fill('Second role');
+    await click('Create copy');
+    await click(revised + ' / Inspect Summary');
+    await field('Only in this resume').fill('I map walking routes.');
+    await click('Apply wording');
+    await click('Save this resume');
+    await page.getByText('Saved.', { exact: true }).waitFor();
+    await page.reload();
+    await click('Second role');
+    await button('I map walking routes. / Inspect Summary').waitFor();
+    await click('My resumes');
+    await click(title);
+    await button(revised + ' / Inspect Summary').waitFor();
+    await click('My resumes');
+    await click('Master profile');
+    assert.equal(await field('Summary').inputValue(), summary);
+    await click('My resumes');
+    // A manual resume must not inherit the previously selected master profile.
+    for (const [mode, name, text] of [
+      ['Write from scratch', 'Writing sample', 'I drew thirty trail maps.'],
+      ['General resume', 'General portfolio', 'Specializing in navigation.'],
+    ]) {
+      await click('Create a resume');
+      await page.getByText(mode, { exact: true }).click();
+      await field('Resume title').fill(name);
+      const manual = mode === 'Write from scratch';
+      await field(manual ? 'Text block 1' : 'Resume-only text (optional)').fill(text);
+      await click('Create draft');
+      await view('Preview');
+      await click('Show print layout');
+      await button('Print resume').waitFor();
+      const paper = await annotations(await page.pdf({ preferCSSPageSize: true }));
+      assert.ok(paper.text.includes(text));
+      assert.equal(paper.text.includes(project), !manual);
+      assert.equal(paper.text.includes(summary), !manual);
+      assert.ok(!paper.text.includes(note));
+      await click('My resumes');
+    }
+    await click('Sign out');
+    await button('Sign in').waitFor();
+    assert.equal(await page.locator('app-editor').count(), 0);
+    assert.deepEqual(unexpectedOrigins, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('serves the approved revision and staged PDF through the real hosted viewer', async () => {
+  const origin = packagedOrigin();
   const workspace = '/v1/workspaces/' + process.env.DELIVERY_WORKSPACE;
   const staging = process.env.DELIVERY_STAGE;
   const endpoint = workspace + '/distributions';
@@ -236,27 +475,9 @@ test('serves the approved revision and staged PDF through the real hosted viewer
 
   const browser = await launchPrintBrowser();
   try {
-    const page = await browser.newPage({ serviceWorkers: 'block' });
-    page.setDefaultTimeout(15_000);
-    const viewer = sharedPdf.viewerPath.replace(/\/file$/, '');
-    const assets = new URL('./dist/recipient/browser/', import.meta.url);
     const unexpectedOrigins = [];
-    await page.route('**/*', (route) => {
-      const url = new URL(route.request().url());
-      if (url.origin !== origin.origin) {
-        unexpectedOrigins.push(url.origin);
-        return route.abort();
-      }
-      if (url.pathname === shared.sharePath || url.pathname === viewer)
-        return route.fulfill({ path: new URL('index.html', assets).pathname });
-      if (
-        /^\/(?:media\/|pdfjs\/(?:wasm\/)?)?[a-zA-Z0-9_.-]+\.(?:js|mjs|css|woff2|wasm|svg|ico)$/.test(
-          url.pathname,
-        )
-      )
-        return route.fulfill({ path: new URL(url.pathname.slice(1), assets).pathname });
-      return route.continue();
-    });
+    const page = await openPage(browser, origin, unexpectedOrigins);
+    const viewer = sharedPdf.viewerPath.replace(/\/file$/, '');
     await page.goto(new URL(shared.sharePath, origin).href);
     await page.getByText(revisionText, { exact: true }).first().waitFor();
     assert.equal(await page.getByText(privateText, { exact: true }).count(), 0);

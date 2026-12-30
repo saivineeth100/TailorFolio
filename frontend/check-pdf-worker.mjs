@@ -13,7 +13,7 @@ const executable = resolve(
 );
 const script = resolve('render-pdf.mjs');
 const assets = resolve('dist/print-worker/browser');
-const recipient = resolve('dist/recipient/browser');
+const recipient = resolve('dist/editor/browser');
 const link = 'https://example.test/portfolio';
 const email = 'mailto:owner@example.test';
 const phone = 'tel:+14155550173';

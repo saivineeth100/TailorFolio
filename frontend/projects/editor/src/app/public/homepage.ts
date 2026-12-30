@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 
 interface PublishedResume {
@@ -10,11 +11,13 @@ interface PublishedResume {
 
 @Component({
   selector: 'app-published-resume',
-  imports: [DocumentPreview],
-  templateUrl: './app.html',
-  styleUrl: './app.scss',
+  imports: [DocumentPreview, RouterLink],
+  templateUrl: './homepage.html',
+  styleUrl: './homepage.scss',
 })
-export class App {
+export class Homepage {
+  // Choose once so a resize or rotation never overrides the reader's choice.
+  protected readonly reading = signal(window.matchMedia?.('(max-width: 40rem)').matches ?? false);
   protected readonly resume = signal<ResumeDocument | null>(null);
   protected readonly status = signal('Loading resume...');
   private readonly http = inject(HttpClient);
@@ -24,7 +27,7 @@ export class App {
     this.load();
   }
 
-  private load() {
+  protected load() {
     this.status.set('Loading resume...');
     this.http
       .get<PublishedResume>('/v1/public/resume')

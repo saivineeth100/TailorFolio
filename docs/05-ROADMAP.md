@@ -159,14 +159,13 @@ Create one multi-project workspace at `frontend/`. Use actual Angular library pr
 
 | Angular project | Kind | Owns and may import |
 |---|---|---|
-| `editor` | Application | Public account entry points, guarded owner routes, admin-only management, feature orchestration and review flows. Uses core, ui-kit, resume-components and design-studio |
-| `recipient` | Application | Public web, viewer and controlled print entry points. Uses resume-components and ui-kit with a purpose-specific public client. No owner session services |
+| `editor` | Application | One shell for the homepage, hosted web and PDF views, guarded owner routes, account entry and administration. Public features use resume-components and ui-kit without owner session services. The lazy workspace also uses core and design-studio |
 | `core` | Library | Owner API adapters, generated contracts, session state, interceptors, error handling and shared application services. No feature screens |
 | `ui-kit` | Library | Reusable form controls, buttons, dialogs, typography, spacing, accessibility helpers and theme tokens. No HTTP, routing or profile state |
 | `resume-components` | Library | Trusted resume primitives, blocks, layout, theme provider, component registry and declarative composition renderer. Uses presentation primitives and typed inputs |
 | `design-studio` | Library | Component builder, slots, property editors, token inspector and template composition. Uses ui-kit and resume-components. Emits validated design changes for its host to save |
 
-Use public library imports. Disallow cross-project relative imports into another project's internals. Keep the editor theme and the resume theme in different scopes. The same resume-components library renders a given version in the editor, recipient app and print environment. The renderer receives permitted input from its host and cannot query a master record or use an owner token.
+Use public library imports. Disallow cross-project relative imports into another project's internals. Keep the editor theme and the resume theme in different scopes. The same resume-components library renders a given version in the editor, public routes and print environment. The renderer receives permitted input from its host and cannot query a master record or use an owner token.
 
 ### 2.5 Angular CLI rules
 
@@ -293,7 +292,7 @@ Use a centrally managed template when available. If the generated project contai
 
 ### 2.8 B01 demonstration
 
-From a clean checkout, restore and build the solution and workspace. Verify all eleven production projects, eleven matching unit projects, the two integration projects, two Angular apps and four Angular libraries. Add meaningful baseline tests for existing contracts and dependency boundaries, replacing generated placeholder tests. Use a disposable migrated PostgreSQL database, a controller smoke request and an invalid request that writes nothing. Exercise a local SDK handshake and a permitted test catalog operation. Keep full Identity and authorization scenarios assigned to B02 and I03. Run an Angular consumer smoke test against a generated shared component. Confirm CLI-generated dependencies, locked restoration and no nested repository. Record selected versions, commands, observed results and the B01 commit SHA.
+From a clean checkout, restore and build the solution and workspace. Verify all eleven production projects, eleven matching unit projects, the two integration projects, one Angular app and four Angular libraries. Add meaningful baseline tests for existing contracts and dependency boundaries, replacing generated placeholder tests. Use a disposable migrated PostgreSQL database, a controller smoke request and an invalid request that writes nothing. Exercise a local SDK handshake and a permitted test catalog operation. Keep full Identity and authorization scenarios assigned to B02 and I03. Run an Angular consumer smoke test against a generated shared component. Confirm CLI-generated dependencies, locked restoration and no nested repository. Record selected versions, commands, observed results and the B01 commit SHA.
 
 **Next eligible work.** Once B01 passes, Q01, E01, W01, I01 and B02 can start. Pick Q01 first to establish common fixtures.
 
@@ -451,7 +450,7 @@ Read document 04 sections 8-10 and 13, 03 section 12. Validate access, destinati
 |---|---|---|
 | B12 - Redirect and link plan | B11, E06 | Assign a stable occurrence to each eligible slot in a distribution. Validate stored destinations and handle direct, disabled and unmeasured links. A retry reuses the plan. |
 | E11 - Link and print parity | E10, B12 | Compare clean and tracked files slot by slot. Multiple rectangles for one wrapped link share the same occurrence. Repeat placements and copies stay independent. |
-| E12 - Output assurance | E11, W10, W16 | Compare built-in variants and custom blocks in the editor, recipient app and PDF. Run the cross-script corpus across two page sizes, three layouts and reviewed fallbacks. Record visual, reading-order and extraction results, then fix measured divergences. |
+| E12 - Output assurance | E11, W10, W16 | Compare built-in variants and custom blocks in the editor, public routes and PDF. Run the cross-script corpus across two page sizes, three layouts and reviewed fallbacks. Record visual, reading-order and extraction results, then fix measured divergences. |
 | I09 - Measurement eligibility | I03, Q07, B10, B12 | Implement the policy switch, collection version, disablement and retention rules. A missing required choice suppresses observation while preserving delivery. |
 | W12 - Measurement controls | W11, B12, I09 | Expose destination previews, tracking choice, consent state, opt-out, expiry, link disablement and separate copies. A blocked pixel cannot prevent reading. |
 | Q08 - Delivery validation | B11, W11, E11, E12, W12 | Inspect real web and PDF output, test protected ranges, reproduce revocation and compare clean annotations. Verify the actual approved bytes in the hosted viewer. |

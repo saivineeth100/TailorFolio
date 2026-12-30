@@ -6,7 +6,7 @@ import { RouterOutlet } from '@angular/router';
   imports: [RouterOutlet],
   template: `
     @if (!outlet.isActivated) {
-      <p class="workspace-loading" role="status">Opening workspace...</p>
+      <p class="workspace-loading" role="status">Loading TailorFolio...</p>
     }
     <router-outlet #outlet="outlet" />
   `,

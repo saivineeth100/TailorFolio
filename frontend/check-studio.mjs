@@ -162,10 +162,8 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       await page.route('**/*', (route) => {
         const request = route.request();
         const { pathname } = new URL(request.url());
-        if (pathname.startsWith('/admin/')) {
-          const asset = request.isNavigationRequest()
-            ? 'index.html'
-            : pathname.slice('/admin/'.length);
+        if (request.isNavigationRequest() || /^\/(?:media\/)?[\w.-]+$/.test(pathname)) {
+          const asset = request.isNavigationRequest() ? 'index.html' : pathname.slice(1);
           return route.fulfill({ path: 'dist/editor/browser/' + asset });
         }
         if (pathname === '/v1/access/editor') return route.fulfill({ status: 204 });

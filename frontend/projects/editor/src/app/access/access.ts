@@ -122,7 +122,7 @@ export class Access {
   }
   protected openAdministration() {
     if (!this.unsaved() || window.confirm('Leave the workspace and discard unsaved changes?'))
-      void this.router.navigateByUrl('/');
+      void this.router.navigateByUrl('/admin');
   }
 
   protected suspend() {

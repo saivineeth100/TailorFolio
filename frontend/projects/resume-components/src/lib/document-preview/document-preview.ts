@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { measurePrintLayout, printAssetsReady, printGeometry } from './print-layout';
+import { measurePrintLayout, paperFormat, printAssetsReady, printGeometry } from './print-layout';
 import { paginatePaper, PaginationError } from './pagination';
 
 export type StyleValue =
@@ -134,7 +134,11 @@ function destination(value: string) {
 @Component({
   selector: 'tf-document-preview',
   imports: [NgTemplateOutlet],
-  host: { '[class.paper-layout]': 'paperLayout()', '[class.fit-paper]': 'fitPaper()' },
+  host: {
+    '[attr.data-print-page]': 'printPage()',
+    '[class.paper-layout]': 'paperLayout()',
+    '[class.fit-paper]': 'fitPaper()',
+  },
   templateUrl: './document-preview.html',
   styleUrl: './document-preview.scss',
 })
@@ -145,6 +149,18 @@ export class DocumentPreview {
   readonly fallbackToPaper = input(false);
   readonly fitPaper = input(false);
   readonly onePageGoal = input(false);
+  /** Offer browser printing only on a dedicated resume surface, never on a miniature or worker. */
+  readonly printable = input(false);
+  protected readonly printPage = computed(() => {
+    if (!this.printable() || !this.paperLayout()) return null;
+    const { size, landscape } = paperFormat(this.document().page);
+    return landscape ? size + '-landscape' : size;
+  });
+
+  protected print() {
+    if (this.printPage() && this.measuredPages()) window.print();
+  }
+
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
   readonly textEditor = input<TemplateRef<unknown>>();

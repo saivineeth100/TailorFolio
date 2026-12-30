@@ -31,8 +31,7 @@ Edit the [Markdown guides](../../../docs/CODEMAP.md#update-a-guide) directly as 
   - `projects/`
     - [`core/`](references/tree/projects/core.md) - Validates account, session, role, print setting and owner catalog responses.
     - [`design-studio/`](references/tree/projects/design-studio.md) - Authors draft layouts, company themes and custom component recipes with shared previews.
-    - [`editor/`](references/tree/projects/editor.md) - Guards private routes and handles account recovery, roles, print settings and saved profiles and private resume forks.
-    - [`recipient/`](references/tree/projects/recipient.md) - Displays the public resume at the site root and adapts the page for printing.
-    - [`resume-components/`](references/tree/projects/resume-components.md) - Renders typed resume pages and section headings in both applications.
+    - [`editor/`](references/tree/projects/editor.md) - Serves the public homepage, shared resumes and PDF viewer. Loads the guarded workspace for accounts, profiles, private drafts and sharing.
+    - [`resume-components/`](references/tree/projects/resume-components.md) - Renders typed resume pages and section headings in public and private views.
     - [`ui-kit/`](references/tree/projects/ui-kit.md) - Provides accessible text fields and action buttons for Angular consumers.
   - [`Shared files`](references/tree/workspace.md) - Start here for build targets, import rules, shared styles, dependency versions and tooling.

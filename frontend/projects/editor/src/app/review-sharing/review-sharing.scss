@@ -168,13 +168,31 @@ details > summary {
   font-size: 0.8rem;
   color: var(--workspace-muted);
 }
+.delivery > strong {
+  display: block;
+  margin-block: 0.45rem;
+}
+
+.jump {
+  display: none;
+}
+
+@media screen and (max-width: 55rem) {
+  .jump {
+    display: block;
+    color: var(--workspace-action);
+    background: var(--workspace-selected);
+    margin-block: 0.5rem;
+  }
+}
+
 .delivery {
   overflow-wrap: anywhere;
 }
 .delivery a {
   margin-right: 0.85rem;
 }
-@media (min-width: 66rem) and (min-height: 42rem) {
+@media screen and (min-width: 66rem) and (min-height: 42rem) {
   .review-preview {
     position: sticky;
     top: 4rem;

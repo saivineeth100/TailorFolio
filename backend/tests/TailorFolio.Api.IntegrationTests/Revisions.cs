@@ -73,6 +73,49 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SharedFrontendServesOnlyTheFrozenBundleEvenWithAnOwnerCookie()
+    {
+        using var owner = Accounts.Client(host);
+        using var visitor = Accounts.Client(host);
+        var fixture = await PrepareAsync(owner);
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var revision = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var share = await PostAsync<DistributionReference>(owner, endpoint,
+            new CreateDistribution(Guid.NewGuid(), revision.Id, DateTimeOffset.UtcNow.AddDays(1)));
+        Assert.NotNull(share.SharePath);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}";
+        var expected = await owner.GetStringAsync($"{fixture.Revisions}/{revision.Id}/recipient", Token);
+        var homepage = await HomepageAsync(visitor);
+        Assert.Equal(homepage, await HomepageAsync(owner));
+        using var denied = await visitor.GetAsync($"{fixture.Workspace}/profile", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+
+        foreach (var session in new[] { visitor, owner })
+        {
+            using var response = await session.GetAsync(url, Token);
+            response.EnsureSuccessStatusCode();
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var content = await response.Content.ReadAsStringAsync(Token);
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(content)));
+            Assert.DoesNotContain(HiddenText, content);
+            Assert.DoesNotContain(HiddenCaption, content);
+        }
+
+        using var withdrawal = await owner.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawal.EnsureSuccessStatusCode();
+        foreach (var session in new[] { visitor, owner })
+        {
+            using var unavailable = await session.GetAsync(url, Token);
+            Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+            Assert.True(unavailable.Headers.CacheControl?.NoStore);
+            Assert.Equal(homepage, await HomepageAsync(session));
+        }
+    }
+
+    [Fact]
     public async Task FreezeIndexesAcceptedSourcesAndRestoresAnIndependentCopyAfterCorrection()
     {
         using var client = Accounts.Client(host);
@@ -1836,6 +1879,14 @@ public sealed class Revisions(IntegrationHost host)
         new(Guid.NewGuid(), record, version, RecordKind.Project, [new("name", "Synthetic build tools", Visibility.Eligible),
             new("overview", overview, policy, ManualOnly: manualOnly), new("links", "https://example.test/project", Visibility.Eligible),
             new("role", "synthetic-hidden-role", Visibility.Eligible)]);
+
+    internal static async Task<string?> HomepageAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/v1/public/resume", Token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(Token);
+    }
 
     private static async Task<T> GetAsync<T>(HttpClient client, string path) =>
         Assert.IsType<T>(await client.GetFromJsonAsync<T>(path, Web, Token));

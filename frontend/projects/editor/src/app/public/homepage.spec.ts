@@ -1,11 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { provideRouter } from '@angular/router';
+import { Homepage } from './homepage';
 
 function openResume() {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-  const view = TestBed.createComponent(App);
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+  });
+  const view = TestBed.createComponent(Homepage);
   view.detectChanges();
   return {
     view,
@@ -57,7 +60,9 @@ it('renders the published recipient bundle without owner controls', async () => 
     expect(page.querySelector('.static-paper:not([inert]) [aria-level="1"]')).toBeTruthy();
   });
   expect(page.querySelector('a[href="https://example.com/"]')).toBeTruthy();
-  expect(page.querySelector('input,button,textarea,select')).toBeNull();
+  expect(page.querySelector('main input,main button,main textarea,main select')).toBeNull();
+  expect(page.querySelector('header a')?.getAttribute('href')).toBe('/admin/editor');
+  expect(page.querySelector('header button')?.textContent?.trim()).toBe('Reading view');
 });
 
 it('shows no publication after withdrawal', () => {
@@ -78,4 +83,20 @@ it('shows an error when the publication does not contain a valid resume document
     'Could not load the published resume.',
   );
   expect(page.querySelector('tf-document-preview')).toBeNull();
+});
+
+it('retries a temporary error without requesting a private session', () => {
+  const { view, page, request } = openResume();
+  request.flush(null, { status: 503, statusText: 'Unavailable' });
+  view.detectChanges();
+  const retry = page.querySelector('main button');
+  expect(retry?.textContent?.trim()).toBe('Retry');
+  if (retry instanceof HTMLButtonElement) retry.click();
+  view.detectChanges();
+  expect(page.querySelector('main button')).toBeNull();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/v1/public/resume').flush(null, { status: 404, statusText: 'Not Found' });
+  view.detectChanges();
+  expect(page.querySelector('main button')).toBeNull();
+  http.verify();
 });

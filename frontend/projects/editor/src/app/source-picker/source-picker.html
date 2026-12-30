@@ -9,7 +9,7 @@
     [disabled]="busy() || !ready() || !validSetup() || !!editing() || !!preview() || tagDirty()"
     (click)="start()"
   >
-    {{ creation() ? 'Retry creation' : 'Create draft' }}
+    {{ creation() ? (busy() ? 'Creating...' : 'Retry creation') : 'Create draft' }}
   </button>
 </header>
 @if (!ready()) {

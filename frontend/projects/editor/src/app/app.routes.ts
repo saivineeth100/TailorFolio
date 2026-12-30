@@ -1,29 +1,26 @@
-import { inject } from '@angular/core';
-import { Account } from 'core';
 import type { Routes } from '@angular/router';
-import { Access } from './access/access';
-import { privateGuard } from './access/private-guard';
 
 export const routes: Routes = [
-  // Only a failed guard may show this internal route. Keep the requested URL in the browser.
-  {
-    path: 'access',
-    component: Access,
-    canMatch: [
-      () => {
-        const state = inject(Account).session();
-        return state.page === 'login' || state.page === 'forbidden' || state.page === 'denied';
-      },
-    ],
-  },
   {
     path: '',
-    canActivateChild: [privateGuard],
-    children: [
-      { path: 'editor', component: Access },
-      { path: 'users', component: Access },
-      { path: '', pathMatch: 'full', component: Access },
-    ],
+    pathMatch: 'full',
+    title: 'Resume - TailorFolio',
+    loadComponent: () => import('./public/homepage').then((m) => m.Homepage),
   },
-  { path: '**', redirectTo: 'editor' },
+  {
+    path: 'admin',
+    title: 'TailorFolio - Workspace',
+    loadChildren: () => import('./workspace.routes').then((m) => m.routes),
+  },
+  {
+    path: 'r/:reference',
+    title: 'Shared resume - TailorFolio',
+    loadComponent: () => import('./public/hosted-share/hosted-share').then((m) => m.HostedShare),
+  },
+  {
+    path: 'viewer/:reference',
+    title: 'Shared PDF - TailorFolio',
+    loadComponent: () => import('./public/hosted-pdf/hosted-pdf').then((m) => m.HostedPdf),
+  },
+  { path: '**', redirectTo: '' },
 ];
