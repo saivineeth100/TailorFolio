@@ -15,7 +15,7 @@ using TailorFolio.Mcp;
 using TailorFolio.Persistence;
 using TailorFolio.Public.Measurement;
 
-if (args is ["--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage", ..])
+if (args is ["--seed-accounts" or "--bootstrap-admin" or "--publish-homepage" or "--withdraw-homepage", ..])
 {
     Environment.ExitCode = await OperatorCommand.RunAsync(args);
     return;

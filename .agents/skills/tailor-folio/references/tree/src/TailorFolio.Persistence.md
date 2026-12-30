@@ -2,7 +2,7 @@
 
 Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 
-- [DatabaseOperator.cs](../../../../../../backend/src/TailorFolio.Persistence/DatabaseOperator.cs) - Audits first-admin decisions under the membership lock and publishes only a verified owner revision through EF.
+- [DatabaseOperator.cs](../../../../../../backend/src/TailorFolio.Persistence/DatabaseOperator.cs) - Shares audited first-admin decisions between bootstrap and the private account seed under the membership lock and publishes only a verified owner revision through EF.
 - `Catalog/`
   - [`CatalogContext.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/CatalogContext.cs) - Maps the composite ID and version key to `built_in_components`, limits IDs to 100 characters and seeds primitive and record registrations.
   - [`ComponentCatalog.cs`](../../../../../../backend/src/TailorFolio.Persistence/Catalog/ComponentCatalog.cs) - Implements `IComponentCatalog` with no-tracking reads of ordered built-in keys and validated current custom definitions, scoped to the authenticated workspace.
@@ -81,6 +81,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [WebPagePixel migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228184308_WebPagePixel.cs) - Adds a nullable first pixel timestamp bounded by the page request and its detail deadline.
 - [PdfViewerRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261228190528_PdfViewerRequests.cs) - Adds artifact-bound viewer request storage with a session key and indexed detail expiry.
 - [PdfViewerPages migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229034253_PdfViewerPages.cs) and [PdfViewerPage.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/PdfViewerPage.cs) - Store a distinct page per consented viewer session and expire it with the parent request.
+- [UpdateDemoPassword migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261230031235_UpdateDemoPassword.cs) and [designer](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261230031235_UpdateDemoPassword.Designer.cs) - Rotate the public demo hash and stamps once without touching its workspace.
 - [EngagementReportCoverage migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229180932_EngagementReportCoverage.cs) - Adds the collection start time for newly measured copies and preserves unknown history for earlier copies.
 - [EngagementDecisions migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229174633_EngagementDecisions.cs) - Adds an append-only versioned decision history tied to retained web and processed link observations.
 - [QueueWebLinkRequests migration](../../../../../../backend/src/TailorFolio.Persistence/Identity/Migrations/20261229120438_QueueWebLinkRequests.cs) - Adds a pending marker and processing index while preserving processed observations.
@@ -89,6 +90,7 @@ Owns PostgreSQL access, Identity storage, catalog mappings and EF migrations.
 - [DistributionRows.cs](../../../../../../backend/src/TailorFolio.Persistence/Distribution/DistributionRows.cs) - Maps shares, links, defaults, relationships and publication data.
 - `Seeding/`
   - [RoleSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/RoleSeed.cs) - Defines stable Identity roles.
+  - [OwnerAccountSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/OwnerAccountSeed.cs) - Creates two private Identity users and workspaces offline and grants the first administrator under the existing membership lock.
   - [DemoUserSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/DemoUserSeed.cs) - Installs the confirmed User-only login and workspace with fixed identifiers.
   - [ComponentCatalogSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/ComponentCatalogSeed.cs) - Orders primitive and record keys for installation.
   - [PublishedResumeSeed.cs](../../../../../../backend/src/TailorFolio.Persistence/Seeding/PublishedResumeSeed.cs) - Builds the initial recipient document and serializes it for storage.

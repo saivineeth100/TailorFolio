@@ -89,38 +89,51 @@
       }
     </fieldset>
 
-    @if (selected(); as revision) {
-      @if (admin()) {
-        <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
-          <legend>Public homepage</legend>
-          @if (!homepage()) {
-            <button type="button" (click)="refreshHomepage()">Check homepage status</button>
-          } @else if (homepage()?.revisionId === revision.id) {
-            <p>Revision {{ revision.number }} is the default resume. Further edits stay private.</p>
-          } @else if (confirming() === revision.id) {
-            <p>
-              Replace the public homepage with revision {{ revision.number }}? Anyone can view this
-              version, including its contact details. It will remain public until replaced or
-              withdrawn.
-            </p>
-            <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
-              Publish revision {{ revision.number }}
-            </button>
-            <button type="button" (click)="confirming.set(null)">Cancel</button>
-          } @else {
-            <p>Use this approved version as the resume visitors see on the homepage.</p>
-            <button
-              type="button"
-              class="primary"
-              [disabled]="blocked()"
-              (click)="confirming.set(revision.id)"
-            >
-              Set as default resume
-            </button>
-          }
-          <a href="/" target="_blank" rel="noopener noreferrer">View homepage &#8599;</a>
-        </fieldset>
+    <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
+      <legend>Public homepage</legend>
+      @if (!admin()) {
+        <p>
+          Only an administrator who owns this resume can publish it. If you just received the Admin
+          role, sign out and back in.
+        </p>
+        <button type="button" disabled>Set as default resume</button>
+      } @else if (!selected()) {
+        <p>Select an approved revision from history or review and approve the saved draft first.</p>
+        <button type="button" disabled>Set as default resume</button>
+      } @else if (selected(); as revision) {
+        @if (checkingHomepage()) {
+          <p role="status">Checking homepage status...</p>
+        } @else if (!homepage()) {
+          <p>Could not verify publication access. The shared demo account cannot publish.</p>
+          <button type="button" (click)="refreshHomepage()">Check homepage status</button>
+        } @else if (homepage()?.revisionId === revision.id) {
+          <p>Revision {{ revision.number }} is the default resume. Further edits stay private.</p>
+        } @else if (confirming() === revision.id) {
+          <p>
+            Replace the public homepage with revision {{ revision.number }}? Anyone can view this
+            version, including its contact details. It will remain public until replaced or
+            withdrawn.
+          </p>
+          <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
+            Publish revision {{ revision.number }}
+          </button>
+          <button type="button" (click)="confirming.set(null)">Cancel</button>
+        } @else {
+          <p>Use this approved version as the resume visitors see on the homepage.</p>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="blocked()"
+            (click)="confirming.set(revision.id)"
+          >
+            Set as default resume
+          </button>
+        }
       }
+      <a href="/" target="_blank" rel="noopener noreferrer">View homepage (opens in a new tab)</a>
+    </fieldset>
+
+    @if (selected(); as revision) {
       <fieldset [disabled]="busy()">
         <legend>Deliver revision {{ revision.number }}</legend>
         @if (pendingShare(); as pending) {

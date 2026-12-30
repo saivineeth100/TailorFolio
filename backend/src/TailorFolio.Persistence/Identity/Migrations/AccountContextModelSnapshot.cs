@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229180932_EngagementReportCoverage";
+    public override string LastMigrationId => "20261230031235_UpdateDemoPassword";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -162,15 +162,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     {
                         Id = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
                         AccessFailedCount = 0,
-                        ConcurrencyStamp = "a372dd27-2e48-40cc-8caf-1db262365e14",
+                        ConcurrencyStamp = "d6e25877-9d30-4cfc-9272-722ff3c91ed7",
                         Email = "demo@user.com",
                         EmailConfirmed = true,
                         LockoutEnabled = true,
                         NormalizedEmail = "DEMO@USER.COM",
                         NormalizedUserName = "DEMO@USER.COM",
-                        PasswordHash = "AQAAAAIAAYagAAAAELYsRr8rmNCXqjI9je/TfR+yYRGmzhqgiO7ycdSonmt+xK9xCwdvJAkfnTYpsPqkDA==",
+                        PasswordHash = "AQAAAAIAAYagAAAAEDj3585YNc1Re/Xmo9lIBM8i85lujMy+heAQ3xwMgtQrjlo9FDo4i99k6n4/vYacPw==",
                         PhoneNumberConfirmed = false,
-                        SecurityStamp = "752f2619-463b-423a-a10d-589628129832",
+                        SecurityStamp = "850da588-cbb5-48d5-a603-ba5ae84e2860",
                         TwoFactorEnabled = false,
                         UserName = "demo@user.com"
                     });

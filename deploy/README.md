@@ -80,6 +80,34 @@ The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSe
 
 Keep recovery disabled for this public login. Revoke its sessions before retiring it. Never reuse the public password for a private account.
 
+### Seed private accounts
+
+Run this optional command once after migrations, before assigning the first administrator. The operator must verify ownership of both private email addresses first. The command marks these addresses confirmed. Use two new addresses and different passwords of at least 16 characters matching the Identity password policy. The first account receives Admin and User so it can edit and publish its own resume. The second receives only User. Each starts with a separate empty workspace. Existing demo drafts remain in the demo workspace.
+
+On the server, use Bash with tracing disabled. The command reads four lines from standard input. Keep the passwords out of source control and command arguments.
+
+```bash
+(
+  set -e
+  set +x
+  cd /opt/tailorfolio/current/api
+  sudo -v
+  read -r -p 'Verified admin email: ' admin_email
+  read -rs -p 'Admin password: ' admin_password
+  echo
+  read -r -p 'Verified editor email: ' editor_email
+  read -rs -p 'Editor password: ' editor_password
+  echo
+  printf '%s\n' "$admin_email" "$admin_password" "$editor_email" "$editor_password" |
+    sudo -n -u postgres env 'ConnectionStrings__Operator=Host=/var/run/postgresql;Database=tailorfolio;Username=postgres' \
+      /opt/tailorfolio/dotnet TailorFolio.Api.dll --seed-accounts
+)
+```
+
+The command rejects existing administrators, duplicate accounts and invalid credentials. Both accounts are created together or neither is created. Rerunning never resets passwords. For an existing administrator, use **Users & roles** to manage registered users. The demo password change applies once through the UpdateDemoPassword migration.
+
+### Promote an existing account instead
+
 Verify the first administrator by email and obtain their UUID from the authenticated session. Run this command on the server, substituting the verified UUID. It uses local peer authentication and exits without starting HTTP. Never set `ConnectionStrings__Operator` on the web or worker service.
 
 ```sh
@@ -134,7 +162,7 @@ For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use
 
 The account migration carries forward the previously public resume as the initial site publication. The root page reads the stored recipient bundle at `GET /v1/public/resume`. The release applies InitialAccount and reconciles `deploy/api-access.sql` before starting the API. The runtime database role has read access to the publication and can call the restricted publication function.
 
-Sign in with both Admin and User roles and open your own resume. Under **Review and sharing**, approve the saved draft or select a revision from history. Choose **Set as default resume** and confirm **Publish revision N**. Anyone can see the recipient content, including visible contact details. Draft edits stay private. To roll back, publish a previous revision. If someone else changes the homepage during confirmation, refresh the status and review the current publication before retrying. The shared demo account cannot publish.
+Sign in with both Admin and User roles and open your own resume. Under **Review and sharing**, approve the saved draft or select a revision from history. In **Public homepage**, between revision history and delivery, choose **Set as default resume** and confirm **Publish revision N**. Anyone can see the recipient content, including visible contact details. Draft edits stay private. To roll back, publish a previous revision. If someone else changes the homepage during confirmation, refresh the status and review the current publication before retrying. The shared demo account cannot publish. If an administrator just granted the Admin role in **Users & roles**, sign out and back in to refresh the session.
 
 For operator publication, review and freeze the site owner's resume using the [revision API](../docs/DEVELOPMENT.md#private-resume-revisions-b09). As the deployment database operator, use the verified owner account ID and the frozen revision ID returned by the API.
 

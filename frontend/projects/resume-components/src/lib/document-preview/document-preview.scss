@@ -69,6 +69,9 @@ p {
     border: 0;
   }
 }
+.print-status[hidden] {
+  display: none;
+}
 .pagination-source {
   position: fixed;
   inset: 0 100% auto auto;
@@ -195,44 +198,9 @@ section:has(> [data-block='Tag']) {
   }
 }
 
-:host(.recipient-document) {
-  .page {
-    max-width: none;
-  }
-
-  p {
-    color: inherit;
-  }
-
-  a:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
-  }
-
-  @container (max-width: 36rem) {
-    .columns {
-      grid-template-columns: minmax(0, 1fr) !important;
-    }
-  }
-
-  @media print {
-    .page {
-      border: 0;
-    }
-
-    .columns {
-      grid-template-columns: minmax(0, 1fr) !important;
-    }
-
-    article,
-    [data-block='RuledBlock'] {
-      break-inside: avoid;
-    }
-
-    .heading {
-      break-after: avoid;
-    }
-  }
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 @media screen {
   :host(.fit-paper) .print-status {

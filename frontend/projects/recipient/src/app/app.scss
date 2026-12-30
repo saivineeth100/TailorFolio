@@ -18,12 +18,6 @@ main {
   margin: 0 0 2rem;
 }
 
-tf-document-preview {
-  display: block;
-  background: white;
-  box-shadow: 0 0.35rem 2rem #17203315;
-}
-
 [role='status'] {
   margin: 0;
   padding: 1.5rem;
@@ -33,10 +27,6 @@ tf-document-preview {
   :host {
     width: auto;
     padding: 0;
-  }
-
-  tf-document-preview {
-    box-shadow: none;
   }
 
   .masthead {
@@ -52,16 +42,4 @@ tf-document-preview {
   font-size: 0.82rem;
   font-weight: 500;
   color: var(--workspace-muted);
-}
-tf-document-preview {
-  border: 1px solid var(--workspace-border);
-  border-radius: 0.45rem;
-}
-@media print {
-  .masthead {
-    display: none;
-  }
-  tf-document-preview {
-    border: 0;
-  }
 }

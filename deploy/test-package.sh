@@ -136,7 +136,7 @@ url=${url/127.0.0.1/localhost}
 request() { curl -q -4 -fsS --noproxy '*' --max-time 10 -b cookies -c cookies "$url/v1/$1" "${@:2}"; }
 token=$(request auth/csrf | jq -er .token)
 request auth/login -H "X-CSRF-TOKEN: $token" \
-  --json '{"email":"demo@user.com","password":"Demo@12356"}' >/dev/null
+  --json '{"email":"demo@user.com","password":"Demo@123456"}' >/dev/null
 workspace=$(request workspaces/current | jq -er .id)
 request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
 token=$(request auth/csrf | jq -er .token)
