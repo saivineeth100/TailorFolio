@@ -103,12 +103,19 @@ if sql postgres < deploy/worker.sql 2>failure; then exit 1; fi
 grep -Fq 'Expected a restricted worker login' failure
 sql postgres <<< 'ALTER ROLE tailorfolio_worker LOGIN;'
 mkdir objects
-STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" \
-  dotnet api/TailorFolio.Api.dll --queue-once
+measurement_env=()
+run_worker() {
+  env "${measurement_env[@]}" STATE_DIRECTORY="$stage/objects" ConnectionStrings__Worker="$runtime;Username=tailorfolio_worker" \
+    dotnet api/TailorFolio.Api.dll --queue-once
+}
+run_worker
 
 # Use the public synthetic editor only on this disposable loopback instance.
 pdf_env=()
 if [[ $delivery == --delivery ]]; then
+  # Only the disposable host and its worker use this synthetic measurement policy.
+  measurement_env=(Measurement__PolicyVersion=3 Measurement__DetailDays=30 Measurement__AggregateDays=90
+    Measurement__RetentionAvailable=true Measurement__WebPixelEnabled=true)
   mkdir -m 0700 "$stage/pdf"
   pdf_env=(
     "SharePdf__Host=$(command -v dotnet)"
@@ -120,7 +127,7 @@ if [[ $delivery == --delivery ]]; then
     "DistributionLinks__Origin=https://delivery.example.test"
   )
 fi
-env "${pdf_env[@]}" HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
+env "${pdf_env[@]}" "${measurement_env[@]}" HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
   dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
 host_pid=$!
 for attempt in {1..60}; do
@@ -174,10 +181,16 @@ request "$revisions/$revision/recipient" |
   jq -e '.formatVersion == 1 and ([.document.root | .. | objects | .text? // empty] == ["Closing", "Middle", "Opening"])' >/dev/null
 echo 'Verified first startup, grant rollback, migration replay, grant repair, schema rejection, worker batch, draft writes and revision freeze.'
 if [[ $delivery == --delivery ]]; then
-  browser_home=$(mktemp -d "$stage/browser.XXXXXXXX")
-  env -i PATH="$PATH" HOME="$browser_home" TMPDIR="$browser_home" LC_ALL=C.UTF-8 \
-    DELIVERY_ORIGIN="$url" DELIVERY_WORKSPACE="$workspace" DELIVERY_CSRF="$token" \
-    DELIVERY_STAGE="$stage/pdf" node --test "$repository/frontend/check-delivery.mjs"
+  browser_check() {
+    local browser_home
+    browser_home=$(mktemp -d "$stage/browser.XXXXXXXX")
+    env -i PATH="$PATH" HOME="$browser_home" TMPDIR="$browser_home" LC_ALL=C.UTF-8 \
+      DELIVERY_ORIGIN="$url" DELIVERY_WORKSPACE="$workspace" DELIVERY_CSRF="$token" \
+      DELIVERY_STAGE="$stage/pdf" node --test "$repository/frontend/$1"
+  }
+  browser_check check-delivery.mjs
+  run_worker
+  browser_check check-engagement.mjs
 fi
 
 

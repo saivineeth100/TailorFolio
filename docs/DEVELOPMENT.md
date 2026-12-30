@@ -973,6 +973,19 @@ viewer is open. The clean copy remains accessible. The test fixture uses
 a loopback API and removes its database, staged files and browser state
 on exit.
 
+The delivery check also enables a test-only measurement policy for the
+disposable API and worker. A separate owner session issues a measured share.
+A recipient declines measurement, then opts in on a new visit, clicks one
+of two identical links and allows PDF measurement. The browser revisits a
+page and retries a click to check deduplication. The external destination
+is intercepted locally. All measurement requests reach the packaged API.
+
+After the restricted worker runs, a new browser session checks the report
+at 1440, 390 and 320 pixels. It verifies one visible navigation, one unknown
+link request, two distinct PDF pages and one download. It exercises filters
+and confirms the share remains readable after disabling measurement.
+Another copy expires through the normal API. No production settings change.
+
 ### Measurement verification (Q09)
 
 Run the focused backend checks from `backend/`. The integration host provisions
@@ -1066,7 +1079,7 @@ dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~
 
 ### Owner engagement dashboard (W13)
 
-In Review and sharing, open a saved revision and load its engagement report.
+In **Review and sharing**, open a saved revision, choose **View engagement report** and select **Load report**. **Back to sharing** returns to the revision controls.
 Choose a delivery copy, a start date, an exclusive end date and an IANA
 time zone. The copy ID prefix matches the delivery card. Select a copy to
 filter by one of its link placements. Placement and classification filters

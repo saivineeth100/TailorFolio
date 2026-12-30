@@ -5,6 +5,15 @@
     @if (preview()) {
       <button type="button" class="jump" (click)="paperPreview.focus()">View print preview</button>
     }
+    @if (selected()) {
+      <button
+        type="button"
+        class="report-link"
+        (click)="reportPanel.focus({ preventScroll: true }); reportPanel.scrollIntoView()"
+      >
+        View engagement report
+      </button>
+    }
     <fieldset [disabled]="busy()">
       <legend>Review saved draft</legend>
       <p>First review saves the default layout if you have not chosen one.</p>
@@ -282,8 +291,8 @@
 
                       @if (details.measurement.status === 'Requested') {
                         <p>
-                          Recipient choice is required before collection. Activity reports are
-                          unavailable.
+                          Recipients choose whether to allow measurement. Load the engagement report
+                          below to see recorded activity.
                         </p>
                       }
                       @if (
@@ -358,15 +367,6 @@
         }
       </fieldset>
     }
-    @if (activeView() && selected(); as revision) {
-      @for (item of [revision]; track item.id) {
-        <app-engagement-dashboard
-          [workspace]="workspace()"
-          [revision]="item.id"
-          [copies]="shares()"
-        />
-      }
-    }
   </div>
 
   <section #paperPreview tabindex="-1" class="review-preview" aria-label="Reviewed paper preview">
@@ -394,3 +394,16 @@
     }
   </section>
 </section>
+
+<div #reportPanel class="report-panel" tabindex="-1" [hidden]="!activeView() || !selected()">
+  <button type="button" class="report-link" (click)="reviewHeading.focus()">Back to sharing</button>
+  @if (activeView() && selected(); as revision) {
+    @for (item of [revision]; track item.id) {
+      <app-engagement-dashboard
+        [workspace]="workspace()"
+        [revision]="item.id"
+        [copies]="shares()"
+      />
+    }
+  }
+</div>

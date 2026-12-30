@@ -1,6 +1,7 @@
 <section aria-label="Engagement report">
   <h3>Engagement report</h3>
   <form
+    #filters
     (submit)="
       $event.preventDefault(); load(from.value, until.value, zone.value, classification.value)
     "
@@ -47,7 +48,7 @@
     @if (distribution() && !links().length) {
       <p>Load the copy's report to see its link placements.</p>
     }
-    <button type="submit">Load report</button>
+    <button type="submit" class="primary">Load report</button>
   </form>
 
   @if (result(); as current) {
@@ -60,14 +61,14 @@
       }
       @case ('ready') {
         @let report = current.report;
-        <p role="status">
+        <p #summary role="status">
           Report for {{ current.range }}. Updated {{ report.asOf | date: 'medium' }}.
         </p>
         @if (!report.distributions.length) {
           <p>No delivery copies for this revision.</p>
         } @else {
           <h4>Copy coverage</h4>
-          <ul>
+          <ul class="coverage">
             @for (entry of report.distributions; track entry.distribution) {
               <li>
                 <strong>{{ copyName(entry.distribution) }}</strong>
@@ -89,8 +90,8 @@
           }
           @if (hasCoverage(report)) {
             <p>
-              Counts describe observed activity. First observed means earlier history may be
-              incomplete.
+              Only activity classified as likely human counts toward first and repeat views or
+              clicks. First observed means earlier history may be incomplete.
             </p>
             <div class="metrics">
               <section>

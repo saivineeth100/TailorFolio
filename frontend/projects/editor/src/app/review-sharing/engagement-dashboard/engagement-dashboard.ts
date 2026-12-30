@@ -1,6 +1,17 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
 import { map, type Subscription } from 'rxjs';
@@ -37,6 +48,9 @@ export class EngagementDashboard {
   readonly revision = input.required<string>();
   readonly copies = input<readonly Share[]>([]);
 
+  private readonly injector = inject(Injector);
+  private readonly filters = viewChild.required<ElementRef<HTMLFormElement>>('filters');
+  private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly account = inject(Account);
   private readonly destroy = inject(DestroyRef);
   private readonly now = Date.now();
@@ -117,6 +131,16 @@ export class EngagementDashboard {
             ]);
           }
           this.result.set({ state: 'ready', report, range });
+          // Keep the new counts in view unless the user already left the filters.
+          afterNextRender(
+            () => {
+              const form = this.filters().nativeElement;
+              if (form.contains(form.ownerDocument.activeElement)) {
+                this.summary()?.nativeElement.scrollIntoView({ block: 'start' });
+              }
+            },
+            { injector: this.injector },
+          );
         },
         error: (error: unknown) => {
           const invalid = error instanceof HttpErrorResponse && error.status === 422;

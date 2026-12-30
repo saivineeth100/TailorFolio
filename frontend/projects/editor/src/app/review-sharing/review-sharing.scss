@@ -231,3 +231,24 @@ details > summary {
 .review-controls .primary {
   width: 100%;
 }
+
+.report-link {
+  color: var(--workspace-action);
+  background: var(--workspace-selected);
+  margin-block: 0.5rem;
+}
+
+.report-panel {
+  max-inline-size: 90rem;
+  margin-inline: auto;
+  padding: clamp(0.75rem, 2vw, 2rem);
+  background: var(--workspace-surface);
+  border-top: 1px solid var(--workspace-border);
+  scroll-margin-top: 4rem;
+}
+
+@media print {
+  .report-panel {
+    display: none;
+  }
+}
