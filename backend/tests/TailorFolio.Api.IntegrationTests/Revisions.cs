@@ -924,7 +924,7 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
-    public async Task ExplicitPdfDownloadsDeduplicateAndDeliverWithExpiredConsent()
+    public async Task ExplicitPdfDownloadsDeduplicateAndDeliverDuringMeasurementFailure()
     {
         var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         await using var app = host.WithWebHostBuilder(builder => builder
@@ -983,6 +983,19 @@ public sealed class Revisions(IntegrationHost host)
         await Task.WhenAll(Download(first, consent.Proof), Download(first, consent.Proof));
         Assert.Equal(first, await observations.SingleAsync(Token));
         var second = Guid.NewGuid();
+        await admin.Database.ExecuteSqlRawAsync(
+            """REVOKE INSERT ON "PdfDownloadRequests" FROM tailorfolio_api""", Token);
+        try
+        {
+            await Download(second, consent.Proof);
+            Assert.Equal(first, await observations.SingleAsync(Token));
+        }
+        finally
+        {
+            await admin.Database.ExecuteSqlRawAsync(
+                """GRANT INSERT ON "PdfDownloadRequests" TO tailorfolio_api""", CancellationToken.None);
+        }
+
         await Download(second, consent.Proof);
         clock.Now = consent.ExpiresAt;
         await Download(Guid.NewGuid(), consent.Proof);
@@ -1621,6 +1634,7 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(HttpStatusCode.NotFound, foreignDisable.StatusCode);
 
         var paths = links.Select(link => Assert.IsType<string>(link.RedirectPath)).ToArray();
+        Assert.All(paths, path => Assert.Matches("^/l/[a-f0-9]{64}$", path));
         var bundle = await recipient.GetFromJsonAsync<JsonObject>(share.SharePath, Token);
         var destinations = Assert.IsType<JsonArray>(bundle?["document"]?["destinations"]);
         Assert.All(paths, path => Assert.Contains(destinations, entry =>
