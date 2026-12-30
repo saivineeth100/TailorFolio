@@ -1012,6 +1012,49 @@ Record whether each script produced a retained measurement row. For example,
 a destination fetch alone can bypass TailorFolio's link intake. Keep those
 cases in the coverage record and leave their classifier outcome unavailable.
 
+### Classifier evaluation (I12)
+
+The PostgreSQL replay uses one synthetic copy per actor and exercises the
+recipient endpoints, queue, classification batch and owner report. Actor
+labels come from the scripted actions. A foreground page and explicit link
+activation represent the human case. The ambiguous case submits consented
+signals without independently corroborated visibility or a gesture. Scanner
+and preview cases fetch the hosted bundle without consent. This replay is a
+coverage and behavior check for `rules-1`.
+
+| Surface | Actor scenarios | Retained decisions | Unknown | Human actions missed | Likely-human precision | False firsts emitted |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hosted web navigation | 4 | 2 | 2/2 | 1/1 | Unavailable (0 predictions) | 0 of 0 emitted first views |
+| Hosted web link | 4 | 2 | 2/2 | 1/1 | Unavailable (0 predictions) | 0 of 0 emitted first clicks |
+
+The human and ambiguous scenarios produce one retained decision each per
+surface. The scanner and preview fetches produce no decisions. Those cases
+provide no denominator for scanner or preview detection among retained
+events. Reported web activity contains one visible navigation across the
+four cases and zero first or repeat views. The link series contains two
+requests, both unknown, with zero first or repeat clicks.
+
+Separately, the six-request counting fixture changes an earlier first click
+to suspected automation. The full series keeps six requests and one first,
+repeat drops from two to one, and automation rises from two to three. In
+the filtered window, the next qualifying click becomes first, changing
+first from zero to one and repeat from two to one. This is a controlled
+classification revision supplied by the fixture.
+
+**D05 decision.** Keep hosted web navigation and hosted web link classification
+unvalidated. The replay measures no likely-human predictions and has no
+retained scanner or preview examples. Approval needs independently labeled
+retained samples and reviewed thresholds for each surface. Keep hosted PDF
+starts, distinct pages and intentional downloads as observed counts. Offline
+PDF opens and classifier outcomes for PDF actions or unmeasured redirects
+remain unavailable.
+
+Run the live replay and counting checks from `backend/`.
+
+```sh
+dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~ClassifierEvaluation|FullyQualifiedName~OwnerEngagementReport'
+```
+
 ### Output assurance (E12)
 
 Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper preview, a hosted recipient page and the isolated worker's staged PDF. The synthetic output corpus starts from an approved semantic document. It covers the Standard, Compact and Timeline Experience variants, a Skills tag and the rendered leaves of the custom Project recipe. The existing engine tests cover recipe and placement resolution.
