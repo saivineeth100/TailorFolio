@@ -147,7 +147,11 @@ export class DocumentPreview {
   readonly onePageGoal = input(false);
   /** Optional editor affordances keyed by opaque document fragment handles. */
   readonly inspectionLabels = input<ReadonlyMap<string, string>>(new Map());
-  /** Preview-only selection affordances for the owner workspace. */
+  readonly textEditor = input<TemplateRef<unknown>>();
+  readonly editingHandle = input('');
+  readonly editRequested = output<string>();
+  readonly dropHandles = input<ReadonlySet<string>>(new Set());
+  readonly componentDropped = output<string>();
   /** Optional editor tools for a section or article. Never projected on paper. */
   readonly blockTools = input<TemplateRef<{ $implicit: string }>>();
   readonly highlighted = input<ReadonlySet<string>>(new Set());

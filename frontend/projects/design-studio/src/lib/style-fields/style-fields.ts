@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { StyleMap, StyleValue } from 'resume-components';
 import { nameFor, type VersionKey } from '../design';
 
@@ -57,6 +57,17 @@ const page: readonly Control[] = [
   styleUrl: './style-fields.scss',
 })
 export class StyleFields {
+  readonly palette = input<StyleMap>({});
+  protected readonly colors = computed(() => {
+    const theme = Object.values(this.palette()).flatMap((value) =>
+      value?.$type === 'color' ? [value.hex] : [],
+    );
+    return [
+      ...new Set([...theme, '#172033', '#2454C4', '#0F766E', '#873663', '#A15412', '#FFFFFF']),
+    ].slice(0, 7);
+  });
+  protected readonly linked = signal(false);
+  protected readonly margins = ['MarginTop', 'MarginRight', 'MarginBottom', 'MarginLeft'];
   readonly tokens = input<StyleMap>({});
   readonly fonts = input<readonly VersionKey[]>([]);
   readonly scope = input<'style' | 'page'>('style');
@@ -66,6 +77,24 @@ export class StyleFields {
     const controls = this.scope() === 'page' ? page : style;
     const allowed = this.allowed();
     return allowed ? controls.filter(({ key }) => allowed.includes(key)) : controls;
+  });
+  protected readonly groups = computed(() => {
+    const groups = new Map<string, Control[]>();
+    for (const control of this.controls()) {
+      const group =
+        this.scope() === 'page'
+          ? this.margins.includes(control.key)
+            ? 'Margins'
+            : 'Page'
+          : control.type === 'color'
+            ? 'Colors'
+            : /Font|Size|Weight|LineHeight/.test(control.key)
+              ? 'Typography'
+              : 'Spacing and details';
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group)?.push(control);
+    }
+    return [...groups].map(([name, fields]) => ({ name, fields }));
   });
   protected readonly nameFor = nameFor;
   protected readonly prefix = 'style-' + crypto.randomUUID() + '-';
@@ -133,11 +162,17 @@ export class StyleFields {
 
   protected reset(key: string) {
     const remaining = { ...this.tokens() };
-    delete remaining[key];
+    for (const target of this.targets(key)) delete remaining[target];
     this.valuesChange.emit(remaining);
   }
 
+  private targets(key: string) {
+    return this.linked() && this.margins.includes(key) ? this.margins : [key];
+  }
+
   private set(key: string, value: StyleValue) {
-    this.valuesChange.emit({ ...this.tokens(), [key]: value });
+    const next = { ...this.tokens() };
+    for (const target of this.targets(key)) next[target] = value;
+    this.valuesChange.emit(next);
   }
 }

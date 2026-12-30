@@ -1,4 +1,4 @@
-<header class="toolbar" [hidden]="!!layoutTrial() && !status() && !previewError() && !stale()">
+<header class="toolbar" [hidden]="!status() && !previewError() && !stale() && !retry()">
   <div>
     <h1 class="sr">Design for {{ title() }}</h1>
     <p role="status" [class.preview-busy]="busy()">
@@ -9,35 +9,6 @@
       }}
     </p>
   </div>
-  @if (design() && !layoutTrial() && !wording()?.pending) {
-    <div class="actions">
-      <button
-        type="button"
-        [disabled]="busy() || !!retry() || !!layoutTrial() || !history().length"
-        (click)="undo()"
-      >
-        Undo<span class="sr"> design change</span>
-      </button>
-      <button
-        type="button"
-        [disabled]="busy() || !!retry() || !future().length || stale()"
-        (click)="redo()"
-      >
-        Redo<span class="sr"> design change</span>
-      </button>
-      <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
-        Refresh<span class="sr"> preview</span>
-      </button>
-      <button
-        type="button"
-        class="primary"
-        [disabled]="readOnly() || busy() || !!layoutTrial() || !canSave() || !!retry() || stale()"
-        (click)="saveDesign()"
-      >
-        Save design<span class="sr"> to resume</span>
-      </button>
-    </div>
-  }
   @if (layoutTrial() && previewError() && !stale()) {
     <button type="button" (click)="showPreview()">Retry preview</button>
   }
@@ -92,7 +63,43 @@
             (saveTemplate)="storeTemplate($event)"
             (saveTheme)="storeTheme($event)"
             (saveComponent)="storeComponent($event)"
-          />
+          >
+            @if (design() && !layoutTrial() && !wording()?.pending) {
+              <div class="actions">
+                <button
+                  type="button"
+                  [disabled]="busy() || !!retry() || !!layoutTrial() || !history().length"
+                  (click)="undo()"
+                >
+                  Undo<span class="sr"> design change</span>
+                </button>
+                <button
+                  type="button"
+                  [disabled]="busy() || !!retry() || !future().length || stale()"
+                  (click)="redo()"
+                >
+                  Redo<span class="sr"> design change</span>
+                </button>
+                <button
+                  type="button"
+                  [disabled]="busy() || !!retry() || stale()"
+                  (click)="showPreview()"
+                >
+                  Refresh<span class="sr"> preview</span>
+                </button>
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="
+                    readOnly() || busy() || !!layoutTrial() || !canSave() || !!retry() || stale()
+                  "
+                  (click)="saveDesign()"
+                >
+                  Save design<span class="sr"> to resume</span>
+                </button>
+              </div>
+            }
+          </tf-studio>
         </fieldset>
       </main>
     } @else if (!busy()) {

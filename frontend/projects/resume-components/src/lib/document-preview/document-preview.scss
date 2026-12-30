@@ -39,6 +39,13 @@ p {
     outline-offset: 2px;
   }
 }
+.inspect.drop-target {
+  background: var(--workspace-selected);
+  outline: 1px dashed var(--workspace-action);
+  &:hover {
+    outline: 3px solid var(--workspace-action);
+  }
+}
 .highlighted {
   outline: 2px solid var(--workspace-focus, #116451);
   outline-offset: 2px;

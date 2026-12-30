@@ -1,4 +1,4 @@
-<nav #toolNavigation aria-label="Design tools" [hidden]="!!layoutTrial()">
+<nav [class.clean]="clean()" #toolNavigation aria-label="Design tools" [hidden]="!!layoutTrial()">
   <button
     type="button"
     class="desktop-layouts design-tool"
@@ -32,15 +32,48 @@
       {{ view }}
     </button>
   }
+  <div class="canvas-options">
+    <button
+      type="button"
+      aria-label="Toggle settings"
+      title="Toggle settings"
+      [attr.aria-pressed]="!settingsHidden()"
+      (click)="settingsHidden.set(!settingsHidden())"
+    >
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+      </svg>
+    </button>
+    <select aria-label="Canvas zoom" #scale [value]="zoom()" (change)="zoom.set(+scale.value)">
+      @for (factor of [60, 75, 90, 100, 110, 125, 150]; track factor) {
+        <option [value]="factor" [selected]="factor === zoom()">
+          {{ factor === 100 ? 'Fit width' : factor + '%' }}
+        </option>
+      }
+    </select>
+    <button type="button" [attr.aria-pressed]="clean()" (click)="clean.set(!clean())">
+      <svg viewBox="0 0 24 24">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      {{ clean() ? 'Back to edit' : 'Print preview' }}
+    </button>
+  </div>
   @if (!layoutTrial()) {
     <button
       type="button"
       class="rail-toggle"
       aria-controls="studio-tools"
       [attr.aria-expanded]="!toolsHidden()"
+      [title]="toolsHidden() ? 'Show structure' : 'Hide structure'"
       (click)="toolsHidden.set(!toolsHidden())"
     >
-      {{ toolsHidden() ? 'Show structure' : 'Hide structure' }}
+      <span class="sr">{{ toolsHidden() ? 'Show structure' : 'Hide structure' }}</span>
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M15 4v16" />
+      </svg>
     </button>
     <button
       class="preview-toggle"
@@ -53,9 +86,28 @@
       {{ mobilePreview() ? 'Back to design tools' : 'Live view' }}
     </button>
   }
+  @if (writing()) {
+    <div class="wording-actions">
+      <button type="button" (click)="discardWording.emit()">Discard</button>
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!!wording()?.validation"
+        (click)="saveWording.emit()"
+      >
+        Save wording
+      </button>
+    </div>
+    @if (wording()?.validation) {
+      <p role="alert">{{ wording()?.validation }}</p>
+    }
+  }
+  <ng-content />
 </nav>
 <div
   class="studio"
+  [class.clean]="clean() && !layoutTrial()"
+  [class.no-settings]="settingsHidden() && !layoutTrial()"
   [class.settings-open]="tab() !== 'Layout'"
   [class.gallery-open]="panel() === 'Layouts'"
   [class.inspecting]="inspecting() && !!selected() && tab() === 'Layout'"
@@ -115,6 +167,17 @@
                 (dragover)="dragged() && $event.preventDefault()"
                 (drop)="dropBlock($event, entry.parent, entry.node)"
               >
+                @if (entry.node.children.length && !query()) {
+                  <button
+                    type="button"
+                    class="branch"
+                    [attr.aria-label]="'Toggle ' + nodeTitle(entry.node)"
+                    [attr.aria-expanded]="!closedBranches().has(entry.node.id)"
+                    (click)="toggleBranch(entry.node.id)"
+                  >
+                    {{ closedBranches().has(entry.node.id) ? '\u203a' : '\u2304' }}
+                  </button>
+                }
                 <button
                   type="button"
                   [attr.aria-pressed]="active() === entry.node.id"
@@ -352,7 +415,35 @@
           @case ('Components') {
             <section aria-labelledby="studio-components">
               <h2 id="studio-components">Component library</h2>
-              <p>Choose a record type and a block to start a reusable component.</p>
+              @if (componentTiles().length) {
+                <p>Drag onto highlighted text or choose a record below.</p>
+                @for (tile of componentTiles(); track tile.key) {
+                  <div
+                    class="component-tile"
+                    draggable="true"
+                    (dragstart)="
+                      draggingComponent.set(tile.key);
+                      $event.dataTransfer?.setData('application/x-tailorfolio-component', tile.key)
+                    "
+                    (dragend)="draggingComponent.set('')"
+                  >
+                    <strong>&#10303; {{ tile.name }}</strong>
+                    <select
+                      #destination
+                      [attr.aria-label]="'Apply ' + tile.name + ' to'"
+                      (change)="applyTile(tile.key, destination.value)"
+                    >
+                      <option value="">Apply to...</option>
+                      @for (entry of rows(); track entry.node.id) {
+                        @if (tile.targets.has(entry.node.id)) {
+                          <option [value]="entry.node.id">{{ nodeTitle(entry.node) }}</option>
+                        }
+                      }
+                    </select>
+                  </div>
+                }
+              }
+              <h3>Create a component</h3>
               <tf-component-authoring
                 [library]="library()"
                 [saved]="savedComponent()"
@@ -421,22 +512,6 @@
           }
         }
       </div>
-      @if (writing()) {
-        <div class="wording-actions">
-          <button type="button" (click)="discardWording.emit()">Discard</button>
-          <button
-            type="button"
-            class="primary"
-            [disabled]="!!wording()?.validation"
-            (click)="saveWording.emit()"
-          >
-            Save wording
-          </button>
-        </div>
-        @if (wording()?.validation) {
-          <p role="alert">{{ wording()?.validation }}</p>
-        }
-      }
       <div class="inspector-body">
         @if (propertyView() === 'Content') {
           @if (contentFields().length) {
@@ -474,15 +549,16 @@
             </button>
           }
         }
-        <div [hidden]="propertyView() !== 'Style'">
+        <div [inert]="writing()" [hidden]="propertyView() !== 'Style'">
           <tf-style-fields
+            [palette]="designTheme()?.tokens ?? {}"
             [tokens]="node.overrides || {}"
             [allowed]="styleControls()"
             [fonts]="library().fonts"
             (valuesChange)="patchNode(node.id, { overrides: $event })"
           />
         </div>
-        <div [hidden]="propertyView() !== 'Component'">
+        <div [inert]="writing()" [hidden]="propertyView() !== 'Component'">
           @if (selectedItem(); as item) {
             @if (item.kind) {
               <label
@@ -610,6 +686,21 @@
       </div>
     </section>
   }
+  <ng-template #editorTemplate>
+    @if (inlineField(); as field) {
+      <textarea
+        #inlineInput
+        class="inline-input"
+        rows="1"
+        maxlength="16000"
+        [value]="field.value"
+        [attr.aria-label]="'Edit ' + field.label + ' on canvas'"
+        (input)="editField.emit({ item: field.item, key: field.key, value: inlineInput.value })"
+        (blur)="inlineHandle.set('')"
+        (keydown.escape)="inlineInput.blur()"
+      ></textarea>
+    }
+  </ng-template>
   <section
     #previewPanel
     id="studio-preview-panel"
@@ -687,7 +778,24 @@
         }
       </div>
     } @else {
-      <h2 id="studio-preview">Design preview</h2>
+      <h2 id="studio-preview" class="sr">Design preview</h2>
+      <div class="crumbs" [hidden]="clean()">
+        @for (part of trail(); track part.id) {
+          <button
+            type="button"
+            (click)="inspect(part.id)"
+            [attr.aria-label]="'Select ' + blockType(part) + ' in path'"
+            [title]="nodeTitle(part)"
+          >
+            {{ blockType(part) }}
+          </button>
+          @if (!$last) {
+            <span>&#8250;</span>
+          }
+        } @empty {
+          <strong>Design preview</strong>
+        }
+      </div>
       <p role="status" [class.preview-busy]="previewPending()">
         {{ writing() ? 'Unsaved wording preview' : previewMessage() }}
       </p>
@@ -704,11 +812,26 @@
           [paginate]="true"
           [fitPaper]="true"
         />
+      } @else if (clean()) {
+        <tf-document-preview
+          [document]="current.owner"
+          [paperLayout]="true"
+          [paginate]="true"
+          [fitPaper]="true"
+          [style.zoom]="zoom() / 100"
+        />
       } @else {
         <tf-document-preview
           [document]="current.owner"
-          [inert]="writing()"
-          [blockTools]="writing() ? undefined : placement()?.canvasTools()"
+          [style.zoom]="zoom() / 100"
+          [style.width.%]="100"
+          (pointerdown)="backgroundClick($event)"
+          [editingHandle]="inlineHandle()"
+          [textEditor]="editorTemplate"
+          (editRequested)="startInline($event)"
+          [dropHandles]="dropHandles()"
+          (componentDropped)="applyTile(draggingComponent(), previewNodes().get($event) || '')"
+          [blockTools]="writing() || draggingComponent() ? undefined : placement()?.canvasTools()"
           [inspectionLabels]="previewButtons()"
           [highlighted]="previewHighlight()"
           (inspected)="inspectPreview($event)"

@@ -7,12 +7,12 @@ Authors draft layouts, themes and custom components and presents shared previews
   - `lib/`
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types wording fields and edits, designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates direct text previews, layout, theme and selection settings with the structure panel and maps preview handles to the section controls.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Checks component drop compatibility and tracks collapsed branches, breadcrumbs, zoom and inline edits. Coordinates direct text previews, layout, theme and selection settings with the structure panel and maps preview handles to the section controls.
       - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Validates section drops, preserves placement identity and applies order or column changes in a single design update.
-      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Shares placement and reorder controls between the preview hover toolbar, section options and layout trial.
-      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Shows section drop indicators, empty targets and a floating toolbar on hover or keyboard focus.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows Content, Style and Component tabs with inline wording fields. Places the section navigator and searchable tree beside the preview and supplies interactive section tools to the renderer.
-      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Sizes the inspector fields and positions settings on the left and structure on the right with separate scroll areas. Switches views on phones.
+      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Names the hovered section and shares placement and reorder controls between the preview hover toolbar, section options and layout trial.
+      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Fits section names to the hover menu. Shows section drop indicators, empty targets and a floating toolbar on hover or keyboard focus.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Hosts the design toolbar, component targets, inline canvas editor and print preview. Shows Content, Style and Component tabs with inline wording fields. Places the section navigator and searchable tree beside the preview and supplies interactive section tools to the renderer.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Fits the zoom controls and collapsible panes. Sizes the inspector fields and positions settings on the left and structure on the right with separate scroll areas. Switches views on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks field order, protected values, edit targets, placement identity, block selection and version-specific style inheritance.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Filters the record block palette, starts recipes from tiles, edits named recipes and allowed field bindings and builds synthetic previews.
@@ -20,10 +20,10 @@ Authors draft layouts, themes and custom components and presents shared previews
       - [`component-authoring.scss`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.scss) - Lays out a two-column palette and stacks the library entries and recipe controls.
       - [`component-authoring.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.spec.ts) - Checks tile search and creation. Verifies that save emits field selectors and keeps synthetic preview text out of the recipe.
     - `style-fields/`
-      - [`style-fields.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.ts) - Edits bounded typed theme or page declarations and removes one override at a time.
-      - Pairs the color picker with a hex input, distinguishes inherited values and offers local resets.
-      - [`style-fields.scss`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.scss) - Fits compact theme and page controls into a responsive grid.
-      - Tests initial saved font selection and resetting a local token.
+      - [`style-fields.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.ts) - Groups typed style controls, combines theme colors with swatches and optionally links page margins.
+      - [`style-fields.html`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.html) - Offers font and weight samples, sliders and linked margins. Pairs the color picker with a hex input, distinguishes inherited values and offers local resets.
+      - [`style-fields.scss`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.scss) - Fits compact swatches, font samples and page controls into a responsive grid.
+      - [`style-fields.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.spec.ts) - Checks linked and independent margin changes. Tests initial saved font selection and resetting a local token.
     - `preview/`
       - [`preview.html`](../../../../../../frontend/projects/design-studio/src/lib/preview/preview.html) - Connects the labeled text field to the change event and passes the current title into `tf-heading`.
       - [`preview.scss`](../../../../../../frontend/projects/design-studio/src/lib/preview/preview.scss) - Styles the input, keyboard focus outline and preview panel. Uses `--resume-ink` for its border.

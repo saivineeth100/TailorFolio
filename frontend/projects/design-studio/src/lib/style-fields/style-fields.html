@@ -1,117 +1,181 @@
-<div class="fields">
-  @for (control of controls(); track control.key) {
-    <div>
-      <label [attr.for]="prefix + control.key">
-        {{ nameFor(control.key)
-        }}{{ control.type === 'length' ? (control.unit === 1 ? ' (pt)' : ' (mm)') : '' }}
-      </label>
-      @switch (control.type) {
-        @case ('color') {
-          @let local = value(tokens()[control.key]).toString();
-          <div class="color-entry">
-            <span class="swatch" [class.inherited]="!local">
+@for (group of groups(); track group.name) {
+  <details open>
+    <summary>{{ group.name }}</summary>
+    @if (group.name === 'Margins') {
+      <button type="button" [attr.aria-pressed]="linked()" (click)="linked.set(!linked())">
+        Link all margins
+      </button>
+    }
+    <div class="fields">
+      @for (control of group.fields; track control.key) {
+        <div>
+          <label [attr.for]="prefix + control.key">
+            {{ nameFor(control.key)
+            }}{{ control.type === 'length' ? (control.unit === 1 ? ' (pt)' : ' (mm)') : '' }}
+          </label>
+          @switch (control.type) {
+            @case ('color') {
+              @let local = value(tokens()[control.key]).toString();
+              <div class="color-entry">
+                <span class="swatch" [class.inherited]="!local">
+                  <input
+                    type="color"
+                    #picker
+                    [attr.aria-label]="'Pick ' + nameFor(control.key)"
+                    [value]="local || '#244a82'"
+                    (change)="change(control, picker.value)"
+                  />
+                </span>
+                <input
+                  type="text"
+                  [id]="prefix + control.key"
+                  #hex
+                  [value]="local"
+                  placeholder="Inherited"
+                  maxlength="7"
+                  pattern="#[0-9a-fA-F]{6}"
+                  autocomplete="off"
+                  spellcheck="false"
+                  (change)="
+                    change(control, hex.value); hex.value = hex.validity.valid ? hex.value : local
+                  "
+                />
+              </div>
+              <div class="samples">
+                @for (color of colors(); track color) {
+                  <button
+                    type="button"
+                    [attr.aria-label]="nameFor(control.key) + ' ' + color"
+                    [title]="color"
+                    [style.background]="color"
+                    (click)="change(control, color)"
+                  ></button>
+                }
+              </div>
+            }
+            @case ('number') {
               <input
-                type="color"
-                #picker
-                [attr.aria-label]="'Pick ' + nameFor(control.key)"
-                [value]="local || '#244a82'"
-                (change)="change(control, picker.value)"
+                [id]="prefix + control.key"
+                type="number"
+                #number
+                [value]="value(tokens()[control.key])"
+                [min]="control.min"
+                [max]="control.max"
+                [step]="control.step"
+                placeholder="Inherited"
+                (change)="change(control, number.value)"
               />
-            </span>
-            <input
-              type="text"
-              [id]="prefix + control.key"
-              #hex
-              [value]="local"
-              placeholder="Inherited"
-              maxlength="7"
-              pattern="#[0-9a-fA-F]{6}"
-              autocomplete="off"
-              spellcheck="false"
-              (change)="
-                change(control, hex.value); hex.value = hex.validity.valid ? hex.value : local
-              "
-            />
-          </div>
-        }
-        @case ('number') {
-          <input
-            [id]="prefix + control.key"
-            type="number"
-            #number
-            [value]="value(tokens()[control.key])"
-            [min]="control.min"
-            [max]="control.max"
-            [step]="control.step"
-            placeholder="Inherited"
-            (change)="change(control, number.value)"
-          />
-        }
-        @case ('length') {
-          <input
-            [id]="prefix + control.key"
-            type="number"
-            #length
-            [value]="value(tokens()[control.key])"
-            [min]="control.min"
-            [max]="control.max"
-            [step]="control.step"
-            placeholder="Inherited"
-            (change)="change(control, length.value)"
-          />
-        }
-        @case ('font') {
-          <select
-            [id]="prefix + control.key"
-            #font
-            [value]="value(tokens()[control.key])"
-            (change)="change(control, font.value)"
-          >
-            <option value="">Inherited</option>
-            @for (choice of fonts(); track choice.id) {
-              <option [value]="choice.id" [selected]="value(tokens()[control.key]) === choice.id">
-                {{ choice.id === 'sans' ? 'Sans serif' : 'Serif' }}
-              </option>
+              @if (control.step === 100) {
+                <div class="faces">
+                  @for (weight of [400, 600, 700]; track weight) {
+                    <button
+                      type="button"
+                      [style.font-weight]="weight"
+                      [attr.aria-label]="nameFor(control.key) + ' ' + weight"
+                      [attr.aria-pressed]="value(tokens()[control.key]) === weight"
+                      (click)="change(control, weight.toString())"
+                    >
+                      Aa
+                    </button>
+                  }
+                </div>
+              }
             }
-          </select>
-        }
-        @case ('underline') {
-          <select
-            [id]="prefix + control.key"
-            #underline
-            [value]="value(tokens()[control.key])"
-            (change)="change(control, underline.value)"
-          >
-            <option value="">Inherited</option>
-            <option value="true">Underlined</option>
-            <option value="false">Plain</option>
-          </select>
-        }
-        @default {
-          <select
-            [id]="prefix + control.key"
-            #choice
-            [value]="value(tokens()[control.key])"
-            (change)="change(control, choice.value)"
-          >
-            <option value="">Inherited</option>
-            @for (label of control.choices; track label; let index = $index) {
-              <option [value]="index" [selected]="value(tokens()[control.key]) === index">
-                {{ label }}
-              </option>
+            @case ('length') {
+              <input
+                [id]="prefix + control.key"
+                type="number"
+                #length
+                [value]="value(tokens()[control.key])"
+                [min]="control.min"
+                [max]="control.max"
+                [step]="control.step"
+                placeholder="Inherited"
+                (change)="change(control, length.value)"
+              />
+              <input
+                type="range"
+                [attr.aria-label]="'Adjust ' + nameFor(control.key)"
+                [min]="control.min"
+                [max]="control.max"
+                [step]="control.step"
+                [value]="value(tokens()[control.key]) || control.min"
+                #slider
+                (input)="length.value = slider.value"
+                (change)="change(control, slider.value)"
+              />
             }
-          </select>
-        }
-      }
-      @if (tokens()[control.key]) {
-        <button
-          type="button"
-          [attr.aria-label]="'Reset ' + nameFor(control.key) + ' to inherited'"
-          (click)="reset(control.key)"
-        >
-          Reset
-        </button>
+            @case ('font') {
+              <div class="faces">
+                @for (face of fonts(); track face.id) {
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="value(tokens()[control.key]) === face.id"
+                    [attr.aria-label]="nameFor(control.key) + ' ' + face.id"
+                    [title]="face.id"
+                    [style.font-family]="face.id === 'sans' ? 'sans-serif' : 'serif'"
+                    (click)="change(control, face.id)"
+                  >
+                    Aa
+                  </button>
+                }
+              </div>
+              <select
+                [id]="prefix + control.key"
+                #font
+                [value]="value(tokens()[control.key])"
+                (change)="change(control, font.value)"
+              >
+                <option value="">Inherited</option>
+                @for (choice of fonts(); track choice.id) {
+                  <option
+                    [value]="choice.id"
+                    [selected]="value(tokens()[control.key]) === choice.id"
+                  >
+                    {{ choice.id === 'sans' ? 'Sans serif' : 'Serif' }}
+                  </option>
+                }
+              </select>
+            }
+            @case ('underline') {
+              <select
+                [id]="prefix + control.key"
+                #underline
+                [value]="value(tokens()[control.key])"
+                (change)="change(control, underline.value)"
+              >
+                <option value="">Inherited</option>
+                <option value="true">Underlined</option>
+                <option value="false">Plain</option>
+              </select>
+            }
+            @default {
+              <select
+                [id]="prefix + control.key"
+                #choice
+                [value]="value(tokens()[control.key])"
+                (change)="change(control, choice.value)"
+              >
+                <option value="">Inherited</option>
+                @for (label of control.choices; track label; let index = $index) {
+                  <option [value]="index" [selected]="value(tokens()[control.key]) === index">
+                    {{ label }}
+                  </option>
+                }
+              </select>
+            }
+          }
+          @if (tokens()[control.key]) {
+            <button
+              type="button"
+              [attr.aria-label]="'Reset ' + nameFor(control.key) + ' to inherited'"
+              (click)="reset(control.key)"
+            >
+              &#8634;
+            </button>
+          }
+        </div>
       }
     </div>
-  }
-</div>
+  </details>
+}

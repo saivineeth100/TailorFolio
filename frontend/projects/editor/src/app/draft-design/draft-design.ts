@@ -92,7 +92,7 @@ export class DraftDesignEditor implements OnInit {
     if (this.layoutTrial()) return 'Preview only. Apply the layout, then save your design.';
     return this.edited()
       ? 'Provisional preview of the unsaved design.'
-      : 'Select text to edit its block.';
+      : 'Select text for options. Double-click editable text to type.';
   });
   private readonly unsaved = computed(
     () => this.edited() || !!this.layoutTrial() || !!this.retry(),

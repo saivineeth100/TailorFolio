@@ -136,7 +136,22 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       ],
       [
         '/v1/workspaces/w/design-studio/library',
-        { templates: [], themes: [], records: [], fonts: [], components: [] },
+        {
+          templates: [],
+          themes: [],
+          records: [
+            {
+              kind: 'Project',
+              component: 'project-record',
+              componentVersion: 1,
+              name: 'Project',
+              variants: [],
+              primitives: [],
+            },
+          ],
+          fonts: [],
+          components: [],
+        },
       ],
       ['/v1/workspaces/w/print-defaults', { paper: 'a4', orientation: 'portrait', version: 1 }],
     ]);
@@ -184,7 +199,11 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                 })),
               ],
             },
-            items: order.map((id) => ({ id, kind: null, fields: ['text'] })),
+            items: order.map((id) => ({
+              id,
+              kind: id === first ? 'Project' : null,
+              fields: ['text'],
+            })),
           },
         });
       if (pathname === studio + '/preview') {
@@ -600,8 +619,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Live view').tap();
     await studioPanel.getByText('Temporary edit', { exact: true }).waitFor();
     await button('Back to design tools').tap();
-    await properties.getByRole('button', { name: 'Discard' }).tap();
-    await properties.getByRole('button', { name: 'Discard' }).waitFor({ state: 'hidden' });
+    await studioPanel.getByRole('button', { name: 'Discard' }).tap();
+    await studioPanel.getByRole('button', { name: 'Discard' }).waitFor({ state: 'hidden' });
     assert.equal(await inline.inputValue(), 'Opening text');
     await properties.getByRole('button', { name: 'Style', exact: true }).tap();
     await properties.getByLabel('Body Size (pt)', { exact: true }).fill('13');
@@ -613,7 +632,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Undo design change').tap();
     await properties.getByRole('button', { name: 'Content', exact: true }).tap();
     await inline.fill(' ');
-    await properties.getByRole('alert').waitFor();
+    await studioPanel.getByRole('alert').waitFor();
     assert.equal(await button('Save wording').isDisabled(), true);
     await inline.fill('Revised opening');
     await button('Save wording').tap();
@@ -623,12 +642,53 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await page.setViewportSize({ width: 1440, height: 920 });
+    const revised = studioPanel.getByRole('button', { name: 'Revised opening / Inspect Style' });
+    await revised.dblclick();
+    const canvasEditor = studioPanel.locator('.inline-input');
+    await canvasEditor.fill('Inline revision');
+    await studioPanel.getByRole('button', { name: 'Save wording' }).waitFor();
+    await studioPanel.getByRole('button', { name: 'Closing text / Inspect Style' }).click();
+    await page.waitForFunction(
+      () => document.querySelector('tf-studio .properties textarea')?.value === 'Closing text',
+    );
+    await inline.fill('Closing revision');
+    await studioPanel.getByText('Inline revision', { exact: true }).waitFor();
+    await studioPanel.getByText('Closing revision', { exact: true }).waitFor();
+    await studioPanel.getByRole('button', { name: 'Discard' }).click();
+    await revised.waitFor();
+    await studioPanel.getByLabel('Canvas zoom').selectOption('125');
+    await button('Print preview').click();
+    await studioPanel.locator('.paper').waitFor({ state: 'attached' });
+    await properties.waitFor({ state: 'hidden' });
+    await button('Back to edit').click();
+    await studioPanel.getByLabel('Canvas zoom').selectOption('100');
+    await button('Toggle settings').click();
+    await properties.waitFor({ state: 'hidden' });
+    await button('Toggle settings').click();
     await button('Hide structure').click();
     await studioPanel.locator('.tools').waitFor({ state: 'hidden' });
     assert.equal(await properties.isVisible(), true);
     await button('Show structure').click();
+    await button('Components').click();
+    const tile = studioPanel.locator('.component-tile');
+    const closing = studioPanel.getByRole('button', { name: 'Closing text / Inspect Style' });
+    await tile.dragTo(closing);
+    assert.equal(await tile.isVisible(), true);
+    await tile.dragTo(revised);
+    await properties.locator('select:visible').first().waitFor();
+    assert.equal(
+      await properties.locator('select:visible').first().inputValue(),
+      'project-record@1',
+    );
+    await button('Undo design change').click();
     await button('Blocks').click();
     const blocks = studioPanel.locator('.tree button[draggable="true"]');
+    const branch = studioPanel.locator('.tree .branch').first();
+    await branch.click();
+    await blocks.first().waitFor({ state: 'detached' });
+    assert.equal(await blocks.count(), 0);
+    await branch.click();
+    await blocks.last().waitFor();
     const before = await blocks.allTextContents();
     assert.equal(before.length, 2);
     await blocks.first().dragTo(blocks.last());

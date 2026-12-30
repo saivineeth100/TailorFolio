@@ -57,3 +57,60 @@ label span {
     font-size: 0.8rem;
   }
 }
+details {
+  border-top: 1px solid var(--workspace-border);
+  padding: 0.55rem 0;
+}
+summary {
+  font-weight: 650;
+  cursor: pointer;
+  padding: 0.3rem 0;
+}
+.fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 0.6rem;
+  margin: 0.6rem 0;
+  > div {
+    position: relative;
+  }
+  label {
+    font-size: 0.76rem;
+    padding-right: 1rem;
+  }
+  button {
+    padding: 0;
+    min-height: 1.4rem;
+    font-size: 0.82rem;
+  }
+  > div > button {
+    position: absolute;
+    top: -0.23rem;
+    right: 0;
+    color: var(--workspace-action);
+  }
+  input[type='range'] {
+    padding: 0;
+    margin: 0;
+    min-height: 1rem;
+    accent-color: var(--workspace-action);
+    cursor: pointer;
+  }
+}
+.samples,
+.faces {
+  display: flex;
+  gap: 0.15rem;
+  margin-top: 0.3rem;
+  button {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--workspace-border);
+    border-radius: 0.3rem;
+  }
+}
+.samples button {
+  min-height: 1rem;
+}
+.faces button {
+  font-size: 1rem;
+}

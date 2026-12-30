@@ -224,3 +224,17 @@ h4 {
 .canvas-zone.receiving .floating {
   visibility: hidden;
 }
+.floating .grip span {
+  display: inline-block;
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+@container (width < 24rem) {
+  .floating .grip span {
+    display: none;
+  }
+}

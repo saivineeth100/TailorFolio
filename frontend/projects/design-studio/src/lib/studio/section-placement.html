@@ -103,7 +103,7 @@
           (click)="inspect.emit(id)"
           title="Drag to move or click to edit"
         >
-          &#10303;
+          &#10303; <span>{{ row.label }}</span>
         </button>
         <ng-container
           [ngTemplateOutlet]="actions"
