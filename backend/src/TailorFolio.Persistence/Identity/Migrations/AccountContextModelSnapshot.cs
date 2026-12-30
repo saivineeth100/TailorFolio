@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229120438_QueueWebLinkRequests";
+    public override string LastMigrationId => "20261229180932_EngagementReportCoverage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -486,6 +486,9 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("MeasurementRequested")
                     .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("MeasurementStartedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid?>("PdfJob")
                     .HasColumnType("uuid");
@@ -1017,6 +1020,68 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "Record", "SourceVersion", "Key");
 
                 b.ToTable("WordingOptions");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Engagement.EngagementDecisionRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Automation")
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<string>("Classification")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)");
+
+                b.Property<DateTimeOffset>("DecidedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("Distribution")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Intent")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Navigation")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("Occurrence")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.Property<string>("RuleVersion")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "Distribution", "Navigation", "RuleVersion")
+                    .IsUnique()
+                    .HasDatabaseName("engagement_navigation_version")
+                    .HasFilter(" \"Navigation\" IS NOT NULL ");
+
+                b.HasIndex("WorkspaceId", "Distribution", "Occurrence", "Intent", "RuleVersion")
+                    .IsUnique()
+                    .HasDatabaseName("engagement_link_version")
+                    .HasFilter(" \"Occurrence\" IS NOT NULL ");
+
+                b.ToTable("EngagementDecisions", t =>
+                    {
+                        t.HasCheckConstraint("engagement_decision_automation", " (\"Classification\" = 'SuspectedAutomation') = (\"Automation\" IS NOT NULL) ");
+
+                        t.HasCheckConstraint("engagement_decision_source", "(\"Navigation\" IS NOT NULL AND \"Occurrence\" IS NULL AND \"Intent\" IS NULL)\nOR (\"Navigation\" IS NULL AND \"Occurrence\" IS NOT NULL AND \"Intent\" IS NOT NULL)");
+                    });
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>
@@ -1928,6 +1993,19 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("WorkspaceId", "Record", "SourceVersion", "Key")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Engagement.EngagementDecisionRow", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Distribution.WebPageRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution", "Navigation")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("TailorFolio.Persistence.Distribution.WebLinkRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "Distribution", "Occurrence", "Intent")
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ClientGrant", b =>

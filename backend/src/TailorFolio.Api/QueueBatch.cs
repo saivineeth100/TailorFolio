@@ -3,6 +3,7 @@ using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Operations;
 using TailorFolio.Infrastructure;
 using TailorFolio.Persistence.Distribution;
+using TailorFolio.Persistence.Engagement;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Operations;
 
@@ -25,11 +26,13 @@ internal static class QueueBatch
             var schedule = new WorkerSchedule(monitor, TimeProvider.System);
             var measurement = new MeasurementCleanup(monitor, TimeProvider.System);
             var links = new WebLinkQueue(monitor, TimeProvider.System, policy);
+            var classification = new EngagementClassificationBatch(monitor, TimeProvider.System, policy);
             if (checkOnly)
             {
                 await schedule.CheckAccessAsync(token);
                 await measurement.CheckAccessAsync(token);
                 await links.CheckAccessAsync(token);
+                await classification.CheckAccessAsync(token);
                 return 0;
             }
             if (!Directory.Exists(directory)) return 1;
@@ -49,6 +52,8 @@ internal static class QueueBatch
             var linkBatch = await links.ProcessAsync(token);
             Console.WriteLine($"link measurement recorded={linkBatch.Recorded} discarded={linkBatch.Discarded}");
             await measurement.RemoveExpiredAsync(token);
+            var classified = await classification.ProcessAsync(token);
+            Console.WriteLine($"engagement classified={classified}");
             return 0;
         }
         catch (Exception)

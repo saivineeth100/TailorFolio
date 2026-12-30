@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
+using TailorFolio.Application.Engagement;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Matching;
 using TailorFolio.Application.Operations;
@@ -78,6 +79,7 @@ public static class Registration
         services.AddScoped<IHomepagePublisher, HomepagePublisher>();
         services.AddScoped<DistributionStore>();
         services.AddScoped<IDistributions>(provider => provider.GetRequiredService<DistributionStore>());
+        services.AddScoped<IEngagementReports>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IRecipientDistributions>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IMeasurementEligibility>(provider => provider.GetRequiredService<DistributionStore>());
         services.AddScoped<IWebMeasurementScopes>(provider => provider.GetRequiredService<DistributionStore>());
