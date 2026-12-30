@@ -277,3 +277,19 @@ fieldset label {
     min-height: 2.75rem;
   }
 }
+
+@media (width > 58rem) and (min-height: 36rem) {
+  :host:has(.design-mode):not(:has(.trial-preview)) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    .views {
+      width: auto;
+      margin-left: auto;
+    }
+    app-draft-design {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+}

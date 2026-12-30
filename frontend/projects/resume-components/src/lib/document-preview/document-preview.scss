@@ -25,7 +25,12 @@ p {
   overflow-wrap: inherit;
   white-space: inherit;
   text-align: start;
-  text-decoration: underline dotted;
+  text-decoration: var(--inspection-decoration, underline dotted);
+  &:hover,
+  &.selected-text {
+    background: var(--workspace-selected);
+    color: var(--workspace-action);
+  }
   text-underline-offset: 0.2em;
   cursor: pointer;
 

@@ -5,23 +5,52 @@
   } @else {
     <h3>Arrange sections</h3>
   }
-  @for (section of sections(); track section.node.id) {
-    <div class="placement" [class.unplaced]="!section.parent">
-      <label>
-        <span>{{ section.label }}</span>
-        <select
-          #where
-          [attr.aria-label]="'Place ' + section.label"
-          (change)="relocate(section.node, section.parent, where.value)"
+  @for (section of sections(); track section.node.id; let i = $index) {
+    @if (
+      selection() !== null && section.location && section.location !== sections()[i - 1]?.location
+    ) {
+      <h4>{{ section.location }}</h4>
+    }
+    <div
+      [class.navigator]="selection() !== null && !!section.parent"
+      [class.current]="selection() === section.node.id"
+      class="placement"
+      [class.unplaced]="!section.parent"
+    >
+      @if (selection() !== null && section.parent) {
+        <button
+          type="button"
+          class="jump"
+          draggable="true"
+          (dragstart)="
+            dragging.emit(section.node);
+            $event.dataTransfer?.setData('application/x-tailorfolio-block', section.node.id)
+          "
+          (dragend)="dragging.emit(null)"
+          (dragover)="$event.preventDefault()"
+          (drop)="dropped.emit({ event: $event, parent: section.parent, target: section.node })"
+          [title]="section.label"
+          [attr.aria-pressed]="selection() === section.node.id"
+          (click)="inspect.emit(section.node.id)"
         >
-          <option value="" [selected]="!section.parent">Not included</option>
-          @for (target of targets(); track target.node.id) {
-            <option [value]="target.node.id" [selected]="section.parent?.id === target.node.id">
-              {{ target.label }}
-            </option>
-          }
-        </select>
-      </label>
+          {{ section.label }}
+        </button>
+      } @else {
+        <span>{{ section.label }}</span>
+      }
+      <select
+        #where
+        [attr.aria-label]="'Place ' + section.label"
+        (change)="relocate(section.node, section.parent, where.value)"
+      >
+        <option value="" [selected]="!section.parent">Not included</option>
+        @for (target of targets(); track target.node.id) {
+          <option [value]="target.node.id" [selected]="section.parent?.id === target.node.id">
+            {{ target.label }}
+          </option>
+        }
+      </select>
+
       @if (section.parent; as parent) {
         <div class="order">
           <button
@@ -48,4 +77,6 @@
       }
     </div>
   }
+} @else if (selection() !== null) {
+  <p>No sections yet. Open Blocks to edit individual items or choose a layout.</p>
 }

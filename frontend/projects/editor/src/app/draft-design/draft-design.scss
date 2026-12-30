@@ -78,3 +78,24 @@ legend {
     position: static;
   }
 }
+
+@media (width > 58rem) and (min-height: 36rem) {
+  :host(:not([hidden])):not(:has(.trial-preview)),
+  main:not(:has(.trial-preview)),
+  fieldset:not(:has(.trial-preview)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  main,
+  fieldset,
+  tf-studio {
+    flex: 1;
+    min-height: 0;
+  }
+  main {
+    width: 100%;
+    padding-block: 0;
+    margin-block: 0;
+  }
+}

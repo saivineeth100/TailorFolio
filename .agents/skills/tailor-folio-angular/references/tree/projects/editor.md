@@ -53,7 +53,7 @@ Checks workspace access before showing administration or the saved profile and p
     - `draft-design/`
       - Coordinates design history, private trials, preview and saves with confirmation for omitted items. Keeps section changes for each starter during comparison until the user applies or cancels the trial.
       - Keeps save, undo, redo, refresh and recovery controls available while editing. Reloads the saved design after a wording update.
-      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Keeps design actions in normal flow below the workspace navigation.
+      - [`draft-design.scss`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.scss) - Fits the design toolbar and editor into the space below workspace navigation.
       - [`draft-design.spec.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/draft-design.spec.ts) - Verifies versioned preview refresh, recovery from a preview failure and reuse of an unconfirmed save request.
       - [`studio-api.ts`](../../../../../../frontend/projects/editor/src/app/draft-design/studio-api.ts) - Validates design snapshots, section defaults, owner style targets, reusable library versions and sample renders.
     - `fork-editor/`
@@ -61,7 +61,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`draft-content.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/draft-content.ts) - Builds scoped field and order changes, rebases independent edits and projects eligible wording for provisional content preview.
       - [`fork-editor.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.ts) - Keeps edits, selection and undo history across views. Maps the active field to its exact document fragments in Content reading view. Coordinates design and tailoring against the same draft version and handles drag ordering and the shared wording dialog for Content and Design.
       - [`fork-editor.html`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.html) - Puts the draft canvas between the content outline and inspector, with Content, Design, Preview, Tailoring and Review navigation. Includes a mobile wording sheet and accessible move buttons.
-      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Adapts the outline, canvas and inspector to the phone selection bar and editing tools.
+      - [`fork-editor.scss`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.scss) - Sizes the desktop design workspace to the viewport and adapts the content outline, canvas and inspector for phones.
       - [`fork-editor.spec.ts`](../../../../../../frontend/projects/editor/src/app/fork-editor/fork-editor.spec.ts) - Covers editing and recovery, exact selection of repeated text across Content and Preview, provisional wording, rejection of newer previews, summary review, scoped reset and tailoring refresh.
     - `tailoring-review/`
       - [`tailoring-review.ts`](../../../../../../frontend/projects/editor/src/app/tailoring-review/tailoring-review.ts) - Loads the linked job, reviews interpreted criteria and coordinates scoped evidence and single-field decisions.

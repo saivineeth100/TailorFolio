@@ -589,7 +589,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
 
     await button('Design').tap();
     const studioPanel = page.locator('tf-studio');
-    await button('Resume layouts').tap();
+    await button('Sections').waitFor();
     await studioPanel.locator('.layout-cards').waitFor({ state: 'hidden' });
     await button('Live view').tap();
     await button('Opening text / Inspect Style').tap();
@@ -614,6 +614,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await studioPanel.locator('.tools').waitFor({ state: 'hidden' });
     assert.equal(await properties.isVisible(), true);
     await button('Show layout panel').click();
+    await button('Blocks').click();
     const blocks = studioPanel.locator('.tree button[draggable="true"]');
     const before = await blocks.allTextContents();
     assert.equal(before.length, 2);

@@ -45,3 +45,15 @@ label span {
     opacity: 0;
   }
 }
+:host {
+  font-size: 0.8rem;
+}
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  input,
+  select {
+    min-height: 2.2rem;
+    padding-block: 0.35rem;
+    font-size: 0.8rem;
+  }
+}

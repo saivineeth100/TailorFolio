@@ -8,9 +8,9 @@ nav,
   display: grid;
   grid-template-columns: clamp(19rem, 27%, 26rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1rem;
+  gap: 0.65rem;
 }
-.tools > section,
+.tool-panel > section,
 .properties,
 .preview {
   background: white;
@@ -59,14 +59,6 @@ summary {
 }
 .preview-toggle {
   display: none;
-}
-@media (width > 58rem) and (min-height: 36rem) {
-  .preview {
-    position: sticky;
-    top: 7.5rem;
-    max-height: calc(100dvh - 8.5rem);
-    overflow: auto;
-  }
 }
 @media (max-width: 58rem) {
   .studio {
@@ -287,7 +279,7 @@ button[aria-disabled='true'] {
   cursor: default;
 }
 .preview {
-  padding: 1rem;
+  padding: 0.4rem;
   background: var(--workspace-canvas);
   border: 0;
 }
@@ -334,7 +326,7 @@ button[aria-disabled='true'] {
     }
   }
   .gallery,
-  .tools > section,
+  .tool-panel > section,
   .preview {
     padding: 0.65rem;
     margin-block: 0.35rem;
@@ -396,7 +388,7 @@ nav[hidden] {
 .layout-caption .current-layout {
   color: var(--workspace-action);
 }
-.tools > section,
+.tool-panel > section,
 .gallery {
   border-radius: var(--workspace-panel-radius);
 }
@@ -414,17 +406,13 @@ nav[hidden] {
 
 @media (width>58rem) {
   .studio:has(.properties:not([hidden])) {
-    grid-template-columns: minmax(17rem, 21%) minmax(0, 1fr) minmax(17rem, 23%);
+    grid-template-columns: minmax(17rem, 21%) minmax(0, 1fr) minmax(19rem, 23%);
   }
   .studio:has(.properties:not([hidden])) .preview {
     grid-area: 1/2;
   }
   .properties {
     grid-area: 1/3;
-    position: sticky;
-    top: 7.5rem;
-    max-height: calc(100dvh - 8rem);
-    overflow: auto;
   }
   .layout-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -629,19 +617,6 @@ nav[hidden] {
   }
 }
 
-.disclosure {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.25rem 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-.gallery h2 {
-  margin: 0;
-}
 .tree button[draggable='true'] {
   cursor: grab;
 }
@@ -682,5 +657,137 @@ nav[hidden] {
         grid-area: 1/2;
       }
     }
+  }
+}
+
+.segments {
+  display: flex;
+  background: var(--workspace-canvas);
+  border-radius: 0.55rem;
+  padding: 0.2rem;
+  margin-bottom: 0.55rem;
+  button {
+    flex: 1;
+    font-size: 0.8rem;
+    padding: 0.3rem;
+    min-height: 2.1rem;
+    &[aria-pressed='true'] {
+      color: var(--workspace-action);
+      background: white;
+      box-shadow: 0 1px 4px #17203320;
+    }
+  }
+}
+.tools {
+  margin-block: 0.65rem;
+  border-radius: var(--workspace-panel-radius);
+  background: white;
+  border: 1px solid var(--workspace-border);
+  padding: 0.65rem;
+}
+.tool-panel > section {
+  padding: 0 0.15rem;
+  margin: 0;
+  border: 0;
+}
+.preview:not(.trial-preview) {
+  --inspection-decoration: none;
+  > h2,
+  > p {
+    display: inline-block;
+    margin-right: 0.5rem;
+    font-size: 0.8rem;
+  }
+  > p {
+    color: var(--workspace-muted);
+  }
+}
+.inspector-head {
+  border-bottom: 1px solid var(--workspace-border);
+  margin-bottom: 0.5rem;
+  button {
+    font-size: 0.8rem;
+    padding: 0.2rem;
+    min-height: 2rem;
+    color: var(--workspace-action);
+  }
+  .close {
+    float: right;
+    width: 2rem;
+    font-size: 1.25rem;
+  }
+  h2 {
+    font-size: 0.95rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+.inspector-body {
+  font-size: 0.85rem;
+  padding: 0.15rem;
+}
+@media (width > 58rem) {
+  :host {
+    display: flex;
+    flex-direction: column;
+  }
+  .studio:not(:has(.trial-preview)) {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+    > .preview,
+    .tool-panel,
+    .inspector-body {
+      overflow: auto;
+    }
+    > .tools,
+    > .properties {
+      display: flex;
+      flex-direction: column;
+    }
+    &.wide-canvas > .tools {
+      display: none;
+    }
+  }
+  .tree li:not(:focus-within, :has([aria-pressed='true'])) .actions {
+    display: none;
+  }
+  .tree li > button {
+    min-height: 2.1rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (max-width: 58rem) {
+  .properties {
+    width: 100%;
+  }
+  .studio.inspecting .tools,
+  .studio:not(.inspecting) .properties {
+    display: none;
+  }
+  .inspector-body {
+    max-height: max(18rem, calc(100dvh - 16rem));
+    overflow: auto;
+  }
+}
+
+.block-actions:empty {
+  display: none;
+}
+.inspector-head .item-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.78rem;
+}
+@media (width > 58rem) and (height < 36rem) {
+  .studio:not(:has(.trial-preview)) {
+    flex: auto;
+    height: 27rem;
   }
 }

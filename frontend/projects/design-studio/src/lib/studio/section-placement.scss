@@ -14,21 +14,19 @@ p {
 }
 .placement {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 7.6rem auto;
+  align-items: center;
   gap: 0.35rem;
   padding: 0.5rem 0;
   border-top: 1px solid var(--workspace-border);
 }
-label {
+span {
   display: grid;
   min-width: 0;
   gap: 0.25rem;
   font-weight: 600;
   font-size: 0.84rem;
   margin: 0;
-}
-span {
   overflow-wrap: anywhere;
 }
 select {
@@ -37,7 +35,7 @@ select {
   min-height: 2.35rem;
   padding: 0.25rem 0.4rem;
   margin: 0;
-  font: inherit;
+  font-size: 0.78rem;
   font-weight: 400;
   border: 1px solid var(--workspace-border);
   border-radius: 0.4rem;
@@ -65,21 +63,70 @@ button[aria-disabled='true'] {
   border-radius: 0.55rem;
   padding: 0.6rem;
   margin: 0.35rem 0;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) 8rem;
 }
-@container (min-width: 17.5rem) {
-  label {
-    grid-template-columns: minmax(0, 1fr) 7.25rem;
-    align-items: center;
+
+small {
+  grid-column: 1/-1;
+}
+h4 {
+  margin: 0.85rem 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--workspace-muted);
+}
+.navigator {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.15rem 0.25rem;
+  border: 0;
+  border-radius: 0.4rem;
+  .jump {
+    cursor: grab;
+    &::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 12px;
+      margin-right: 0.4rem;
+      background: radial-gradient(circle, currentColor 1px, transparent 1.2px) 0 0/4px 4px;
+      opacity: 0.5;
+    }
+    font-size: 0.85rem;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.3rem;
+    border: 0;
   }
-  label span {
-    font-size: 0.79rem;
+  button {
+    min-width: 2rem;
+    min-height: 2.15rem;
   }
   select {
-    font-size: 0.8rem;
+    grid-column: 1/-1;
+  }
+  @media (width > 58rem) {
+    &:not(.current) select {
+      display: none;
+    }
+  }
+  &:hover,
+  &.current {
+    background: var(--workspace-selected);
+  }
+  &.current {
+    color: var(--workspace-action);
+    padding-bottom: 0.4rem;
+  }
+  .order {
+    grid-area: 1/2;
   }
 }
-.unplaced label {
-  grid-template-columns: minmax(0, 1fr) 8rem;
-  align-items: center;
+@container (width < 17rem) {
+  .placement:not(.navigator) {
+    grid-template-columns: 1fr auto;
+    span {
+      grid-column: 1/-1;
+    }
+  }
 }

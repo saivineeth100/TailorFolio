@@ -87,6 +87,8 @@ it('offers only the variants returned for the selected component version', () =>
   fixture.componentRef.setInput('library', library);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
+  root.querySelectorAll<HTMLButtonElement>('.segments button')[1].click();
+  fixture.detectChanges();
   const button = [...root.querySelectorAll<HTMLButtonElement>('.tree button')].find((node) =>
     node.textContent?.includes('Catalog record'),
   );

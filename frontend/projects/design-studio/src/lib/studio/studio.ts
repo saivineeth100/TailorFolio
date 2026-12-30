@@ -88,7 +88,88 @@ export class Studio {
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
-  protected readonly galleryOpen = signal(true);
+  protected readonly panels = ['Sections', 'Blocks', 'Layouts'] as const;
+  protected readonly panel = signal<(typeof this.panels)[number]>('Sections');
+  protected readonly query = signal('');
+  protected readonly inspecting = signal(false);
+  protected closeProperties() {
+    this.inspecting.set(false);
+    this.active.set('');
+    afterNextRender(
+      () => {
+        const button = this.tools()
+          ?.nativeElement.closest('.tools')
+          ?.querySelector<HTMLButtonElement>('.segments [aria-pressed=true]');
+        button?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+  protected readonly componentOpen = signal(false);
+  private readonly tools = viewChild<ElementRef<HTMLElement>>('toolPanel');
+  protected readonly sectionId = computed(() => {
+    let node = this.selected();
+    while (node) {
+      const parent = this.parents().get(node.id);
+      if (
+        node.component === 'section' ||
+        (node.item && parent && ['stack', 'column', 'sidebar'].includes(parent.component))
+      )
+        return node.id;
+      node = parent;
+    }
+    return '';
+  });
+  protected readonly visibleRows = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return query
+      ? this.rows().filter(({ node }) => this.nodeTitle(node).toLowerCase().includes(query))
+      : this.rows();
+  });
+
+  protected switchPanel(panel: (typeof this.panels)[number]) {
+    this.panel.set(panel);
+    this.query.set('');
+    this.tools()?.nativeElement.scrollTo?.({ top: 0 });
+    this.revealSelection();
+  }
+
+  protected followMove(id: string) {
+    if (this.active() !== id) this.componentOpen.set(false);
+    this.active.set(id);
+    this.focusedKey.set('');
+    this.revealSelection();
+  }
+
+  private revealSelection() {
+    afterNextRender(
+      () => {
+        const tools = this.tools()?.nativeElement;
+        const row = tools?.querySelector('.current, .tree [aria-pressed="true"]');
+        if (tools && row) this.reveal(tools, row);
+        this.revealPreview();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private revealPreview() {
+    const pane = this.previewPanel()?.nativeElement;
+    const target = pane?.querySelector('.selected-text') ?? pane?.querySelector('.highlighted');
+    if (!pane || !target) return;
+    if (window.matchMedia('(max-width: 58rem)').matches) {
+      if (this.mobilePreview()) target.scrollIntoView?.({ block: 'center' });
+    } else this.reveal(pane, target);
+  }
+
+  // Scroll only the owning pane so the other two stay anchored.
+  private reveal(pane: HTMLElement, target: Element) {
+    const bounds = pane.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    const inset = 12;
+    if (item.top < bounds.top + inset || item.bottom > bounds.bottom - inset)
+      pane.scrollTop += item.top - bounds.top - Math.max(inset, (bounds.height - item.height) / 2);
+  }
   protected readonly toolsHidden = signal(false);
   protected readonly dragged = signal<DesignNode | null>(null);
   protected readonly focusedKey = signal('');
@@ -146,6 +227,11 @@ export class Studio {
 
   constructor() {
     effect(() => {
+      const preview = this.preview();
+      if (preview && !this.previewPending() && untracked(this.active))
+        afterNextRender(() => this.revealPreview(), { injector: this.injector });
+    });
+    effect(() => {
       const target = this.styleTarget();
       if (!target) return;
       const row = untracked(() => this.rows().find(({ node }) => node.item === target.item));
@@ -185,6 +271,7 @@ export class Studio {
       this.templateName.set(this.layoutTrial()?.name ?? '');
       this.templateTheme.set(false);
     }
+    if (apply && hasUnplaced) this.panel.set('Sections');
     if (apply) this.applyTemplate.emit();
     else this.cancelTemplate.emit();
     this.mobilePreview.set(false);
@@ -203,13 +290,19 @@ export class Studio {
   }
 
   protected inspect(id: string, key = '') {
+    this.query.set('');
+    if (this.panel() === 'Layouts') this.panel.set('Sections');
+    this.inspecting.set(true);
+    this.componentOpen.set(false);
     this.focusedKey.set(key);
     this.active.set(id);
+    if (!this.sectionId()) this.panel.set('Blocks');
+    this.revealSelection();
     afterNextRender(
       () => {
         const heading = this.properties()?.nativeElement;
         if (!heading) return;
-        heading.parentElement?.scrollTo({ top: 0 });
+        heading.closest('.properties')?.querySelector('.inspector-body')?.scrollTo?.({ top: 0 });
         if (window.matchMedia('(max-width: 58rem)').matches) this.focusPanel(heading);
         else heading.focus({ preventScroll: true });
       },
@@ -218,6 +311,7 @@ export class Studio {
   }
 
   protected selectTool(view: string, navigation: HTMLElement) {
+    this.inspecting.set(false);
     this.toolsHidden.set(false);
     this.tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout');
     this.mobilePreview.set(false);
@@ -238,8 +332,10 @@ export class Studio {
     this.mobilePreview.set(opening);
     afterNextRender(
       () => {
-        if (opening) this.focusPanel(this.previewPanel()?.nativeElement);
-        else view?.scrollTo({ top: this.toolsScroll });
+        if (opening) {
+          this.focusPanel(this.previewPanel()?.nativeElement);
+          this.revealPreview();
+        } else view?.scrollTo({ top: this.toolsScroll });
       },
       { injector: this.injector },
     );
@@ -322,7 +418,15 @@ export class Studio {
     const handle =
       (root && container(root)) ??
       [...this.previewButtons().keys()].find((candidate) => nodes.get(candidate) === selected);
-    return new Set(handle ? [handle] : []);
+    const highlights = new Set(handle ? [handle] : []);
+    const key = this.focusedKey();
+    if (key) {
+      const field = this.preview()?.ownerReferences.find(
+        (ref) => ref.node?.value === selected && ref.field?.key.value === key,
+      );
+      if (field) highlights.add(field.handle);
+    }
+    return highlights;
   });
   protected readonly previewButtons = computed(() => {
     const labels = new Map<string, string>();
@@ -459,15 +563,19 @@ export class Studio {
       : undefined;
   });
 
-  protected nodeTitle(node: DesignNode) {
+  protected blockType(node: DesignNode) {
     const custom = this.library().components.find((entry) => entry.id === node.component);
     const record = this.library().records.find(
       (entry) =>
         entry.component === node.component && entry.componentVersion === node.componentVersion,
     );
-    const label = custom
+    return custom
       ? custom.definition.name + ' / v' + node.componentVersion
       : (record?.name ?? nameFor(node.labelKey ?? node.component));
+  }
+
+  protected nodeTitle(node: DesignNode) {
+    const label = this.blockType(node);
     const item = node.item ? this.itemNames()[node.item] : undefined;
     return item ? item + ' / ' + label : label;
   }
@@ -499,6 +607,7 @@ export class Studio {
   protected move(parent: DesignNode, node: DesignNode, offset: number, control: HTMLElement) {
     const children = moveDesignNode(parent, node.id, offset);
     if (!children) return;
+    this.followMove(node.id);
     this.patchNode(parent.id, { children });
     // A DOM move can drop native focus even when Angular reuses the button.
     requestAnimationFrame(() => control.focus({ preventScroll: true }));
