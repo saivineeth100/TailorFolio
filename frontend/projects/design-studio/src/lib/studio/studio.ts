@@ -33,6 +33,8 @@ import {
   type RecordChoice,
   type StudioLibrary,
   type StudioPreview,
+  type StudioWording,
+  type WordingChange,
   type StudioTemplate,
   type VersionKey,
 } from '../design';
@@ -69,7 +71,49 @@ export class Studio {
   readonly readComponent = output<VersionKey>();
   readonly designChange = output<DraftDesign>();
   readonly tryTemplate = output<{ template: StudioTemplate; applyTheme: boolean }>();
-  readonly editField = output<{ item: string; key: string }>();
+  readonly wording = input<StudioWording>();
+  readonly editField = output<WordingChange>();
+  readonly saveWording = output<void>();
+  readonly discardWording = output<void>();
+  readonly componentDirty = output<boolean>();
+  protected readonly building = signal(false);
+  protected readonly componentQuery = signal('');
+  protected readonly visibleTiles = computed(() =>
+    this.componentTiles().filter((tile) =>
+      tile.name.toLowerCase().includes(this.componentQuery().trim().toLowerCase()),
+    ),
+  );
+  protected newComponent() {
+    this.author()?.edit();
+  }
+
+  private readonly author = viewChild(ComponentAuthoring);
+  protected readonly custom = computed(() =>
+    this.library().components.find((entry) => entry.id === this.selected()?.component),
+  );
+  protected readonly savedTile = computed(() => {
+    const saved = this.savedComponent();
+    if (!saved || saved.archived) return;
+    return this.componentTiles().find(
+      (tile) =>
+        tile.key === this.componentKey(saved.id, saved.version) && tile.targets.has(this.active()),
+    );
+  });
+  protected openBuilder() {
+    this.settingsHidden.set(false);
+    this.tab.set('Components');
+    this.mobilePreview.set(false);
+    afterNextRender(() => this.author()?.edit(this.custom()), { injector: this.injector });
+  }
+  protected exitBuilder() {
+    // Switching tabs destroys the builder before its dirty-state effect can run.
+    this.componentDirty.emit(false);
+    const node = this.selected();
+    if (node) {
+      this.inspect(node.id);
+      this.propertyView.set('Component');
+    } else this.showLayouts();
+  }
   readonly saveBeforeText = input(false);
   readonly trialChange = output<DraftDesign>();
   readonly applyTemplate = output<void>();
@@ -84,11 +128,202 @@ export class Studio {
   private readonly placementHeading = viewChild<ElementRef<HTMLElement>>('placementHeading');
   private readonly properties = viewChild<ElementRef<HTMLHeadingElement>>('properties');
   private toolsScroll = 0;
+  protected readonly placement = viewChild(SectionPlacement);
   protected readonly trialPaper = viewChild<DocumentPreview>('trialPaper');
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
   protected readonly active = signal('');
-  protected readonly galleryOpen = signal(true);
+  protected readonly panels = ['Sections', 'Blocks', 'Layouts'] as const;
+  protected readonly panel = signal<(typeof this.panels)[number]>('Sections');
+  protected readonly query = signal('');
+  protected readonly inspecting = signal(false);
+  protected closeProperties() {
+    this.inspecting.set(false);
+    this.active.set('');
+    afterNextRender(
+      () => {
+        const button = this.tools()
+          ?.nativeElement.closest('.tools')
+          ?.querySelector<HTMLButtonElement>('.segments [aria-pressed=true]');
+        button?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+  protected readonly propertyViews = ['Content', 'Style', 'Component'] as const;
+  protected readonly propertyView = signal<'Content' | 'Style' | 'Component'>('Style');
+  protected readonly editingKey = signal('');
+  protected readonly writing = computed(() => !!this.wording()?.pending);
+  protected readonly contentFields = computed(() => {
+    const item = this.selectedItem();
+    const fields = this.wording()?.fields.filter((field) => field.item === item?.id) ?? [];
+    return this.fieldKeys().flatMap((key) => fields.filter((field) => field.key === key));
+  });
+  protected readonly childBlocks = computed(() =>
+    this.selected()?.component === 'section'
+      ? this.rows()
+          .filter((row) => row.parent?.id === this.active() && row.node.item)
+          .map((row) => row.node)
+      : [],
+  );
+  protected readonly hasContent = computed(
+    () => this.contentFields().length > 0 || this.childBlocks().length > 0,
+  );
+
+  protected focusField(key: string) {
+    this.editingKey.set(key);
+    this.revealSelection();
+  }
+
+  // Substitute only plain, directly bound fragments. Keep formatted captions and links intact.
+  protected readonly livePreview = computed(() => {
+    const preview = this.preview();
+    if (!preview || !this.writing()) return preview;
+    const edits = (this.wording()?.fields ?? []).filter(
+      (field) => field.editable && field.value !== field.saved,
+    );
+    const replacements = new Map(
+      preview.ownerReferences.flatMap(({ handle, field }) => {
+        const edit = edits.find((e) => e.item === field?.item.value && e.key === field.key.value);
+        return edit ? [[handle, edit] as const] : [];
+      }),
+    );
+    function replace(node: DocumentElement): DocumentElement {
+      const edit = replacements.get(node.handle);
+      if (edit && node.role !== 'Link' && node.text === edit.saved.trim())
+        return { ...node, text: edit.value || ' ' };
+      if (!node.children.length) return node;
+      const children = node.children.map(replace);
+      return children.some((child, i) => child !== node.children[i]) ? { ...node, children } : node;
+    }
+    return { ...preview, owner: { ...preview.owner, root: replace(preview.owner.root) } };
+  });
+  private readonly tools = viewChild<ElementRef<HTMLElement>>('toolPanel');
+  protected readonly sectionId = computed(() => {
+    let node = this.selected();
+    while (node) {
+      const parent = this.parents().get(node.id);
+      if (
+        node.component === 'section' ||
+        (node.item && parent && ['stack', 'column', 'sidebar'].includes(parent.component))
+      )
+        return node.id;
+      node = parent;
+    }
+    return '';
+  });
+  protected readonly closedBranches = signal<ReadonlySet<string>>(new Set());
+  protected readonly settingsHidden = signal(false);
+  protected readonly clean = signal(false);
+  protected readonly zoom = signal(100);
+  protected readonly inlineHandle = signal('');
+  private readonly inlineInput = viewChild<ElementRef<HTMLTextAreaElement>>('inlineInput');
+  protected readonly inlineField = computed(() =>
+    this.contentFields().find((field) => field.key === this.focusedKey() && field.editable),
+  );
+  protected backgroundClick(event: PointerEvent) {
+    if (
+      event.button !== 0 ||
+      !this.selected() ||
+      this.writing() ||
+      this.tab() !== 'Layout' ||
+      !(event.target instanceof Element) ||
+      event.target.closest('button,textarea,select,input,a')
+    )
+      return;
+    this.active.set('');
+    this.settingsHidden.set(false);
+    this.inspecting.set(false);
+    this.tab.set('Components');
+  }
+  protected startInline(handle: string) {
+    if (this.saveBeforeText() || window.matchMedia('(max-width: 58rem)').matches) return;
+    this.inspectPreview(handle);
+    if (!this.inlineField()) return;
+    this.inlineHandle.set(handle);
+    afterNextRender(() => this.inlineInput()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+  protected toggleBranch(id: string) {
+    const next = new Set(this.closedBranches());
+    if (!next.delete(id)) next.add(id);
+    this.closedBranches.set(next);
+  }
+  protected readonly trail = computed(() => {
+    const path: DesignNode[] = [];
+    for (let node = this.selected(); node; node = this.parents().get(node.id)) path.unshift(node);
+    return path;
+  });
+  protected readonly visibleRows = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return query
+      ? this.rows().filter(({ node }) => this.nodeTitle(node).toLowerCase().includes(query))
+      : this.rows().filter(({ parent }) => {
+          for (let node = parent; node; node = this.parents().get(node.id))
+            if (this.closedBranches().has(node.id)) return false;
+          return true;
+        });
+  });
+
+  protected showLayouts() {
+    this.settingsHidden.set(false);
+    this.tab.set('Layout');
+    this.active.set('');
+    this.inspecting.set(false);
+    this.switchPanel('Sections');
+  }
+
+  protected switchPanel(panel: (typeof this.panels)[number]) {
+    this.panel.set(panel);
+    if (panel === 'Layouts') this.inspecting.set(false);
+    this.query.set('');
+    this.tools()?.nativeElement.scrollTo?.({ top: 0 });
+    this.revealSelection();
+  }
+
+  protected followMove(id: string) {
+    if (this.panel() === 'Layouts') this.panel.set('Sections');
+    this.tab.set('Layout');
+    if (this.active() !== id) this.propertyView.set('Style');
+    this.editingKey.set('');
+    this.active.set(id);
+    this.focusedKey.set('');
+    this.revealSelection();
+  }
+
+  private revealSelection() {
+    const open = new Set(this.closedBranches());
+    for (const node of this.trail().slice(0, -1)) open.delete(node.id);
+    if (open.size !== this.closedBranches().size) this.closedBranches.set(open);
+    afterNextRender(
+      () => {
+        const tools = this.tools()?.nativeElement;
+        const row = tools?.querySelector('.current, .tree [aria-pressed="true"]');
+        if (tools && row) this.reveal(tools, row);
+        this.revealPreview();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private revealPreview() {
+    const pane = this.previewPanel()?.nativeElement;
+    const target = pane?.querySelector('.selected-text') ?? pane?.querySelector('.highlighted');
+    if (!pane || !target) return;
+    if (window.matchMedia('(max-width: 58rem)').matches) {
+      if (this.mobilePreview()) target.scrollIntoView?.({ block: 'center' });
+    } else this.reveal(pane, target);
+  }
+
+  // Scroll only the owning pane so the other two stay anchored.
+  private reveal(pane: HTMLElement, target: Element) {
+    const bounds = pane.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    const inset = 12;
+    if (item.top < bounds.top + inset || item.bottom > bounds.bottom - inset)
+      pane.scrollTop += item.top - bounds.top - Math.max(inset, (bounds.height - item.height) / 2);
+  }
   protected readonly toolsHidden = signal(false);
   protected readonly dragged = signal<DesignNode | null>(null);
   protected readonly focusedKey = signal('');
@@ -146,13 +381,21 @@ export class Studio {
 
   constructor() {
     effect(() => {
+      const preview = this.preview();
+      if (preview && !this.previewPending() && untracked(this.active))
+        afterNextRender(() => this.revealPreview(), { injector: this.injector });
+    });
+    effect(() => {
       const target = this.styleTarget();
       if (!target) return;
       const row = untracked(() => this.rows().find(({ node }) => node.item === target.item));
       if (!row) return;
       this.tab.set('Layout');
       this.mobilePreview.set(false);
-      untracked(() => this.inspect(row.node.id));
+      untracked(() => {
+        this.inspect(row.node.id);
+        this.propertyView.set('Style');
+      });
     });
     effect(() => {
       if (!this.trialKey()) return;
@@ -185,6 +428,7 @@ export class Studio {
       this.templateName.set(this.layoutTrial()?.name ?? '');
       this.templateTheme.set(false);
     }
+    if (apply && hasUnplaced) this.panel.set('Sections');
     if (apply) this.applyTemplate.emit();
     else this.cancelTemplate.emit();
     this.mobilePreview.set(false);
@@ -203,13 +447,26 @@ export class Studio {
   }
 
   protected inspect(id: string, key = '') {
+    this.settingsHidden.set(false);
+    this.inlineHandle.set('');
+    this.tab.set('Layout');
+    this.mobilePreview.set(false);
+    this.query.set('');
+    if (this.panel() === 'Layouts') this.panel.set('Sections');
+    this.inspecting.set(true);
+    this.editingKey.set('');
     this.focusedKey.set(key);
     this.active.set(id);
+    this.propertyView.set(
+      this.hasContent() && (!this.saveBeforeText() || key) ? 'Content' : 'Style',
+    );
+    if (!this.sectionId()) this.panel.set('Blocks');
+    this.revealSelection();
     afterNextRender(
       () => {
         const heading = this.properties()?.nativeElement;
-        if (!heading) return;
-        heading.parentElement?.scrollTo({ top: 0 });
+        if (!heading || this.inlineHandle()) return;
+        heading.closest('.properties')?.querySelector('.inspector-body')?.scrollTo?.({ top: 0 });
         if (window.matchMedia('(max-width: 58rem)').matches) this.focusPanel(heading);
         else heading.focus({ preventScroll: true });
       },
@@ -218,6 +475,8 @@ export class Studio {
   }
 
   protected selectTool(view: string, navigation: HTMLElement) {
+    this.settingsHidden.set(false);
+    this.inspecting.set(false);
     this.toolsHidden.set(false);
     this.tab.set(view === 'Themes' ? 'Themes' : view === 'Components' ? 'Components' : 'Layout');
     this.mobilePreview.set(false);
@@ -238,8 +497,10 @@ export class Studio {
     this.mobilePreview.set(opening);
     afterNextRender(
       () => {
-        if (opening) this.focusPanel(this.previewPanel()?.nativeElement);
-        else view?.scrollTo({ top: this.toolsScroll });
+        if (opening) {
+          this.focusPanel(this.previewPanel()?.nativeElement);
+          this.revealPreview();
+        } else view?.scrollTo({ top: this.toolsScroll });
       },
       { injector: this.injector },
     );
@@ -295,7 +556,7 @@ export class Studio {
       ) ?? this.variants()[0]
     );
   });
-  private readonly previewNodes = computed(
+  protected readonly previewNodes = computed(
     () =>
       new Map(
         this.preview()?.ownerReferences.flatMap(({ handle, node }) =>
@@ -322,7 +583,15 @@ export class Studio {
     const handle =
       (root && container(root)) ??
       [...this.previewButtons().keys()].find((candidate) => nodes.get(candidate) === selected);
-    return new Set(handle ? [handle] : []);
+    const highlights = new Set(handle ? [handle] : []);
+    const key = this.editingKey() || this.focusedKey();
+    if (key) {
+      const field = this.preview()?.ownerReferences.find(
+        (ref) => ref.node?.value === selected && ref.field?.key.value === key,
+      );
+      if (field) highlights.add(field.handle);
+    }
+    return highlights;
   });
   protected readonly previewButtons = computed(() => {
     const labels = new Map<string, string>();
@@ -422,9 +691,10 @@ export class Studio {
       ...(variant?.hasRule ? ['RuleColor', 'RuleWidth'] : []),
     ];
   });
-  protected readonly allowedComponents = computed(() => {
-    const item = this.selectedItem();
-    if (!item || !this.selected()?.placement || !item.kind) return [];
+  protected readonly allowedComponents = computed(() => this.compatible(this.selected()));
+  private compatible(node?: DesignNode) {
+    const item = this.items().find((entry) => entry.id === node?.item);
+    if (!item?.kind || !node?.placement) return [];
     const choices = this.library()
       .records.filter((record) => record.kind === item.kind)
       .map((record) => ({
@@ -432,7 +702,7 @@ export class Studio {
         version: record.componentVersion,
         name: record.name,
       }));
-    if (!this.selected()?.children.length) {
+    if (!node.children.length) {
       for (const custom of this.library().components) {
         if (
           custom.archived ||
@@ -449,7 +719,43 @@ export class Studio {
       }
     }
     return choices;
+  }
+  protected readonly draggingComponent = signal('');
+  protected readonly componentTiles = computed(() => {
+    const tiles = new Map<string, { name: string; targets: Set<string> }>();
+    for (const { node } of this.rows()) {
+      if (!node.placement) continue;
+      for (const choice of this.compatible(node)) {
+        const key = this.componentKey(choice.id, choice.version);
+        const tile = tiles.get(key) ?? { name: choice.name, targets: new Set<string>() };
+        tile.targets.add(node.id);
+        tiles.set(key, tile);
+      }
+    }
+    return [...tiles].map(([key, tile]) => ({ key, ...tile }));
   });
+  protected readonly dropHandles = computed(() => {
+    const key = this.draggingComponent();
+    const handles = new Set<string>();
+    if (key) {
+      const targets = this.componentTiles().find((tile) => tile.key === key)?.targets;
+      for (const [handle, id] of this.previewNodes()) if (targets?.has(id)) handles.add(handle);
+    }
+    return handles;
+  });
+  protected applyTile(key: string, id: string) {
+    this.draggingComponent.set('');
+    const node = this.rows().find((entry) => entry.node.id === id)?.node;
+    if (
+      !node ||
+      this.writing() ||
+      !this.componentTiles().some((tile) => tile.key === key && tile.targets.has(id))
+    )
+      return;
+    this.inspect(id);
+    this.propertyView.set('Component');
+    if (this.componentKey(node.component, node.componentVersion) !== key) this.component(node, key);
+  }
   protected readonly designTheme = computed(() => {
     const current = this.design().theme;
     return current
@@ -459,15 +765,19 @@ export class Studio {
       : undefined;
   });
 
-  protected nodeTitle(node: DesignNode) {
+  protected blockType(node: DesignNode) {
     const custom = this.library().components.find((entry) => entry.id === node.component);
     const record = this.library().records.find(
       (entry) =>
         entry.component === node.component && entry.componentVersion === node.componentVersion,
     );
-    const label = custom
+    return custom
       ? custom.definition.name + ' / v' + node.componentVersion
       : (record?.name ?? nameFor(node.labelKey ?? node.component));
+  }
+
+  protected nodeTitle(node: DesignNode) {
+    const label = this.blockType(node);
     const item = node.item ? this.itemNames()[node.item] : undefined;
     return item ? item + ' / ' + label : label;
   }
@@ -499,6 +809,7 @@ export class Studio {
   protected move(parent: DesignNode, node: DesignNode, offset: number, control: HTMLElement) {
     const children = moveDesignNode(parent, node.id, offset);
     if (!children) return;
+    this.followMove(node.id);
     this.patchNode(parent.id, { children });
     // A DOM move can drop native focus even when Angular reuses the button.
     requestAnimationFrame(() => control.focus({ preventScroll: true }));
@@ -513,7 +824,7 @@ export class Studio {
   }
 
   protected component(node: DesignNode, key: string) {
-    const choice = this.allowedComponents().find(
+    const choice = this.compatible(node).find(
       (component) => this.componentKey(component.id, component.version) === key,
     );
     if (choice)

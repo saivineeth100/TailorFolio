@@ -139,10 +139,17 @@
     }
     @case ('Section') {
       <section
+        [class.editable-block]="!paperLayout() && !!blockTools()"
         [class.highlighted]="highlighted().has(node.handle)"
         [style]="style"
         [attr.data-print-fragment]="paperLayout() ? node.handle : null"
       >
+        @if (!paperLayout() && blockTools(); as tools) {
+          <ng-container
+            [ngTemplateOutlet]="tools"
+            [ngTemplateOutletContext]="{ $implicit: node.handle }"
+          />
+        }
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -151,11 +158,18 @@
     }
     @case ('Article') {
       <article
+        [class.editable-block]="!paperLayout() && !!blockTools()"
         [class.highlighted]="highlighted().has(node.handle)"
         [style]="style"
         [attr.data-block]="node.presentation || null"
         [attr.data-print-fragment]="paperLayout() ? node.handle : null"
       >
+        @if (!paperLayout() && blockTools(); as tools) {
+          <ng-container
+            [ngTemplateOutlet]="tools"
+            [ngTemplateOutletContext]="{ $implicit: node.handle }"
+          />
+        }
         <ng-container
           [ngTemplateOutlet]="children"
           [ngTemplateOutletContext]="{ $implicit: node }"
@@ -188,9 +202,16 @@
 </ng-template>
 
 <ng-template #text let-node>
-  @if (canInspect(node.handle)) {
+  @if (!paperLayout() && textEditor() && editingHandle() === node.handle) {
+    <ng-container [ngTemplateOutlet]="textEditor() ?? null" />
+  } @else if (canInspect(node.handle)) {
     <button
       class="inspect"
+      [class.drop-target]="dropHandles().has(node.handle)"
+      (dragover)="dropHandles().has(node.handle) && $event.preventDefault()"
+      (drop)="dropHandles().has(node.handle) && componentDropped.emit(node.handle)"
+      (dblclick)="editRequested.emit(node.handle)"
+      (keydown.f2)="editRequested.emit(node.handle)"
       [class.selected-text]="highlighted().has(node.handle)"
       type="button"
       [attr.aria-label]="node.text + ' / Inspect ' + inspectionLabels().get(node.handle)"

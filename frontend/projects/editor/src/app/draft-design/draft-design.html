@@ -1,39 +1,14 @@
-<header class="toolbar" [hidden]="!!layoutTrial() && !status() && !previewError() && !stale()">
+<header class="toolbar" [hidden]="!status() && !previewError() && !stale() && !retry()">
   <div>
     <h1 class="sr">Design for {{ title() }}</h1>
     <p role="status" [class.preview-busy]="busy()">
-      {{ status() || (edited() ? 'Unsaved design' : 'Design studio') }}
+      {{
+        wording()?.pending
+          ? 'Unsaved wording'
+          : status() || (edited() ? 'Unsaved design' : 'Design studio')
+      }}
     </p>
   </div>
-  @if (design() && !layoutTrial()) {
-    <div class="actions">
-      <button
-        type="button"
-        [disabled]="busy() || !!retry() || !!layoutTrial() || !history().length"
-        (click)="undo()"
-      >
-        Undo<span class="sr"> design change</span>
-      </button>
-      <button
-        type="button"
-        [disabled]="busy() || !!retry() || !future().length || stale()"
-        (click)="redo()"
-      >
-        Redo<span class="sr"> design change</span>
-      </button>
-      <button type="button" [disabled]="busy() || !!retry() || stale()" (click)="showPreview()">
-        Refresh<span class="sr"> preview</span>
-      </button>
-      <button
-        type="button"
-        class="primary"
-        [disabled]="readOnly() || busy() || !!layoutTrial() || !canSave() || !!retry() || stale()"
-        (click)="saveDesign()"
-      >
-        Save design<span class="sr"> to resume</span>
-      </button>
-    </div>
-  }
   @if (layoutTrial() && previewError() && !stale()) {
     <button type="button" (click)="showPreview()">Retry preview</button>
   }
@@ -48,16 +23,27 @@
   @if (snapshot(); as source) {
     @if (library(); as resources) {
       <main>
-        @if (readOnly() && !busy()) {
+        @if (readOnly() && !busy() && !wording()?.pending) {
           <p role="status">Save or undo the content changes before editing the design.</p>
           <div class="actions"><ng-content /></div>
         }
-        <fieldset [disabled]="readOnly() || busy() || !!retry() || (stale() && !layoutTrial())">
+        <fieldset
+          [disabled]="
+            (readOnly() && !wording()?.pending) ||
+            busy() ||
+            !!retry() ||
+            (stale() && !layoutTrial())
+          "
+        >
           <legend>Private resume design</legend>
           <tf-studio
+            (componentDirty)="componentDirty.set($event)"
             [design]="current"
             [saveBeforeText]="edited()"
+            [wording]="wording()"
             (editField)="editField.emit($event)"
+            (saveWording)="saveWording.emit()"
+            (discardWording)="discardWording.emit()"
             [items]="source.items"
             [itemNames]="itemNames()"
             [styleTarget]="styleTarget()"
@@ -78,7 +64,55 @@
             (saveTemplate)="storeTemplate($event)"
             (saveTheme)="storeTheme($event)"
             (saveComponent)="storeComponent($event)"
-          />
+          >
+            <ng-template #designToolbar>
+              @if (design() && !layoutTrial() && !wording()?.pending) {
+                <div class="actions design-actions">
+                  <button
+                    title="Undo design change"
+                    type="button"
+                    [disabled]="readOnly() || stale() || busy() || !!retry() || !history().length"
+                    (click)="undo()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /></svg
+                    ><span class="sr">Undo design change</span>
+                  </button>
+                  <button
+                    title="Redo design change"
+                    type="button"
+                    [disabled]="readOnly() || stale() || busy() || !!retry() || !future().length"
+                    (click)="redo()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m15 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3" /></svg
+                    ><span class="sr">Redo design change</span>
+                  </button>
+                  <button
+                    title="Refresh preview"
+                    type="button"
+                    [disabled]="readOnly() || stale() || busy() || !!retry()"
+                    (click)="showPreview()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6" /></svg
+                    ><span class="sr">Refresh preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="primary"
+                    [disabled]="readOnly() || stale() || busy() || !canSave() || !!retry()"
+                    (click)="saveDesign()"
+                  >
+                    Save<span class="sr"> design to resume</span>
+                  </button>
+                </div>
+              }
+            </ng-template>
+            @if (!sharedToolbar()) {
+              <ng-container [ngTemplateOutlet]="designToolbar" />
+            }
+          </tf-studio>
         </fieldset>
       </main>
     } @else if (!busy()) {

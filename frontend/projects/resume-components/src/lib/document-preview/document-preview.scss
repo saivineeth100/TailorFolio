@@ -25,13 +25,25 @@ p {
   overflow-wrap: inherit;
   white-space: inherit;
   text-align: start;
-  text-decoration: underline dotted;
+  text-decoration: var(--inspection-decoration, underline dotted);
+  &:hover,
+  &.selected-text {
+    background: var(--workspace-selected);
+    color: var(--workspace-action);
+  }
   text-underline-offset: 0.2em;
   cursor: pointer;
 
   &:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
+  }
+}
+.inspect.drop-target {
+  background: var(--workspace-selected);
+  outline: 1px dashed var(--workspace-action);
+  &:hover {
+    outline: 3px solid var(--workspace-action);
   }
 }
 .highlighted {
@@ -212,5 +224,14 @@ a:focus-visible {
   }
   :host(.fit-paper) .print-pages > .paper {
     box-shadow: 0 2px 8px #163a3021;
+  }
+}
+.editable-block {
+  position: relative;
+  &:hover,
+  &:focus-within {
+    --block-tools-outline: 1px solid var(--workspace-action);
+    --block-tools-opacity: 1;
+    --block-tools-events: auto;
   }
 }

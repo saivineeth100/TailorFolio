@@ -1,143 +1,513 @@
-<section aria-label="Custom components">
-  <button type="button" class="primary" (click)="edit()">New component</button>
-  @if (library().components.length) {
-    <ul class="components">
-      @for (component of library().components; track component.id) {
-        <li>
-          <strong>{{ component.definition.name }}</strong>
-          <span
-            >{{ nameFor(component.definition.recordKind) }} / v{{ component.version
-            }}{{ component.archived ? ' / Archived' : '' }}</span
-          >
-          <div class="actions">
-            @if (!component.archived) {
-              <button type="button" (click)="edit(component)">Edit</button>
-              <button type="button" (click)="archive(component)">Archive</button>
-            } @else {
-              <button type="button" (click)="edit(component)">Restore as new version</button>
-            }
-            <button type="button" (click)="edit(component, true)">Duplicate</button>
-          </div>
-          @if (component.version > 1) {
-            <label
-              >Earlier version
-              <input
-                #older
-                type="number"
-                min="1"
-                [max]="component.version - 1"
-                [value]="component.version - 1"
-              />
-            </label>
-            <button type="button" (click)="compare(component, older.valueAsNumber)">
-              Compare versions
-            </button>
-          }
-        </li>
-      }
-    </ul>
-  }
-  @if (comparison(); as prior) {
-    @if (currentVersion(); as current) {
-      <section aria-label="Component version comparison">
-        <h3>{{ current.definition.name }} versions</h3>
-        <dl>
-          <dt>Earlier / v{{ prior.version }}</dt>
-          <dd>
-            {{ prior.definition.name }}
-            <ol>
-              @for (block of describe(prior.definition); track $index) {
-                <li>{{ block }}</li>
-              }
-            </ol>
-          </dd>
-          <dt>Current / v{{ current.version }}</dt>
-          <dd>
-            {{ current.definition.name }}
-            <ol>
-              @for (block of describe(current.definition); track $index) {
-                <li>{{ block }}</li>
-              }
-            </ol>
-          </dd>
-        </dl>
-      </section>
-    }
-  }
+<section aria-label="Custom components" [class.builder]="authoring()">
   @if (authoring()) {
-    <div class="builder">
-      <h3>{{ target() ? 'Create component version' : 'New component' }}</h3>
-      <label
-        >Component name
-        <input maxlength="120" #label [value]="name()" (input)="name.set(label.value)" />
-      </label>
-      <label
-        >Record type
-        <select
-          #record
-          [value]="kind()"
-          [disabled]="!!blocks().length || !!target()"
-          (change)="selectKind(record.value)"
+    <header>
+      <div class="identity">
+        <button
+          type="button"
+          class="back"
+          aria-label="Back to resume"
+          title="Back to resume"
+          (click)="close()"
         >
-          @for (choice of library().records; track choice.kind) {
-            <option [value]="choice.kind">{{ nameFor(choice.kind) }}</option>
-          }
-        </select>
-      </label>
-      <label
-        >Add a block
-        <select #primitiveSelector>
-          @for (choice of available(); track choice.id) {
-            <option [value]="choice.id">{{ nameFor(choice.id) }}</option>
-          }
-        </select>
-      </label>
-      <button
-        type="button"
-        [disabled]="blocks().length >= 32"
-        (click)="add(primitiveSelector.value)"
-      >
-        Add block
-      </button>
-      <ol>
-        @for (block of blocks(); track $index; let index = $index) {
-          <li>
-            <h4>{{ nameFor(block.id) }}</h4>
-            @for (slot of primitive(block.id, block.version)?.slots || []; track slot.name) {
-              <label
-                >{{ nameFor(slot.name) }}
-                <select
-                  #field
-                  [value]="block.slots[slot.name]?.field || ''"
-                  (change)="bind(index, slot.name, field.value)"
-                >
-                  <option value="" [disabled]="slot.required">
-                    {{ slot.required ? 'Choose a field' : 'Omit slot' }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+          ><span>Resume</span>
+        </button>
+        <span class="divider"></span>
+        <input
+          aria-label="Component name"
+          maxlength="120"
+          #label
+          placeholder="Name your component"
+          [value]="name()"
+          (input)="name.set(label.value)"
+        />
+      </div>
+      <div class="modes" role="group" aria-label="Canvas view">
+        <button
+          type="button"
+          [attr.aria-pressed]="!inResume()"
+          (click)="context.set(false); reveal()"
+        >
+          Isolated
+        </button>
+        <button
+          type="button"
+          [disabled]="!source()?.article || !blocks().length"
+          [attr.aria-pressed]="inResume()"
+          (click)="context.set(true); reveal()"
+        >
+          In resume
+        </button>
+      </div>
+      <div class="toolbar-end">
+        <div class="commands">
+          <button
+            type="button"
+            aria-label="Undo block change"
+            title="Undo"
+            [disabled]="!history().length"
+            (click)="travel(false)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label="Redo block change"
+            title="Redo"
+            [disabled]="!future().length"
+            (click)="travel(true)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            popovertarget="component-view-settings"
+            aria-label="Preview data and zoom"
+            title="Preview data and zoom"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+              <circle cx="9" cy="7" r="2" />
+              <circle cx="15" cy="17" r="2" />
+            </svg>
+          </button>
+          <div class="view-controls" popover="auto" id="component-view-settings">
+            <h3>Preview settings</h3>
+            <label
+              >Record<select
+                aria-label="Preview data"
+                #data
+                [value]="record()"
+                (change)="record.set(data.value); reveal()"
+              >
+                <option value="">Sample data</option>
+                @for (entry of sources(); track entry.id) {
+                  <option [value]="entry.id" [selected]="record() === entry.id">
+                    {{ entry.label }}
                   </option>
-                  @for (option of slot.choices; track option.field) {
-                    <option [value]="option.field">{{ nameFor(option.field) }}</option>
+                }
+              </select></label
+            >
+            @if (clean() && inResume()) {
+              <p>Page preview fits the paper to the canvas.</p>
+            } @else {
+              <label
+                >Zoom<select
+                  aria-label="Preview zoom"
+                  #scale
+                  [value]="zoom()"
+                  (change)="zoom.set(+scale.value)"
+                >
+                  @for (factor of [75, 90, 100, 110, 125, 150]; track factor) {
+                    <option [selected]="zoom() === factor" [value]="factor">{{ factor }}%</option>
                   }
-                </select>
+                </select></label
+              >
+            }
+            <button
+              type="button"
+              popovertarget="component-view-settings"
+              popovertargetaction="hide"
+            >
+              Done
+            </button>
+          </div>
+          <button
+            type="button"
+            [attr.aria-pressed]="clean()"
+            [attr.aria-label]="clean() ? 'Back to edit' : 'Preview'"
+            [title]="clean() ? 'Back to edit' : 'Preview'"
+            (click)="clean.set(!clean()); reveal()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="primary"
+          aria-label="Save component"
+          [disabled]="!ready()"
+          (click)="save()"
+        >
+          Save<span> component</span>
+        </button>
+      </div>
+    </header>
+  }
+  <div
+    [class.workspace]="authoring()"
+    [class.show-layers]="showLayers()"
+    [class.clean]="clean() && authoring()"
+  >
+    <div [class.inspector]="authoring()">
+      @if (authoring()) {
+        <h2>Component builder</h2>
+        <div class="modes">
+          <button
+            type="button"
+            [attr.aria-pressed]="!inspect() && !showLayers()"
+            (click)="inspect.set(false); showLayers.set(false)"
+          >
+            Elements
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="inspect() && !showLayers()"
+            [disabled]="!blocks().length"
+            (click)="inspect.set(true); showLayers.set(false)"
+          >
+            Edit block
+          </button>
+          <button
+            type="button"
+            class="mobile-layers"
+            [attr.aria-pressed]="showLayers()"
+            (click)="showLayers.set(true)"
+          >
+            Layers
+          </button>
+        </div>
+        @if (inspect() && selected(); as block) {
+          @let index = active();
+          <h3>{{ nameFor(block.id) }}</h3>
+          @for (slot of primitive(block.id, block.version)?.slots || []; track slot.name) {
+            <label
+              >{{ nameFor(slot.name) }}
+              <select
+                #field
+                [value]="block.slots[slot.name]?.field || ''"
+                (change)="bind(index, slot.name, field.value)"
+              >
+                <option value="" [disabled]="slot.required">
+                  {{ slot.required ? 'Choose a field' : 'Omit slot' }}
+                </option>
+                @for (option of slot.choices; track option.field) {
+                  <option
+                    [value]="option.field"
+                    [selected]="option.field === block.slots[slot.name]?.field"
+                  >
+                    {{ nameFor(option.field) }}
+                  </option>
+                }
+              </select>
+            </label>
+            @if (block.slots[slot.name]; as binding) {
+              <label
+                >{{ source() ? 'Preview value' : 'Sample text' }}
+                <textarea
+                  #example
+                  rows="3"
+                  maxlength="16000"
+                  [readOnly]="!!source()"
+                  [value]="fieldText(binding.field)"
+                  (input)="changeSample(binding.field, example.value)"
+                ></textarea>
               </label>
             }
-            <div class="actions">
-              <button type="button" [disabled]="$first" (click)="move(index, -1)">Move up</button>
-              <button type="button" [disabled]="$last" (click)="move(index, 1)">Move down</button>
-              <button type="button" (click)="remove(index)">Remove block</button>
-            </div>
-          </li>
+          }
+
+          @if (!primitive(block.id, block.version)?.slots?.length) {
+            <p>This block has no field bindings.</p>
+          }
+          <p>
+            {{
+              source()
+                ? 'Switch to Sample data to try different wording.'
+                : 'Sample text is for preview only.'
+            }}
+          </p>
+          <div class="actions">
+            <button type="button" [disabled]="index === 0" (click)="move(index, -1)">
+              Move up
+            </button>
+            <button
+              type="button"
+              [disabled]="index === blocks().length - 1"
+              (click)="move(index, 1)"
+            >
+              Move down
+            </button>
+            <button type="button" [disabled]="blocks().length >= 32" (click)="duplicate(index)">
+              Duplicate
+            </button>
+            <button type="button" class="remove" (click)="remove(index)">Remove block</button>
+          </div>
+          <button type="button" class="add" (click)="inspect.set(false); showLayers.set(false)">
+            + Add element
+          </button>
         }
-      </ol>
-      @if (blocks().length) {
-        <h4>Sample preview</h4>
-        <tf-document-preview [document]="sample()" />
       }
-      <div class="actions">
-        <button type="button" class="primary" [disabled]="!ready()" (click)="save()">
-          Save component
-        </button>
-        <button type="button" (click)="authoring.set(false)">Close builder</button>
+      <div [hidden]="authoring() && inspect()">
+        @if (library().records.length) {
+          <label
+            >Record type
+            <select
+              #kindChoice
+              [value]="recordKind()"
+              [disabled]="authoring() && (!!blocks().length || !!target())"
+              (change)="selectKind(kindChoice.value)"
+            >
+              @for (choice of library().records; track choice.kind) {
+                <option [value]="choice.kind" [selected]="choice.kind === recordKind()">
+                  {{ nameFor(choice.kind) }}
+                </option>
+              }
+            </select>
+          </label>
+
+          <details open>
+            <summary>Add a block</summary>
+            <input
+              type="search"
+              #filter
+              aria-label="Search blocks"
+              placeholder="Search blocks"
+              [value]="search()"
+              (input)="search.set(filter.value)"
+            />
+            <div class="palette">
+              @for (choice of matches(); track choice.id) {
+                <button
+                  type="button"
+                  [disabled]="authoring() && blocks().length >= 32"
+                  (click)="add(choice.id)"
+                  [draggable]="authoring()"
+                  (dragstart)="startDrag($event, choice.id)"
+                  (dragend)="endDrag()"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    @switch (choice.id) {
+                      @case ('heading') {
+                        <path d="M4 7V4h16v3M12 4v16m-4 0h8" />
+                      }
+                      @case ('bullet-list') {
+                        <path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" />
+                      }
+                      @case ('date-range') {
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3" />
+                      }
+                      @case ('contact-item') {
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21a8 7 0 0 1 16 0" />
+                      }
+                      @case ('link') {
+                        <path
+                          d="M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3"
+                        />
+                      }
+                      @case ('spacer') {
+                        <path d="M3 3h18M3 21h18M12 6v12M9 9l3-3 3 3m-6 6 3 3 3-3" />
+                      }
+                      @default {
+                        <path d="M3 5h18M3 10h18M3 15h18M3 20h11" />
+                      }
+                    }</svg
+                  >{{ nameFor(choice.id) }}
+                </button>
+              } @empty {
+                <p>No matching blocks</p>
+              }
+            </div>
+          </details>
+        } @else {
+          <p>No record types are available for new components.</p>
+        }
+
+        @if (!authoring() && savedRecipes().length) {
+          <h3>Saved components</h3>
+          <ul class="components">
+            @for (component of savedRecipes(); track component.id) {
+              <li>
+                <strong>{{ component.definition.name }}</strong>
+                <span
+                  >{{ nameFor(component.definition.recordKind) }} / v{{ component.version
+                  }}{{ component.archived ? ' / Archived' : '' }}</span
+                >
+                <div class="actions">
+                  @if (!component.archived) {
+                    <button type="button" (click)="edit(component)">Edit</button>
+                    <button type="button" (click)="archive(component)">Archive</button>
+                  } @else {
+                    <button type="button" (click)="edit(component)">Restore as new version</button>
+                  }
+                  <button type="button" (click)="edit(component, true)">Duplicate</button>
+                </div>
+                @if (component.version > 1) {
+                  <label
+                    >Earlier version
+                    <input
+                      #older
+                      type="number"
+                      min="1"
+                      [max]="component.version - 1"
+                      [value]="component.version - 1"
+                    />
+                  </label>
+                  <button type="button" (click)="compare(component, older.valueAsNumber)">
+                    Compare versions
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (!authoring() && comparison(); as prior) {
+          @if (currentVersion(); as current) {
+            <section aria-label="Component version comparison">
+              <h3>{{ current.definition.name }} versions</h3>
+              <dl>
+                <dt>Earlier / v{{ prior.version }}</dt>
+                <dd>
+                  {{ prior.definition.name }}
+                  <ol>
+                    @for (block of describe(prior.definition); track $index) {
+                      <li>{{ block }}</li>
+                    }
+                  </ol>
+                </dd>
+                <dt>Current / v{{ current.version }}</dt>
+                <dd>
+                  {{ current.definition.name }}
+                  <ol>
+                    @for (block of describe(current.definition); track $index) {
+                      <li>{{ block }}</li>
+                    }
+                  </ol>
+                </dd>
+              </dl>
+            </section>
+          }
+        }
       </div>
     </div>
-  }
+    @if (authoring()) {
+      <section class="stage" aria-label="Component canvas">
+        @if (contextual(); as doc) {
+          <!-- Pagination measures unscaled paper dimensions. -->
+          <div class="sheet" [style.zoom]="clean() ? null : zoom() / 100">
+            @if (clean()) {
+              <tf-document-preview
+                [document]="doc"
+                [paperLayout]="true"
+                [paginate]="true"
+                [fitPaper]="true"
+              />
+            } @else {
+              <tf-document-preview
+                [document]="doc"
+                [inspectionLabels]="labels()"
+                [dropHandles]="dropHandles()"
+                (componentDropped)="insertAfter($event)"
+                [highlighted]="highlight()"
+                (inspected)="pickHandle($event)"
+              />
+            }
+          </div>
+        } @else {
+          <div class="isolation" [style.zoom]="zoom() / 100">
+            <div
+              class="sheet card"
+              (dragover)="
+                drag() !== null && $event.preventDefault(); insertion.set(blocks().length)
+              "
+              (drop)="drop($event)"
+            >
+              @if (clean()) {
+                <tf-document-preview [document]="sample()" />
+              } @else {
+                @for (doc of documents(); track $index; let index = $index) {
+                  <div
+                    class="fragment"
+                    [class.current]="active() === index"
+                    [class.before]="insertion() === index"
+                    [class.after]="$last && insertion() === index + 1"
+                    (dragover)="hover($event, index)"
+                    (drop)="drop($event)"
+                  >
+                    <tf-document-preview [document]="doc" />
+                    <button
+                      type="button"
+                      draggable="true"
+                      [attr.aria-label]="'Edit ' + nameFor(blocks()[index].id) + ' ' + (index + 1)"
+                      (click)="pick(index)"
+                      (dragstart)="startDrag($event, index)"
+                      (dragend)="endDrag()"
+                    >
+                      <span>&#10303; {{ nameFor(blocks()[index].id) }}</span>
+                    </button>
+                  </div>
+                } @empty {
+                  <h3>Start with an element</h3>
+                }
+                <button
+                  type="button"
+                  class="drop"
+                  [class.before]="drag() !== null && insertion() === blocks().length"
+                  (click)="inspect.set(false); showLayers.set(false)"
+                >
+                  + Add or drop an element
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @if (!clean()) {
+          <p role="status">
+            {{
+              !blocks().length
+                ? 'Choose an element to begin.'
+                : !name().trim()
+                  ? 'Name your component to save it.'
+                  : !ready()
+                    ? 'Complete the field bindings to save.'
+                    : inResume()
+                      ? 'Draft preview in this resume. Save and apply to replace the current component.'
+                      : !source()?.article
+                        ? 'Choose a placed resume record to preview in context.'
+                        : 'Choose In resume to check the layout on the page.'
+            }}
+          </p>
+        }
+      </section>
+      <aside class="layers">
+        <h2>
+          Structure <small>{{ blocks().length }} / 32</small>
+        </h2>
+        @for (block of blocks(); track $index; let index = $index) {
+          <button
+            class="row"
+            type="button"
+            [class.current]="active() === index"
+            [attr.aria-pressed]="active() === index"
+            [class.before]="insertion() === index"
+            [class.after]="$last && insertion() === index + 1"
+            draggable="true"
+            (dragstart)="startDrag($event, index)"
+            (dragend)="endDrag()"
+            (dragover)="hover($event, index)"
+            (drop)="drop($event)"
+            (click)="pick(index)"
+          >
+            <span aria-hidden="true">&#10303;</span
+            ><span
+              >{{ nameFor(block.id) }}<small>{{ bindings(block) }}</small></span
+            >
+          </button>
+        } @empty {
+          <p>Added elements appear here.</p>
+        }
+        <button type="button" class="add" (click)="inspect.set(false); showLayers.set(false)">
+          + Add element
+        </button>
+      </aside>
+    }
+  </div>
 </section>

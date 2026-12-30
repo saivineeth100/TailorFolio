@@ -1,8 +1,35 @@
-<nav #toolNavigation aria-label="Design tools" [hidden]="!!layoutTrial()">
+<nav
+  [class.clean]="clean()"
+  #toolNavigation
+  aria-label="Design tools"
+  [hidden]="!!layoutTrial() || building()"
+>
+  <button
+    type="button"
+    class="desktop-layouts design-tool"
+    [inert]="writing()"
+    [attr.aria-pressed]="tab() === 'Layout' && !selected()"
+    (click)="showLayouts()"
+  >
+    Layouts
+  </button>
+  @if (selected()) {
+    <button
+      type="button"
+      class="desktop-layouts design-tool"
+      [inert]="writing()"
+      [attr.aria-pressed]="tab() === 'Layout'"
+      (click)="selectTool('Layout', toolNavigation)"
+    >
+      Edit
+    </button>
+  }
   @for (view of ['Layout', 'Themes', 'Components']; track view) {
     <button
       type="button"
       class="design-tool"
+      [inert]="writing()"
+      [class.mobile-layouts]="view === 'Layout'"
       [disabled]="!!layoutTrial()"
       [attr.aria-pressed]="tab() === view"
       (click)="selectTool(view, toolNavigation)"
@@ -10,18 +37,49 @@
       {{ view }}
     </button>
   }
+  <div class="canvas-options">
+    <button
+      type="button"
+      aria-label="Toggle settings"
+      title="Toggle settings"
+      [attr.aria-pressed]="!settingsHidden()"
+      (click)="settingsHidden.set(!settingsHidden())"
+    >
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+      </svg>
+    </button>
+    <select aria-label="Canvas zoom" #scale [value]="zoom()" (change)="zoom.set(+scale.value)">
+      @for (factor of [60, 75, 90, 100, 110, 125, 150]; track factor) {
+        <option [value]="factor" [selected]="factor === zoom()">
+          {{ factor === 100 ? 'Fit width' : factor + '%' }}
+        </option>
+      }
+    </select>
+    <button type="button" [attr.aria-pressed]="clean()" (click)="clean.set(!clean())">
+      <svg viewBox="0 0 24 24">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      {{ clean() ? 'Back to edit' : 'Print preview' }}
+    </button>
+  </div>
   @if (!layoutTrial()) {
-    @if (tab() === 'Layout') {
-      <button
-        type="button"
-        class="rail-toggle"
-        aria-controls="studio-tools"
-        [attr.aria-expanded]="!toolsHidden()"
-        (click)="toolsHidden.set(!toolsHidden())"
-      >
-        {{ toolsHidden() ? 'Show layout panel' : 'Hide layout panel' }}
-      </button>
-    }
+    <button
+      type="button"
+      class="rail-toggle"
+      aria-controls="studio-tools"
+      [attr.aria-expanded]="!toolsHidden()"
+      [title]="toolsHidden() ? 'Show structure' : 'Hide structure'"
+      (click)="toolsHidden.set(!toolsHidden())"
+    >
+      <span class="sr">{{ toolsHidden() ? 'Show structure' : 'Hide structure' }}</span>
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M15 4v16" />
+      </svg>
+    </button>
     <button
       class="preview-toggle"
       [attr.aria-label]="mobilePreview() ? 'Back to design tools' : 'Live view'"
@@ -33,143 +91,103 @@
       {{ mobilePreview() ? 'Back to design tools' : 'Live view' }}
     </button>
   }
-</nav>
-<div class="studio" [class.wide-canvas]="toolsHidden() && !layoutTrial()">
-  <div id="studio-tools" class="tools" [inert]="!!layoutTrial()">
-    @if (tab() === 'Layout') {
-      <section class="gallery" [hidden]="!!layoutTrial()" aria-labelledby="studio-layout">
-        <h2 #layoutGallery tabindex="-1" id="studio-layout">
-          <button
-            type="button"
-            class="disclosure"
-            aria-controls="studio-presets"
-            [attr.aria-expanded]="galleryOpen()"
-            (click)="galleryOpen.set(!galleryOpen())"
-          >
-            Resume layouts <span aria-hidden="true">{{ galleryOpen() ? '&#8722;' : '+' }}</span>
-          </button>
-        </h2>
-        <div id="studio-presets" [hidden]="!galleryOpen()">
-          @if (currentLayout(); as template) {
-            @if (!isCurrent(template)) {
-              <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
-            }
-          } @else {
-            <p>Choose a layout to preview your resume.</p>
-          }
-          @if (hasSamples()) {
-            <p>Thumbnails use sample content.</p>
-          }
-          <div class="layout-cards" role="group" aria-label="Choose a layout">
-            @for (template of library().templates; track template.id) {
-              <article
-                class="layout-card"
-                [class.selected-layout]="pickedTemplate() === template.id"
-              >
-                @if (template.sample; as sample) {
-                  <div class="layout-thumbnail" aria-hidden="true" inert>
-                    <tf-document-preview
-                      [document]="sample"
-                      [paperLayout]="true"
-                      [fitPaper]="true"
-                    />
-                  </div>
-                }
-                <button
-                  type="button"
-                  [attr.aria-pressed]="pickedTemplate() === template.id"
-                  (click)="chooseTemplate(template.id)"
-                >
-                  <strong>{{ template.name }}</strong>
-                  <span class="layout-caption">
-                    {{
-                      template.saved ? 'Saved template / v' + template.version : 'Starter layout'
-                    }}
-                    @if (isCurrent(template)) {
-                      <span class="current-layout">Current layout</span>
-                    }
-                  </span>
-                </button>
-              </article>
-            } @empty {
-              <p>No layouts in the design library yet.</p>
-            }
-          </div>
-          @if (picked()?.hasSuggestedTheme && picked(); as template) {
-            <div class="gallery-actions">
-              <label class="check">
-                <input
-                  type="checkbox"
-                  #fromTemplate
-                  [checked]="templateTheme()"
-                  (change)="templateTheme.set(fromTemplate.checked)"
-                />
-                Try the template's theme
-              </label>
-              <button type="button" class="primary" (click)="tryLayout()">
-                Try {{ template.name }}
-              </button>
-            </div>
-          }
-          <details>
-            <summary>Save a reusable template</summary>
-            <label
-              >Template name
-              <input
-                #templateNameInput
-                maxlength="160"
-                [value]="templateName()"
-                (input)="templateName.set(templateNameInput.value)"
-              />
-            </label>
-            <div class="actions">
-              <button type="button" [disabled]="!templateName().trim()" (click)="saveLayout(false)">
-                Save as new template
-              </button>
-              @if (previousTemplate()) {
-                <button
-                  type="button"
-                  [disabled]="!templateName().trim()"
-                  (click)="saveLayout(true)"
-                >
-                  Save new template version
-                </button>
-              }
-            </div>
-          </details>
-        </div>
-      </section>
+  @if (writing()) {
+    <div class="wording-actions">
+      <button type="button" (click)="discardWording.emit()">Discard</button>
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!!wording()?.validation"
+        (click)="saveWording.emit()"
+      >
+        Save wording
+      </button>
+    </div>
+    @if (wording()?.validation) {
+      <p role="alert">{{ wording()?.validation }}</p>
     }
-    @switch (tab()) {
-      @case ('Layout') {
-        @if (!layoutTrial()) {
-          <section
-            #placementHeading
-            tabindex="-1"
-            id="studio-unplaced"
-            aria-label="Section placement"
-          >
-            <tf-section-placement
-              [design]="design()"
-              [review]="review()"
-              [itemNames]="itemNames()"
-              (changed)="designChange.emit($event)"
-            />
-          </section>
-        }
+  }
+  <ng-content />
+</nav>
+<div
+  class="studio"
+  [class.building]="building()"
+  [class.clean]="clean() && !layoutTrial()"
+  [class.no-settings]="settingsHidden() && !layoutTrial()"
+  [class.settings-open]="tab() !== 'Layout'"
+  [class.gallery-open]="panel() === 'Layouts'"
+  [class.inspecting]="inspecting() && !!selected() && tab() === 'Layout'"
+  [class.wide-canvas]="toolsHidden() && !layoutTrial()"
+>
+  <div id="studio-tools" class="tools" [inert]="!!layoutTrial() || writing()">
+    <h2>Structure</h2>
+    <div class="segments" role="group" aria-label="Layout views">
+      @for (view of panels; track view) {
+        <button
+          type="button"
+          [class.mobile-layouts]="view === 'Layouts'"
+          [attr.aria-pressed]="panel() === view"
+          (click)="switchPanel(view)"
+        >
+          {{ view }}
+        </button>
+      }
+    </div>
+    <div #toolPanel class="tool-panel">
+      @if (!layoutTrial()) {
+        <section
+          #placementHeading
+          [hidden]="panel() !== 'Sections'"
+          tabindex="-1"
+          id="studio-unplaced"
+          aria-label="Section placement"
+        >
+          <tf-section-placement
+            [design]="design()"
+            [review]="review()"
+            [itemNames]="itemNames()"
+            [selection]="sectionId()"
+            (inspect)="inspect($event)"
+            (moved)="followMove($event)"
+            [handles]="previewNodes()"
+            (changed)="designChange.emit($event)"
+          />
+        </section>
+      }
+      @if (panel() === 'Blocks') {
         <section aria-labelledby="studio-tree">
           <h2 id="studio-tree">Layout tree</h2>
           <p>Select a block to edit it. Drag within a group or use the arrows to reorder.</p>
+          <input
+            type="search"
+            placeholder="Find a block"
+            aria-label="Find a block"
+            #search
+            [value]="query()"
+            (input)="query.set(search.value)"
+          />
           <ol class="tree">
-            @for (entry of rows(); track entry.node.id) {
+            @for (entry of visibleRows(); track entry.node.id) {
               <li
                 [style.--depth]="entry.depth"
                 (dragover)="dragged() && $event.preventDefault()"
                 (drop)="dropBlock($event, entry.parent, entry.node)"
               >
+                @if (entry.node.children.length && !query()) {
+                  <button
+                    type="button"
+                    class="branch"
+                    [attr.aria-label]="'Toggle ' + nodeTitle(entry.node)"
+                    [attr.aria-expanded]="!closedBranches().has(entry.node.id)"
+                    (click)="toggleBranch(entry.node.id)"
+                  >
+                    {{ closedBranches().has(entry.node.id) ? '\u203a' : '\u2304' }}
+                  </button>
+                }
                 <button
                   type="button"
                   [attr.aria-pressed]="active() === entry.node.id"
+                  [title]="nodeTitle(entry.node)"
                   [draggable]="!!entry.parent"
                   (dragstart)="
                     dragged.set(entry.node);
@@ -212,289 +230,532 @@
                   </div>
                 }
               </li>
+            } @empty {
+              <li>No matching blocks</li>
             }
           </ol>
         </section>
       }
-      @case ('Themes') {
-        <section aria-labelledby="studio-themes">
-          <h2 id="studio-themes">Company themes</h2>
-          <p>
-            Applied to this resume:
-            {{
-              designTheme()?.name ||
-                (design().theme ? 'Saved theme version ' + design().theme?.version : 'Default')
-            }}
-          </p>
-          <label
-            >Choose a theme
-            <select #themeChoice [value]="design().theme?.id || ''">
-              <option value="">Default</option>
-              @for (theme of library().themes; track theme.id) {
-                <option [value]="theme.id" [selected]="theme.id === design().theme?.id">
-                  {{ theme.name }} / v{{ theme.version }}
-                </option>
-              }
-            </select>
-          </label>
-          <button type="button" (click)="selectTheme(themeChoice.value)">
-            Apply to this resume
-          </button>
-          <details>
-            <summary>Customize this resume</summary>
-            <tf-style-fields
-              [tokens]="design().overrides || {}"
-              [fonts]="library().fonts"
-              (valuesChange)="setDesign({ overrides: $event })"
-            />
-          </details>
-          <details>
-            <summary>Page properties</summary>
-            <tf-style-fields
-              scope="page"
-              [tokens]="design().pageOverrides || {}"
-              (valuesChange)="setDesign({ pageOverrides: $event })"
-            />
-          </details>
-          <details>
-            <summary>Author a saved theme</summary>
-            <label
-              >Start from
-              <select #editChoice (change)="editTheme(editChoice.value)">
-                <option value="">New theme</option>
-                @for (theme of library().themes; track theme.id) {
-                  <option [value]="theme.id">{{ theme.name }} / v{{ theme.version }}</option>
-                }
-              </select>
-            </label>
-            <label
-              >Theme name
-              <input
-                #themeNameInput
-                maxlength="160"
-                [value]="themeName()"
-                (input)="themeName.set(themeNameInput.value)"
-              />
-            </label>
-            <tf-style-fields
-              [tokens]="themeTokens()"
-              [fonts]="library().fonts"
-              (valuesChange)="themeTokens.set($event)"
-            />
-            <button type="button" [disabled]="!themeReady()" (click)="saveThemeVersion(false)">
-              Save as new theme
-            </button>
-            @if (editedTheme()) {
-              <button type="button" [disabled]="!themeReady()" (click)="saveThemeVersion(true)">
-                Save new theme version
-              </button>
-            }
-          </details>
-        </section>
-      }
-      @case ('Components') {
-        <section aria-labelledby="studio-components">
-          <h2 id="studio-components">Component library</h2>
-          <p>
-            To reuse a component, select a compatible record in the layout tree and choose its
-            component.
-          </p>
-          <tf-component-authoring
-            [library]="library()"
-            [saved]="savedComponent()"
-            [comparison]="comparison()"
-            (readVersion)="readComponent.emit($event)"
-            (write)="saveComponent.emit($event)"
-          />
-        </section>
-      }
-    }
+    </div>
   </div>
-  @if (tab() === 'Layout' && selected(); as node) {
-    <section class="properties" [hidden]="!!layoutTrial()" aria-labelledby="studio-properties">
-      <h2 #properties id="studio-properties" tabindex="-1">Properties for {{ nodeTitle(node) }}</h2>
-      <div class="actions block-actions">
-        @if (parentNode(); as parent) {
-          <button type="button" (click)="inspect(parent.id)">
-            Select {{ nameFor(parent.labelKey || parent.component) }}
-          </button>
-          @if (canMove(parent, node, -1) || canMove(parent, node, 1)) {
-            <button
-              type="button"
-              #earlier
-              [disabled]="!canMove(parent, node, -1)"
-              (click)="move(parent, node, -1, earlier)"
-            >
-              Move up
-            </button>
-            <button
-              type="button"
-              #later
-              [disabled]="!canMove(parent, node, 1)"
-              (click)="move(parent, node, 1, later)"
-            >
-              Move down
-            </button>
-          }
-        }
-        <button type="button" (click)="active.set('')">Close properties</button>
-      </div>
-      @if (selectedItem(); as item) {
-        @if (fieldKeys().length) {
-          <h3>Content</h3>
-          @if (saveBeforeText()) {
-            <p>Save or undo design changes before editing wording.</p>
-          }
-          <div class="actions block-actions">
-            @for (key of fieldKeys(); track key) {
-              <button
-                type="button"
-                [class.selected-field]="focusedKey() === key"
-                [disabled]="saveBeforeText()"
-                (click)="editField.emit({ item: item.id, key })"
-              >
-                {{ nameFor(key) }}
-              </button>
-            }
-          </div>
-        }
-      }
-      <details open>
-        <summary>Typography, color and spacing</summary>
-        <tf-style-fields
-          [tokens]="node.overrides || {}"
-          [allowed]="styleControls()"
-          [fonts]="library().fonts"
-          (valuesChange)="patchNode(node.id, { overrides: $event })"
-        />
-      </details>
-      <details open>
-        <summary>Component and theme</summary>
-        @if (selectedItem(); as item) {
-          @if (item.kind) {
-            <label
-              >Component
-              <select
-                #componentChoice
-                [value]="componentKey(node.component, node.componentVersion)"
-                (change)="component(node, componentChoice.value)"
-              >
-                @if (!includesComponent(node)) {
-                  <option [value]="componentKey(node.component, node.componentVersion)">
-                    Pinned version {{ node.componentVersion }}
-                  </option>
+  @if (!layoutTrial() && (tab() !== 'Layout' || !selected() || panel() === 'Layouts')) {
+    <div class="settings" [class.gallery-default]="tab() === 'Layout' && panel() !== 'Layouts'">
+      <div class="tool-panel">
+        @if (tab() === 'Layout') {
+          <section class="gallery" aria-labelledby="studio-layout">
+            <h2 #layoutGallery tabindex="-1" id="studio-layout">Resume layouts</h2>
+            <div id="studio-presets">
+              @if (currentLayout(); as template) {
+                @if (!isCurrent(template)) {
+                  <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
                 }
-                @for (choice of allowedComponents(); track choice.id) {
-                  <option
-                    [value]="componentKey(choice.id, choice.version)"
-                    [selected]="
-                      choice.id === node.component && choice.version === node.componentVersion
-                    "
+              } @else {
+                <p>Choose a layout to preview your resume.</p>
+              }
+              @if (hasSamples()) {
+                <p>Thumbnails use sample content.</p>
+              }
+              <div class="layout-cards" role="group" aria-label="Choose a layout">
+                @for (template of library().templates; track template.id) {
+                  <article
+                    class="layout-card"
+                    [class.selected-layout]="pickedTemplate() === template.id"
                   >
-                    {{ choice.name }} / v{{ choice.version }}
-                  </option>
+                    @if (template.sample; as sample) {
+                      <div class="layout-thumbnail" aria-hidden="true" inert>
+                        <tf-document-preview
+                          [document]="sample"
+                          [paperLayout]="true"
+                          [fitPaper]="true"
+                        />
+                      </div>
+                    }
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="pickedTemplate() === template.id"
+                      (click)="chooseTemplate(template.id)"
+                    >
+                      <strong>{{ template.name }}</strong>
+                      <span class="layout-caption">
+                        {{
+                          template.saved
+                            ? 'Saved template / v' + template.version
+                            : 'Starter layout'
+                        }}
+                        @if (isCurrent(template)) {
+                          <span class="current-layout">Current layout</span>
+                        }
+                      </span>
+                    </button>
+                  </article>
+                } @empty {
+                  <p>No layouts in the design library yet.</p>
                 }
-              </select>
-            </label>
-            @if (variants().length) {
-              <label>
-                <span id="studio-block-style-label">{{ blockScopeLabel() }}</span>
+              </div>
+              @if (picked()?.hasSuggestedTheme && picked(); as template) {
+                <div class="gallery-actions">
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      #fromTemplate
+                      [checked]="templateTheme()"
+                      (change)="templateTheme.set(fromTemplate.checked)"
+                    />
+                    Try the template's theme
+                  </label>
+                  <button type="button" class="primary" (click)="tryLayout()">
+                    Try {{ template.name }}
+                  </button>
+                </div>
+              }
+              <details>
+                <summary>Save a reusable template</summary>
+                <label
+                  >Template name
+                  <input
+                    #templateNameInput
+                    maxlength="160"
+                    [value]="templateName()"
+                    (input)="templateName.set(templateNameInput.value)"
+                  />
+                </label>
+                <div class="actions">
+                  <button
+                    type="button"
+                    [disabled]="!templateName().trim()"
+                    (click)="saveLayout(false)"
+                  >
+                    Save as new template
+                  </button>
+                  @if (previousTemplate()) {
+                    <button
+                      type="button"
+                      [disabled]="!templateName().trim()"
+                      (click)="saveLayout(true)"
+                    >
+                      Save new template version
+                    </button>
+                  }
+                </div>
+              </details>
+            </div>
+          </section>
+        }
+        @switch (tab()) {
+          @case ('Themes') {
+            <section aria-labelledby="studio-themes">
+              <h2 id="studio-themes">Company themes</h2>
+              <p>
+                Applied to this resume:
+                {{
+                  designTheme()?.name ||
+                    (design().theme ? 'Saved theme version ' + design().theme?.version : 'Default')
+                }}
+              </p>
+              <label
+                >Choose a theme
+                <select #themeChoice [value]="design().theme?.id || ''">
+                  <option value="">Default</option>
+                  @for (theme of library().themes; track theme.id) {
+                    <option [value]="theme.id" [selected]="theme.id === design().theme?.id">
+                      {{ theme.name }} / v{{ theme.version }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <button type="button" (click)="selectTheme(themeChoice.value)">
+                Apply to this resume
+              </button>
+              <details>
+                <summary>Customize this resume</summary>
+                <tf-style-fields
+                  [tokens]="design().overrides || {}"
+                  [fonts]="library().fonts"
+                  (valuesChange)="setDesign({ overrides: $event })"
+                />
+              </details>
+              <details>
+                <summary>Page properties</summary>
+                <tf-style-fields
+                  scope="page"
+                  [tokens]="design().pageOverrides || {}"
+                  (valuesChange)="setDesign({ pageOverrides: $event })"
+                />
+              </details>
+              <details>
+                <summary>Author a saved theme</summary>
+                <label
+                  >Start from
+                  <select #editChoice (change)="editTheme(editChoice.value)">
+                    <option value="">New theme</option>
+                    @for (theme of library().themes; track theme.id) {
+                      <option [value]="theme.id">{{ theme.name }} / v{{ theme.version }}</option>
+                    }
+                  </select>
+                </label>
+                <label
+                  >Theme name
+                  <input
+                    #themeNameInput
+                    maxlength="160"
+                    [value]="themeName()"
+                    (input)="themeName.set(themeNameInput.value)"
+                  />
+                </label>
+                <tf-style-fields
+                  [tokens]="themeTokens()"
+                  [fonts]="library().fonts"
+                  (valuesChange)="themeTokens.set($event)"
+                />
+                <button type="button" [disabled]="!themeReady()" (click)="saveThemeVersion(false)">
+                  Save as new theme
+                </button>
+                @if (editedTheme()) {
+                  <button type="button" [disabled]="!themeReady()" (click)="saveThemeVersion(true)">
+                    Save new theme version
+                  </button>
+                }
+              </details>
+            </section>
+          }
+          @case ('Components') {
+            <section aria-label="Components">
+              @if (!building()) {
+                <h2 id="studio-components">Component library</h2>
+                @if (library().records.length) {
+                  <button type="button" class="primary new-component" (click)="newComponent()">
+                    New component
+                  </button>
+                }
+                @if (componentTiles().length > 3 || library().components.length) {
+                  <input
+                    type="search"
+                    #componentSearch
+                    aria-label="Find a component"
+                    placeholder="Find a component"
+                    [value]="componentQuery()"
+                    (input)="componentQuery.set(componentSearch.value)"
+                  />
+                }
+                @if (savedTile(); as tile) {
+                  <button
+                    type="button"
+                    class="builder-link"
+                    (click)="applyTile(tile.key, active())"
+                  >
+                    Apply {{ tile.name }} to selected record
+                  </button>
+                }
+                @if (visibleTiles().length) {
+                  <p>Drag onto highlighted text or choose a record below.</p>
+                  @for (tile of visibleTiles(); track tile.key) {
+                    <div
+                      class="component-tile"
+                      draggable="true"
+                      (dragstart)="
+                        draggingComponent.set(tile.key);
+                        $event.dataTransfer?.setData(
+                          'application/x-tailorfolio-component',
+                          tile.key
+                        )
+                      "
+                      (dragend)="draggingComponent.set('')"
+                    >
+                      <strong>&#10303; {{ tile.name }}</strong>
+                      <select
+                        #destination
+                        [attr.aria-label]="'Apply ' + tile.name + ' to'"
+                        (change)="applyTile(tile.key, destination.value)"
+                      >
+                        <option value="">Apply to...</option>
+                        @for (entry of rows(); track entry.node.id) {
+                          @if (tile.targets.has(entry.node.id)) {
+                            <option [value]="entry.node.id">{{ nodeTitle(entry.node) }}</option>
+                          }
+                        }
+                      </select>
+                    </div>
+                  }
+                }
+                <h3>Start from a block</h3>
+              }
+              <tf-component-authoring
+                [(authoring)]="building"
+                [filter]="componentQuery()"
+                [wording]="wording()"
+                [preview]="preview()"
+                [items]="items()"
+                [nodes]="design().nodes"
+                [selection]="selectedItem()?.id || ''"
+                (dirty)="componentDirty.emit($event)"
+                (exit)="exitBuilder()"
+                [library]="library()"
+                [saved]="savedComponent()"
+                [comparison]="comparison()"
+                (readVersion)="readComponent.emit($event)"
+                (write)="saveComponent.emit($event)"
+              />
+            </section>
+          }
+        }
+      </div>
+    </div>
+  }
+  @if (tab() === 'Layout' && panel() !== 'Layouts' && selected(); as node) {
+    <section class="properties" [hidden]="!!layoutTrial()" aria-labelledby="studio-properties">
+      <header class="inspector-head" [inert]="writing()">
+        <button
+          type="button"
+          class="close"
+          title="Close properties"
+          aria-label="Close properties"
+          (click)="closeProperties()"
+        >
+          &#215;
+        </button>
+        @if (parentNode(); as parent) {
+          <button type="button" class="parent" (click)="inspect(parent.id)">
+            &#8593; {{ nameFor(parent.labelKey || parent.component) }}
+          </button>
+        }
+        <h2 #properties id="studio-properties" tabindex="-1" [title]="nodeTitle(node)">
+          <span class="sr">Properties for </span>{{ blockType(node) }}
+        </h2>
+        @if (node.item && itemNames()[node.item]; as name) {
+          <p class="item-name" [title]="name">{{ name }}</p>
+        }
+      </header>
+      <div
+        class="segments property-tabs"
+        role="group"
+        aria-label="Property views"
+        [inert]="writing()"
+      >
+        @for (view of propertyViews; track view) {
+          @if (view !== 'Content' || hasContent()) {
+            <button
+              type="button"
+              [attr.aria-pressed]="propertyView() === view"
+              (click)="propertyView.set(view)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                @switch (view) {
+                  @case ('Content') {
+                    <path d="M4 18l1-4L16 3l4 4L9 18l-5 1zM14 5l4 4M12 20h8" />
+                  }
+                  @case ('Style') {
+                    <circle cx="12" cy="12" r="9" />
+                    <path fill="currentColor" d="M12 3a9 9 0 0 1 0 18z" />
+                  }
+                  @default {
+                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                  }
+                }</svg
+              >{{ view }}
+            </button>
+          }
+        }
+      </div>
+      <div class="inspector-body">
+        @if (propertyView() === 'Content') {
+          @if (contentFields().length) {
+            <p>
+              {{
+                saveBeforeText()
+                  ? 'Save or undo design changes before editing wording.'
+                  : 'Changes apply only to this resume.'
+              }}
+            </p>
+            @for (field of contentFields(); track field.key) {
+              <label class="wording-field">
+                {{ field.label }}
+                <textarea
+                  [readOnly]="!field.editable"
+                  #editor
+                  rows="3"
+                  maxlength="16000"
+                  [value]="field.value"
+                  [disabled]="saveBeforeText()"
+                  (focus)="focusField(field.key)"
+                  (input)="
+                    editField.emit({ item: field.item, key: field.key, value: editor.value })
+                  "
+                ></textarea>
+                @if (!field.editable) {
+                  <small>Update this fact in Master profile.</small>
+                }
+              </label>
+            }
+          }
+          @for (child of childBlocks(); track child.id) {
+            <button type="button" class="child-block" (click)="inspect(child.id)">
+              {{ nodeTitle(child) }} <span aria-hidden="true">&#8250;</span>
+            </button>
+          }
+        }
+        <div [inert]="writing()" [hidden]="propertyView() !== 'Style'">
+          <tf-style-fields
+            [palette]="designTheme()?.tokens ?? {}"
+            [tokens]="node.overrides || {}"
+            [allowed]="styleControls()"
+            [fonts]="library().fonts"
+            (valuesChange)="patchNode(node.id, { overrides: $event })"
+          />
+        </div>
+        <div [inert]="writing()" [hidden]="propertyView() !== 'Component'">
+          @if (selectedItem(); as item) {
+            @if (item.kind) {
+              @if (library().records.length) {
+                <button type="button" class="builder-link" (click)="openBuilder()">
+                  {{
+                    custom()
+                      ? custom()?.version === node.componentVersion
+                        ? 'Edit component'
+                        : 'Edit latest component version'
+                      : 'New component for ' + nameFor(item.kind)
+                  }}
+                </button>
+              }
+              <label
+                >Component
                 <select
-                  #variant
-                  aria-labelledby="studio-block-style-label"
-                  [value]="node.variant ?? ''"
-                  (change)="patchNode(node.id, { variant: variant.value || null })"
+                  #componentChoice
+                  [value]="componentKey(node.component, node.componentVersion)"
+                  (change)="component(node, componentChoice.value)"
                 >
-                  <option value="">Inherit {{ inheritedChoice()?.label }}</option>
-                  @for (option of variants(); track option.id) {
-                    <option [value]="option.id" [selected]="node.variant === option.id">
+                  @if (!includesComponent(node)) {
+                    <option [value]="componentKey(node.component, node.componentVersion)">
+                      Pinned version {{ node.componentVersion }}
+                    </option>
+                  }
+                  @for (choice of allowedComponents(); track choice.id) {
+                    <option
+                      [value]="componentKey(choice.id, choice.version)"
+                      [selected]="
+                        choice.id === node.component && choice.version === node.componentVersion
+                      "
+                    >
+                      {{ choice.name }} / v{{ choice.version }}
+                    </option>
+                  }
+                </select>
+              </label>
+              @if (variants().length) {
+                <label>
+                  <span id="studio-block-style-label">{{ blockScopeLabel() }}</span>
+                  <select
+                    #variant
+                    aria-labelledby="studio-block-style-label"
+                    [value]="node.variant ?? ''"
+                    (change)="patchNode(node.id, { variant: variant.value || null })"
+                  >
+                    <option value="">Inherit {{ inheritedChoice()?.label }}</option>
+                    @for (option of variants(); track option.id) {
+                      <option [value]="option.id" [selected]="node.variant === option.id">
+                        {{ option.label }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (canResetBlockStyle(node)) {
+                <button type="button" (click)="resetBlockStyle(node)">Reset to inherited</button>
+              }
+            }
+          }
+          @if (stylingSection(); as section) {
+            @if (sectionRecord(); as record) {
+              <label>
+                <span id="studio-section-style-label">Section default</span>
+                <select
+                  #defaultStyle
+                  aria-labelledby="studio-section-style-label"
+                  [value]="
+                    section.sectionDefault?.component?.id === record.component
+                      ? section.sectionDefault?.variant
+                      : ''
+                  "
+                  (change)="changeSectionStyle(section, record, defaultStyle.value)"
+                >
+                  <option value="">Use component default</option>
+                  @for (option of record.variants; track option.id) {
+                    <option
+                      [value]="option.id"
+                      [selected]="
+                        section.sectionDefault?.component?.id === record.component &&
+                        section.sectionDefault?.variant === option.id
+                      "
+                    >
                       {{ option.label }}
                     </option>
                   }
                 </select>
               </label>
             }
-            @if (canResetBlockStyle(node)) {
-              <button type="button" (click)="resetBlockStyle(node)">Reset to inherited</button>
-            }
           }
-        }
-        @if (stylingSection(); as section) {
-          @if (sectionRecord(); as record) {
-            <label>
-              <span id="studio-section-style-label">Section default</span>
-              <select
-                #defaultStyle
-                aria-labelledby="studio-section-style-label"
-                [value]="
-                  section.sectionDefault?.component?.id === record.component
-                    ? section.sectionDefault?.variant
-                    : ''
+          @if (node.component === 'column' || node.component === 'sidebar') {
+            <label
+              >Column weight
+              <input
+                #weight
+                type="number"
+                min="1"
+                max="12"
+                [value]="node.columnWeight || 1"
+                (change)="
+                  weight.validity.valid &&
+                    patchNode(node.id, { columnWeight: weight.valueAsNumber })
                 "
-                (change)="changeSectionStyle(section, record, defaultStyle.value)"
-              >
-                <option value="">Use component default</option>
-                @for (option of record.variants; track option.id) {
-                  <option
-                    [value]="option.id"
-                    [selected]="
-                      section.sectionDefault?.component?.id === record.component &&
-                      section.sectionDefault?.variant === option.id
-                    "
-                  >
-                    {{ option.label }}
-                  </option>
-                }
-              </select>
+              />
             </label>
           }
-        }
-        @if (node.component === 'column' || node.component === 'sidebar') {
           <label
-            >Column weight
-            <input
-              #weight
-              type="number"
-              min="1"
-              max="12"
-              [value]="node.columnWeight || 1"
-              (change)="
-                weight.validity.valid && patchNode(node.id, { columnWeight: weight.valueAsNumber })
-              "
-            />
+            >Theme for this subtree
+            <select
+              #scopeTheme
+              [value]="node.scope?.preset?.id || ''"
+              (change)="selectTheme(scopeTheme.value, node)"
+            >
+              <option value="">Inherit</option>
+              @for (theme of library().themes; track theme.id) {
+                <option [value]="theme.id" [selected]="theme.id === node.scope?.preset?.id">
+                  {{ theme.name }} / v{{ theme.version }}
+                </option>
+              }
+            </select>
           </label>
-        }
-        <label
-          >Theme for this subtree
-          <select
-            #scopeTheme
-            [value]="node.scope?.preset?.id || ''"
-            (change)="selectTheme(scopeTheme.value, node)"
-          >
-            <option value="">Inherit</option>
-            @for (theme of library().themes; track theme.id) {
-              <option [value]="theme.id" [selected]="theme.id === node.scope?.preset?.id">
-                {{ theme.name }} / v{{ theme.version }}
-              </option>
-            }
-          </select>
-        </label>
-        @if (node.scope; as scope) {
-          <label class="check"
-            ><input
-              type="checkbox"
-              #replace
-              [checked]="scope.replace"
-              (change)="
-                patchNode(node.id, { scope: { preset: scope.preset, replace: replace.checked } })
-              "
-            />
-            Replace parent styles</label
-          >
-        }
-      </details>
+          @if (node.scope; as scope) {
+            <label class="check"
+              ><input
+                type="checkbox"
+                #replace
+                [checked]="scope.replace"
+                (change)="
+                  patchNode(node.id, { scope: { preset: scope.preset, replace: replace.checked } })
+                "
+              />
+              Replace parent styles</label
+            >
+          }
+        </div>
+      </div>
     </section>
   }
+  <ng-template #editorTemplate>
+    @if (inlineField(); as field) {
+      <textarea
+        #inlineInput
+        class="inline-input"
+        rows="1"
+        maxlength="16000"
+        [value]="field.value"
+        [attr.aria-label]="'Edit ' + field.label + ' on canvas'"
+        (input)="editField.emit({ item: field.item, key: field.key, value: inlineInput.value })"
+        (blur)="inlineHandle.set('')"
+        (keydown.escape)="inlineInput.blur()"
+      ></textarea>
+    }
+  </ng-template>
   <section
     #previewPanel
     id="studio-preview-panel"
@@ -506,7 +767,9 @@
     @if (layoutTrial(); as trial) {
       <div class="trial-controls">
         <h2 id="studio-preview">{{ trial.name }}</h2>
-        <p role="status" [class.preview-busy]="previewPending()">{{ previewMessage() }}</p>
+        <p role="status" [class.preview-busy]="previewPending()">
+          {{ previewMessage() }}
+        </p>
         @if (!currentTrialSaved()) {
           <div class="compare" role="group" aria-label="Compare layouts">
             @for (template of library().templates; track template.id) {
@@ -570,13 +833,32 @@
         }
       </div>
     } @else {
-      <h2 id="studio-preview">Design preview</h2>
-      <p role="status" [class.preview-busy]="previewPending()">{{ previewMessage() }}</p>
+      <h2 id="studio-preview" class="sr">Design preview</h2>
+      <div class="crumbs" [hidden]="clean()">
+        @for (part of trail(); track part.id) {
+          <button
+            type="button"
+            (click)="inspect(part.id)"
+            [attr.aria-label]="'Select ' + blockType(part) + ' in path'"
+            [title]="nodeTitle(part)"
+          >
+            {{ blockType(part) }}
+          </button>
+          @if (!$last) {
+            <span>&#8250;</span>
+          }
+        } @empty {
+          <strong>Design preview</strong>
+        }
+      </div>
+      <p role="status" [class.preview-busy]="previewPending()">
+        {{ writing() ? 'Unsaved wording preview' : previewMessage() }}
+      </p>
       @if (currentStyleLabel()) {
         <p>Previewing {{ currentStyleLabel() }}</p>
       }
     }
-    @if (preview(); as current) {
+    @if (livePreview(); as current) {
       @if (layoutTrial()) {
         <tf-document-preview
           #trialPaper
@@ -585,9 +867,26 @@
           [paginate]="true"
           [fitPaper]="true"
         />
+      } @else if (clean()) {
+        <tf-document-preview
+          [document]="current.owner"
+          [paperLayout]="true"
+          [paginate]="true"
+          [fitPaper]="true"
+          [style.zoom]="zoom() / 100"
+        />
       } @else {
         <tf-document-preview
           [document]="current.owner"
+          [style.zoom]="zoom() / 100"
+          [style.width.%]="100"
+          (pointerdown)="backgroundClick($event)"
+          [editingHandle]="inlineHandle()"
+          [textEditor]="editorTemplate"
+          (editRequested)="startInline($event)"
+          [dropHandles]="dropHandles()"
+          (componentDropped)="applyTile(draggingComponent(), previewNodes().get($event) || '')"
+          [blockTools]="writing() || draggingComponent() ? undefined : placement()?.canvasTools()"
           [inspectionLabels]="previewButtons()"
           [highlighted]="previewHighlight()"
           (inspected)="inspectPreview($event)"

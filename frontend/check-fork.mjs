@@ -136,7 +136,28 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       ],
       [
         '/v1/workspaces/w/design-studio/library',
-        { templates: [], themes: [], records: [], fonts: [], components: [] },
+        {
+          templates: [],
+          themes: [],
+          records: [
+            {
+              kind: 'Project',
+              component: 'project-record',
+              componentVersion: 1,
+              name: 'Project',
+              variants: [],
+              primitives: ['heading', 'text'].map((id) => ({
+                id,
+                version: 1,
+                slots: [
+                  { name: 'text', required: true, choices: [{ field: 'text', editable: true }] },
+                ],
+              })),
+            },
+          ],
+          fonts: [],
+          components: [],
+        },
       ],
       ['/v1/workspaces/w/print-defaults', { paper: 'a4', orientation: 'portrait', version: 1 }],
     ]);
@@ -159,6 +180,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
             preferences: { pinned: [], preferred: [], excluded: [] },
           },
         });
+      if (pathname.startsWith('/v1/workspaces/w/designs/') && pathname.endsWith('/versions')) {
+        const { definition, expectedVersion } = request.postDataJSON();
+        assert.equal(expectedVersion, 0);
+        assert.equal(JSON.stringify(definition).includes('Revised opening'), false);
+        assert.deepEqual(
+          definition.blocks.map((block) => block.id),
+          ['heading', 'text'],
+        );
+        const saved = { id: pathname.split('/').at(-2), version: 1, archived: false, definition };
+        responses.get('/v1/workspaces/w/design-studio/library').components.push(saved);
+        return route.fulfill({ json: saved });
+      }
       if (pathname === studio)
         return route.fulfill({
           json: {
@@ -184,7 +217,11 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                 })),
               ],
             },
-            items: order.map((id) => ({ id, kind: null, fields: ['text'] })),
+            items: order.map((id) => ({
+              id,
+              kind: id === first ? 'Project' : null,
+              fields: ['text'],
+            })),
           },
         });
       if (pathname === studio + '/preview') {
@@ -207,11 +244,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                       style: {},
                       children: [
                         {
-                          handle: item,
-                          role: 'Text',
-                          text: fields.get(item).replacement ?? fields.get(item).baseText,
+                          handle: 'article-' + item,
+                          role: 'Article',
                           style: {},
-                          children: [],
+                          children: [
+                            {
+                              handle: item,
+                              role: 'Text',
+                              text: fields.get(item).replacement ?? fields.get(item).baseText,
+                              style: {},
+                              children: [],
+                            },
+                          ],
                         },
                       ],
                     })),
@@ -228,11 +272,17 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
               page: {},
               destinations: [],
             },
-            ownerReferences: order.map((item) => ({
-              handle: item,
-              node: { draft: fields.get(item).target.item.draft, value: item },
-              field: fields.get(item).target,
-            })),
+            ownerReferences: order.flatMap((item) => [
+              {
+                handle: 'article-' + item,
+                node: { draft: fields.get(item).target.item.draft, value: item },
+              },
+              {
+                handle: item,
+                node: { draft: fields.get(item).target.item.draft, value: item },
+                field: fields.get(item).target,
+              },
+            ]),
             diagnostics: [{ code: 'SLOT_UNPLACED' }],
           },
         });
@@ -382,6 +432,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .first()
       .getByRole('button', { name: 'Move down' });
     await page.getByRole('button', { name: /Test resume/ }).tap();
+    const toolbar = page.locator('app-fork-editor > .toolbar');
+    for (const width of [320, 390, 1024, 1430]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      assert.ok((await toolbar.boundingBox()).height < (width < 900 ? 105 : 65));
+      assert.ok(await toolbar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+      const tabs = await toolbar
+        .locator('.views button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      assert.equal(tabs.length, 5);
+      assert.equal(new Set(tabs).size, 1);
+    }
+    await page.setViewportSize(viewport);
     await button('Tailoring').press('Enter');
     const tailoringHeading = page.getByRole('heading', { name: 'Tailoring review', exact: true });
     await tailoringHeading.waitFor();
@@ -453,6 +515,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(readingColumns[0].y < readingColumns[1].y);
 
     const paperLayout = button('Full page');
+    await toolbar.locator('.paper-toggle').waitFor();
     await paperLayout.tap();
     const paper = canvas.locator('[data-print-surface]');
     // Measurement can load print fonts before pagination. Surface layout errors in the test.
@@ -588,12 +651,23 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await clean.waitFor();
 
     await button('Design').tap();
+    await toolbar.getByRole('button', { name: 'Save design to resume' }).waitFor();
     const studioPanel = page.locator('tf-studio');
-    await button('Resume layouts').tap();
+    await button('Sections').waitFor();
     await studioPanel.locator('.layout-cards').waitFor({ state: 'hidden' });
     await button('Live view').tap();
     await button('Opening text / Inspect Style').tap();
     const properties = studioPanel.locator('.properties');
+    const inline = properties.locator('textarea');
+    assert.equal(await inline.inputValue(), 'Opening text');
+    await inline.fill('Temporary edit');
+    await button('Live view').tap();
+    await studioPanel.getByText('Temporary edit', { exact: true }).waitFor();
+    await button('Back to design tools').tap();
+    await studioPanel.getByRole('button', { name: 'Discard' }).tap();
+    await studioPanel.getByRole('button', { name: 'Discard' }).waitFor({ state: 'hidden' });
+    assert.equal(await inline.inputValue(), 'Opening text');
+    await properties.getByRole('button', { name: 'Style', exact: true }).tap();
     await properties.getByLabel('Body Size (pt)', { exact: true }).fill('13');
     await properties.getByLabel('Body Size (pt)', { exact: true }).press('Tab');
     await button('Undo design change').tap();
@@ -601,8 +675,11 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await properties.getByRole('button', { name: 'Reset Body Size to inherited' }).waitFor();
     assert.equal(await properties.getByLabel('Body Size (pt)', { exact: true }).inputValue(), '13');
     await button('Undo design change').tap();
-    await properties.getByRole('button', { name: 'Text', exact: true }).tap();
-    await page.getByRole('dialog').locator('textarea').fill('Revised opening');
+    await properties.getByRole('button', { name: 'Content', exact: true }).tap();
+    await inline.fill(' ');
+    await studioPanel.getByRole('alert').waitFor();
+    assert.equal(await button('Save wording').isDisabled(), true);
+    await inline.fill('Revised opening');
     await button('Save wording').tap();
     await button('Live view').tap();
     await button('Revised opening / Inspect Style').waitFor();
@@ -610,17 +687,60 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await page.setViewportSize({ width: 1440, height: 920 });
-    await button('Hide layout panel').click();
+    const revised = studioPanel.getByRole('button', { name: 'Revised opening / Inspect Style' });
+    await revised.dblclick();
+    const canvasEditor = studioPanel.locator('.inline-input');
+    await canvasEditor.fill('Inline revision');
+    await studioPanel.getByRole('button', { name: 'Save wording' }).waitFor();
+    await studioPanel.getByRole('button', { name: 'Closing text / Inspect Style' }).click();
+    await page.waitForFunction(
+      () => document.querySelector('tf-studio .properties textarea')?.value === 'Closing text',
+    );
+    await inline.fill('Closing revision');
+    await studioPanel.getByText('Inline revision', { exact: true }).waitFor();
+    await studioPanel.getByText('Closing revision', { exact: true }).waitFor();
+    await studioPanel.getByRole('button', { name: 'Discard' }).click();
+    await revised.waitFor();
+    await studioPanel.getByLabel('Canvas zoom').selectOption('125');
+    await button('Print preview').click();
+    await studioPanel.locator('.paper').first().waitFor({ state: 'attached' });
+    await properties.waitFor({ state: 'hidden' });
+    await button('Back to edit').click();
+    await studioPanel.getByLabel('Canvas zoom').selectOption('100');
+    await button('Toggle settings').click();
+    await properties.waitFor({ state: 'hidden' });
+    await button('Toggle settings').click();
+    await button('Hide structure').click();
     await studioPanel.locator('.tools').waitFor({ state: 'hidden' });
     assert.equal(await properties.isVisible(), true);
-    await button('Show layout panel').click();
+    await button('Show structure').click();
+    await button('Components').click();
+    const tile = studioPanel.locator('.component-tile');
+    const closing = studioPanel.getByRole('button', { name: 'Closing text / Inspect Style' });
+    await tile.dragTo(closing);
+    assert.equal(await tile.isVisible(), true);
+    await tile.dragTo(revised);
+    await properties.locator('select:visible').first().waitFor();
+    assert.equal(
+      await properties.locator('select:visible').first().inputValue(),
+      'project-record@1',
+    );
+    await button('Undo design change').click();
+    await button('Blocks').click();
     const blocks = studioPanel.locator('.tree button[draggable="true"]');
+    const branch = studioPanel.locator('.tree .branch').first();
+    await branch.click();
+    await blocks.first().waitFor({ state: 'detached' });
+    assert.equal(await blocks.count(), 0);
+    await branch.click();
+    await blocks.last().waitFor();
     const before = await blocks.allTextContents();
     assert.equal(before.length, 2);
     await blocks.first().dragTo(blocks.last());
     await button('Undo design change').click({ trial: true });
     assert.deepEqual(await blocks.allTextContents(), before.reverse());
     await button('Undo design change').click();
+    await properties.getByRole('button', { name: 'Style', exact: true }).click();
     const color = properties.getByLabel('Body Color', { exact: true });
     await color.fill('#18417b');
     await color.press('Tab');
@@ -629,6 +749,54 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .getByRole('button', { name: 'Reset Body Color to inherited' })
       .waitFor({ state: 'hidden' });
     assert.equal(await color.inputValue(), '');
+    await revised.click();
+    await properties.getByRole('button', { name: 'Component', exact: true }).click();
+    await button('New component for Project').click();
+    const builder = studioPanel.locator('.builder');
+    const action = (name) => builder.getByRole('button', { name, exact: true });
+    await builder.getByLabel('Component name').fill('Project intro');
+    const resumeNav = page.getByRole('navigation', { name: 'Resume views' });
+    assert.equal(await resumeNav.isVisible(), false);
+    assert.ok((await builder.locator('header').boundingBox()).height < 75);
+    await action('Preview data and zoom').click();
+    await builder.getByLabel('Preview zoom').selectOption('110');
+    await action('Done').click();
+    await action('Heading').click();
+    await action('Elements').click();
+    await action('Text').dragTo(builder.locator('.drop'));
+    await builder.locator('.row').nth(1).waitFor();
+    await action('Move up').click();
+    await action('Undo block change').click();
+    await action('In resume').click();
+    await builder.locator('.stage .inspect').first().waitFor();
+    assert.equal(await builder.locator('.stage .inspect').count(), 2);
+    await action('Preview').click();
+    await builder.locator('[data-print-surface]').first().waitFor();
+    await action('Back to edit').click();
+    await action('Save component').click();
+    await button('Apply Project intro to selected record').click();
+    await button('Edit component').click();
+    await builder.locator('.row').nth(1).waitFor();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok((await builder.locator('header').boundingBox()).height < 115);
+    await action('Layers').click();
+    await builder.locator('.layers').waitFor();
+    await action('Elements').click();
+    await builder.locator('.palette').waitFor();
+    await page.setViewportSize({ width: 1440, height: 920 });
+    await builder.getByLabel('Component name').fill('Unsaved rename');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await builder.locator('.back').click();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Unsaved rename');
+    page.once('dialog', (dialog) => dialog.accept());
+    await builder.locator('.back').click();
+    await properties.waitFor();
+    await button('Edit component').click();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
+    await builder.locator('.back').click();
+    await properties.waitFor();
+    await resumeNav.waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally {
     await browser.close();

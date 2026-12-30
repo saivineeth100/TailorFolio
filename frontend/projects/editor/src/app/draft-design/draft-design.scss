@@ -78,3 +78,49 @@ legend {
     position: static;
   }
 }
+
+@media (width > 58rem) and (min-height: 36rem) {
+  :host(:not([hidden])):not(:has(.trial-preview)),
+  main:not(:has(.trial-preview)),
+  fieldset:not(:has(.trial-preview)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  main,
+  fieldset,
+  tf-studio {
+    flex: 1;
+    min-height: 0;
+  }
+  main {
+    width: 100%;
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+@media (width>58rem) {
+  main:not(:has(.trial-preview)) {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .actions button {
+    font-size: 0.8rem;
+    min-height: 2.15rem;
+    padding: 0.4rem 0.6rem;
+  }
+}
+@media (max-width: 58rem) {
+  .actions:not(.design-actions) {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .actions button {
+    font-size: 0.8rem;
+    padding: 0.35rem;
+  }
+}
+
+main:has(.building) {
+  padding: 0;
+}

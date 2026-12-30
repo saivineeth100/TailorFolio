@@ -24,6 +24,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       ...properties,
     });
     let longPreview = false;
+    let deepSection = false;
     const example = (text, hex = '#244A82') => ({
       root: element('document', 'Document', {
         children: [
@@ -33,12 +34,17 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
             style: { HeadingColor: { $type: 'color', hex } },
           }),
           ...(longPreview ? [element('intro', 'Text', { text: 'Introduction\n'.repeat(14) })] : []),
+          ...(deepSection
+            ? [element('summary', 'Text', { text: 'Summary line\n'.repeat(70) })]
+            : []),
           element('columns', 'Columns', {
             children: [
               element('main', 'Column', {
                 weight: 2,
                 children: [
-                  element('work', 'Text', { text: 'Operations Analyst' }),
+                  element('job-section', 'Section', {
+                    children: [element('work', 'Text', { text: 'Operations Analyst' })],
+                  }),
                   ...(longPreview
                     ? [element('project', 'Text', { text: 'Project details\n'.repeat(41) })]
                     : []),
@@ -230,7 +236,18 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
                     page: {},
                     destinations: [],
                   },
-              ownerReferences: [],
+              ownerReferences: deepSection
+                ? [
+                    {
+                      handle: 'heading',
+                      node: { draft: { workspace: 'w', value: id }, value: 'long-section' },
+                    },
+                    {
+                      handle: 'job-section',
+                      node: { draft: { workspace: 'w', value: id }, value: 'education' },
+                    },
+                  ]
+                : [],
               diagnostics: [],
             },
           });
@@ -269,6 +286,9 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       isMobile: true,
       hasTouch: true,
     });
+    const layoutsButton = (page) => page.getByRole('button', { name: 'Layouts', exact: true });
+    await phone.getByRole('heading', { name: 'Arrange sections' }).waitFor();
+    await layoutsButton(phone).tap();
     const gallery = await phone.locator('.layout-cards').boundingBox();
     assert.ok(gallery && gallery.y + gallery.height < 800);
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
@@ -299,6 +319,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       { viewport: { width: 1280, height: 850 } },
       starters.map(({ id, name, version }) => ({ ...layout, id, name, version, sample: null })),
     );
+    await layoutsButton(wide).click();
     await wide.getByRole('button', { name: /^Fixture sidebar/ }).click();
     await wide
       .getByRole('region', { name: layout.name })
@@ -360,6 +381,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     assert.equal(await card.getByText('Current layout').count(), 0);
     assert.equal(reference.version, 1);
 
+    await layoutsButton(phone).tap();
     await card.tap();
     await trial.getByText('1 page', { exact: true }).waitFor();
     await apply.tap();
@@ -378,8 +400,9 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       { viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true },
       starters.map(({ id, name, version }) => ({ ...layout, id, name, version })),
     );
-    await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
     await reopenedPhone.getByRole('button', { name: /^Projectx{70}/ }).waitFor();
+    await layoutsButton(reopenedPhone).tap();
+    await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
     await reopenedPhone.getByRole('button', { name: /Saved project template/ }).tap();
     const tryButton = await reopenedPhone
       .getByRole('button', { name: 'Try Saved project template' })
@@ -392,15 +415,74 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     );
     await reopenedPhone.close();
 
+    deepSection = true;
+    design.nodes.find((n) => n.id === 'page').children.push({ node: 'sidebar', slot: 1 });
+    design.nodes.push({ id: 'sidebar', component: 'sidebar', componentVersion: 1, children: [] });
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
-    const layouts = await desktop.locator('.gallery').boundingBox();
+    const structure = await desktop.locator('.tools').boundingBox();
     const canvas = await desktop.locator('#studio-preview-panel').boundingBox();
     assert.ok(
-      layouts &&
+      structure &&
         canvas &&
-        layouts.x + layouts.width <= canvas.x &&
-        Math.abs(layouts.y - canvas.y) < 10,
+        canvas.x + canvas.width <= structure.x &&
+        Math.abs(structure.y - canvas.y) < 10,
     );
+    const jumps = desktop.locator('.jump');
+    await jumps.last().click();
+    const work = desktop
+      .locator('#studio-preview-panel')
+      .getByText('Operations Analyst', { exact: true });
+    await desktop.locator('section.highlighted').waitFor();
+    const visible = await work.boundingBox();
+    assert.ok(visible && visible.y > canvas.y && visible.y + visible.height <= 850);
+    assert.equal(await desktop.evaluate(() => window.scrollY), 0);
+    await work.hover();
+    const floating = desktop.locator('.floating');
+    assert.equal(await floating.evaluate((bar) => getComputedStyle(bar).opacity), '1');
+    await floating.locator('select').selectOption('sidebar');
+    await desktop
+      .locator('h4')
+      .filter({ hasText: 'Sidebar' })
+      .getByText('1', { exact: true })
+      .waitFor();
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    const emptyColumn = desktop.getByText('Drop a section here');
+    await emptyColumn.waitFor();
+    await work.hover();
+    await floating.locator('.grip').dragTo(emptyColumn);
+    await emptyColumn.waitFor({ state: 'hidden' });
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    await emptyColumn.waitFor();
+    await desktop.locator('#studio-preview-panel').evaluate((pane) => (pane.scrollTop = 0));
+    await desktop.getByRole('button', { name: 'Education included / Inspect Style' }).click();
+    await desktop
+      .locator('.jump[aria-pressed="true"]')
+      .filter({ hasText: /Project/ })
+      .waitFor();
+    assert.equal(await jumps.first().getAttribute('aria-pressed'), 'true');
+    const inspector = await desktop.locator('.properties').boundingBox();
+    assert.ok(inspector && inspector.x + inspector.width <= canvas.x);
+    await desktop.locator('.current .more').click();
+    await desktop.locator('.current select').waitFor();
+    await desktop.locator('.current .more').click();
+    const original = await jumps.allTextContents();
+    await jumps.first().dragTo(jumps.last());
+    await desktop.locator('.jump').first().filter({ hasText: 'Section' }).waitFor();
+    assert.deepEqual(await jumps.allTextContents(), original.reverse());
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    await jumps
+      .first()
+      .filter({ hasText: /Project/ })
+      .waitFor();
+    await jumps.last().dragTo(emptyColumn);
+    await emptyColumn.waitFor({ state: 'hidden' });
+    await desktop.locator('.current .more').click();
+    assert.equal(await desktop.locator('.current select').inputValue(), 'sidebar');
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    await emptyColumn.waitFor();
+    await desktop.getByRole('button', { name: 'Blocks', exact: true }).click();
+    await desktop.getByLabel('Find a block').fill('Stack');
+    assert.equal(await desktop.locator('.tree li').count(), 1);
     await desktop.getByRole('button', { name: 'Stack', exact: true }).click();
     const selected = desktop.getByRole('heading', { name: 'Properties for Stack' });
     await selected.and(desktop.locator(':focus')).waitFor();

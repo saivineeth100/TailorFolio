@@ -14,21 +14,19 @@ p {
 }
 .placement {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 7.6rem auto;
+  align-items: center;
   gap: 0.35rem;
   padding: 0.5rem 0;
   border-top: 1px solid var(--workspace-border);
 }
-label {
+span {
   display: grid;
   min-width: 0;
   gap: 0.25rem;
   font-weight: 600;
   font-size: 0.84rem;
   margin: 0;
-}
-span {
   overflow-wrap: anywhere;
 }
 select {
@@ -37,7 +35,7 @@ select {
   min-height: 2.35rem;
   padding: 0.25rem 0.4rem;
   margin: 0;
-  font: inherit;
+  font-size: 0.78rem;
   font-weight: 400;
   border: 1px solid var(--workspace-border);
   border-radius: 0.4rem;
@@ -65,21 +63,178 @@ button[aria-disabled='true'] {
   border-radius: 0.55rem;
   padding: 0.6rem;
   margin: 0.35rem 0;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) 8rem;
 }
-@container (min-width: 17.5rem) {
-  label {
-    grid-template-columns: minmax(0, 1fr) 7.25rem;
-    align-items: center;
+
+small {
+  grid-column: 1/-1;
+}
+h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.25rem;
+  margin: 0.5rem 0 0.25rem;
+  color: var(--workspace-muted);
+  font-size: 0.76rem;
+  border-bottom: 1px solid var(--workspace-border);
+  small {
+    margin-left: auto;
   }
-  label span {
-    font-size: 0.79rem;
+  span {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px dashed var(--workspace-border);
+    font-weight: 400;
+  }
+}
+.navigator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0.1rem 0.2rem;
+  border-radius: 0.4rem;
+  .jump {
+    cursor: grab;
+    font-size: 0.84rem;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.35rem;
+    border: 0;
+    &::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 12px;
+      margin-right: 0.55rem;
+      background: radial-gradient(circle, currentColor 1px, transparent 1.2px) 0 0/4px 4px;
+      opacity: 0.55;
+    }
+  }
+  button {
+    min-width: 2rem;
+    min-height: 2.15rem;
+  }
+  .more {
+    border: 0;
+    font-size: 1.2rem;
+  }
+  &:hover,
+  &.current,
+  &:focus-within {
+    background: var(--workspace-selected);
+    color: var(--workspace-action);
+  }
+  .options {
+    display: grid;
+    grid-column: 1/-1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.3rem;
+    padding: 0.25rem;
+  }
+}
+@media (hover: hover) {
+  .navigator:not(:hover, :focus-within, .current) .more {
+    opacity: 0;
+  }
+}
+.canvas-zone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font:
+    500 0.8rem/1.2 Inter,
+    sans-serif;
+  &.receiving {
+    pointer-events: auto;
+    z-index: 4;
+    background: #244ac709;
+    outline: 1px dashed #8fa8f3;
+  }
+  &:has(.floating:hover),
+  &:focus-within {
+    outline: 2px solid var(--workspace-action);
+    outline-offset: 2px;
+  }
+}
+.floating {
+  display: flex;
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 100%;
+  align-items: center;
+  color: white;
+  background: var(--workspace-action);
+  border-radius: 0.45rem 0.45rem 0 0;
+  padding: 0.15rem;
+  box-shadow: 0 2px 7px #17203326;
+  opacity: var(--block-tools-opacity, 0);
+  pointer-events: var(--block-tools-events, none);
+  button,
+  select {
+    min-width: 1.9rem;
+    min-height: 1.9rem;
+    padding: 0.2rem;
+    border: 0;
+    color: white;
+    background: transparent;
   }
   select {
-    font-size: 0.8rem;
+    width: 7rem;
+    font: inherit;
+  }
+  option {
+    background: white;
+    color: var(--workspace-ink);
+  }
+  button:hover {
+    background: #ffffff26;
+  }
+  .grip {
+    cursor: grab;
+    font-size: 1.15rem;
   }
 }
-.unplaced label {
-  grid-template-columns: minmax(0, 1fr) 8rem;
-  align-items: center;
+.before {
+  box-shadow: inset 0 3px var(--workspace-action);
+}
+.after {
+  box-shadow: inset 0 -3px var(--workspace-action);
+}
+.destination {
+  background: var(--workspace-selected);
+  outline: 2px dashed var(--workspace-action);
+}
+@container (width < 17rem) {
+  .placement {
+    grid-template-columns: 1fr auto;
+    span {
+      grid-column: 1/-1;
+    }
+  }
+}
+.canvas-zone:not(.receiving) {
+  outline: var(--block-tools-outline, none);
+  outline-offset: 2px;
+}
+.canvas-zone.receiving .floating {
+  visibility: hidden;
+}
+.floating .grip span {
+  display: inline-block;
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+@container (width < 24rem) {
+  .floating .grip span {
+    display: none;
+  }
 }

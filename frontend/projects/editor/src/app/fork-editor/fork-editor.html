@@ -4,22 +4,30 @@
       <path d="M20 12H4m7-7-7 7 7 7" /></svg
     ><span class="back-label">My resumes</span>
   </button>
-  <div>
-    <h1 tabindex="-1" data-title>{{ snapshot()?.draft?.title ?? 'Private resume' }}</h1>
-    <p
-      role="status"
-      [class.saved]="!changed() && !busy() && !feedback()"
-      [hidden]="designOpen() && !feedback() && !changed() && !busy()"
-    >
-      @if (feedback()) {
-        {{ feedback() }}
-      } @else if (busy()) {
-        {{ attempt() ? 'Saving this resume...' : 'Loading this resume...' }}
-      } @else if (snapshot()) {
-        {{ changed() ? 'Unsaved changes in this resume' : 'Saved' }}
-      }
-    </p>
+  <div class="identity">
+    <h1 [title]="snapshot()?.draft?.title ?? 'Private resume'" tabindex="-1" data-title>
+      {{ snapshot()?.draft?.title ?? 'Private resume' }}
+    </h1>
   </div>
+  <p
+    role="status"
+    class="save-state"
+    [class.message]="!!feedback() || busy()"
+    [class.saved]="!changed() && !busy() && !feedback()"
+    [hidden]="designOpen() && !feedback() && !changed() && !busy()"
+  >
+    @if (feedback()) {
+      {{ feedback() }}
+    } @else if (busy()) {
+      {{ attempt() ? 'Saving this resume...' : 'Loading this resume...' }}
+    } @else if (snapshot()) {
+      @if (changed()) {
+        Unsaved<span class="sr"> changes in this resume</span>
+      } @else {
+        Saved
+      }
+    }
+  </p>
   @if (snapshot()) {
     <nav class="views" aria-label="Resume views" [inert]="panelBusy()">
       <button type="button" [attr.aria-pressed]="mode() === 'Content'" (click)="open('Content')">
@@ -49,6 +57,21 @@
   }
   @if (snapshot() && !panelOpen()) {
     <div class="actions">
+      @if (resolvedPreview()) {
+        <button
+          type="button"
+          class="paper-toggle"
+          [title]="paperLayout() ? 'Reading view' : 'Full page'"
+          [attr.aria-pressed]="paperLayout()"
+          (click)="paperLayout.set(!paperLayout())"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4" />
+          </svg>
+          <span class="sr">{{ paperLayout() ? 'Reading view' : 'Full page' }}</span>
+        </button>
+      }
+
       <button type="button" [disabled]="blocked() || !past().length" title="Undo" (click)="undo()">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 4v7h7M4 11c4-9 16-7 16 2a8 8 0 0 1-8 8" /></svg
@@ -80,10 +103,17 @@
           "
           (click)="save()"
         >
-          {{ attempt() ? 'Retry save' : 'Save this resume' }}
+          @if (attempt()) {
+            Retry save
+          } @else {
+            Save<span class="save-label"> this resume</span>
+          }
         </button>
       }
     </div>
+  }
+  @if (designOpen()) {
+    <ng-container [ngTemplateOutlet]="designEditor()?.toolbar() ?? null" />
   }
 </header>
 
@@ -148,7 +178,7 @@
           "
           (click)="finishEdit(quickEditor, true)"
         >
-          {{ designOpen() ? 'Save wording' : 'Apply wording' }}
+          Apply wording
         </button>
       </div>
     } @else {
@@ -165,13 +195,17 @@
 </dialog>
 @if (designVisited()) {
   <app-draft-design
+    [sharedToolbar]="true"
     [hidden]="!designOpen()"
     [workspace]="workspace()"
     [id]="id()"
     [title]="snapshot()?.draft?.title ?? 'Private resume'"
     [itemNames]="itemNames()"
     [styleTarget]="styleTarget()"
-    (editField)="editInDesign($event, quickEditor)"
+    [wording]="studioWording()"
+    (editField)="editInDesign($event)"
+    (saveWording)="save()"
+    (discardWording)="discardWording()"
     [readOnly]="designReadOnly()"
     (dirtyChange)="designDirty.set($event)"
     (busyChange)="designBusy.set($event)"
@@ -339,14 +373,6 @@
         <button type="button" (click)="retryPreview()">Retry preview</button>
       }
       @if (resolvedPreview(); as preview) {
-        <button
-          type="button"
-          class="paper-toggle"
-          [attr.aria-pressed]="paperLayout()"
-          (click)="paperLayout.set(!paperLayout())"
-        >
-          {{ paperLayout() ? 'Reading view' : 'Full page' }}
-        </button>
         @if (paperLayout()) {
           <label class="page-goal">
             <input

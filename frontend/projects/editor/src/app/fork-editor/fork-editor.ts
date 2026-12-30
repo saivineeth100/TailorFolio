@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -17,7 +18,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
-import { previewDiagnostic, type PreviewField, type StudioPreview } from 'design-studio';
+import {
+  previewDiagnostic,
+  type PreviewField,
+  type StudioPreview,
+  type StudioWording,
+  type WordingChange,
+} from 'design-studio';
 import { DocumentPreview, ResumePage } from 'resume-components';
 import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { DraftDesignEditor } from '../draft-design/draft-design';
@@ -60,7 +67,14 @@ type PreviewState =
 
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage, DocumentPreview, DraftDesignEditor, ReviewSharing, TailoringReview],
+  imports: [
+    NgTemplateOutlet,
+    ResumePage,
+    DocumentPreview,
+    DraftDesignEditor,
+    ReviewSharing,
+    TailoringReview,
+  ],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -209,7 +223,7 @@ export class ForkEditor implements OnInit {
   protected readonly contentUnavailable = computed(
     () => this.busy() || !!this.attempt() || this.needsLatest() || this.conflicts().length > 0,
   );
-  private readonly designEditor = viewChild(DraftDesignEditor);
+  protected readonly designEditor = viewChild(DraftDesignEditor);
   protected readonly designOpen = computed(() => this.mode() === 'Design');
   protected readonly designVisited = signal(false);
   protected readonly designBusy = signal(false);
@@ -322,6 +336,7 @@ export class ForkEditor implements OnInit {
   private load(snapshot: DraftSnapshot, content = snapshot.content) {
     if (snapshot.draft.version !== this.snapshot()?.draft.version && !this.designOpen())
       this.designVisited.set(false);
+    this.inlineEditing.set(false);
     this.snapshot.set(snapshot);
     this.retryPreview();
     this.content.set(content);
@@ -505,15 +520,46 @@ export class ForkEditor implements OnInit {
     this.showField(field, dialog);
   }
 
-  protected editInDesign(target: { item: string; key: string }, dialog: HTMLDialogElement) {
-    if (this.blocked() || this.changed() || !this.designOpen()) return;
-    const field = this.fields().get(fieldId(target));
-    if (!field) return;
-    if (field.hidden || field.unavailable || typeof dialog.showModal !== 'function') {
-      this.select(field);
+  private readonly inlineEditing = signal(false);
+  protected readonly studioWording = computed<StudioWording>(() => {
+    const saved = new Map(
+      this.snapshot()?.content.fields.map((field) => [fieldId(field), wording(field)]),
+    );
+    return {
+      fields: (this.content()?.fields ?? [])
+        .filter((field) => !field.hidden && !field.unavailable)
+        .map((field) => ({
+          item: field.item,
+          key: field.key,
+          label: this.label(field),
+          value: wording(field),
+          saved: saved.get(fieldId(field)) ?? wording(field),
+          editable: field.allowsWording,
+        })),
+      pending: this.inlineEditing() && this.changed() && !this.contentUnavailable(),
+      validation: this.validation(),
+    };
+  });
+
+  protected editInDesign(change: WordingChange) {
+    if (!this.designOpen() || this.blocked() || (this.changed() && !this.inlineEditing())) return;
+    const field = this.fields().get(fieldId(change));
+    if (!field?.allowsWording || field.hidden || field.unavailable || change.value.length > 16000)
       return;
-    }
-    this.showField(field, dialog);
+    const saved = this.snapshot()?.content.fields.find(
+      (entry) => fieldId(entry) === fieldId(change),
+    );
+    if (!saved) return;
+    this.inlineEditing.set(true);
+    if (change.value === wording(saved)) this.patch(field, { replacement: saved.replacement });
+    else this.type(field, change.value);
+  }
+
+  protected discardWording() {
+    const saved = this.snapshot()?.content;
+    if (!saved || !this.studioWording().pending || this.blocked()) return;
+    this.stage(saved);
+    this.inlineEditing.set(false);
   }
 
   private showField(field: DraftField, dialog: HTMLDialogElement) {
@@ -551,10 +597,7 @@ export class ForkEditor implements OnInit {
     }
     dialog.close();
     this.quickField.set(null);
-    if (apply && this.designOpen()) {
-      if (this.validation()) this.open('Content');
-      else this.save();
-    } else if (apply) this.focus('[data-preview]');
+    if (apply) this.focus('[data-preview]');
   }
 
   protected inspect(handle: string) {
@@ -664,6 +707,7 @@ export class ForkEditor implements OnInit {
       if (this.busy()) return;
       this.designVisited.set(true);
     }
+    if (mode !== 'Design') this.inlineEditing.set(false);
     const scroll = this.changeView(mode);
     if (scroll === undefined) return;
     afterNextRender(() => this.restoreScroll(scroll), { injector: this.injector });

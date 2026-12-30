@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -10,6 +11,8 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
@@ -23,6 +26,8 @@ import {
   type PlacementReview,
   type StudioLibrary,
   type StudioPreview,
+  type StudioWording,
+  type WordingChange,
   type StudioTemplate,
   type ThemeWrite,
   type VersionKey,
@@ -34,18 +39,23 @@ const previewDelayMs = 200;
 
 @Component({
   selector: 'app-draft-design',
-  imports: [Studio],
+  imports: [NgTemplateOutlet, Studio],
   templateUrl: './draft-design.html',
   styleUrl: './draft-design.scss',
 })
 export class DraftDesignEditor implements OnInit {
+  readonly sharedToolbar = input(false);
+  readonly toolbar = viewChild<TemplateRef<unknown>>('designToolbar');
   readonly workspace = input.required<string>();
   readonly id = input.required<string>();
   readonly title = input.required<string>();
   readonly styleTarget = input<{ item: string } | null>(null);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly dirtyChange = output<boolean>();
-  readonly editField = output<{ item: string; key: string }>();
+  readonly wording = input<StudioWording>();
+  readonly editField = output<WordingChange>();
+  readonly saveWording = output<void>();
+  readonly discardWording = output<void>();
   readonly savedVersion = output<number>();
   readonly busyChange = output<boolean>();
   readonly readOnly = input(false);
@@ -87,10 +97,11 @@ export class DraftDesignEditor implements OnInit {
     if (this.layoutTrial()) return 'Preview only. Apply the layout, then save your design.';
     return this.edited()
       ? 'Provisional preview of the unsaved design.'
-      : 'Select text to edit its block.';
+      : 'Select text for options. Double-click editable text to type.';
   });
+  protected readonly componentDirty = signal(false);
   private readonly unsaved = computed(
-    () => this.edited() || !!this.layoutTrial() || !!this.retry(),
+    () => this.edited() || this.componentDirty() || !!this.layoutTrial() || !!this.retry(),
   );
 
   constructor() {

@@ -62,6 +62,25 @@ export interface DesignItem {
   readonly fields: readonly string[];
 }
 
+export interface StudioWording {
+  readonly fields: readonly {
+    readonly item: string;
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+    readonly saved: string;
+    readonly editable: boolean;
+  }[];
+  readonly pending: boolean;
+  readonly validation: string;
+}
+
+export interface WordingChange {
+  readonly item: string;
+  readonly key: string;
+  readonly value: string;
+}
+
 export interface DesignSnapshot {
   readonly reference: DesignReference;
   readonly design: DraftDesign;

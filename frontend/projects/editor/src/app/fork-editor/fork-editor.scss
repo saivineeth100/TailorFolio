@@ -2,7 +2,6 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.toolbar,
 .views,
 .actions,
 .field-title {
@@ -19,6 +18,7 @@
   border-bottom: 1px solid var(--workspace-border);
   padding: 0.35rem 1rem;
 }
+
 .design-mode {
   position: static;
 }
@@ -88,10 +88,6 @@ button {
 }
 .preview > p {
   font-size: 0.83rem;
-}
-.paper-toggle {
-  background: white;
-  margin-bottom: 0.8rem;
 }
 .page-goal {
   display: inline-flex;
@@ -205,19 +201,6 @@ fieldset label {
     scroll-margin-top: 10rem;
   }
 }
-@media (max-width: 78rem) {
-  .workspace {
-    --bar: 6.5rem;
-  }
-  .views {
-    order: 5;
-    width: 100%;
-    justify-content: center;
-  }
-  .toolbar > .actions {
-    margin-left: auto;
-  }
-}
 @media (max-width: 64rem), (max-height: 37.99rem) {
   .toolbar {
     position: static;
@@ -251,29 +234,27 @@ fieldset label {
     border-radius: 0.6rem;
   }
 }
-@media (max-width: 46rem) {
-  .back-label,
-  .sharing-label {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .views {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0;
-  }
-  .toolbar button {
-    font-size: 0.79rem;
-    padding-inline: 0.28rem;
-  }
-}
 @media (max-width: 30rem) {
   // Reserve space for wrapping status changes while typing.
   .scope {
     line-height: 1.375rem;
     min-height: 2.75rem;
   }
+}
+
+@media (width > 58rem) and (min-height: 36rem) {
+  :host:has(.design-mode):not(:has(.trial-preview)) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+
+    app-draft-design {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+}
+
+:host:has(.building) > .design-mode {
+  display: none;
 }
