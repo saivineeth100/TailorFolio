@@ -5,12 +5,19 @@ const paperSizes = {
   letter: { width: 215.9, height: 279.4 },
 };
 
-/** Resolves paper dimensions and insets in millimeters from resolved page tokens. */
-export function printGeometry(page: StyleMap) {
+export function paperFormat(page: StyleMap) {
   const paper = page['Paper'];
   const orientation = page['Orientation'];
-  const dimensions = paperSizes[paper?.$type === 'paper' && paper.size === 1 ? 'letter' : 'a4'];
-  const landscape = orientation?.$type === 'orientation' && orientation.orientation === 1;
+  return {
+    size: paper?.$type === 'paper' && paper.size === 1 ? 'letter' : 'a4',
+    landscape: orientation?.$type === 'orientation' && orientation.orientation === 1,
+  } as const;
+}
+
+/** Resolves paper dimensions and insets in millimeters from resolved page tokens. */
+export function printGeometry(page: StyleMap) {
+  const { size, landscape } = paperFormat(page);
+  const dimensions = paperSizes[size];
   const width = landscape ? dimensions.height : dimensions.width;
   const height = landscape ? dimensions.width : dimensions.height;
   const top = inset('MarginTop', 15) + inset('HeaderReserve', 0);

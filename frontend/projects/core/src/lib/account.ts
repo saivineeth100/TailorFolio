@@ -14,6 +14,10 @@ import {
   timeout,
 } from 'rxjs';
 
+const requestTimeoutMs = 20_000;
+// The PDF broker allows 75 seconds for staging. Leave time for transport and activation.
+const renderTimeoutMs = 90_000;
+
 export type Destination = 'admin' | 'users' | 'editor';
 export type AuthAction =
   'login' | 'logout' | 'register' | 'verify-email' | 'forgot-password' | 'reset-password';
@@ -162,12 +166,12 @@ export class Account {
           observe: 'response',
         });
       }),
-      timeout(20000),
     );
   }
 
   authenticate(action: AuthAction, body: Record<string, string>) {
     return this.write('POST', '/v1/auth/' + action, body).pipe(
+      timeout(requestTimeoutMs),
       map((response) => {
         const expected = action === 'register' || action === 'forgot-password' ? 202 : 204;
         if (response.status !== expected) throw new Error('Unexpected account response');
@@ -175,11 +179,15 @@ export class Account {
     );
   }
 
-  private protect<T>(scope: 'editor' | 'users', request: () => Observable<T>) {
+  private protect<T>(
+    scope: 'editor' | 'users',
+    request: () => Observable<T>,
+    timeoutMs = requestTimeoutMs,
+  ) {
     return defer(() =>
       this.state().page === scope ? request() : throwError(() => new Error('Access required')),
     ).pipe(
-      timeout(20000),
+      timeout(timeoutMs),
       takeUntil(this.stop),
       tap({
         error: (error: unknown) => {
@@ -378,44 +386,48 @@ export class Account {
     before?: number,
     after?: string,
   ) {
-    return this.protect('editor', () => {
-      const revisions = this.draftPath(workspace, draft) + '/revisions';
-      const shares = '/v1/workspaces/' + workspace + '/distributions';
-      if (resource !== undefined && !id(resource)) throw new Error('Invalid delivery resource');
-      switch (route) {
-        case 'review':
-          return this.write('POST', revisions + '/review', body).pipe(
-            map((response) => response.body),
-          );
-        case 'homepage':
-          return this.http.get<unknown>(revisions + '/homepage');
-        case 'publish-homepage':
-          return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
-            map((response) => response.body),
-          );
-        case 'freeze':
-          return this.write('POST', revisions, body).pipe(map((response) => response.body));
-        case 'history':
-          return this.http.get<unknown>(revisions, { params: before ? { before } : {} });
-        case 'revision':
-          return this.http.get<unknown>(revisions + '/' + resource + '/recipient');
-        case 'shares':
-          if (after !== undefined && !id(after)) throw new Error('Invalid share cursor');
-          return this.http.get<unknown>(shares, {
-            params: { revision: resource ?? '', ...(after ? { after } : {}) },
-          });
-        case 'create-share':
-          return this.write('POST', shares, body).pipe(map((response) => response.body));
-        case 'render':
-          return this.write('POST', shares + '/' + resource + '/pdf', {}).pipe(
-            map((response) => response.body),
-          );
-        case 'withdraw':
-          return this.write('DELETE', shares + '/' + resource, null).pipe(
-            map((response) => response.body),
-          );
-      }
-    });
+    return this.protect(
+      'editor',
+      () => {
+        const revisions = this.draftPath(workspace, draft) + '/revisions';
+        const shares = '/v1/workspaces/' + workspace + '/distributions';
+        if (resource !== undefined && !id(resource)) throw new Error('Invalid delivery resource');
+        switch (route) {
+          case 'review':
+            return this.write('POST', revisions + '/review', body).pipe(
+              map((response) => response.body),
+            );
+          case 'homepage':
+            return this.http.get<unknown>(revisions + '/homepage');
+          case 'publish-homepage':
+            return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
+              map((response) => response.body),
+            );
+          case 'freeze':
+            return this.write('POST', revisions, body).pipe(map((response) => response.body));
+          case 'history':
+            return this.http.get<unknown>(revisions, { params: before ? { before } : {} });
+          case 'revision':
+            return this.http.get<unknown>(revisions + '/' + resource + '/recipient');
+          case 'shares':
+            if (after !== undefined && !id(after)) throw new Error('Invalid share cursor');
+            return this.http.get<unknown>(shares, {
+              params: { revision: resource ?? '', ...(after ? { after } : {}) },
+            });
+          case 'create-share':
+            return this.write('POST', shares, body).pipe(map((response) => response.body));
+          case 'render':
+            return this.write('POST', shares + '/' + resource + '/pdf', {}).pipe(
+              map((response) => response.body),
+            );
+          case 'withdraw':
+            return this.write('DELETE', shares + '/' + resource, null).pipe(
+              map((response) => response.body),
+            );
+        }
+      },
+      route === 'render' ? renderTimeoutMs : requestTimeoutMs,
+    );
   }
 
   engagementReport(

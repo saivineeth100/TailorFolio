@@ -36,12 +36,6 @@
       "path": "./projects/editor/tsconfig.spec.json"
     },
     {
-      "path": "./projects/recipient/tsconfig.app.json"
-    },
-    {
-      "path": "./projects/recipient/tsconfig.spec.json"
-    },
-    {
       "path": "./projects/core/tsconfig.lib.json"
     },
     {

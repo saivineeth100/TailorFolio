@@ -17,7 +17,7 @@
     } @else if (
       (state.page === 'admin' || state.page === 'users') && state.roles.includes('User')
     ) {
-      <a routerLink="/editor">My resumes</a>
+      <a routerLink="/admin/editor">My resumes</a>
     }
     <button [disabled]="pending()" (click)="send('logout')">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -70,7 +70,7 @@
 } @else if (state.page !== 'editor') {
   @if (state.page === 'login') {
     <header class="login-header">
-      <span class="brand">TailorFolio</span><a href="/">View public resume</a>
+      <span class="brand">TailorFolio</span><a routerLink="/">View public resume</a>
     </header>
   }
   <main>
@@ -126,8 +126,8 @@
     } @else if (state.page === 'admin') {
       <h1 tabindex="-1">Administration</h1>
       <p>Manage user access and review account status.</p>
-      <a href="/">View public resume</a>
-      <a class="manage" routerLink="/users"
+      <a routerLink="/">View public resume</a>
+      <a class="manage" routerLink="/admin/users"
         >Manage users &amp; roles <span aria-hidden="true">&rarr;</span></a
       >
     } @else {
@@ -136,7 +136,7 @@
       <button class="primary" (click)="recheck()">Check again</button>
     }
     @if (state.page !== 'admin' && state.page !== 'login') {
-      <a href="/">View public resume</a>
+      <a routerLink="/">View public resume</a>
     }
   </main>
 }

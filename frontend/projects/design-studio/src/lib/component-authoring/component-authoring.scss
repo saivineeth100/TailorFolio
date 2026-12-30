@@ -145,6 +145,10 @@ summary {
   .commands {
     gap: 0.15rem;
   }
+  .back {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   .commands > button,
   .back {
     display: inline-flex;

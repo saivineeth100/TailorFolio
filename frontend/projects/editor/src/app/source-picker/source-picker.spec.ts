@@ -148,6 +148,8 @@ it('previews before applying, preserves job retry identity and honors both exclu
     return http.expectOne({ method: 'POST', url: '/v1/workspaces/w/resumes' });
   };
   const request = create();
+  expect(root.querySelector('header .primary')?.textContent?.trim()).toBe('Creating...');
+  expect(root.textContent).not.toContain('Retry creation');
   expect(request.request.body).toMatchObject({
     selections: [],
     title: 'Engineer',

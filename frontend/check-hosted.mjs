@@ -219,9 +219,7 @@ test('hosted recipient pages check access and keep viewing separate from downloa
         return;
       }
       try {
-        const content = await readFile(
-          new URL('./dist/recipient/browser' + asset, import.meta.url),
-        );
+        const content = await readFile(new URL('./dist/editor/browser' + asset, import.meta.url));
         response
           .writeHead(200, {
             'Content-Type': contentTypes[extname(asset)] ?? 'application/octet-stream',

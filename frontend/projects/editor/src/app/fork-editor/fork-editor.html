@@ -382,8 +382,11 @@
             />
             One-page goal
           </label>
+        } @else if (mode() === 'Preview') {
+          <button type="button" (click)="paperLayout.set(true)">Show print layout</button>
         }
         <tf-document-preview
+          [printable]="!panelOpen()"
           [document]="preview.owner"
           [paperLayout]="paperLayout()"
           [fitPaper]="true"

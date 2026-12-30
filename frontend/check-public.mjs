@@ -5,9 +5,10 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
 import { chromium } from 'playwright-core';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const expected = new URL('../fixtures/homepage-v1.json', import.meta.url);
-const assets = new URL('./dist/recipient/browser/', import.meta.url);
+const assets = new URL('./dist/editor/browser/', import.meta.url);
 const contentTypes = {
   html: 'text/html',
   js: 'application/javascript',
@@ -48,6 +49,12 @@ test('homepage fits the approved paper layout and preserves usable links on phon
           await route.fulfill({ contentType: 'application/json', body: bundle });
         }
       });
+      const privateRequests = [];
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith('/v1/') && path !== '/v1/public/resume')
+          privateRequests.push(request.method());
+      });
       await page.goto('http://127.0.0.1:' + server.address().port);
       const main = page.getByRole('main');
       const name = main.getByRole('heading', { level: 1 });
@@ -85,6 +92,23 @@ test('homepage fits the approved paper layout and preserves usable links on phon
       assert.equal(await papers.count(), 2);
       await checkColumns();
 
+      assert.deepEqual(privateRequests, []);
+      const workspace = page.getByRole('link', { name: 'My resumes' });
+      assert.equal(await workspace.getAttribute('href'), '/admin/editor');
+      const print = page.getByRole('button', { name: 'Print resume' });
+      for (const control of [
+        page.getByRole('button', { name: 'Reading view' }),
+        workspace,
+        print,
+      ]) {
+        await page.keyboard.press('Tab');
+        assert.ok(await control.evaluate((element) => element === document.activeElement));
+      }
+      await page.evaluate(() => {
+        window.print = () => document.body.setAttribute('data-print-requested', '');
+      });
+      await page.keyboard.press('Enter');
+      await page.locator('body[data-print-requested]').waitFor();
       const links = main.getByRole('link');
       const labels = [
         'Accounting Companion',
@@ -104,7 +128,9 @@ test('homepage fits the approved paper layout and preserves usable links on phon
         assert.ok(await link.evaluate((element) => element === document.activeElement));
       }
       assert.equal(
-        await main.locator('button, input, textarea, select, [contenteditable]').count(),
+        await main
+          .locator('.paper :is(button, input, textarea, select, [contenteditable])')
+          .count(),
         0,
       );
 
@@ -114,6 +140,33 @@ test('homepage fits the approved paper layout and preserves usable links on phon
       await checkColumns();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+      await page.reload();
+      await main.locator('.reading').waitFor();
+      await papers.first().waitFor({ state: 'attached' });
+      assert.equal(await name.count(), 1);
+      assert.equal(await links.count(), labels.length);
+      assert.ok(await main.locator('.reading').isVisible());
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const pdf = await page.pdf({ preferCSSPageSize: true });
+      const load = getDocument({ data: Uint8Array.from(pdf), verbosity: 0 });
+      try {
+        const document = await load.promise;
+        assert.equal(document.numPages, 2);
+        for (const [number, heading] of [
+          [1, 'Experience'],
+          [2, 'Education'],
+        ]) {
+          const sheet = await document.getPage(number);
+          const text = (await sheet.getTextContent()).items.map((item) => item.str).join(' ');
+          assert.ok(text.includes(heading));
+          assert.doesNotMatch(text, /My resumes|Print resume|Reading view/);
+        }
+      } finally {
+        await load.destroy();
+      }
+      await page.getByRole('button', { name: 'Page view' }).click();
+      await print.waitFor();
+      assert.deepEqual(privateRequests, []);
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ media: 'print' });
       assert.equal(await page.getByRole('banner').isVisible(), false);

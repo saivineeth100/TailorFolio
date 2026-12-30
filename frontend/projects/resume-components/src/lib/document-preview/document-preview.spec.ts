@@ -19,6 +19,35 @@ it('swaps the paper dimensions without rounding fractional margins and reserves'
   expect(() => printGeometry({ MarginLeft: mm(209), MarginRight: mm(1) })).toThrow(RangeError);
 });
 
+it('assigns a named print page only to a dedicated printable preview', () => {
+  const fixture = TestBed.createComponent(DocumentPreview);
+  const host = fixture.nativeElement as HTMLElement;
+  const document: ResumeDocument = {
+    root: { handle: 'root', role: 'Document', style: {}, children: [] },
+    page: {},
+    destinations: [],
+  };
+  fixture.componentRef.setInput('document', document);
+  fixture.componentRef.setInput('paperLayout', true);
+  fixture.detectChanges();
+  expect(host.hasAttribute('data-print-page')).toBe(false);
+  fixture.componentRef.setInput('printable', true);
+  fixture.detectChanges();
+  expect(host.getAttribute('data-print-page')).toBe('a4');
+  fixture.componentRef.setInput('document', {
+    ...document,
+    page: {
+      Paper: { $type: 'paper', size: 1 },
+      Orientation: { $type: 'orientation', orientation: 1 },
+    },
+  });
+  fixture.detectChanges();
+  expect(host.getAttribute('data-print-page')).toBe('letter-landscape');
+  fixture.componentRef.setInput('paperLayout', false);
+  fixture.detectChanges();
+  expect(host.hasAttribute('data-print-page')).toBe(false);
+});
+
 it('renders ordered fragments as text and permits only supported link destinations', () => {
   const fixture = TestBed.createComponent(DocumentPreview);
   const document: ResumeDocument = {

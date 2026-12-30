@@ -26,7 +26,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "projects/editor/src/main.ts",
-            "baseHref": "/admin/",
+            "baseHref": "/",
             "tsConfig": "projects/editor/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -43,6 +43,21 @@
                 "glob": "LICENSE",
                 "input": "node_modules/@fontsource-variable/noto-serif",
                 "output": "licenses/noto-serif"
+              },
+              {
+                "glob": "pdf.worker.min.mjs",
+                "input": "node_modules/pdfjs-dist/build",
+                "output": "pdfjs"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/pdfjs-dist",
+                "output": "pdfjs"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/wasm",
+                "output": "pdfjs/wasm"
               },
               {
                 "glob": "LICENSE",
@@ -112,118 +127,6 @@
             },
             "development": {
               "buildTarget": "editor:build:development"
-            }
-          },
-          "defaultConfiguration": "development"
-        },
-        "test": {
-          "builder": "@angular/build:unit-test"
-        }
-      }
-    },
-    "recipient": {
-      "projectType": "application",
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "scss"
-        }
-      },
-      "root": "projects/recipient",
-      "sourceRoot": "projects/recipient/src",
-      "prefix": "app",
-      "architect": {
-        "build": {
-          "builder": "@angular/build:application",
-          "options": {
-            "browser": "projects/recipient/src/main.ts",
-            "tsConfig": "projects/recipient/tsconfig.app.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/@fontsource-variable/noto-sans",
-                "output": "licenses/noto-sans"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/@fontsource-variable/noto-serif",
-                "output": "licenses/noto-serif"
-              },
-              {
-                "glob": "pdf.worker.min.mjs",
-                "input": "node_modules/pdfjs-dist/build",
-                "output": "pdfjs"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/pdfjs-dist",
-                "output": "pdfjs"
-              },
-              {
-                "glob": "**/*",
-                "input": "node_modules/pdfjs-dist/wasm",
-                "output": "pdfjs/wasm"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/@fontsource-variable/inter",
-                "output": "licenses/inter"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/@fontsource-variable/noto-sans-devanagari",
-                "output": "licenses/noto-sans-devanagari"
-              },
-              {
-                "glob": "LICENSE",
-                "input": "node_modules/@fontsource-variable/noto-sans-telugu",
-                "output": "licenses/noto-sans-telugu"
-              }
-            ],
-            "styles": [
-              "node_modules/@fontsource-variable/noto-sans/index.css",
-              "node_modules/@fontsource-variable/noto-serif/index.css",
-              "node_modules/@fontsource-variable/noto-sans-devanagari/index.css",
-              "node_modules/@fontsource-variable/noto-sans-telugu/index.css",
-              "projects/recipient/src/styles.scss"
-            ]
-          },
-          "configurations": {
-            "production": {
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
-                }
-              ],
-              "outputHashing": "all"
-            },
-            "development": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true
-            }
-          },
-          "defaultConfiguration": "production"
-        },
-        "serve": {
-          "builder": "@angular/build:dev-server",
-          "configurations": {
-            "production": {
-              "buildTarget": "recipient:build:production"
-            },
-            "development": {
-              "buildTarget": "recipient:build:development"
             }
           },
           "defaultConfiguration": "development"

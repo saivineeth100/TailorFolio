@@ -84,14 +84,10 @@ async function mount(page) {
     if (pathname === '/v1/public/shares/' + reference) return route.fulfill({ json: bundle });
     if (api.has(pathname)) return route.fulfill({ json: api.get(pathname) });
 
-    const ownerAsset = pathname.startsWith('/admin/');
-    const path =
-      pathname === sharePath || (ownerAsset && request.isNavigationRequest())
-        ? 'index.html'
-        : pathname.slice(ownerAsset ? '/admin/'.length : 1);
+    const path = request.isNavigationRequest() ? 'index.html' : pathname.slice(1);
     if (!/^(?:media\/)?[\w.-]+$/.test(path) || path.includes('..')) return route.abort();
     return route.fulfill({
-      path: join('dist', ownerAsset ? 'editor' : 'recipient', 'browser', path),
+      path: join('dist', 'editor', 'browser', path),
     });
   });
 }

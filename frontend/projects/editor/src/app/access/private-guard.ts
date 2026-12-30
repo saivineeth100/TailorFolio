@@ -13,9 +13,10 @@ export const privateGuard: CanActivateChildFn = (route, state) => {
       map(
         (ok) =>
           ok ||
-          new RedirectCommand(router.parseUrl('/access'), {
+          new RedirectCommand(router.parseUrl('/admin/access'), {
             browserUrl: state.url,
-            replaceUrl: true,
+            // Preserve the previous page when following a link from the homepage.
+            replaceUrl: !router.lastSuccessfulNavigation(),
           }),
       ),
     );

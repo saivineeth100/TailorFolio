@@ -9,7 +9,7 @@ it('checks current admin membership on a users bookmark before any account list 
   });
   const http = TestBed.inject(HttpTestingController);
   const harness = await RouterTestingHarness.create();
-  const navigating = harness.navigateByUrl('/users');
+  const navigating = harness.navigateByUrl('/admin/users');
   const access = await vi.waitFor(() => http.expectOne('/v1/access/admin'));
   access.flush(null, { status: 204, statusText: 'OK' });
   http.expectNone('/v1/admin/users');

@@ -1,7 +1,10 @@
 <section class="review" aria-labelledby="review-heading">
   <div class="review-controls">
-    <h2 id="review-heading" tabindex="-1">Review and sharing</h2>
+    <h2 #reviewHeading id="review-heading" tabindex="-1">Review and sharing</h2>
     <p role="status">{{ busy() ? 'Working...' : message() }}</p>
+    @if (preview()) {
+      <button type="button" class="jump" (click)="paperPreview.focus()">View print preview</button>
+    }
     <fieldset [disabled]="busy()">
       <legend>Review saved draft</legend>
       <p>First review saves the default layout if you have not chosen one.</p>
@@ -54,7 +57,13 @@
       }
       @if (canFreeze() || pendingFreeze()) {
         <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
-          {{ pendingFreeze() ? 'Retry saving revision' : 'Approve and save revision' }}
+          {{
+            pendingFreeze()
+              ? busy()
+                ? 'Saving revision...'
+                : 'Retry saving revision'
+              : 'Approve and save revision'
+          }}
         </button>
       }
     </fieldset>
@@ -138,7 +147,15 @@
         <legend>Deliver revision {{ revision.number }}</legend>
         @if (pendingShare(); as pending) {
           <button type="button" class="primary" (click)="createShare(pending.privateExport)">
-            {{ pending.privateExport ? 'Retry clean export' : 'Retry creating web link' }}
+            {{
+              busy()
+                ? pending.privateExport
+                  ? 'Preparing PDF...'
+                  : 'Creating web link...'
+                : pending.privateExport
+                  ? 'Retry clean export'
+                  : 'Retry creating web link'
+            }}
           </button>
         } @else {
           <label
@@ -229,7 +246,9 @@
                 <button type="button" [disabled]="!!pendingShare()" (click)="withdraw(share)">
                   Withdraw link
                 </button>
-                @if (share.pdfReady) {
+                @if (preparingPdf() === share.id) {
+                  <span role="status">Preparing hosted PDF...</span>
+                } @else if (share.pdfReady) {
                   <a [href]="viewerPath(share)" rel="noreferrer" target="_blank">Open hosted PDF</a>
                   <button type="button" (click)="copyLink(viewerPath(share))">
                     Copy PDF viewer link
@@ -322,7 +341,9 @@
                 <p>{{ share.revokedAt ? 'Web link withdrawn' : 'Web link expired' }}</p>
               }
             } @else if (active(share)) {
-              @if (share.pdfReady) {
+              @if (preparingPdf() === share.id) {
+                <span role="status">Preparing clean PDF...</span>
+              } @else if (share.pdfReady) {
                 <a [href]="ownerPdf(share)" download="resume.pdf">Download clean PDF</a>
               } @else {
                 <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
@@ -348,7 +369,7 @@
     }
   </div>
 
-  <section class="review-preview" aria-label="Reviewed paper preview">
+  <section #paperPreview tabindex="-1" class="review-preview" aria-label="Reviewed paper preview">
     @if (selected(); as revision) {
       <h3>Revision {{ revision.number }}</h3>
       <p>
@@ -359,7 +380,9 @@
       <h3>Recipient print preview</h3>
     }
     @if (activeView() && preview(); as reviewed) {
+      <button type="button" class="jump" (click)="reviewHeading.focus()">Back to review</button>
       <tf-document-preview
+        [printable]="true"
         [document]="reviewed"
         [paperLayout]="true"
         [paginate]="true"

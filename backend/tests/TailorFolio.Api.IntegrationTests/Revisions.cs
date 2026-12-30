@@ -73,6 +73,49 @@ public sealed class Revisions(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SharedFrontendServesOnlyTheFrozenBundleEvenWithAnOwnerCookie()
+    {
+        using var owner = Accounts.Client(host);
+        using var visitor = Accounts.Client(host);
+        var fixture = await PrepareAsync(owner);
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        Assert.NotNull(review.Approval);
+        var revision = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var share = await PostAsync<DistributionReference>(owner, endpoint,
+            new CreateDistribution(Guid.NewGuid(), revision.Id, DateTimeOffset.UtcNow.AddDays(1)));
+        Assert.NotNull(share.SharePath);
+        var url = $"/v1/public/shares/{share.SharePath[3..]}";
+        var expected = await owner.GetStringAsync($"{fixture.Revisions}/{revision.Id}/recipient", Token);
+        var homepage = await visitor.GetStringAsync("/v1/public/resume", Token);
+        Assert.Equal(homepage, await owner.GetStringAsync("/v1/public/resume", Token));
+        using var denied = await visitor.GetAsync($"{fixture.Workspace}/profile", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+
+        foreach (var session in new[] { visitor, owner })
+        {
+            using var response = await session.GetAsync(url, Token);
+            response.EnsureSuccessStatusCode();
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var content = await response.Content.ReadAsStringAsync(Token);
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(content)));
+            Assert.DoesNotContain(HiddenText, content);
+            Assert.DoesNotContain(HiddenCaption, content);
+        }
+
+        using var withdrawal = await owner.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawal.EnsureSuccessStatusCode();
+        foreach (var session in new[] { visitor, owner })
+        {
+            using var unavailable = await session.GetAsync(url, Token);
+            Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+            Assert.True(unavailable.Headers.CacheControl?.NoStore);
+            Assert.Equal(homepage, await session.GetStringAsync("/v1/public/resume", Token));
+        }
+    }
+
+    [Fact]
     public async Task FreezeIndexesAcceptedSourcesAndRestoresAnIndependentCopyAfterCorrection()
     {
         using var client = Accounts.Client(host);

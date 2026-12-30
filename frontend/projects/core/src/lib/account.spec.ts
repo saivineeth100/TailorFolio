@@ -115,3 +115,38 @@ it('rechecks access without interrupting saves and locks on a different identity
   expect(pending.cancelled).toBe(true);
   expect(api.session().page).toBe('forbidden');
 });
+
+it('waits for PDF staging without extending other requests or surviving session expiry', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+  const render = () => {
+    const result = firstValueFrom(account.reviewSharing('w', 'draft', 'render', 'copy'));
+    http.expectOne('/v1/auth/csrf').flush({ token: 'example' });
+    const request = http.expectOne('/v1/workspaces/w/distributions/copy/pdf');
+    expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('example');
+    return { request, result };
+  };
+
+  vi.useFakeTimers();
+  try {
+    const slow = render();
+    const ordinary = firstValueFrom(account.reviewSharing('w', 'draft', 'history'));
+    const history = http.expectOne('/v1/workspaces/w/resumes/draft/revisions');
+    vi.advanceTimersByTime(30_000);
+    await expect(ordinary).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(history.cancelled).toBe(true);
+    expect(slow.request.cancelled).toBe(false);
+    slow.request.flush(null, { status: 204, statusText: 'OK' });
+    await expect(slow.result).resolves.toBeNull();
+
+    const expired = render();
+    account.suspend();
+    expect(expired.request.cancelled).toBe(true);
+    await expect(expired.result).rejects.toMatchObject({ name: 'EmptyError' });
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -367,7 +367,7 @@ it('opens tailoring for a job-linked resume and reloads accepted wording through
   });
   update();
   const select = root.querySelector<HTMLSelectElement>(
-    'app-tailoring-review #suggestions-heading + .actions select',
+    'app-tailoring-review #suggestions-heading ~ .actions select',
   );
   if (!select) throw Error('Missing suggestion field control');
   select.selectedIndex = 1;

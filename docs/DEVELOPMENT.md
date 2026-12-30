@@ -21,8 +21,8 @@ The first build uses the SDK's `dnx` launcher to fetch the matching Aspire CLI b
 
 | Local service | What to expect |
 |---|---|
-| [Public resume](http://localhost:4200/) | The recipient app reads the published recipient bundle from the API. |
-| [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same development origin forwards workspace requests to port 4201 and `/v1/` requests to the API. The router waits for the matching access check to return 204. |
+| [Public resume](http://localhost:4200/) | The homepage reads the published bundle without requesting a private session. |
+| [Editor](http://localhost:4200/admin/editor/) and [administration](http://localhost:4200/admin/) | The same Angular app loads the workspace on demand and proxies API requests. The router waits for the matching access check to return 204. |
 | [API](http://localhost:5101/health/live) | Liveness returns 204. This host also serves `/v1/designs` and `/mcp`. |
 | PostgreSQL | Aspire starts PostgreSQL 18 and supplies the connection to the API. The API initializes both EF contexts before serving requests. |
 
@@ -32,7 +32,7 @@ Only PostgreSQL runs in Docker. Integration tests start Aspire automatically and
 
 ## Run the public resume without Aspire
 
-Build the shared libraries using the locked frontend setup, then serve `recipient` with the
+Build the shared libraries using the locked frontend setup, then serve `editor` with the
 existing development proxy configured for a migrated local API:
 
 ```sh
@@ -41,11 +41,10 @@ npm ci
 for library in core ui-kit resume-components design-studio; do
   npx ng build "$library"
 done
-TAILORFOLIO_API=http://127.0.0.1:5101 npx ng serve recipient --proxy-config aspire.proxy.cjs
+TAILORFOLIO_API=http://127.0.0.1:5101 npx ng serve editor --proxy-config aspire.proxy.cjs
 ```
 
-The recipient app runs at `http://localhost:4200/`. Use Aspire for the workspace routes and
-API, or the manual backend setup below. Follow the [deployment guide](../deploy/README.md#publish-the-homepage-resume) to replace the public homepage with a frozen revision.
+Open `http://localhost:4200/` and choose **My resumes**. The same build serves the homepage, workspace, shared resume and PDF viewer. The proxy forwards API, redirect and PDF byte requests to the backend. Follow the [deployment guide](../deploy/README.md#publish-the-homepage-resume) to replace the public homepage with a frozen revision.
 
 ## Test the editor prototype
 
@@ -135,7 +134,7 @@ From the repository root, run the full suite.
 scripts/verify.sh
 ```
 
-The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all six Angular projects.
+The workflow checks ignore rules and project boundaries, restores locked packages, builds the solution, checks formatting, runs the backend tests and builds and tests all five Angular projects.
 
 The [backend test script](../scripts/test-backend.sh) runs all 13 test assemblies with coverage. The API and MCP suites each start the database-only AppHost through `Aspire.Hosting.Testing`. Their [fixture](../backend/tests/IntegrationHost.cs) waits for PostgreSQL, checks for model drift, applies, rolls back and reapplies catalog and account migrations, then supplies the isolated connection to the in-process API. Aspire removes each container on teardown. Test results stay in the ignored `backend/TestResults/` folder.
 
@@ -152,7 +151,7 @@ Start each case from a fresh parse of [fixture v1](../fixtures/evidence-v1.json)
 | Matching unit project | Domain, contract or adapter behavior in its owning layer |
 | API integration | Controller, Identity and PostgreSQL behavior, including alternating owners on a pooled connection |
 | MCP integration | SDK discovery, authorization and tool behavior under an equivalent grant |
-| Angular project and consuming apps | Interaction, accessibility, owner preview and recipient output |
+| Angular library and consuming app | Interaction, accessibility, owner preview and recipient output |
 | Roadmap contributors and verification tasks | Run each applicable T and R case. Q12 repeats all cases on the release candidate |
 
 Plant the fixture markers in their designated fields. The owner may see all their own markers. The sample assistant request grants only the selected field. Recipients may also see the manual-only item when the owner explicitly selects it. Every audience excludes the other workspace. Use `check_output` in [evidence.py](../scripts/evidence.py) on extracted text and assert expected content separately so an empty response cannot establish success. The account integration tests exercise live account isolation.
@@ -960,8 +959,8 @@ Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs
 
 `scripts/verify.sh pdf-worker` also runs the hosted delivery check. It uses the
 packaged ASP.NET host, disposable PostgreSQL, the isolated Chromium worker,
-and the built recipient application. To rerun just the hosted check after
-building the worker, recipient and print assets, run
+and the built Angular app. A fresh demo workspace exercises profile validation, a custom component, draft isolation, printing and web link withdrawal at phone and desktop sizes. To rerun just the hosted check after
+building the worker, frontend and print assets, run
 `scripts/verify.sh hosted-delivery` from the repository root.
 
 The check freezes a multipage synthetic revision with a hidden field and
@@ -1085,7 +1084,7 @@ Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper previe
 
 The matrix runs Latin, Devanagari, Telugu and mixed-script text on A4 for each current starter layout. Four extra A4 cases cover a serif fallback, a wrapping URL, an oversized paragraph, and a missing optional section. It checks accessible heading and link order, text extraction and page boundaries, link annotations, visible styles, narrow-screen width, and embedded font subsets with Unicode maps. The component and PDF worker smoke tests also cover US Letter.
 
-The recipient build carries the locked Noto Devanagari and Telugu font files and OFL notices. The preview gives the bundled faces priority for their script ranges and lets the existing platform fonts handle Latin text. Chromium checks the actual faces used by the browser because PDF Type 3 subset names can be shared by different source faces. The column layout top-aligns its tracks so short sections do not stretch their tags to match a taller column.
+The frontend build carries the locked Noto Devanagari and Telugu font files and OFL notices. The preview gives the bundled faces priority for their script ranges and lets the existing platform fonts handle Latin text. Chromium checks the actual faces used by the browser because PDF Type 3 subset names can be shared by different source faces. The column layout top-aligns its tracks so short sections do not stretch their tags to match a taller column.
 
 The suite records case results and captures the first editor and PDF page and the recipient view for one mixed-script case in each layout. Find the local assets under `frontend/artifacts/output-assurance/` or the CI artifact named **output-assurance**. The recipient view uses a 360px viewport for reflow checks and 960px for the reference images.
 
@@ -1118,4 +1117,4 @@ Open a draft in Design Studio, select an Experience record and choose Standard, 
 
 New projections carry optional presentation metadata. Owner field mappings stay separate from recipient content. Existing approved rendering packages without the metadata remain readable.
 
-Run `scripts/verify.sh frontend-tests` for the editor and recipient builds and UI tests. Run `scripts/verify.sh backend-tests` for design, eligibility and version tests. Run `scripts/verify.sh pdf-worker` to confirm layout geometry, extraction, links and immutable replay on A4 and Letter.
+Run `scripts/verify.sh frontend-tests` for the unified application build and UI tests. Run `scripts/verify.sh backend-tests` for design, eligibility and version tests. Run `scripts/verify.sh pdf-worker` to confirm layout geometry, extraction, links and immutable replay on A4 and Letter.

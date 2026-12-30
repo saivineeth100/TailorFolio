@@ -15,7 +15,12 @@
   @if (paginate()) {
     <div class="print-status" role="status" [hidden]="!paginating">
       @if (pagePlan(); as plan) {
-        <p>{{ plan.pages === 1 ? '1 page' : plan.pages + ' pages' }}</p>
+        <div class="page-count">
+          <span>{{ plan.pages === 1 ? '1 page' : plan.pages + ' pages' }}</span>
+          @if (printable()) {
+            <button type="button" (click)="print()">Print resume</button>
+          }
+        </div>
         @if (plan.relaxedLineBreak) {
           <p>A long field needed a single line on one side of a page break.</p>
         }

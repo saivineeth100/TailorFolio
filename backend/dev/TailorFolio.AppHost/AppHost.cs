@@ -29,29 +29,22 @@ var api = builder.AddDotnetProject("api", $"{backend}/src/TailorFolio.Api")
     .WithHttpHealthCheck("/health/live", statusCode: 204)
     .WaitFor(database);
 
-// Both applications resolve shared libraries from dist. Build them once per session.
+// The frontend resolves shared libraries from dist. Build them once per session.
 var core = BuildLibrary("core");
 var uiKit = BuildLibrary("ui-kit");
 var components = BuildLibrary("resume-components").WaitForCompletion(uiKit);
 var studio = BuildLibrary("design-studio").WaitForCompletion(components);
 
-var editor = Serve("editor", 4201, "/admin/")
+builder.AddExecutable("frontend", "node", frontend, angularCli, "serve", "editor", "--port", "4200",
+        "--proxy-config", "aspire.proxy.cjs")
+    .WithHttpEndpoint(port: 4200, isProxied: false)
+    .WithHttpHealthCheck("/")
+    .WithEnvironment("TAILORFOLIO_API", api.GetEndpoint("http"))
+    .WaitFor(api)
     .WaitForCompletion(core)
     .WaitForCompletion(studio);
-
-// The public dev server mirrors the production paths on one origin.
-Serve("recipient", 4200, "/")
-    .WithArgs("--proxy-config", "aspire.proxy.cjs")
-    .WithEnvironment("TAILORFOLIO_EDITOR", editor.GetEndpoint("http"))
-    .WithEnvironment("TAILORFOLIO_API", api.GetEndpoint("http"))
-    .WaitForCompletion(components);
 
 builder.Build().Run();
 
 IResourceBuilder<ExecutableResource> BuildLibrary(string name) =>
     builder.AddExecutable($"build-{name}", "node", frontend, angularCli, "build", name);
-
-IResourceBuilder<ExecutableResource> Serve(string name, int port, string path) =>
-    builder.AddExecutable(name, "node", frontend, angularCli, "serve", name, "--port", port.ToString())
-        .WithHttpEndpoint(port: port, isProxied: false)
-        .WithHttpHealthCheck(path);

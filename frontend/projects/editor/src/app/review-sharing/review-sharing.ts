@@ -17,7 +17,7 @@ import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
 import { DocumentPreview, type ResumeDocument } from 'resume-components';
-import { finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
+import { defer, finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   linkMode,
   measurementOptions,
@@ -109,6 +109,7 @@ export class ReviewSharing implements OnInit {
     return labels;
   });
   protected readonly pendingFreeze = signal<FreezeRequest | null>(null);
+  protected readonly preparingPdf = signal<string | null>(null);
   protected readonly pendingShare = signal<ShareRequest | null>(null);
   protected readonly canShareWithDevice = typeof navigator.share === 'function';
   protected readonly diagnostic = previewDiagnostic;
@@ -469,9 +470,7 @@ export class ReviewSharing implements OnInit {
           if (!request.privateExport) this.resetDeliveryChoices();
         }),
         switchMap((share) =>
-          request.privateExport && !share.pdfReady
-            ? api.render(share.id).pipe(tap(() => this.remember({ ...share, pdfReady: true })))
-            : of(null),
+          request.privateExport && !share.pdfReady ? this.preparePdf(share) : of(null),
         ),
       ),
       () => {
@@ -492,11 +491,20 @@ export class ReviewSharing implements OnInit {
     );
   }
 
+  private preparePdf(share: Share) {
+    return defer(() => {
+      this.preparingPdf.set(share.id);
+      return this.api().render(share.id);
+    }).pipe(
+      tap(() => this.remember({ ...share, pdfReady: true })),
+      finalize(() => this.preparingPdf.set(null)),
+    );
+  }
+
   protected render(share: Share) {
     this.run(
-      this.api().render(share.id),
+      this.preparePdf(share),
       () => {
-        this.remember({ ...share, pdfReady: true });
         this.message.set(share.sharePath ? 'Hosted PDF is ready.' : 'Clean PDF ready to download.');
       },
       'Could not prepare the PDF. Try again.',

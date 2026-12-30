@@ -207,7 +207,7 @@
             type="submit"
             [disabled]="copyBusy() || listBusy() || !forkTitle().trim() || !forkBase()"
           >
-            {{ copyAttempt() ? 'Retry copy' : 'Create copy' }}
+            {{ copyBusy() ? 'Copying...' : copyAttempt() ? 'Retry copy' : 'Create copy' }}
           </button>
           <button class="cancel" type="button" [disabled]="copyBusy()" (click)="cancelCopy()">
             Cancel

@@ -14,9 +14,10 @@ switch_to() {
 check_origin() {
   local request=(curl -q -sS --max-time 5 --noproxy '*' --resolve "$domain:443:127.0.0.1")
   local url="https://$domain"
-  "${request[@]}" -f "$url/" | cmp -s - site/index.html || return 1
-  "${request[@]}" -f "$url/admin/editor/" | cmp -s - site/admin/index.html || return 1
-  "${request[@]}" -f "$url/admin/" | cmp -s - site/admin/index.html || return 1
+  local route
+  for route in / /admin/ /admin/editor/ /admin/users/; do
+    "${request[@]}" -f "$url$route" | cmp -s - site/index.html || return 1
+  done
   request+=(-o /dev/null -w '%{http_code}')
   [[ $("${request[@]}" "$url/health/live") == 204 ]] &&
     [[ $("${request[@]}" "$url/v1/access/editor") == 401 ]] &&
@@ -58,8 +59,7 @@ main() {
   exec 9>/run/lock/tailorfolio-deploy.lock
   flock -n 9
   grep -Fq '<base href="/"' site/index.html
-  grep -Fq '<base href="/admin/"' site/admin/index.html
-  cmp -s site/admin/editor/index.html site/admin/index.html
+  test -s site/pdfjs/pdf.worker.min.mjs
   for assembly in Api Mcp Public; do test -s "api/TailorFolio.$assembly.dll"; done
   bash deploy/setup.sh "${1:-false}"
   # The upload directory can be root-only. Stage a readable, root-owned release

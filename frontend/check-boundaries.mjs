@@ -5,7 +5,6 @@ import ts from 'typescript';
 
 const allowed = {
   editor: ['core', 'ui-kit', 'resume-components', 'design-studio'],
-  recipient: ['ui-kit', 'resume-components'],
   core: [],
   'ui-kit': [],
   'resume-components': ['ui-kit'],
@@ -13,8 +12,11 @@ const allowed = {
 };
 
 function checkImport(owner, file, specifier) {
+  const publicRoot = resolve('projects/editor/src/app/public');
+  const isPublic = resolve(file).startsWith(publicRoot + sep);
   if (specifier.startsWith('.') || specifier.startsWith('/')) {
     const target = resolve(dirname(file), specifier);
+    if (isPublic) assert(target.startsWith(publicRoot + sep), 'Private file: ' + specifier);
     const path = relative(resolve('projects', owner), target);
     assert(!path.startsWith('..' + sep), 'Cross-project relative import: ' + specifier);
     return;
@@ -22,6 +24,8 @@ function checkImport(owner, file, specifier) {
   const library = specifier.split('/')[0];
   if (Object.hasOwn(allowed, library)) {
     assert.equal(specifier, library, 'Deep import: ' + specifier);
+    if (isPublic)
+      assert(['ui-kit', 'resume-components'].includes(library), 'Private library: ' + library);
     assert(allowed[owner].includes(library), owner + ' cannot import ' + library);
   }
   assert(!/^(projects|dist)\//.test(specifier), 'Private import: ' + specifier);
@@ -42,11 +46,17 @@ function checkFile(owner, file) {
   visit(source);
 }
 
-const fixture = 'projects/recipient/src/check.ts';
-for (const bad of ['core', 'resume-components/src/private', '../../ui-kit/src/private']) {
-  assert.throws(() => checkImport('recipient', fixture, bad), assert.AssertionError);
+const fixture = 'projects/editor/src/app/public/check.ts';
+for (const bad of [
+  'core',
+  'design-studio',
+  '../access/access',
+  'resume-components/src/private',
+  '../../ui-kit/src/private',
+]) {
+  assert.throws(() => checkImport('editor', fixture, bad), assert.AssertionError);
 }
-checkImport('recipient', fixture, 'resume-components');
+checkImport('editor', fixture, 'resume-components');
 
 const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile).config;
 assert(config.compilerOptions.strict && config.angularCompilerOptions.strictTemplates);
@@ -59,4 +69,4 @@ for (const [name, project] of Object.entries(projects)) {
     if (file.endsWith('.ts')) checkFile(name, resolve(root, file));
   }
 }
-console.log('Verified all six Angular projects, strict settings and negative import fixtures.');
+console.log('Verified all five Angular projects, strict settings and negative import fixtures.');

@@ -31,7 +31,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 
 | HTTPS path | Expected result |
 |---|---|
-| [Public resume](https://tailorfolio.saivineeth.com/) | Read-only recipient app |
+| [Public resume](https://tailorfolio.saivineeth.com/) | Anonymous homepage in the same Angular build as the workspace |
 | `/r/{reference}` and `/viewer/{reference}` | Hosted web and PDF pages. Document and PDF requests require an active share. |
 | `/viewer/{reference}/file` and `/viewer/{reference}/download` | Authorized inline ranges and the separate optional attachment |
 | [Editor](https://tailorfolio.saivineeth.com/admin/editor/) | Workspace checks for the `User` role |
@@ -43,8 +43,11 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
 | `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
 
+The site package contains one Angular index. Nginx serves it at the root, each workspace bookmark and both hosted routes. During rollback it can still serve the previous admin index.
+
 Each deployment installs the hosted page routes, PDF worker MIME type and redirect route with capability logging disabled. CI checks the authenticated profile against disposable PostgreSQL.
 
+The browser and Nginx allow 90 seconds for PDF preparation, including the 75-second broker window. Ordinary workspace requests still time out in the client after 20 seconds.
 
 The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname stable for existing PDF links.
 

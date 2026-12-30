@@ -26,7 +26,7 @@ frontend_tests() (
   cd frontend
   mkdir -p test-results
   results=$(mktemp -d test-results/run.XXXXXXXX)
-  for project in core ui-kit resume-components design-studio editor recipient; do
+  for project in core ui-kit resume-components design-studio editor; do
     npx --no-install ng build "$project"
     npx --no-install ng test "$project" --watch=false --reporters=default --reporters=junit \
       --output-file="$results/$project.xml" --coverage --coverage-reporters=cobertura
@@ -67,7 +67,7 @@ pdf_worker() (
   (cd backend && dotnet restore --locked-mode src/TailorFolio.RenderWorker &&
     dotnet build --no-restore src/TailorFolio.RenderWorker)
   cd frontend
-  for project in core ui-kit resume-components design-studio editor recipient; do
+  for project in core ui-kit resume-components design-studio editor; do
     npx --no-install ng build "$project"
   done
   npx --no-install ng build editor --configuration production,pdf

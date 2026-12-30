@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Account } from 'core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { ReviewSharing } from './review-sharing';
 
 it('loads revision history and prevents review while there are unsaved edits', () => {
@@ -274,6 +274,15 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   expect(request).not.toHaveProperty('measurement');
   expect(request).not.toHaveProperty('links');
   const [second, first] = Array.from(root.querySelectorAll('.delivery'));
+  const staging = new Subject<void>();
+  reviewSharing.mockReturnValueOnce(staging);
+  click(first, 'Prepare hosted PDF');
+  expect(first.textContent).toContain('Preparing hosted PDF...');
+  expect(second.textContent).toContain('Prepare hosted PDF');
+  staging.error(new Error('Rendering failed'));
+  fixture.detectChanges();
+  expect(first.textContent).toContain('Prepare hosted PDF');
+  expect(root.textContent).toContain('Could not prepare the PDF');
   click(first, 'Delivery settings');
   expect(first.textContent).toContain('Measurement requested');
   expect(first.textContent).toContain(destination);
