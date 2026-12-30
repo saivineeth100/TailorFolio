@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EngagementDashboard } from './engagement-dashboard/engagement-dashboard';
 import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
@@ -39,7 +40,7 @@ const dayMilliseconds = 24 * 60 * 60 * 1000;
 
 @Component({
   selector: 'app-review-sharing',
-  imports: [DatePipe, DocumentPreview],
+  imports: [DatePipe, DocumentPreview, EngagementDashboard],
   templateUrl: './review-sharing.html',
   styleUrl: './review-sharing.scss',
 })

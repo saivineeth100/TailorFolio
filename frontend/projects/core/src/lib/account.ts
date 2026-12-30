@@ -418,6 +418,34 @@ export class Account {
     });
   }
 
+  engagementReport(
+    workspace: string,
+    revision: string,
+    filters: {
+      readonly from: string;
+      readonly until: string;
+      readonly timeZone: string;
+      readonly distribution?: string;
+      readonly occurrence?: string;
+      readonly linkClassification?: string;
+    },
+  ) {
+    return this.protect('editor', () => {
+      if (
+        !id(workspace) ||
+        !id(revision) ||
+        (filters.distribution !== undefined && !id(filters.distribution)) ||
+        (filters.occurrence !== undefined && (!filters.distribution || !id(filters.occurrence)))
+      ) {
+        throw new Error('Invalid engagement report resource');
+      }
+      return this.http.get<unknown>(
+        '/v1/workspaces/' + workspace + '/revisions/' + revision + '/engagement',
+        { params: { ...filters } },
+      );
+    });
+  }
+
   deliveryControls(
     workspace: string,
     distribution: string,
