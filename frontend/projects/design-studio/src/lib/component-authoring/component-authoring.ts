@@ -186,10 +186,9 @@ export class ComponentAuthoring {
           if (!element || !pane) continue;
           const bounds = pane.getBoundingClientRect();
           const item = element.getBoundingClientRect();
-          const toolbar = pane.querySelector('.view-controls')?.clientHeight ?? 0;
-          if (item.top < bounds.top + toolbar || item.bottom > bounds.bottom)
+          if (item.top < bounds.top || item.bottom > bounds.bottom)
             pane.scrollTop +=
-              item.top - bounds.top - Math.max(toolbar, (bounds.height - item.height) / 2);
+              item.top - bounds.top - Math.max(0, (bounds.height - item.height) / 2);
         }
       },
       { injector: this.injector },

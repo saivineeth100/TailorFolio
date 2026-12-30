@@ -120,3 +120,7 @@ legend {
     padding: 0.35rem;
   }
 }
+
+main:has(.building) {
+  padding: 0;
+}

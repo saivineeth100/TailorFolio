@@ -1,17 +1,28 @@
 <section aria-label="Custom components" [class.builder]="authoring()">
   @if (authoring()) {
     <header>
-      <button type="button" class="back" (click)="close()">&#8592; Resume</button>
-      <span class="divider"></span>
-      <input
-        aria-label="Component name"
-        maxlength="120"
-        #label
-        placeholder="Name your component"
-        [value]="name()"
-        (input)="name.set(label.value)"
-      />
-      <div class="modes">
+      <div class="identity">
+        <button
+          type="button"
+          class="back"
+          aria-label="Back to resume"
+          title="Back to resume"
+          (click)="close()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+          ><span>Resume</span>
+        </button>
+        <span class="divider"></span>
+        <input
+          aria-label="Component name"
+          maxlength="120"
+          #label
+          placeholder="Name your component"
+          [value]="name()"
+          (input)="name.set(label.value)"
+        />
+      </div>
+      <div class="modes" role="group" aria-label="Canvas view">
         <button
           type="button"
           [attr.aria-pressed]="!inResume()"
@@ -28,30 +39,106 @@
           In resume
         </button>
       </div>
-      <button
-        type="button"
-        aria-label="Undo block change"
-        title="Undo"
-        [disabled]="!history().length"
-        (click)="travel(false)"
-      >
-        &#8630;
-      </button>
-      <button
-        type="button"
-        aria-label="Redo block change"
-        title="Redo"
-        [disabled]="!future().length"
-        (click)="travel(true)"
-      >
-        &#8631;
-      </button>
-      <button type="button" [attr.aria-pressed]="clean()" (click)="clean.set(!clean()); reveal()">
-        {{ clean() ? 'Back to edit' : 'Preview' }}
-      </button>
-      <button type="button" class="primary" [disabled]="!ready()" (click)="save()">
-        Save component
-      </button>
+      <div class="toolbar-end">
+        <div class="commands">
+          <button
+            type="button"
+            aria-label="Undo block change"
+            title="Undo"
+            [disabled]="!history().length"
+            (click)="travel(false)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label="Redo block change"
+            title="Redo"
+            [disabled]="!future().length"
+            (click)="travel(true)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            popovertarget="component-view-settings"
+            aria-label="Preview data and zoom"
+            title="Preview data and zoom"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+              <circle cx="9" cy="7" r="2" />
+              <circle cx="15" cy="17" r="2" />
+            </svg>
+          </button>
+          <div class="view-controls" popover="auto" id="component-view-settings">
+            <h3>Preview settings</h3>
+            <label
+              >Record<select
+                aria-label="Preview data"
+                #data
+                [value]="record()"
+                (change)="record.set(data.value); reveal()"
+              >
+                <option value="">Sample data</option>
+                @for (entry of sources(); track entry.id) {
+                  <option [value]="entry.id" [selected]="record() === entry.id">
+                    {{ entry.label }}
+                  </option>
+                }
+              </select></label
+            >
+            @if (clean() && inResume()) {
+              <p>Page preview fits the paper to the canvas.</p>
+            } @else {
+              <label
+                >Zoom<select
+                  aria-label="Preview zoom"
+                  #scale
+                  [value]="zoom()"
+                  (change)="zoom.set(+scale.value)"
+                >
+                  @for (factor of [75, 90, 100, 110, 125, 150]; track factor) {
+                    <option [selected]="zoom() === factor" [value]="factor">{{ factor }}%</option>
+                  }
+                </select></label
+              >
+            }
+            <button
+              type="button"
+              popovertarget="component-view-settings"
+              popovertargetaction="hide"
+            >
+              Done
+            </button>
+          </div>
+          <button
+            type="button"
+            [attr.aria-pressed]="clean()"
+            [attr.aria-label]="clean() ? 'Back to edit' : 'Preview'"
+            [title]="clean() ? 'Back to edit' : 'Preview'"
+            (click)="clean.set(!clean()); reveal()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="primary"
+          aria-label="Save component"
+          [disabled]="!ready()"
+          (click)="save()"
+        >
+          Save<span> component</span>
+        </button>
+      </div>
     </header>
   }
   <div
@@ -65,18 +152,26 @@
         <div class="modes">
           <button
             type="button"
-            [attr.aria-pressed]="!inspect()"
+            [attr.aria-pressed]="!inspect() && !showLayers()"
             (click)="inspect.set(false); showLayers.set(false)"
           >
             Elements
           </button>
           <button
             type="button"
-            [attr.aria-pressed]="inspect()"
+            [attr.aria-pressed]="inspect() && !showLayers()"
             [disabled]="!blocks().length"
-            (click)="inspect.set(true)"
+            (click)="inspect.set(true); showLayers.set(false)"
           >
             Edit block
+          </button>
+          <button
+            type="button"
+            class="mobile-layers"
+            [attr.aria-pressed]="showLayers()"
+            (click)="showLayers.set(true)"
+          >
+            Layers
           </button>
         </div>
         @if (inspect() && selected(); as block) {
@@ -295,41 +390,9 @@
     </div>
     @if (authoring()) {
       <section class="stage" aria-label="Component canvas">
-        <div class="view-controls">
-          <button
-            type="button"
-            class="mobile-layers"
-            [hidden]="clean()"
-            (click)="showLayers.set(!showLayers())"
-          >
-            {{ showLayers() ? 'Tools' : 'Layers' }}
-          </button>
-          <select
-            aria-label="Preview data"
-            #data
-            [value]="record()"
-            (change)="record.set(data.value); reveal()"
-          >
-            <option value="">Sample data</option>
-            @for (entry of sources(); track entry.id) {
-              <option [value]="entry.id" [selected]="record() === entry.id">
-                {{ entry.label }}
-              </option>
-            }
-          </select>
-          <select
-            aria-label="Preview zoom"
-            #scale
-            [value]="zoom()"
-            (change)="zoom.set(+scale.value)"
-          >
-            @for (factor of [75, 90, 100, 110, 125, 150]; track factor) {
-              <option [selected]="zoom() === factor" [value]="factor">{{ factor }}%</option>
-            }
-          </select>
-        </div>
         @if (contextual(); as doc) {
-          <div class="sheet" [style.zoom]="zoom() / 100">
+          <!-- Pagination measures unscaled paper dimensions. -->
+          <div class="sheet" [style.zoom]="clean() ? null : zoom() / 100">
             @if (clean()) {
               <tf-document-preview
                 [document]="doc"
@@ -350,11 +413,6 @@
           </div>
         } @else {
           <div class="isolation" [style.zoom]="zoom() / 100">
-            <div class="caption">
-              <strong>{{ name().trim() || 'Untitled component' }}</strong><span>{{
-                nameFor(recordKind())
-              }}</span>
-            </div>
             <div
               class="sheet card"
               (dragover)="

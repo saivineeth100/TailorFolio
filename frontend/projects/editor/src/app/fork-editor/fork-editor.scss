@@ -293,3 +293,7 @@ fieldset label {
     }
   }
 }
+
+:host:has(.building) > .design-mode {
+  display: none;
+}

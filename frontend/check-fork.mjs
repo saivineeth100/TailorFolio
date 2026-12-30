@@ -741,6 +741,12 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const builder = studioPanel.locator('.builder');
     const action = (name) => builder.getByRole('button', { name, exact: true });
     await builder.getByLabel('Component name').fill('Project intro');
+    const resumeNav = page.getByRole('navigation', { name: 'Resume views' });
+    assert.equal(await resumeNav.isVisible(), false);
+    assert.ok((await builder.locator('header').boundingBox()).height < 75);
+    await action('Preview data and zoom').click();
+    await builder.getByLabel('Preview zoom').selectOption('110');
+    await action('Done').click();
     await action('Heading').click();
     await action('Elements').click();
     await action('Text').dragTo(builder.locator('.drop'));
@@ -758,6 +764,13 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Edit component').click();
     await builder.locator('.row').nth(1).waitFor();
     assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok((await builder.locator('header').boundingBox()).height < 115);
+    await action('Layers').click();
+    await builder.locator('.layers').waitFor();
+    await action('Elements').click();
+    await builder.locator('.palette').waitFor();
+    await page.setViewportSize({ width: 1440, height: 920 });
     await builder.getByLabel('Component name').fill('Unsaved rename');
     page.once('dialog', (dialog) => dialog.dismiss());
     await builder.locator('.back').click();
@@ -769,6 +782,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
     await builder.locator('.back').click();
     await properties.waitFor();
+    await resumeNav.waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally {
     await browser.close();
