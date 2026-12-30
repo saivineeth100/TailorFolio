@@ -42,7 +42,9 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
               element('main', 'Column', {
                 weight: 2,
                 children: [
-                  element('work', 'Text', { text: 'Operations Analyst' }),
+                  element('job-section', 'Section', {
+                    children: [element('work', 'Text', { text: 'Operations Analyst' })],
+                  }),
                   ...(longPreview
                     ? [element('project', 'Text', { text: 'Project details\n'.repeat(41) })]
                     : []),
@@ -241,7 +243,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
                       node: { draft: { workspace: 'w', value: id }, value: 'long-section' },
                     },
                     {
-                      handle: 'work',
+                      handle: 'job-section',
                       node: { draft: { workspace: 'w', value: id }, value: 'education' },
                     },
                   ]
@@ -414,22 +416,43 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await reopenedPhone.close();
 
     deepSection = true;
+    design.nodes.find((n) => n.id === 'page').children.push({ node: 'sidebar', slot: 1 });
+    design.nodes.push({ id: 'sidebar', component: 'sidebar', componentVersion: 1, children: [] });
     const desktop = await open({ viewport: { width: 1200, height: 850 } });
-    const layouts = await desktop.locator('.tools').boundingBox();
+    const structure = await desktop.locator('.tools').boundingBox();
     const canvas = await desktop.locator('#studio-preview-panel').boundingBox();
     assert.ok(
-      layouts &&
+      structure &&
         canvas &&
-        layouts.x + layouts.width <= canvas.x &&
-        Math.abs(layouts.y - canvas.y) < 10,
+        canvas.x + canvas.width <= structure.x &&
+        Math.abs(structure.y - canvas.y) < 10,
     );
     const jumps = desktop.locator('.jump');
     await jumps.last().click();
-    const work = desktop.getByRole('button', { name: 'Operations Analyst / Inspect Style' });
-    await work.and(desktop.locator('.selected-text')).waitFor();
+    const work = desktop
+      .locator('#studio-preview-panel')
+      .getByText('Operations Analyst', { exact: true });
+    await desktop.locator('section.highlighted').waitFor();
     const visible = await work.boundingBox();
     assert.ok(visible && visible.y > canvas.y && visible.y + visible.height <= 850);
     assert.equal(await desktop.evaluate(() => window.scrollY), 0);
+    await work.hover();
+    const floating = desktop.locator('.floating');
+    assert.equal(await floating.evaluate((bar) => getComputedStyle(bar).opacity), '1');
+    await floating.locator('select').selectOption('sidebar');
+    await desktop
+      .locator('h4')
+      .filter({ hasText: 'Sidebar' })
+      .getByText('1', { exact: true })
+      .waitFor();
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    const emptyColumn = desktop.getByText('Drop a section here');
+    await emptyColumn.waitFor();
+    await work.hover();
+    await floating.locator('.grip').dragTo(emptyColumn);
+    await emptyColumn.waitFor({ state: 'hidden' });
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    await emptyColumn.waitFor();
     await desktop.locator('#studio-preview-panel').evaluate((pane) => (pane.scrollTop = 0));
     await desktop.getByRole('button', { name: 'Education included / Inspect Style' }).click();
     await desktop
@@ -437,7 +460,11 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       .filter({ hasText: /Project/ })
       .waitFor();
     assert.equal(await jumps.first().getAttribute('aria-pressed'), 'true');
+    const inspector = await desktop.locator('.properties').boundingBox();
+    assert.ok(inspector && inspector.x + inspector.width <= canvas.x);
+    await desktop.locator('.current .more').click();
     await desktop.locator('.current select').waitFor();
+    await desktop.locator('.current .more').click();
     const original = await jumps.allTextContents();
     await jumps.first().dragTo(jumps.last());
     await desktop.locator('.jump').first().filter({ hasText: 'Section' }).waitFor();
@@ -447,6 +474,12 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       .first()
       .filter({ hasText: /Project/ })
       .waitFor();
+    await jumps.last().dragTo(emptyColumn);
+    await emptyColumn.waitFor({ state: 'hidden' });
+    await desktop.locator('.current .more').click();
+    assert.equal(await desktop.locator('.current select').inputValue(), 'sidebar');
+    await desktop.getByRole('button', { name: 'Undo design change' }).click();
+    await emptyColumn.waitFor();
     await desktop.getByRole('button', { name: 'Blocks', exact: true }).click();
     await desktop.getByLabel('Find a block').fill('Stack');
     assert.equal(await desktop.locator('.tree li').count(), 1);

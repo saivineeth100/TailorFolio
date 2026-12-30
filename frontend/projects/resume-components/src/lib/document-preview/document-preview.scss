@@ -219,3 +219,12 @@ a:focus-visible {
     box-shadow: 0 2px 8px #163a3021;
   }
 }
+.editable-block {
+  position: relative;
+  &:hover,
+  &:focus-within {
+    --block-tools-outline: 1px solid var(--workspace-action);
+    --block-tools-opacity: 1;
+    --block-tools-events: auto;
+  }
+}

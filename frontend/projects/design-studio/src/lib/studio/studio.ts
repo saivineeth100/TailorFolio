@@ -84,6 +84,7 @@ export class Studio {
   private readonly placementHeading = viewChild<ElementRef<HTMLElement>>('placementHeading');
   private readonly properties = viewChild<ElementRef<HTMLHeadingElement>>('properties');
   private toolsScroll = 0;
+  protected readonly placement = viewChild(SectionPlacement);
   protected readonly trialPaper = viewChild<DocumentPreview>('trialPaper');
   protected readonly mobilePreview = signal(false);
   protected readonly tab = signal<'Layout' | 'Themes' | 'Components'>('Layout');
@@ -127,14 +128,24 @@ export class Studio {
       : this.rows();
   });
 
+  protected showLayouts() {
+    this.tab.set('Layout');
+    this.active.set('');
+    this.inspecting.set(false);
+    this.switchPanel('Sections');
+  }
+
   protected switchPanel(panel: (typeof this.panels)[number]) {
     this.panel.set(panel);
+    if (panel === 'Layouts') this.inspecting.set(false);
     this.query.set('');
     this.tools()?.nativeElement.scrollTo?.({ top: 0 });
     this.revealSelection();
   }
 
   protected followMove(id: string) {
+    if (this.panel() === 'Layouts') this.panel.set('Sections');
+    this.tab.set('Layout');
     if (this.active() !== id) this.componentOpen.set(false);
     this.active.set(id);
     this.focusedKey.set('');
@@ -290,6 +301,8 @@ export class Studio {
   }
 
   protected inspect(id: string, key = '') {
+    this.tab.set('Layout');
+    this.mobilePreview.set(false);
     this.query.set('');
     if (this.panel() === 'Layouts') this.panel.set('Sections');
     this.inspecting.set(true);
@@ -391,7 +404,7 @@ export class Studio {
       ) ?? this.variants()[0]
     );
   });
-  private readonly previewNodes = computed(
+  protected readonly previewNodes = computed(
     () =>
       new Map(
         this.preview()?.ownerReferences.flatMap(({ handle, node }) =>

@@ -491,7 +491,7 @@ GET `/v1/workspaces/{workspace}/resumes/{id}/design` for the active design and c
 
 ### Design studio (W07)
 
-Open a saved resume and choose **Design studio**. Save pending content changes before opening the studio. Under **Layout**, use **Sections** to jump to a section, drag it within its group, use the arrows or change its column. Select text in the preview to see the containing section and edit the block. The inspector separates **Style** from **Component** settings. On phones, use **Live view** to see the selection and close properties to return to the list.
+Open a saved resume and choose **Design studio**. Save pending content changes before opening the studio. On desktop, use the left panel for layouts, themes, components and selection settings. The **Structure** panel on the right lists sections and blocks. Hover over a section in the preview to reveal its drag handle, column picker and order arrows. Drop above or below another section to reorder it or switch columns. The same drag works in **Sections**, where you can also drop on an empty column. Open the three-dot menu beside a section to place or reorder it without dragging. Select text in the preview to see the containing section and edit the block. The inspector separates **Style** from **Component** settings. On phones, use **Live view** to see the selection and close properties to return to the list.
 
 Open **Blocks** to search the layout tree. The tree edits only the opened resume. Choose an item to change its component or variant, set a subtree theme, or reset a local style. **Set aside** keeps the item and its placement available for later placement. Use the preview to review the current candidate and **Save design to resume** to persist it.
 
@@ -997,7 +997,7 @@ In **Design**, select a mapped line on the canvas or a block in the layout tree.
 
 Select a field under **Content** in properties to edit its wording. Save or undo design edits first because both operations advance the same draft version. **Save wording** updates only this resume and refreshes the design. Source facts remain managed in Master profile.
 
-Choose a starter in **Design > Layout > Layouts** to preview the selected draft. Under **Arrange sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. A highlighted item can be placed directly in the preview before applying. Switching between starters keeps each arrangement until you apply or cancel. **Apply layout** updates the editable design. **Save design** keeps it on the draft. **Cancel trial** leaves the previous design intact.
+Choose a starter in **Design > Layouts** (on phones, **Design > Layout > Layouts**) to preview the selected draft. Under **Arrange sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. A highlighted item can be placed directly in the preview before applying. Switching between starters keeps each arrangement until you apply or cancel. **Apply layout** updates the editable design. **Save design** keeps it on the draft. **Cancel trial** leaves the previous design intact.
 
 All nine current starters include active manual text and achievements. Version 2 of the three general layouts includes all standard record types. Version 3 of each specialized layout keeps its curated sections and flags unmatched records for placement. An empty sidebar stays available as a destination in Studio and takes no space on the printed page.
 

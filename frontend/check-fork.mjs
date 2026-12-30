@@ -610,10 +610,10 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await page.setViewportSize({ width: 1440, height: 920 });
-    await button('Hide layout panel').click();
+    await button('Hide structure').click();
     await studioPanel.locator('.tools').waitFor({ state: 'hidden' });
     assert.equal(await properties.isVisible(), true);
-    await button('Show layout panel').click();
+    await button('Show structure').click();
     await button('Blocks').click();
     const blocks = studioPanel.locator('.tree button[draggable="true"]');
     const before = await blocks.allTextContents();

@@ -7,12 +7,12 @@ Authors draft layouts, themes and custom components and presents shared previews
   - `lib/`
     - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Synchronizes the selected section, searchable block tree, inspector and preview across moves and preview refreshes. Coordinates layout trials and tool navigation.
-      - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Groups placed sections by location and reports the selected or moved node while preserving its identity.
-      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Connects section jump buttons, drag ordering, destinations and arrow controls. Keeps unplaced items available in trials and the editor.
-      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Highlights the active row and omitted content and adapts the destination controls to panel width.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Separates Sections, Blocks and Layouts and shows field actions, style and component controls beside the live preview.
-      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Keeps the three desktop panes independently scrollable and switches between tools, properties and preview on phones.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates layout, theme and selection settings with the structure panel and maps preview handles to the section controls.
+      - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Validates section drops, preserves placement identity and applies order or column changes in a single design update.
+      - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Shares placement and reorder controls between the preview hover toolbar, section options and layout trial.
+      - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Shows section drop indicators, empty targets and a floating toolbar on hover or keyboard focus.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Places the section navigator and searchable tree beside the preview and supplies interactive section tools to the renderer.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Positions settings on the left and structure on the right with separate scroll areas. Switches views on phones.
       - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks placement identity, block selection and version-specific style inheritance.
     - `component-authoring/`
       - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.

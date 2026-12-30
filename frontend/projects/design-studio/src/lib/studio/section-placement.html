@@ -1,82 +1,144 @@
-@if (sections().length) {
-  @if (design().unplaced.length) {
-    <h3>Needs placement</h3>
-    <p role="status">Choose a location to include each item.</p>
-  } @else {
-    <h3>Arrange sections</h3>
-  }
-  @for (section of sections(); track section.node.id; let i = $index) {
-    @if (
-      selection() !== null && section.location && section.location !== sections()[i - 1]?.location
-    ) {
-      <h4>{{ section.location }}</h4>
-    }
-    <div
-      [class.navigator]="selection() !== null && !!section.parent"
-      [class.current]="selection() === section.node.id"
-      class="placement"
-      [class.unplaced]="!section.parent"
-    >
-      @if (selection() !== null && section.parent) {
-        <button
-          type="button"
-          class="jump"
-          draggable="true"
-          (dragstart)="
-            dragging.emit(section.node);
-            $event.dataTransfer?.setData('application/x-tailorfolio-block', section.node.id)
-          "
-          (dragend)="dragging.emit(null)"
-          (dragover)="$event.preventDefault()"
-          (drop)="dropped.emit({ event: $event, parent: section.parent, target: section.node })"
-          [title]="section.label"
-          [attr.aria-pressed]="selection() === section.node.id"
-          (click)="inspect.emit(section.node.id)"
-        >
-          {{ section.label }}
-        </button>
-      } @else {
-        <span>{{ section.label }}</span>
-      }
-      <select
-        #where
-        [attr.aria-label]="'Place ' + section.label"
-        (change)="relocate(section.node, section.parent, where.value)"
-      >
-        <option value="" [selected]="!section.parent">Not included</option>
-        @for (target of targets(); track target.node.id) {
-          <option [value]="target.node.id" [selected]="section.parent?.id === target.node.id">
-            {{ target.label }}
-          </option>
-        }
-      </select>
-
-      @if (section.parent; as parent) {
-        <div class="order">
-          <button
-            #up
-            type="button"
-            [attr.aria-label]="'Move ' + section.label + ' up'"
-            [attr.aria-disabled]="!canMove(parent, section.node.id, -1)"
-            (click)="reorder(parent, section.node.id, -1, up)"
-          >
-            &#8593;
-          </button>
-          <button
-            #down
-            type="button"
-            [attr.aria-label]="'Move ' + section.label + ' down'"
-            [attr.aria-disabled]="!canMove(parent, section.node.id, 1)"
-            (click)="reorder(parent, section.node.id, 1, down)"
-          >
-            &#8595;
-          </button>
-        </div>
-      } @else if (section.note) {
+@if (design().unplaced.length) {
+  <h3>Needs placement</h3>
+  <p role="status">Choose a location to include each item.</p>
+} @else if (sections().length) {
+  <h3>Arrange sections</h3>
+}
+@for (section of sections(); track section.node.id) {
+  @if (!section.parent || selection() === null) {
+    <div class="placement" [class.unplaced]="!section.parent">
+      <span>{{ section.label }}</span>
+      <ng-container
+        [ngTemplateOutlet]="actions"
+        [ngTemplateOutletContext]="{ $implicit: section }"
+      />
+      @if (section.note) {
         <small>{{ section.note }}</small>
       }
     </div>
   }
-} @else if (selection() !== null) {
-  <p>No sections yet. Open Blocks to edit individual items or choose a layout.</p>
 }
+@if (selection() !== null) {
+  @for (group of groups(); track group.node.id) {
+    <h4
+      (dragleave)="indicator.set('')"
+      (dragover)="hover($event, group.node.id, true)"
+      (drop)="drop($event, group.node)"
+      [class.destination]="indicator() === group.node.id"
+    >
+      {{ group.label }} <small>{{ group.rows.length }}</small>
+      @if (!group.rows.length) {
+        <span>Drop a section here</span>
+      }
+    </h4>
+    @for (section of group.rows; track section.node.id) {
+      @let id = section.node.id;
+      <div
+        class="navigator"
+        tabindex="-1"
+        [class.current]="selection() === id"
+        [class.before]="indicator() === id + ':before'"
+        [class.after]="indicator() === id + ':after'"
+        (dragleave)="indicator.set('')"
+        (dragover)="hover($event, id)"
+        (drop)="drop($event, group.node, id)"
+        (keydown.escape)="menu.set(''); more.focus()"
+      >
+        <button
+          type="button"
+          class="jump"
+          draggable="true"
+          (dragstart)="start($event, id)"
+          (dragend)="end()"
+          [title]="section.label"
+          [attr.aria-pressed]="selection() === id"
+          (click)="inspect.emit(id)"
+        >
+          {{ section.label }}
+        </button>
+        <button
+          #more
+          type="button"
+          class="more"
+          [attr.aria-label]="'Placement options for ' + section.label"
+          [attr.aria-expanded]="menu() === id"
+          (click)="menu.set(menu() === id ? '' : id)"
+        >
+          &#8943;
+        </button>
+        @if (menu() === id) {
+          <div class="options">
+            <ng-container
+              [ngTemplateOutlet]="actions"
+              [ngTemplateOutletContext]="{ $implicit: section }"
+            />
+          </div>
+        }
+      </div>
+    }
+  } @empty {
+    <p>Open Blocks to edit individual items or choose a layout.</p>
+  }
+}
+<ng-template #canvasTools let-handle>
+  @if (byHandle().get(handle); as row) {
+    @let id = row.node.id;
+    <div
+      class="canvas-zone"
+      [class.receiving]="dragging() && dragging() !== id"
+      [class.before]="indicator() === id + ':before'"
+      [class.after]="indicator() === id + ':after'"
+      (dragleave)="indicator.set('')"
+      (dragover)="hover($event, id)"
+      (drop)="row.parent && drop($event, row.parent, id)"
+    >
+      <div class="floating" role="group" [attr.aria-label]="row.label + ' placement'">
+        <button
+          class="grip"
+          type="button"
+          draggable="true"
+          [attr.aria-label]="'Move ' + row.label"
+          (dragstart)="start($event, id)"
+          (dragend)="end()"
+          (click)="inspect.emit(id)"
+          title="Drag to move or click to edit"
+        >
+          &#10303;
+        </button>
+        <ng-container
+          [ngTemplateOutlet]="actions"
+          [ngTemplateOutletContext]="{ $implicit: row, canvas: true }"
+        />
+      </div>
+    </div>
+  }
+</ng-template>
+<ng-template #actions let-section let-canvas="canvas">
+  <select
+    #where
+    [attr.aria-label]="(canvas ? 'Canvas placement for ' : 'Place ') + section.label"
+    (change)="relocate(section.node, section.parent, where.value)"
+  >
+    <option value="" [selected]="!section.parent">Not included</option>
+    @for (target of targets(); track target.node.id) {
+      <option [value]="target.node.id" [selected]="section.parent?.id === target.node.id">
+        {{ target.label }}
+      </option>
+    }
+  </select>
+  @if (section.parent; as parent) {
+    <div class="order">
+      @for (delta of [-1, 1]; track delta) {
+        <button
+          #arrow
+          type="button"
+          [attr.aria-label]="'Move ' + section.label + (delta === 1 ? ' down' : ' up')"
+          [attr.aria-disabled]="!canMove(parent, section.node.id, delta)"
+          (click)="reorder(parent, section.node.id, delta, arrow)"
+        >
+          {{ delta === 1 ? '&#8595;' : '&#8593;' }}
+        </button>
+      }
+    </div>
+  }
+</ng-template>

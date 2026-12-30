@@ -405,14 +405,18 @@ nav[hidden] {
 }
 
 @media (width>58rem) {
-  .studio:has(.properties:not([hidden])) {
-    grid-template-columns: minmax(17rem, 21%) minmax(0, 1fr) minmax(19rem, 23%);
+  .studio:not(:has(.trial-preview)) {
+    grid-template-columns: minmax(18rem, 22%) minmax(0, 1fr) minmax(15rem, 18%);
   }
-  .studio:has(.properties:not([hidden])) .preview {
+  .studio:not(:has(.trial-preview)) .preview {
     grid-area: 1/2;
   }
-  .properties {
+  .tools {
     grid-area: 1/3;
+  }
+  .settings,
+  .properties {
+    grid-area: 1/1;
   }
   .layout-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -643,20 +647,25 @@ nav[hidden] {
     display: block;
     margin-left: auto;
   }
-  .studio.wide-canvas {
-    grid-template-columns: minmax(0, 1fr);
-    > .tools {
-      display: none;
-    }
-    &:has(.properties:not([hidden])) {
-      grid-template-columns: minmax(0, 1fr) minmax(19rem, 24%);
-      .preview {
-        grid-area: 1/1;
-      }
-      .properties {
-        grid-area: 1/2;
-      }
-    }
+  .studio.wide-canvas:not(:has(.trial-preview)) {
+    grid-template-columns: minmax(18rem, 22%) minmax(0, 1fr);
+  }
+  .mobile-layouts {
+    display: none;
+  }
+}
+@media (max-width: 58rem) {
+  .desktop-layouts,
+  .gallery-default,
+  .settings-open .tools,
+  :host(.mobile-preview) .settings {
+    display: none;
+  }
+  .gallery-open:not(.settings-open) .tools {
+    margin-bottom: 0;
+  }
+  .gallery-open:not(.settings-open) .tools h2 {
+    display: none;
   }
 }
 
@@ -678,7 +687,9 @@ nav[hidden] {
     }
   }
 }
+.settings,
 .tools {
+  min-width: 0;
   margin-block: 0.65rem;
   border-radius: var(--workspace-panel-radius);
   background: white;
@@ -744,6 +755,7 @@ nav[hidden] {
       overflow: auto;
     }
     > .tools,
+    > .settings,
     > .properties {
       display: flex;
       flex-direction: column;
