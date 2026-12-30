@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -66,7 +67,14 @@ type PreviewState =
 
 @Component({
   selector: 'app-fork-editor',
-  imports: [ResumePage, DocumentPreview, DraftDesignEditor, ReviewSharing, TailoringReview],
+  imports: [
+    NgTemplateOutlet,
+    ResumePage,
+    DocumentPreview,
+    DraftDesignEditor,
+    ReviewSharing,
+    TailoringReview,
+  ],
   templateUrl: './fork-editor.html',
   styleUrl: './fork-editor.scss',
 })
@@ -215,7 +223,7 @@ export class ForkEditor implements OnInit {
   protected readonly contentUnavailable = computed(
     () => this.busy() || !!this.attempt() || this.needsLatest() || this.conflicts().length > 0,
   );
-  private readonly designEditor = viewChild(DraftDesignEditor);
+  protected readonly designEditor = viewChild(DraftDesignEditor);
   protected readonly designOpen = computed(() => this.mode() === 'Design');
   protected readonly designVisited = signal(false);
   protected readonly designBusy = signal(false);

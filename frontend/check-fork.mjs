@@ -432,6 +432,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .first()
       .getByRole('button', { name: 'Move down' });
     await page.getByRole('button', { name: /Test resume/ }).tap();
+    const toolbar = page.locator('app-fork-editor > .toolbar');
+    for (const width of [320, 390, 1024, 1430]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      assert.ok((await toolbar.boundingBox()).height < (width < 900 ? 105 : 65));
+      assert.ok(await toolbar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+      const tabs = await toolbar
+        .locator('.views button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      assert.equal(tabs.length, 5);
+      assert.equal(new Set(tabs).size, 1);
+    }
+    await page.setViewportSize(viewport);
     await button('Tailoring').press('Enter');
     const tailoringHeading = page.getByRole('heading', { name: 'Tailoring review', exact: true });
     await tailoringHeading.waitFor();
@@ -503,6 +515,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(readingColumns[0].y < readingColumns[1].y);
 
     const paperLayout = button('Full page');
+    await toolbar.locator('.paper-toggle').waitFor();
     await paperLayout.tap();
     const paper = canvas.locator('[data-print-surface]');
     // Measurement can load print fonts before pagination. Surface layout errors in the test.
@@ -638,6 +651,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await clean.waitFor();
 
     await button('Design').tap();
+    await toolbar.getByRole('button', { name: 'Save design to resume' }).waitFor();
     const studioPanel = page.locator('tf-studio');
     await button('Sections').waitFor();
     await studioPanel.locator('.layout-cards').waitFor({ state: 'hidden' });

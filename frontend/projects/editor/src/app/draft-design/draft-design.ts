@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -10,6 +11,8 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account } from 'core';
@@ -36,11 +39,13 @@ const previewDelayMs = 200;
 
 @Component({
   selector: 'app-draft-design',
-  imports: [Studio],
+  imports: [NgTemplateOutlet, Studio],
   templateUrl: './draft-design.html',
   styleUrl: './draft-design.scss',
 })
 export class DraftDesignEditor implements OnInit {
+  readonly sharedToolbar = input(false);
+  readonly toolbar = viewChild<TemplateRef<unknown>>('designToolbar');
   readonly workspace = input.required<string>();
   readonly id = input.required<string>();
   readonly title = input.required<string>();

@@ -283,75 +283,156 @@ app-fork-editor tf-document-preview {
 }
 
 app-fork-editor > .toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) 11.75rem;
+  grid-template-areas: 'back title tabs space actions';
+  align-items: center;
+  column-gap: 0.55rem;
   > button {
-    border-right-color: var(--workspace-border);
-    border-radius: 0;
+    grid-area: back;
   }
-  > div:nth-child(2) {
-    flex: 1 1 9rem;
+  button {
+    min-height: 2.4rem;
+    font-size: 0.81rem;
+    white-space: nowrap;
+  }
+  .identity {
+    grid-area: title;
     min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    padding-inline: 0.5rem;
+    border-left: 1px solid var(--workspace-border);
+    padding-left: 0.75rem;
   }
-  p {
+  h1 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.93rem;
+  }
+  .save-state {
+    grid-area: space;
+    justify-self: end;
     margin: 0;
-    border-radius: 0.3rem;
     font-size: 0.75rem;
-    font-weight: 500;
-    padding: 0.18rem 0.4rem;
-    background: #fef3c7;
-    color: #78350f;
-    border: 1px solid #f59e0b;
+    color: #92400e;
   }
   .saved {
-    color: #14532d;
-    background: #ecfdf3;
-    border-color: #bbf7d0;
+    color: #287153;
+  }
+  .message {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-self: center;
+    padding: 0.35rem;
+  }
+  .views {
+    grid-area: tabs;
+    background: var(--workspace-canvas);
+    border-radius: 0.55rem;
+    padding: 0.16rem;
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+  .views button {
+    min-height: 2.1rem;
+    padding-inline: 0.8rem;
   }
   .views button[aria-pressed='true'] {
-    background: transparent;
     color: var(--workspace-action);
-    border-radius: 0;
-    box-shadow: 0 2px var(--workspace-action);
+    background: white;
+    box-shadow: 0 1px 4px #1a305326;
+  }
+  .actions {
+    grid-area: actions;
+    justify-self: end;
+    flex-wrap: nowrap;
+    gap: 0.1rem;
   }
   .actions button[title] {
-    min-width: 2.25rem;
-    padding: 0.4rem;
+    min-width: 2.35rem;
+    padding: 0.3rem;
   }
   .actions svg {
     margin: 0;
   }
-  @media (max-width: 46rem) {
-    > div:nth-child(2) {
-      flex: 1 1 5rem;
-      gap: 0.15rem;
-      padding: 0;
+  .primary {
+    margin-left: 0.35rem;
+  }
+  .sharing-label,
+  .save-label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (width<=72rem) {
+  app-fork-editor > .toolbar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto 11.75rem;
+    .back-label {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .views button {
+      padding-inline: 0.55rem;
+    }
+  }
+}
+@media (width<=55rem) {
+  app-fork-editor > .toolbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'back title actions' 'tabs tabs tabs';
+    row-gap: 0.25rem;
+    .views {
+      justify-content: stretch;
+    }
+    .views button {
+      flex: 1;
+      padding-inline: 0.16rem;
+      font-size: clamp(0.69rem, 3.2vw, 0.8rem);
+    }
+    .identity {
+      padding-left: 0;
+      border: 0;
     }
     h1 {
       font-size: 0.85rem;
     }
-    p {
-      font-size: 0.7rem;
-      padding: 0.05rem 0.25rem;
+    .save-state {
+      grid-area: title;
+      justify-self: start;
+      align-self: end;
+      font-size: 0.68rem;
+    }
+    &:has(.save-state:not([hidden], .message)) .identity {
+      padding-bottom: 0.95rem;
+    }
+    .message {
+      grid-column: 1/-1;
+      grid-row: 3;
+      justify-self: start;
+    }
+    .actions button[title],
+    > button {
+      min-width: 2.1rem;
+      padding: 0.25rem;
     }
     .actions {
       gap: 0;
     }
-    .actions button[title] {
-      min-width: 1.75rem;
-      padding: 0.2rem;
-    }
-    .actions button.primary {
-      padding-inline: 0.45rem;
+    .primary {
+      margin-left: 0.15rem;
     }
   }
-  @media (max-width: 23rem) {
-    .actions {
-      width: 100%;
-      justify-content: flex-end;
+}
+@media (width<23rem) {
+  app-fork-editor > .toolbar {
+    padding-inline: 0.3rem;
+    .actions button[title] {
+      min-width: 1.9rem;
     }
   }
 }
@@ -390,13 +471,6 @@ app-fork-editor .content-list {
   ul button[aria-pressed='true'] {
     border: 1px solid #8aa2ec;
   }
-}
-app-fork-editor .preview:not(.preview-active *) .paper-toggle {
-  float: right;
-  margin-left: 1rem;
-}
-app-fork-editor .preview tf-document-preview {
-  clear: both;
 }
 app-fork-editor .inspector .actions button {
   flex: 1 1 auto;
