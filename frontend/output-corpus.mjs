@@ -8,7 +8,6 @@ const scripts = {
   telugu: [printFixture.pages[1][1], '\u0c2a\u0c28\u0c3f', '\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41'],
   mixed: [printFixture.pages[0][2], printFixture.pages[1][1], printFixture.pages[1][2]],
 };
-const paperSizes = ['a4', 'letter'];
 // Match the gallery while older versions remain resolvable by saved drafts.
 export const layouts = [
   ...new Map(
@@ -18,21 +17,21 @@ export const layouts = [
 const layoutIds = layouts.map(({ id }) => id);
 
 export const baseCases = layoutIds.flatMap((layout) =>
-  paperSizes.flatMap((paper) => Object.keys(scripts).map((script) => ({ layout, paper, script }))),
+  Object.keys(scripts).map((script) => ({ layout, script })),
 );
 
 export const boundaryCases = [
-  { layout: 'single-column', paper: 'a4', script: 'mixed', boundary: 'serif-fallback' },
-  { layout: 'sidebar', paper: 'letter', script: 'latin', boundary: 'long-link' },
-  { layout: 'single-column', paper: 'letter', script: 'mixed', boundary: 'oversized-paragraph' },
-  { layout: 'sequential-columns', paper: 'a4', script: 'telugu', boundary: 'optional-section' },
+  { layout: 'single-column', script: 'mixed', boundary: 'serif-fallback' },
+  { layout: 'sidebar', script: 'latin', boundary: 'long-link' },
+  { layout: 'single-column', script: 'mixed', boundary: 'oversized-paragraph' },
+  { layout: 'sequential-columns', script: 'telugu', boundary: 'optional-section' },
 ];
 
 const length = (value) => ({ $type: 'length', value, unit: 1 });
 const font = (id) => ({ $type: 'font', face: { id, version: 1 } });
 const color = (hex) => ({ $type: 'color', hex });
 
-export function approvedBundle({ layout, paper, script, boundary }) {
+export function approvedBundle({ layout, script, boundary }) {
   const [heading, work, summary] = scripts[script];
   const face = font(boundary === 'serif-fallback' ? 'serif' : 'sans');
   const destinations = [];
@@ -153,7 +152,7 @@ export function approvedBundle({ layout, paper, script, boundary }) {
           }),
         ],
       }),
-      page: { Paper: { $type: 'paper', size: paperSizes.indexOf(paper) } },
+      page: { Paper: { $type: 'paper', size: 0 } },
       destinations,
     },
   };

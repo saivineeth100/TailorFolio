@@ -1,5 +1,5 @@
 import type { Account } from 'core';
-import { EMPTY, expand, map, filter, last, switchMap } from 'rxjs';
+import { EMPTY, expand, map, filter, last } from 'rxjs';
 import { defaults, kinds, locked, type Entry, type Policy, type Kind } from './records';
 
 export function object(value: unknown): value is Record<string, unknown> {
@@ -56,28 +56,24 @@ function read(raw: unknown, workspace: string): Entry {
   };
 }
 
-export function loadProfile(account: Account) {
-  return account.workspace().pipe(
-    switchMap((workspace) => {
-      const entries = new Map<string, Entry>();
-      return account.profilePage(workspace).pipe(
-        expand((page) => {
-          let cursor: string | undefined;
-          for (const raw of page.entries) {
-            const entry = read(raw, workspace);
-            if (entries.has(entry.id)) throw new Error('Repeated entry');
-            entries.set(entry.id, entry);
-            cursor = entry.id;
-          }
-          if (page.next === null) return EMPTY;
-          if (page.next !== cursor) throw new Error('Invalid cursor');
-          return account.profilePage(workspace, page.next);
-        }),
-        filter((page) => page.next === null),
-        last(),
-        map(() => ({ workspace, entries: [...entries.values()] })),
-      );
+export function loadProfile(account: Account, workspace: string) {
+  const entries = new Map<string, Entry>();
+  return account.profilePage(workspace).pipe(
+    expand((page) => {
+      let cursor: string | undefined;
+      for (const raw of page.entries) {
+        const entry = read(raw, workspace);
+        if (entries.has(entry.id)) throw new Error('Repeated entry');
+        entries.set(entry.id, entry);
+        cursor = entry.id;
+      }
+      if (page.next === null) return EMPTY;
+      if (page.next !== cursor) throw new Error('Invalid cursor');
+      return account.profilePage(workspace, page.next);
     }),
+    filter((page) => page.next === null),
+    last(),
+    map(() => [...entries.values()]),
   );
 }
 

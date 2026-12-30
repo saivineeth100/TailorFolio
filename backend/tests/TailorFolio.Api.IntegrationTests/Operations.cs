@@ -88,16 +88,7 @@ public sealed class Operations(IntegrationHost host)
         var store = new OperationsStore(writer, TimeProvider.System);
         var write = store.ExecuteAsync(owner, new Batch(Guid.NewGuid(), 0, [Paper]), Token);
 
-        // Wait for a real lock conflict instead of relying on request timing.
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        while (!await admin.Database.SqlQuery<bool>($"""
-            SELECT pg_backend_pid() = ANY(pg_blocking_pids({writerPid})) AS "Value"
-            """).SingleAsync(timeout.Token))
-        {
-            Assert.False(write.IsCompleted);
-            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
-        }
+        await WaitForBlockAsync(admin, writerPid, write);
         Assert.True((await users.RemoveFromRoleAsync(target, "User")).Succeeded);
         await tx.CommitAsync(Token);
         Assert.Equal(new Outcome(null, "NOT_FOUND"), await write);
@@ -106,6 +97,19 @@ public sealed class Operations(IntegrationHost host)
         await writer.SetOwnerAsync(owner.Actor, Token);
         Assert.False(await writer.Defaults.AnyAsync(Token));
         Assert.False(await writer.Receipts.AnyAsync(Token));
+    }
+
+    private static async Task WaitForBlockAsync(AccountContext blocker, int writerPid, Task write)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!await blocker.Database.SqlQuery<bool>($"""
+            SELECT pg_backend_pid() = ANY(pg_blocking_pids({writerPid})) AS "Value"
+            """).SingleAsync(timeout.Token))
+        {
+            Assert.False(write.IsCompleted);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
     }
 
     [Fact]
@@ -209,6 +213,44 @@ public sealed class Operations(IntegrationHost host)
         await tx.RollbackAsync(Token);
         Assert.True(await queue.CompleteAsync(lease, Guid.NewGuid(), Token));
         Assert.Null(await queue.ClaimAsync(owner, "retry", Token));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExpiryWhileWaitingOnWorkLockPreventsActivationAndRetry(bool complete)
+    {
+        using var client = Accounts.Client(host);
+        var owner = await Register(client);
+        Assert.NotNull((await Save(owner, Guid.NewGuid(), 0)).Result);
+        await using var worker = Independent("tailorfolio_worker");
+        await worker.Database.OpenConnectionAsync(Token);
+        var pid = ((NpgsqlConnection)worker.Database.GetDbConnection()).ProcessID;
+        var clock = new Clock();
+        var queue = new WorkQueue(worker, clock);
+        await queue.DispatchAsync(owner, Token);
+        var lease = Assert.IsType<Lease>(await queue.ClaimAsync(owner, "first", Token));
+
+        await using var blocker = Independent("tailorfolio_worker");
+        await using var tx = await blocker.Database.BeginTransactionAsync(Token);
+        await blocker.SetOwnerAsync(owner.Actor, Token);
+        Assert.Equal(1, await blocker.Work.Where(w => w.Id == lease.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(w => w.Attempt, w => w.Attempt), Token));
+        var completion = complete ? queue.CompleteAsync(lease, Guid.NewGuid(), Token) : null;
+        var transition = completion ?? queue.FailAsync(lease, Token);
+        await WaitForBlockAsync(blocker, pid, transition);
+        clock.Now += TimeSpan.FromMinutes(3);
+        await tx.CommitAsync(Token);
+        await transition;
+        if (completion is not null) Assert.False(await completion);
+
+        await using var check = await blocker.Database.BeginTransactionAsync(Token);
+        await blocker.SetOwnerAsync(owner.Actor, Token);
+        var expired = await blocker.Work.SingleAsync(Token);
+        Assert.Equal("running", expired.State);
+        Assert.Null(expired.Result);
+        Assert.Equal(lease.Token, expired.LeaseToken);
+        Assert.Equal(2, (await queue.ClaimAsync(owner, "replacement", Token))?.Attempt);
     }
 
     [Fact]

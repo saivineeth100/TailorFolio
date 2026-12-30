@@ -13,8 +13,8 @@
 </header>
 <ng-content select="[workspace-settings]" />
 @if (!ready()) {
-  <main role="status" [class.workspace-loading]="busy()">
-    @if (busy()) {
+  <main role="status" [class.workspace-loading]="loadingProfile()">
+    @if (loadingProfile()) {
       Loading your profile...
     } @else {
       Could not load your profile. <button (click)="load()">Retry</button>
@@ -38,14 +38,22 @@
     (leave)="navigate('home')"
   />
 } @else if (savedDraft(); as id) {
-  <app-fork-editor
-    [workspace]="workspace"
-    [id]="id"
-    [entries]="profile().entries"
-    (dirty)="draftDirty.set($event)"
-    (saved)="remember($event)"
-    (leave)="navigate('home')"
-  />
+  @defer (on immediate) {
+    <app-fork-editor
+      [workspace]="workspace"
+      [id]="id"
+      [entries]="profile().entries"
+      (dirty)="draftDirty.set($event)"
+      (saved)="remember($event)"
+      (leave)="navigate('home')"
+    />
+  } @placeholder {
+    <main role="status">Opening resume...</main>
+  } @error {
+    <main role="alert">
+      Could not load the editor. <button (click)="navigate('home')">Back to my resumes</button>
+    </main>
+  }
 } @else {
   <main>
     @switch (screen()) {

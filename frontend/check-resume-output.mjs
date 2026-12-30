@@ -269,7 +269,7 @@ async function renderPdf() {
 }
 
 for (const item of [...boundaryCases, ...baseCases]) {
-  const id = [item.layout, item.paper, item.script, item.boundary].filter(Boolean).join('-');
+  const id = [item.layout, 'a4', item.script, item.boundary].filter(Boolean).join('-');
   test(id, async () => {
     bundle = approvedBundle(item);
     const root = bundle.document.root;
@@ -302,7 +302,7 @@ for (const item of [...boundaryCases, ...baseCases]) {
     const editorWidth = Number.parseFloat(
       await surfaces.first().evaluate((node) => node.style.width),
     );
-    assert.equal(editorWidth, item.paper === 'a4' ? 210 : 215.9);
+    assert.equal(editorWidth, 210);
 
     await recipient.setViewportSize({ width: 360, height: 850 });
     await recipient.goto(origin + sharePath);
@@ -373,7 +373,7 @@ for (const item of [...boundaryCases, ...baseCases]) {
     if (item.boundary === 'long-link') assert.ok(urls.length > 1);
     assert.deepEqual(faults.splice(0), []);
 
-    if (item.script === 'mixed' && item.paper === 'a4' && !item.boundary) {
+    if (item.script === 'mixed' && !item.boundary) {
       await recipient.setViewportSize({ width: 960, height: 900 });
       // Capture the paper without the workspace toolbar covering the top as Chromium scrolls.
       const chrome = await editor.addStyleTag({

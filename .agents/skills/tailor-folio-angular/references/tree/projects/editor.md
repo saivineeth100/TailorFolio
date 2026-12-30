@@ -5,14 +5,14 @@ Checks workspace access before showing administration or the saved profile and p
 - `src/`
   - `app/`
     - [`app.config.ts`](../../../../../../frontend/projects/editor/src/app/app.config.ts) - Registers HTTP, global error listeners and router binding for the resolved page input.
-    - Lists private resumes and distinguishes copy sources by title, creation time and list position.
+    - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Lists private resumes, identifies copy sources and loads the fork editor when a draft opens.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Groups the editor, admin dashboard and users under the private guard.
     - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Aligns the resume count and library actions, full-page cards, unsaved profile warning, empty state and copy form.
-    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises sample creation retry, reload and Design Studio access, plus profile saves, durable draft creation and preview privacy.
-    - Loads the workspace, saves profile parents before children and suggests distinct names for private copies.
+    - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises concurrent profile and list loading, retry, deferred editing, sample creation, Design Studio access, profile saves, durable draft creation and preview privacy.
+    - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Starts profile and draft reads together, saves profile parents before children and suggests distinct names for private copies.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
     - [`sample-profile.fixture.ts`](../../../../../../frontend/projects/editor/src/app/sample-profile.fixture.ts) - Builds synthetic draft snapshots for projection tests.
-    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Keeps accepted record snapshots across forks and projects eligible values and local replacements to the shared resume renderer.
+    - [`workflow.ts`](../../../../../../frontend/projects/editor/src/app/workflow.ts) - Captures eligible fields on fork or preview, preserves accepted snapshots across forks and projects local replacements to the shared renderer.
     - `checks/component-corpus/`
       - [`main.ts`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/main.ts) - Boots the synthetic component check from its separate browser entry point.
       - [`tsconfig.json`](../../../../../../frontend/projects/editor/src/app/checks/component-corpus/tsconfig.json) - Compiles the corpus entry point and its dependencies for the isolated check.
@@ -82,7 +82,7 @@ Checks workspace access before showing administration or the saved profile and p
       - [`profile-forms.scss`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.scss) - Keeps profile scope, status and actions visible above the scrolling form on desktop and mobile.
       - [`profile-forms.spec.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/profile-forms.spec.ts) - Checks incomplete records, labels, duplicate roles, achievement links, private details and date corrections.
       - [`records.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/records.ts) - Defines fields, relationships, private defaults, eligibility and duplicate matching. Uses the shared date validator before comparing date ranges.
-      - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged editor records and maps complete entries to versioned save requests.
+      - [`storage.ts`](../../../../../../frontend/projects/editor/src/app/profile-forms/storage.ts) - Shares object and GUID checks with the picker, validates paged records for the supplied workspace and maps complete entries to versioned save requests.
     - `review-sharing/`
       - [`review-sharing.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.ts) - Saves a missing default layout before review, checks draft versions and handles approval, history, links and PDF delivery. Tracks homepage status checks, administrator publication and recovery from stale status. Appends distinct deliveries by cursor and maintains per-copy measurement and link choices through issuance and retries.
       - [`review-sharing.html`](../../../../../../frontend/projects/editor/src/app/review-sharing/review-sharing.html) - Presents the recipient paper preview, numbered revisions, hosted PDF sharing and clean export actions. Offers another page for full delivery lists. Explains homepage role and revision requirements, confirms public visibility, labels the homepage default and exposes approved destinations, measurement requests and per-copy disablement.

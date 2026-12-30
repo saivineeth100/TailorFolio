@@ -2,7 +2,18 @@ import { DatePipe } from '@angular/common';
 import { Account } from 'core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, finalize, from, map, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  EMPTY,
+  finalize,
+  from,
+  ignoreElements,
+  map,
+  merge,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { loadProfile, editFor } from './profile-forms/storage';
 import { type Entry } from './profile-forms/records';
 import { ProfileForms } from './profile-forms/profile-forms';
@@ -32,6 +43,7 @@ export class App {
   private readonly destroyRef = inject(DestroyRef);
   protected workspace = '';
   protected readonly ready = signal(false);
+  protected readonly loadingProfile = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly sampleBusy = signal(false);
@@ -71,18 +83,26 @@ export class App {
   }
 
   protected load() {
-    this.busy.set(true);
-    loadProfile(this.account)
+    this.ready.set(false);
+    this.loadingProfile.set(true);
+    this.account
+      .workspace()
       .pipe(
+        switchMap((workspace) => {
+          this.workspace = workspace;
+          return merge(
+            loadProfile(this.account, workspace),
+            this.fetchDrafts().pipe(ignoreElements()),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busy.set(false)),
+        finalize(() => this.loadingProfile.set(false)),
       )
       .subscribe({
-        next: ({ workspace, entries }) => {
-          this.workspace = workspace;
+        next: (entries) => {
           this.profile.set(master(entries, 1));
           this.ready.set(true);
-          this.loadDrafts();
+          this.loadingProfile.set(false);
         },
         error: () => this.ready.set(false),
       });
@@ -90,17 +110,31 @@ export class App {
 
   protected loadDrafts() {
     if (this.listBusy()) return;
+    this.fetchDrafts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private fetchDrafts() {
     this.listBusy.set(true);
     this.listError.set(false);
-    listDrafts(this.account, this.workspace)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.listBusy.set(false)),
-      )
-      .subscribe({
-        next: (drafts) => this.savedDrafts.set(drafts),
-        error: () => this.listError.set(true),
-      });
+    const previous = this.savedDrafts();
+    return listDrafts(this.account, this.workspace).pipe(
+      tap((drafts) => {
+        // A newly created draft can finish saving while the initial list is still paging.
+        const current = this.savedDrafts();
+        this.savedDrafts.set(drafts);
+        if (current !== previous) {
+          const original = new Set(previous);
+          for (const draft of current) {
+            if (!original.has(draft)) this.remember(draft);
+          }
+        }
+      }),
+      catchError(() => {
+        this.listError.set(true);
+        return EMPTY;
+      }),
+      finalize(() => this.listBusy.set(false)),
+    );
   }
 
   protected addSamples() {
@@ -110,7 +144,7 @@ export class App {
     addSampleResumes(this.account, this.workspace)
       .pipe(
         switchMap((drafts) =>
-          loadProfile(this.account).pipe(map(({ entries }) => ({ entries, drafts }))),
+          loadProfile(this.account, this.workspace).pipe(map((entries) => ({ entries, drafts }))),
         ),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.sampleBusy.set(false)),
