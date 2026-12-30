@@ -1055,6 +1055,20 @@ Run the live replay and counting checks from `backend/`.
 dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~ClassifierEvaluation|FullyQualifiedName~OwnerEngagementReport'
 ```
 
+### Owner engagement dashboard (W13)
+
+In Review and sharing, open a saved revision and load its engagement report.
+Choose a delivery copy, a start date, an exclusive end date and an IANA
+time zone. The copy ID prefix matches the delivery card. Select a copy to
+filter by one of its link placements. Placement and classification filters
+apply to link counts. Web and hosted PDF counts use the same copy and date
+window.
+
+Read coverage per copy. Partial history can produce first-observed labels.
+Measurement disabled can coexist with retained history. Unknown requests
+and suspected automation are shown separately from first and repeat
+activity. Offline PDF opens are unavailable.
+
 ### Output assurance (E12)
 
 Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper preview, a hosted recipient page and the isolated worker's staged PDF. The synthetic output corpus starts from an approved semantic document. It covers the Standard, Compact and Timeline Experience variants, a Skills tag and the rendered leaves of the custom Project recipe. The existing engine tests cover recipe and placement resolution.

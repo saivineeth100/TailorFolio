@@ -189,7 +189,7 @@ function deliveryLink(value: unknown): value is DeliveryLink {
   );
 }
 
-function measurementState(value: unknown): value is MeasurementState {
+export function measurementState(value: unknown): value is MeasurementState {
   if (!object(value) || typeof value['requested'] !== 'string') return false;
   const requested = value['requested'];
   const signals = requested.split(', ');

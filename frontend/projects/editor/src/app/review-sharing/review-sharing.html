@@ -216,6 +216,7 @@
         }
         @for (share of shares(); track share.id) {
           <article class="delivery">
+            <strong>Copy {{ share.id.slice(0, 8) }}</strong>
             @if (share.sharePath) {
               @if (active(share)) {
                 <a [href]="share.sharePath" rel="noreferrer" target="_blank">Open web link</a>
@@ -335,6 +336,15 @@
           <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
         }
       </fieldset>
+    }
+    @if (activeView() && selected(); as revision) {
+      @for (item of [revision]; track item.id) {
+        <app-engagement-dashboard
+          [workspace]="workspace()"
+          [revision]="item.id"
+          [copies]="shares()"
+        />
+      }
     }
   </div>
 
