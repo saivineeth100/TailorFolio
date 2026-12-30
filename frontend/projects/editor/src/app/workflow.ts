@@ -20,7 +20,6 @@ export const sections = Object.keys(headings) as Section[];
 export interface Profile {
   readonly version: number;
   readonly entries: readonly Entry[];
-  readonly selection: CapturedRecords;
 }
 export interface Draft {
   readonly id: number;
@@ -37,10 +36,15 @@ export interface Draft {
   readonly titles: typeof headings;
 }
 export function master(entries: readonly Entry[], version: number): Profile {
-  const selection = capture(entries.map(selectRecord));
-  return { entries, version, selection };
+  return { entries, version };
 }
 export const empty = master([], 1);
+
+// Capture eligible fields only for a fork or a preview, outside the profile typing path.
+function snapshot(profile: Profile) {
+  const { values, records, bindings } = capture(profile.entries.map(selectRecord));
+  return { source: values, records, bindings };
+}
 
 export function fork(
   from: Profile | Draft,
@@ -53,9 +57,7 @@ export function fork(
     'source' in from
       ? from
       : {
-          source: from.selection.values,
-          records: from.selection.records,
-          bindings: from.selection.bindings,
+          ...snapshot(from),
           version: from.version,
           edits: {},
           titles: headings,
@@ -76,9 +78,7 @@ export function fork(
 }
 
 export function project(profile: Profile, draft?: Draft): ResumeContent {
-  const source = draft?.source ?? profile.selection.values;
-  const bindings = draft?.bindings ?? profile.selection.bindings;
-  const records = draft?.records ?? profile.selection.records;
+  const { source, bindings, records } = draft ?? snapshot(profile);
   const current = new Map(profile.entries.map((entry) => [entry.id, entry]));
   const groups = new Map<Kind, ResolvedRecord[]>();
   for (const record of records) {

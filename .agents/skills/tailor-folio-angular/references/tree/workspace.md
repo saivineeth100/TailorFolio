@@ -28,7 +28,7 @@ Start here for build targets, import rules, shared styles, dependency versions a
 
 - [print-runtime.mjs](../../../../../frontend/print-runtime.mjs) - Launches pinned Chromium with a private extraction directory and runs bounded Poppler inspection.
 - [render-pdf.mjs](../../../../../frontend/render-pdf.mjs) - Serves only approved input and local assets inside the offline worker browser, then verifies page geometry, text and each actual PDF annotation against its approved link slot.
-- [check-resume-output.mjs](../../../../../frontend/check-resume-output.mjs) - Compares editor review, hosted recipient and staged PDF output after the expected script fonts are used. Records synthetic visual and semantic evidence.
-- [output-corpus.mjs](../../../../../frontend/output-corpus.mjs) - Builds synthetic documents for each starter, script and paper size using the recipe's column type and weights.
+- [check-resume-output.mjs](../../../../../frontend/check-resume-output.mjs) - Compares A4 editor review, hosted recipient and staged PDF output after the expected script fonts are used. Records synthetic visual and semantic evidence.
+- [output-corpus.mjs](../../../../../frontend/output-corpus.mjs) - Builds synthetic A4 documents for each starter and script using the recipe's column type and weights.
 - [check-pdf-worker.mjs](../../../../../frontend/check-pdf-worker.mjs) - Exercises the staged PDFs through the .NET worker with paper sizes, styled record geometry, multilingual text, replay and invalid input. Compares web links and annotated rectangles across clean and separate redirect copies. Simulates an unavailable consent notice and checks for unexpected requests.
 - [check-delivery.mjs](../../../../../frontend/check-delivery.mjs) - Exercises actual packaged API delivery, frozen PDF bytes, protected ranges, redirects and withdrawal in the built recipient viewer.

@@ -55,7 +55,8 @@ public sealed class WorkQueue(AccountContext db, TimeProvider clock) : IWorkQueu
             else
             {
                 await db.Work.Where(w => w.WorkspaceId == owner.Workspace && w.Id == item.Id && w.Kind == item.Kind)
-                    .ExecuteUpdateAsync(u => u.SetProperty(w => w.State, "failed"), token);
+                    .ExecuteUpdateAsync(u => u.SetProperty(w => w.State, "failed")
+                        .SetProperty(w => w.LeaseToken, (Guid?)null), token);
             }
         }
         await tx.CommitAsync(token);
@@ -66,39 +67,50 @@ public sealed class WorkQueue(AccountContext db, TimeProvider clock) : IWorkQueu
         (await OperationsStore.AuthorizeAsync(db, owner, clock, token))?.PolicyVersion == source.PolicyVersion &&
         await db.Defaults.AnyAsync(d => d.WorkspaceId == owner.Workspace && d.Version == source.Version, token);
 
-    private IQueryable<WorkItem> Owned(Lease lease, DateTimeOffset now) =>
-        db.Work.Where(w => w.WorkspaceId == lease.Owner.Workspace && w.Id == lease.Id && w.Kind == lease.Kind &&
-            w.Worker == lease.Worker && w.Attempt == lease.Attempt && w.LeaseToken == lease.Token &&
-            w.State == "running" && w.Expires > now && db.Receipts.Any(r => r.WorkspaceId == w.WorkspaceId &&
-                r.Id == w.Id && r.Actor == lease.Owner.Actor && r.Client == lease.Owner.Client && r.Version == lease.Version));
+    private IQueryable<WorkItem> Item(Lease lease) =>
+        db.Work.Where(w => w.WorkspaceId == lease.Owner.Workspace && w.Id == lease.Id && w.Kind == lease.Kind);
+
+    private async Task<bool> ConsumeLeaseAsync(Lease lease, CancellationToken token)
+    {
+        // Consume the token to lock the work row before authorization. Roll back both writes
+        // if the lease expires while waiting for either lock.
+        var now = clock.GetUtcNow();
+        var owned = Item(lease).Where(w => w.Worker == lease.Worker && w.Attempt == lease.Attempt &&
+            w.LeaseToken == lease.Token && w.State == "running" && w.Expires > now &&
+            db.Receipts.Any(r => r.WorkspaceId == w.WorkspaceId && r.Id == w.Id &&
+                r.Actor == lease.Owner.Actor && r.Client == lease.Owner.Client && r.Version == lease.Version));
+        return await owned.ExecuteUpdateAsync(u => u.SetProperty(w => w.LeaseToken, (Guid?)null), token) == 1;
+    }
 
     public async Task<bool> CompleteAsync(Lease lease, Guid result, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(lease.Owner.Actor, token);
-        // Lock in claim order before sampling expiry. A blocked completion cannot outlive its lease.
-        await db.LockWorkAsync(lease, token);
+        if (!await ConsumeLeaseAsync(lease, token)) return false;
         var source = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.WorkspaceId == lease.Owner.Workspace &&
             e.Id == lease.Id && e.Kind == lease.Kind, token);
         if (source is null) return false;
         var valid = result != Guid.Empty && await IsCurrentAsync(lease.Owner, source, token);
-        var count = await Owned(lease, clock.GetUtcNow()).ExecuteUpdateAsync(u => u
+        var now = clock.GetUtcNow();
+        var count = await Item(lease).Where(w => w.Expires > now).ExecuteUpdateAsync(u => u
             .SetProperty(w => w.State, valid ? "ready" : "failed")
-            .SetProperty(w => w.Result, valid ? result : (Guid?)null)
-            .SetProperty(w => w.LeaseToken, (Guid?)null), token);
+            .SetProperty(w => w.Result, valid ? result : (Guid?)null), token);
+        if (count != 1) return false;
         await tx.CommitAsync(token);
-        return valid && count == 1;
+        return valid;
     }
 
     public async Task FailAsync(Lease lease, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(lease.Owner.Actor, token);
+        if (!await ConsumeLeaseAsync(lease, token)) return;
         var now = clock.GetUtcNow();
         var retry = now.AddSeconds(Math.Pow(2, Math.Clamp(lease.Attempt, 1, MaxAttempts)));
-        await Owned(lease, now).ExecuteUpdateAsync(u => u
+        var count = await Item(lease).Where(w => w.Expires > now).ExecuteUpdateAsync(u => u
             .SetProperty(w => w.State, lease.Attempt < MaxAttempts ? "queued" : "failed")
-            .SetProperty(w => w.Available, retry).SetProperty(w => w.LeaseToken, (Guid?)null), token);
+            .SetProperty(w => w.Available, retry), token);
+        if (count != 1) return;
         await tx.CommitAsync(token);
     }
 }

@@ -38,10 +38,4 @@ internal static class PostgresOperations
                 ((w."State" = 'queued' AND w."Available" <= {now}) OR (w."State" = 'running' AND w."Expires" <= {now}))
             ORDER BY w."Available", w."Id", w."Kind" LIMIT 1 FOR UPDATE OF w SKIP LOCKED
             """).AsNoTracking().SingleOrDefaultAsync(token);
-
-    internal static Task LockWorkAsync(this AccountContext db, Lease lease, CancellationToken token) =>
-        db.Database.ExecuteSqlAsync($"""
-            SELECT 1 FROM "Work" WHERE "WorkspaceId" = {lease.Owner.Workspace} AND "Id" = {lease.Id}
-                AND "Kind" = {lease.Kind} FOR UPDATE
-            """, token);
 }

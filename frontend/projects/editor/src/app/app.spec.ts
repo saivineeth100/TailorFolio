@@ -2,12 +2,17 @@ import { onTestFinished } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Account } from 'core';
-import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { App } from './app';
 import { fork, master, project } from './workflow';
 import { exampleDraft, sampleProfile } from './sample-profile.fixture';
 
-function demo() {
+function demo({ delayList = false } = {}) {
   TestBed.configureTestingModule({
     deferBlockBehavior: DeferBlockBehavior.Manual,
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -19,8 +24,10 @@ function demo() {
   http.expectOne('/v1/auth/session').flush({ userId: 'owner', roles: ['User'] });
   const view = TestBed.createComponent(App);
   http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
-  http.expectOne('/v1/workspaces/w/profile').flush({ ownerId: 'owner', entries: [], next: null });
-  http.expectOne('/v1/workspaces/w/resumes').flush({ drafts: [], next: null });
+  const profile = http.expectOne('/v1/workspaces/w/profile');
+  const resumes = http.expectOne('/v1/workspaces/w/resumes');
+  profile.flush({ ownerId: 'owner', entries: [], next: null });
+  if (!delayList) resumes.flush({ drafts: [], next: null });
   const root: HTMLElement = view.nativeElement;
   view.detectChanges();
   function click(text: string) {
@@ -38,10 +45,38 @@ function demo() {
     control.dispatchEvent(new Event('input'));
     view.detectChanges();
   }
-  return { root, click, type, http, view };
+  return { root, click, type, http, view, resumes };
 }
 
-it('adds saved sample resumes and can open their Design Studio after reloading', () => {
+async function renderEditor(view: ComponentFixture<App>) {
+  const [editor] = await view.getDeferBlocks();
+  await editor.render(DeferBlockState.Complete);
+}
+
+it('cancels a pending list on profile failure and can retry the list independently', () => {
+  const { view, http } = demo();
+  view.destroy();
+  const reopened = TestBed.createComponent(App);
+  const root: HTMLElement = reopened.nativeElement;
+  const offline = { status: 503, statusText: 'Offline' };
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  const pending = http.expectOne('/v1/workspaces/w/resumes');
+  http.expectOne('/v1/workspaces/w/profile').flush(null, offline);
+  expect(pending.cancelled).toBe(true);
+  reopened.detectChanges();
+  root.querySelector<HTMLButtonElement>('main button')!.click();
+  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
+  http.expectOne('/v1/workspaces/w/resumes').flush(null, offline);
+  http.expectOne('/v1/workspaces/w/profile').flush({ ownerId: 'owner', entries: [], next: null });
+  reopened.detectChanges();
+  expect(root.textContent).toContain('Could not load saved resumes');
+  root.querySelector<HTMLButtonElement>('p[role=status] button')!.click();
+  http.expectOne('/v1/workspaces/w/resumes').flush({ drafts: [], next: null });
+  reopened.detectChanges();
+  expect(root.textContent).toContain('Create your first resume');
+});
+
+it('adds saved sample resumes and can open their Design Studio after reloading', async () => {
   const { root, click, http, view } = demo();
   const base = '/v1/workspaces/w';
   const studio = base + '/design-studio';
@@ -85,7 +120,6 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   view.detectChanges();
   expect(root.querySelector('[role=status]')?.textContent).toContain('Try adding them again');
   addSamples().flush(drafts);
-  http.expectOne('/v1/workspaces/current').flush({ id: 'w' });
   http.expectOne(base + '/profile').flush(profile);
   view.detectChanges();
   expect(root.querySelector('.cards')?.textContent).toContain('.NET SDK Developer');
@@ -105,6 +139,7 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   expect(editor.textContent).not.toContain('Add sample resumes');
   editor.querySelector<HTMLButtonElement>('.cards .open-draft')?.click();
   reloaded.detectChanges();
+  await renderEditor(reloaded);
   http.expectOne(base + '/resumes/' + id).flush({
     draft: sample,
     fields: [],
@@ -191,8 +226,8 @@ function finishDraft(http: HttpTestingController, record: string, key: string, t
     },
   };
 }
-it('creates from incomplete data without exposing notes or job instructions', () => {
-  const { root, click, type, http, view } = demo();
+it('creates from incomplete data without exposing notes or job instructions', async () => {
+  const { root, click, type, http, view, resumes } = demo({ delayList: true });
   click('Master profile');
   type('input', 'Student');
   const access = root.querySelector<HTMLSelectElement>('.policy select')!;
@@ -213,6 +248,7 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   click('Create draft');
   const { id, snapshot } = finishDraft(http, record, 'displayName', 'Student');
   view.detectChanges();
+  await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
@@ -226,6 +262,10 @@ it('creates from incomplete data without exposing notes or job instructions', ()
   expect(page?.querySelector('h1')?.textContent).toBe('Student');
   expect(page?.querySelector('h2')).toBeNull();
   expect(page?.textContent).not.toMatch(/Owner only|Private job|TallyConnector/);
+  // The list was requested before the new draft existed.
+  resumes.flush({ drafts: [], next: null });
+  click('My resumes');
+  expect(root.querySelector('.cards')?.textContent).toContain('Intern');
 });
 it('projects profile records in their supplied order', () => {
   const initial = project(sampleProfile);
@@ -251,7 +291,7 @@ it('keeps the accepted version and edits when projecting a copy after profile ch
   expect(copy.version).toBe(sampleProfile.version);
   const projected = project(updated, copy);
   expect(projected).toEqual(project(sampleProfile, exampleDraft));
-  expect(projected.name).toBe(sampleProfile.selection.values.name);
+  expect(projected.name).toBe('Example applicant');
   const records = projected.recordSections?.flatMap((section) => section.records);
   expect(records?.find((item) => item.kind === 'About')?.fields['summary']).toBe(
     exampleDraft.edits.summary,
@@ -263,7 +303,7 @@ it('keeps the accepted version and edits when projecting a copy after profile ch
     exampleDraft.edits.achievement,
   );
   expect(records?.find((item) => item.kind === 'Education')?.fields['credential']).toBe(
-    sampleProfile.selection.values.education,
+    'Example qualification',
   );
 });
 
@@ -323,7 +363,7 @@ it('preserves separate accepted project fields and suppresses newly hidden wordi
   expect(project(initial, draft)).toEqual(view);
 });
 
-it('keeps private fields out of drafts, retries the same revision and reopens manual settings', () => {
+it('keeps private fields out of drafts, retries the same revision and reopens manual settings', async () => {
   const { click, type, root, http, view } = demo();
   click('Master profile');
   type('[name=displayName]', 'Private');
@@ -368,6 +408,7 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   click('Create draft');
   const { id, snapshot } = finishDraft(http, body.id, 'summary', 'Selected');
   view.detectChanges();
+  await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
@@ -398,6 +439,7 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
     .querySelector<HTMLButtonElement>('.cards .open-draft')
     ?.click();
   reopened.detectChanges();
+  await renderEditor(reopened);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   reopened.detectChanges();
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {

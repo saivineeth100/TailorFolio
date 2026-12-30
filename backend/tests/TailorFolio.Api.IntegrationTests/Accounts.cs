@@ -98,6 +98,25 @@ public sealed class Accounts(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SessionRechecksLockoutAndDoesNotRequireAnAssignedRole()
+    {
+        using var client = Client(host);
+        await Register(client);
+        var id = await Read(client, "/v1/auth/session", "userId");
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountContext>();
+        await db.UserRoles.Where(r => r.UserId == id).ExecuteDeleteAsync(Token);
+        var session = await client.GetFromJsonAsync<JsonElement>("/v1/auth/session", Token);
+        Assert.Empty(session.GetProperty("roles").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/access/editor", Token)).StatusCode);
+
+        var until = DateTimeOffset.UtcNow.AddMinutes(5);
+        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(update => update
+            .SetProperty(u => u.LockoutEnabled, true).SetProperty(u => u.LockoutEnd, until), Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/v1/auth/session", Token)).StatusCode);
+    }
+
+    [Fact]
     public async Task ResetRevokesSessionAndCannotBeReplayed()
     {
         using var client = Client(host);

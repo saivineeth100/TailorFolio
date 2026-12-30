@@ -19,7 +19,7 @@ public sealed class OwnerSessions(AccountContext db, UserManager<IdentityUser> u
         var session = new WebSession(Guid.NewGuid(), account.Id, expires);
         db.Sessions.Add(session);
         await db.SaveChangesAsync(http.RequestAborted);
-        await http.SignInAsync(Scheme, await PrincipalAsync(account, session.Id),
+        await http.SignInAsync(Scheme, Principal(account, session.Id, await users.GetRolesAsync(account)),
             new AuthenticationProperties { ExpiresUtc = expires, AllowRefresh = false });
     }
 
@@ -35,25 +35,40 @@ public sealed class OwnerSessions(AccountContext db, UserManager<IdentityUser> u
         var principal = context.Principal!;
         var id = users.GetUserId(principal);
         var now = clock.GetUtcNow();
-        if (id is not null && Guid.TryParse(principal.FindFirstValue(SessionKey), out var key)
-            && await db.Sessions.AnyAsync(s => s.Id == key && s.UserId == id && s.Expires > now, context.HttpContext.RequestAborted)
-            && await users.FindByIdAsync(id) is { EmailConfirmed: true } account
-            && account.SecurityStamp == principal.FindFirstValue("stamp")
-            && !await users.IsLockedOutAsync(account))
+        if (id is null || !Guid.TryParse(principal.FindFirstValue(SessionKey), out var key) ||
+            principal.FindFirstValue("stamp") is not { Length: > 0 } stamp)
         {
-            context.ReplacePrincipal(await PrincipalAsync(account, key));
+            context.RejectPrincipal();
             return;
         }
-        context.RejectPrincipal();
+
+        // Read the session, user and live roles in one database snapshot on every cookie request.
+        var current = await db.Users.AsNoTracking()
+            .Where(user => user.Id == id && user.EmailConfirmed && user.SecurityStamp == stamp &&
+                db.Sessions.Any(s => s.Id == key && s.UserId == user.Id && s.Expires > now))
+            .Select(user => new
+            {
+                Account = user,
+                Roles = (from grant in db.UserRoles
+                         join role in db.Roles on grant.RoleId equals role.Id
+                         where grant.UserId == user.Id && role.Name != null
+                         select role.Name).ToArray()
+            }).SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+        if (current is null || await users.IsLockedOutAsync(current.Account))
+        {
+            context.RejectPrincipal();
+            return;
+        }
+        context.ReplacePrincipal(Principal(current.Account, key, current.Roles));
     }
 
-    private async Task<ClaimsPrincipal> PrincipalAsync(IdentityUser account, Guid key)
+    private static ClaimsPrincipal Principal(IdentityUser account, Guid key, IEnumerable<string> roles)
     {
         var identity = new ClaimsIdentity(Scheme);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, account.Id));
         identity.AddClaim(new Claim(SessionKey, key.ToString()));
         identity.AddClaim(new Claim("stamp", account.SecurityStamp!));
-        foreach (var role in await users.GetRolesAsync(account))
+        foreach (var role in roles)
         {
             identity.AddClaim(new Claim(ClaimTypes.Role, role));
             if (role == "User") identity.AddClaim(new Claim("scope", ListComponents.ReadScope));

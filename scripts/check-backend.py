@@ -64,7 +64,7 @@ def check_data_access():
     provider = source / "TailorFolio.Persistence"
     # Keep the provider-specific operations visible even inside the two legacy boundaries.
     limits = {
-        provider / "Operations/PostgresOperations.cs": 5,
+        provider / "Operations/PostgresOperations.cs": 4,
         # Include creation and removal of the restricted homepage function.
         provider / "Identity/WorkspacePolicies.cs": 8,
     }
