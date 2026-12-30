@@ -1220,6 +1220,72 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(intent, await classifiedLinks.SingleAsync(Token));
     }
 
+    [Theory]
+    [InlineData("human", 1, 1, 1)]
+    [InlineData("scanner", 0, 0, 0)]
+    [InlineData("preview", 0, 0, 0)]
+    [InlineData("ambiguous", 1, 0, 1)]
+    public async Task ClassifierEvaluationKeepsUnvalidatedRecipientActivityUnknown(
+        string actor, int pageRequests, int visibleNavigations, int linkRequests)
+    {
+        var clock = new MeasurementTime(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        await using var app = host.WithWebHostBuilder(builder => builder
+            .UseSetting("Measurement:PolicyVersion", "3")
+            .UseSetting("Measurement:DetailDays", "30")
+            .UseSetting("Measurement:AggregateDays", "90")
+            .UseSetting("Measurement:RetentionAvailable", "true")
+            .ConfigureServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var editor = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(editor);
+        var review = await PostAsync<RevisionReview>(editor, $"{fixture.Revisions}/review", new ReviewRevision());
+        var frozen = await PostAsync<RevisionSummary>(editor, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
+        var shares = $"{fixture.Workspace}/distributions";
+        var share = await PostAsync<DistributionReference>(editor, shares, new CreateDistribution(Guid.NewGuid(), frozen.Id,
+            clock.Now.AddHours(2), Measurement: MeasurementSignals.WebActivity | MeasurementSignals.LinkRequests));
+
+        // The scripted actor defines the label before any measurement is read.
+        using var fetch = new HttpRequestMessage(HttpMethod.Get, share.SharePath);
+        if (actor == "preview") fetch.Headers.Add("Purpose", "prefetch");
+        using var bundle = await reader.SendAsync(fetch, Token);
+        Assert.Equal(HttpStatusCode.OK, bundle.StatusCode);
+        if (actor is "human" or "ambiguous")
+        {
+            var url = $"/v1/public/shares/{share.SharePath[3..]}/measurement";
+            var notice = await GetAsync<WebMeasurementNotice>(reader, url);
+            var consent = await PostAsync<WebMeasurementConsent>(reader, url, new WebMeasurementChoice(notice.Challenge, true));
+            var navigation = new WebMeasurementSignal(consent.Proof);
+            await ExpectAsync(reader, url + "/page-request", navigation, HttpStatusCode.NoContent);
+            clock.Now = clock.Now.AddSeconds(2);
+            if (actor == "human")
+                await ExpectAsync(reader, url + "/page-visible", navigation, HttpStatusCode.NoContent);
+            var link = Assert.Single(await GetAsync<DistributionLink[]>(editor, $"{shares}/{share.Id}/links"));
+            await ExpectAsync(reader, url + "/link-request", new WebLinkSignal(consent.Proof, link.Slot, Guid.NewGuid()),
+                HttpStatusCode.NoContent);
+        }
+
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        var policy = new MeasurementPolicy(3, 30, 90, RetentionAvailable: true);
+        await new WebLinkQueue(worker, clock, policy).ProcessAsync(Token);
+        await new EngagementClassificationBatch(worker, clock, policy).ProcessAsync(Token);
+
+        var date = DateOnly.FromDateTime(clock.Now.UtcDateTime);
+        var report = await GetAsync<EngagementReport>(editor,
+            $"{fixture.Workspace}/revisions/{frozen.Id}/engagement?from={date:yyyy-MM-dd}&until={date.AddDays(1):yyyy-MM-dd}");
+        Assert.Equal(0, report.AwaitingClassification);
+        Assert.Equal(new WebActivityCounts(pageRequests, 0, visibleNavigations, 0, 0, 0), report.Web);
+        Assert.Equal(new LinkCounts(linkRequests, 0, 0, 0, 0, linkRequests), report.LinkTotals);
+
+        await using var admin = new Operations(host).Independent("postgres");
+        var decisions = await admin.Database.SqlQuery<string>($$"""
+            SELECT "Classification" || ':' || "Reason" AS "Value" FROM "EngagementDecisions"
+            WHERE "Distribution" = {{share.Id}}
+            """).ToListAsync(Token);
+        Assert.Equal(pageRequests + linkRequests, decisions.Count);
+        Assert.All(decisions, decision => Assert.Equal("Unknown:SurfaceUnvalidated", decision));
+    }
+
     [Fact]
     public async Task OwnerEngagementReportUsesLocalWindowsAndKeepsEventSeriesIndependent()
     {
