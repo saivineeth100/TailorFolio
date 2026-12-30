@@ -75,6 +75,45 @@ export class Studio {
   readonly editField = output<WordingChange>();
   readonly saveWording = output<void>();
   readonly discardWording = output<void>();
+  readonly componentDirty = output<boolean>();
+  protected readonly building = signal(false);
+  protected readonly componentQuery = signal('');
+  protected readonly visibleTiles = computed(() =>
+    this.componentTiles().filter((tile) =>
+      tile.name.toLowerCase().includes(this.componentQuery().trim().toLowerCase()),
+    ),
+  );
+  protected newComponent() {
+    this.author()?.edit();
+  }
+
+  private readonly author = viewChild(ComponentAuthoring);
+  protected readonly custom = computed(() =>
+    this.library().components.find((entry) => entry.id === this.selected()?.component),
+  );
+  protected readonly savedTile = computed(() => {
+    const saved = this.savedComponent();
+    if (!saved || saved.archived) return;
+    return this.componentTiles().find(
+      (tile) =>
+        tile.key === this.componentKey(saved.id, saved.version) && tile.targets.has(this.active()),
+    );
+  });
+  protected openBuilder() {
+    this.settingsHidden.set(false);
+    this.tab.set('Components');
+    this.mobilePreview.set(false);
+    afterNextRender(() => this.author()?.edit(this.custom()), { injector: this.injector });
+  }
+  protected exitBuilder() {
+    // Switching tabs destroys the builder before its dirty-state effect can run.
+    this.componentDirty.emit(false);
+    const node = this.selected();
+    if (node) {
+      this.inspect(node.id);
+      this.propertyView.set('Component');
+    } else this.showLayouts();
+  }
   readonly saveBeforeText = input(false);
   readonly trialChange = output<DraftDesign>();
   readonly applyTemplate = output<void>();

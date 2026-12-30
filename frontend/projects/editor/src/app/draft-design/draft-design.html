@@ -37,6 +37,7 @@
         >
           <legend>Private resume design</legend>
           <tf-studio
+            (componentDirty)="componentDirty.set($event)"
             [design]="current"
             [saveBeforeText]="edited()"
             [wording]="wording()"

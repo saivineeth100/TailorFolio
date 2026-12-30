@@ -1046,3 +1046,34 @@ nav:not([hidden]) {
     }
   }
 }
+.studio.building:not(:has(.trial-preview)) {
+  display: block;
+  min-width: 0;
+  > .preview,
+  > .tools {
+    display: none;
+  }
+  > .settings,
+  .tool-panel,
+  .tool-panel > section {
+    display: contents;
+  }
+  tf-component-authoring {
+    height: 100%;
+  }
+}
+.builder-link {
+  color: var(--workspace-action);
+  background: var(--workspace-selected);
+  width: 100%;
+  font-size: 0.83rem;
+  margin-bottom: 0.8rem;
+}
+
+.new-component,
+input[aria-label='Find a component'] {
+  width: 100%;
+  margin-bottom: 0.8rem;
+  min-height: 2.25rem;
+  font-size: 0.82rem;
+}

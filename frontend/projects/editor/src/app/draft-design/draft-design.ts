@@ -94,8 +94,9 @@ export class DraftDesignEditor implements OnInit {
       ? 'Provisional preview of the unsaved design.'
       : 'Select text for options. Double-click editable text to type.';
   });
+  protected readonly componentDirty = signal(false);
   private readonly unsaved = computed(
-    () => this.edited() || !!this.layoutTrial() || !!this.retry(),
+    () => this.edited() || this.componentDirty() || !!this.layoutTrial() || !!this.retry(),
   );
 
   constructor() {

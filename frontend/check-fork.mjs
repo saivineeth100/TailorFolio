@@ -146,7 +146,13 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
               componentVersion: 1,
               name: 'Project',
               variants: [],
-              primitives: [],
+              primitives: ['heading', 'text'].map((id) => ({
+                id,
+                version: 1,
+                slots: [
+                  { name: 'text', required: true, choices: [{ field: 'text', editable: true }] },
+                ],
+              })),
             },
           ],
           fonts: [],
@@ -174,6 +180,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
             preferences: { pinned: [], preferred: [], excluded: [] },
           },
         });
+      if (pathname.startsWith('/v1/workspaces/w/designs/') && pathname.endsWith('/versions')) {
+        const { definition, expectedVersion } = request.postDataJSON();
+        assert.equal(expectedVersion, 0);
+        assert.equal(JSON.stringify(definition).includes('Revised opening'), false);
+        assert.deepEqual(
+          definition.blocks.map((block) => block.id),
+          ['heading', 'text'],
+        );
+        const saved = { id: pathname.split('/').at(-2), version: 1, archived: false, definition };
+        responses.get('/v1/workspaces/w/design-studio/library').components.push(saved);
+        return route.fulfill({ json: saved });
+      }
       if (pathname === studio)
         return route.fulfill({
           json: {
@@ -226,11 +244,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
                       style: {},
                       children: [
                         {
-                          handle: item,
-                          role: 'Text',
-                          text: fields.get(item).replacement ?? fields.get(item).baseText,
+                          handle: 'article-' + item,
+                          role: 'Article',
                           style: {},
-                          children: [],
+                          children: [
+                            {
+                              handle: item,
+                              role: 'Text',
+                              text: fields.get(item).replacement ?? fields.get(item).baseText,
+                              style: {},
+                              children: [],
+                            },
+                          ],
                         },
                       ],
                     })),
@@ -247,11 +272,17 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
               page: {},
               destinations: [],
             },
-            ownerReferences: order.map((item) => ({
-              handle: item,
-              node: { draft: fields.get(item).target.item.draft, value: item },
-              field: fields.get(item).target,
-            })),
+            ownerReferences: order.flatMap((item) => [
+              {
+                handle: 'article-' + item,
+                node: { draft: fields.get(item).target.item.draft, value: item },
+              },
+              {
+                handle: item,
+                node: { draft: fields.get(item).target.item.draft, value: item },
+                field: fields.get(item).target,
+              },
+            ]),
             diagnostics: [{ code: 'SLOT_UNPLACED' }],
           },
         });
@@ -658,7 +689,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await revised.waitFor();
     await studioPanel.getByLabel('Canvas zoom').selectOption('125');
     await button('Print preview').click();
-    await studioPanel.locator('.paper').waitFor({ state: 'attached' });
+    await studioPanel.locator('.paper').first().waitFor({ state: 'attached' });
     await properties.waitFor({ state: 'hidden' });
     await button('Back to edit').click();
     await studioPanel.getByLabel('Canvas zoom').selectOption('100');
@@ -704,6 +735,40 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .getByRole('button', { name: 'Reset Body Color to inherited' })
       .waitFor({ state: 'hidden' });
     assert.equal(await color.inputValue(), '');
+    await revised.click();
+    await properties.getByRole('button', { name: 'Component', exact: true }).click();
+    await button('New component for Project').click();
+    const builder = studioPanel.locator('.builder');
+    const action = (name) => builder.getByRole('button', { name, exact: true });
+    await builder.getByLabel('Component name').fill('Project intro');
+    await action('Heading').click();
+    await action('Elements').click();
+    await action('Text').dragTo(builder.locator('.drop'));
+    await builder.locator('.row').nth(1).waitFor();
+    await action('Move up').click();
+    await action('Undo block change').click();
+    await action('In resume').click();
+    await builder.locator('.stage .inspect').first().waitFor();
+    assert.equal(await builder.locator('.stage .inspect').count(), 2);
+    await action('Preview').click();
+    await builder.locator('[data-print-surface]').first().waitFor();
+    await action('Back to edit').click();
+    await action('Save component').click();
+    await button('Apply Project intro to selected record').click();
+    await button('Edit component').click();
+    await builder.locator('.row').nth(1).waitFor();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
+    await builder.getByLabel('Component name').fill('Unsaved rename');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await builder.locator('.back').click();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Unsaved rename');
+    page.once('dialog', (dialog) => dialog.accept());
+    await builder.locator('.back').click();
+    await properties.waitFor();
+    await button('Edit component').click();
+    assert.equal(await builder.getByLabel('Component name').inputValue(), 'Project intro');
+    await builder.locator('.back').click();
+    await properties.waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } finally {
     await browser.close();

@@ -1,4 +1,9 @@
-<nav [class.clean]="clean()" #toolNavigation aria-label="Design tools" [hidden]="!!layoutTrial()">
+<nav
+  [class.clean]="clean()"
+  #toolNavigation
+  aria-label="Design tools"
+  [hidden]="!!layoutTrial() || building()"
+>
   <button
     type="button"
     class="desktop-layouts design-tool"
@@ -106,6 +111,7 @@
 </nav>
 <div
   class="studio"
+  [class.building]="building()"
   [class.clean]="clean() && !layoutTrial()"
   [class.no-settings]="settingsHidden() && !layoutTrial()"
   [class.settings-open]="tab() !== 'Layout'"
@@ -413,38 +419,76 @@
             </section>
           }
           @case ('Components') {
-            <section aria-labelledby="studio-components">
-              <h2 id="studio-components">Component library</h2>
-              @if (componentTiles().length) {
-                <p>Drag onto highlighted text or choose a record below.</p>
-                @for (tile of componentTiles(); track tile.key) {
-                  <div
-                    class="component-tile"
-                    draggable="true"
-                    (dragstart)="
-                      draggingComponent.set(tile.key);
-                      $event.dataTransfer?.setData('application/x-tailorfolio-component', tile.key)
-                    "
-                    (dragend)="draggingComponent.set('')"
-                  >
-                    <strong>&#10303; {{ tile.name }}</strong>
-                    <select
-                      #destination
-                      [attr.aria-label]="'Apply ' + tile.name + ' to'"
-                      (change)="applyTile(tile.key, destination.value)"
-                    >
-                      <option value="">Apply to...</option>
-                      @for (entry of rows(); track entry.node.id) {
-                        @if (tile.targets.has(entry.node.id)) {
-                          <option [value]="entry.node.id">{{ nodeTitle(entry.node) }}</option>
-                        }
-                      }
-                    </select>
-                  </div>
+            <section aria-label="Components">
+              @if (!building()) {
+                <h2 id="studio-components">Component library</h2>
+                @if (library().records.length) {
+                  <button type="button" class="primary new-component" (click)="newComponent()">
+                    New component
+                  </button>
                 }
+                @if (componentTiles().length > 3 || library().components.length) {
+                  <input
+                    type="search"
+                    #componentSearch
+                    aria-label="Find a component"
+                    placeholder="Find a component"
+                    [value]="componentQuery()"
+                    (input)="componentQuery.set(componentSearch.value)"
+                  />
+                }
+                @if (savedTile(); as tile) {
+                  <button
+                    type="button"
+                    class="builder-link"
+                    (click)="applyTile(tile.key, active())"
+                  >
+                    Apply {{ tile.name }} to selected record
+                  </button>
+                }
+                @if (visibleTiles().length) {
+                  <p>Drag onto highlighted text or choose a record below.</p>
+                  @for (tile of visibleTiles(); track tile.key) {
+                    <div
+                      class="component-tile"
+                      draggable="true"
+                      (dragstart)="
+                        draggingComponent.set(tile.key);
+                        $event.dataTransfer?.setData(
+                          'application/x-tailorfolio-component',
+                          tile.key
+                        )
+                      "
+                      (dragend)="draggingComponent.set('')"
+                    >
+                      <strong>&#10303; {{ tile.name }}</strong>
+                      <select
+                        #destination
+                        [attr.aria-label]="'Apply ' + tile.name + ' to'"
+                        (change)="applyTile(tile.key, destination.value)"
+                      >
+                        <option value="">Apply to...</option>
+                        @for (entry of rows(); track entry.node.id) {
+                          @if (tile.targets.has(entry.node.id)) {
+                            <option [value]="entry.node.id">{{ nodeTitle(entry.node) }}</option>
+                          }
+                        }
+                      </select>
+                    </div>
+                  }
+                }
+                <h3>Start from a block</h3>
               }
-              <h3>Create a component</h3>
               <tf-component-authoring
+                [(authoring)]="building"
+                [filter]="componentQuery()"
+                [wording]="wording()"
+                [preview]="preview()"
+                [items]="items()"
+                [nodes]="design().nodes"
+                [selection]="selectedItem()?.id || ''"
+                (dirty)="componentDirty.emit($event)"
+                (exit)="exitBuilder()"
                 [library]="library()"
                 [saved]="savedComponent()"
                 [comparison]="comparison()"
@@ -561,6 +605,17 @@
         <div [inert]="writing()" [hidden]="propertyView() !== 'Component'">
           @if (selectedItem(); as item) {
             @if (item.kind) {
+              @if (library().records.length) {
+                <button type="button" class="builder-link" (click)="openBuilder()">
+                  {{
+                    custom()
+                      ? custom()?.version === node.componentVersion
+                        ? 'Edit component'
+                        : 'Edit latest component version'
+                      : 'New component for ' + nameFor(item.kind)
+                  }}
+                </button>
+              }
               <label
                 >Component
                 <select

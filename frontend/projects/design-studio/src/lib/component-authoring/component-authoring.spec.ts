@@ -54,7 +54,13 @@ it('previews synthetic data and emits field selectors without personal content',
   name.dispatchEvent(new Event('input'));
   fixture.detectChanges();
   expect(root.querySelector('tf-document-preview')?.textContent).toContain('Sample overview');
+  const example = root.querySelector<HTMLTextAreaElement>('.inspector textarea')!;
+  example.value = 'A longer draft example';
+  example.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+  expect(root.querySelector('tf-document-preview')?.textContent).toContain(example.value);
   click('Save component');
+  expect(JSON.stringify(writes)).not.toContain(example.value);
   expect(writes[0]?.definition).toEqual({
     schemaVersion: 1,
     name: 'Project detail',
