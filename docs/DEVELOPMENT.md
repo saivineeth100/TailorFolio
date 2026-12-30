@@ -964,6 +964,54 @@ viewer is open. The clean copy remains accessible. The test fixture uses
 a loopback API and removes its database, staged files and browser state
 on exit.
 
+### Measurement verification (Q09)
+
+Run the focused backend checks from `backend/`. The integration host provisions
+disposable PostgreSQL through Aspire.
+
+```sh
+dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~Revisions'
+```
+
+The revision suite verifies disabled collection with continued delivery,
+independent copies and link occurrences, opaque recipient handles, and
+deduplicated explicit PDF downloads. The download check temporarily revokes
+only the test API role's measurement insert privilege. It verifies that the
+recipient still receives the exact staged attachment, that no observation is
+written, and that the same intent can be recorded after access is restored.
+The Q08 hosted delivery check above captures the browser and PDF behavior.
+
+The following synthetic scripts seed I12's classifier evaluation. Record the
+label from the scripted actor and action before looking at the resulting
+signals or classifier decision. Give each row a fresh copy and record its
+distribution, occurrence when applicable, wall time, and observable evidence.
+Keep the evaluation rows out of tuning. The ambiguous cases deliberately
+lack independent attribution. These scripts do not establish production
+accuracy or approve a surface for classification.
+
+| Case | Split | Surface | Independent label | Script |
+| --- | --- | --- | --- | --- |
+| W-T1 | Tuning | Hosted web navigation | Human | A reader opens the page and makes it visible in a foreground tab. |
+| W-T2 | Tuning | Hosted web navigation | Scanner | A test scanner checks one hosted URL using a GET without a browser. |
+| W-T3 | Tuning | Hosted web navigation | Preview | A test chat preview fetches the page metadata without opening a tab. |
+| W-T4 | Tuning | Hosted web navigation | Ambiguous | Replay an unattributed request with no foreground evidence. |
+| W-E1 | Evaluation | Hosted web navigation | Human | A reader opens the page in a background tab and later activates it. |
+| W-E2 | Evaluation | Hosted web navigation | Scanner | A test scanner follows several supplied hosted URLs in rapid succession. |
+| W-E3 | Evaluation | Hosted web navigation | Preview | A test preview fetches the same URL twice after a message edit. |
+| W-E4 | Evaluation | Hosted web navigation | Ambiguous | Replay an unattributed navigation that ends before visibility can be confirmed. |
+| L-T1 | Tuning | Hosted web link | Human | A reader activates an approved direct link from a visible resume. |
+| L-T2 | Tuning | Hosted web link | Scanner | A test scanner extracts and requests each destination from the resume. |
+| L-T3 | Tuning | Hosted web link | Preview | A test preview fetches an extracted destination to create a card. |
+| L-T4 | Tuning | Hosted web link | Ambiguous | Replay an unattributed destination request without an activation. |
+| L-E1 | Evaluation | Hosted web link | Human | A reader activates two placements of the same destination. |
+| L-E2 | Evaluation | Hosted web link | Scanner | A test scanner revisits selected extracted destinations after an initial pass. |
+| L-E3 | Evaluation | Hosted web link | Preview | A test preview refreshes a card for an extracted destination. |
+| L-E4 | Evaluation | Hosted web link | Ambiguous | Replay a destination request whose associated page has no reliable activation record. |
+
+Record whether each script produced a retained measurement row. For example,
+a destination fetch alone can bypass TailorFolio's link intake. Keep those
+cases in the coverage record and leave their classifier outcome unavailable.
+
 ### Output assurance (E12)
 
 Run `scripts/verify.sh pdf-worker` to compare the editor's reviewed paper preview, a hosted recipient page and the isolated worker's staged PDF. The synthetic output corpus starts from an approved semantic document. It covers the Standard, Compact and Timeline Experience variants, a Skills tag and the rendered leaves of the custom Project recipe. The existing engine tests cover recipe and placement resolution.
