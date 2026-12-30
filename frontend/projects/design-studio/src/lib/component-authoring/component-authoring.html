@@ -1,6 +1,76 @@
 <section aria-label="Custom components">
-  <button type="button" class="primary" (click)="edit()">New component</button>
-  @if (library().components.length) {
+  @if (library().records.length) {
+    <label
+      >Record type
+      <select
+        #record
+        [value]="recordKind()"
+        [disabled]="authoring() && (!!blocks().length || !!target())"
+        (change)="selectKind(record.value)"
+      >
+        @for (choice of library().records; track choice.kind) {
+          <option [value]="choice.kind">{{ nameFor(choice.kind) }}</option>
+        }
+      </select>
+    </label>
+
+    <details [open]="!authoring() || !blocks().length">
+      <summary>Add a block</summary>
+      <input
+        type="search"
+        #filter
+        aria-label="Search blocks"
+        placeholder="Search blocks"
+        [value]="search()"
+        (input)="search.set(filter.value)"
+      />
+      <div class="palette">
+        @for (choice of matches(); track choice.id) {
+          <button
+            type="button"
+            [disabled]="authoring() && blocks().length >= 32"
+            (click)="add(choice.id)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              @switch (choice.id) {
+                @case ('heading') {
+                  <path d="M4 7V4h16v3M12 4v16m-4 0h8" />
+                }
+                @case ('bullet-list') {
+                  <path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" />
+                }
+                @case ('date-range') {
+                  <rect x="3" y="5" width="18" height="16" rx="2" />
+                  <path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3" />
+                }
+                @case ('contact-item') {
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 7 0 0 1 16 0" />
+                }
+                @case ('link') {
+                  <path d="M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3" />
+                }
+                @case ('spacer') {
+                  <path d="M3 3h18M3 21h18M12 6v12M9 9l3-3 3 3m-6 6 3 3 3-3" />
+                }
+                @default {
+                  <path d="M3 5h18M3 10h18M3 15h18M3 20h11" />
+                }
+              }</svg
+            >{{ nameFor(choice.id) }}
+          </button>
+        } @empty {
+          <p>No matching blocks</p>
+        }
+      </div>
+    </details>
+  } @else {
+    <p>No record types are available for new components.</p>
+  }
+  @if (!authoring() && library().records.length) {
+    <button type="button" class="primary" (click)="edit()">New component</button>
+  }
+  @if (!authoring() && library().components.length) {
     <ul class="components">
       @for (component of library().components; track component.id) {
         <li>
@@ -37,7 +107,7 @@
       }
     </ul>
   }
-  @if (comparison(); as prior) {
+  @if (!authoring() && comparison(); as prior) {
     @if (currentVersion(); as current) {
       <section aria-label="Component version comparison">
         <h3>{{ current.definition.name }} versions</h3>
@@ -71,34 +141,6 @@
         >Component name
         <input maxlength="120" #label [value]="name()" (input)="name.set(label.value)" />
       </label>
-      <label
-        >Record type
-        <select
-          #record
-          [value]="kind()"
-          [disabled]="!!blocks().length || !!target()"
-          (change)="selectKind(record.value)"
-        >
-          @for (choice of library().records; track choice.kind) {
-            <option [value]="choice.kind">{{ nameFor(choice.kind) }}</option>
-          }
-        </select>
-      </label>
-      <label
-        >Add a block
-        <select #primitiveSelector>
-          @for (choice of available(); track choice.id) {
-            <option [value]="choice.id">{{ nameFor(choice.id) }}</option>
-          }
-        </select>
-      </label>
-      <button
-        type="button"
-        [disabled]="blocks().length >= 32"
-        (click)="add(primitiveSelector.value)"
-      >
-        Add block
-      </button>
       <ol>
         @for (block of blocks(); track $index; let index = $index) {
           <li>

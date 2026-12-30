@@ -148,7 +148,7 @@
           "
           (click)="finishEdit(quickEditor, true)"
         >
-          {{ designOpen() ? 'Save wording' : 'Apply wording' }}
+          Apply wording
         </button>
       </div>
     } @else {
@@ -171,7 +171,10 @@
     [title]="snapshot()?.draft?.title ?? 'Private resume'"
     [itemNames]="itemNames()"
     [styleTarget]="styleTarget()"
-    (editField)="editInDesign($event, quickEditor)"
+    [wording]="studioWording()"
+    (editField)="editInDesign($event)"
+    (saveWording)="save()"
+    (discardWording)="discardWording()"
     [readOnly]="designReadOnly()"
     (dirtyChange)="designDirty.set($event)"
     (busyChange)="designBusy.set($event)"

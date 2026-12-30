@@ -2,6 +2,7 @@
   <button
     type="button"
     class="desktop-layouts design-tool"
+    [inert]="writing()"
     [attr.aria-pressed]="tab() === 'Layout' && !selected()"
     (click)="showLayouts()"
   >
@@ -11,6 +12,7 @@
     <button
       type="button"
       class="desktop-layouts design-tool"
+      [inert]="writing()"
       [attr.aria-pressed]="tab() === 'Layout'"
       (click)="selectTool('Layout', toolNavigation)"
     >
@@ -21,6 +23,7 @@
     <button
       type="button"
       class="design-tool"
+      [inert]="writing()"
       [class.mobile-layouts]="view === 'Layout'"
       [disabled]="!!layoutTrial()"
       [attr.aria-pressed]="tab() === view"
@@ -58,7 +61,7 @@
   [class.inspecting]="inspecting() && !!selected() && tab() === 'Layout'"
   [class.wide-canvas]="toolsHidden() && !layoutTrial()"
 >
-  <div id="studio-tools" class="tools" [inert]="!!layoutTrial()">
+  <div id="studio-tools" class="tools" [inert]="!!layoutTrial() || writing()">
     <h2>Structure</h2>
     <div class="segments" role="group" aria-label="Layout views">
       @for (view of panels; track view) {
@@ -349,10 +352,7 @@
           @case ('Components') {
             <section aria-labelledby="studio-components">
               <h2 id="studio-components">Component library</h2>
-              <p>
-                To reuse a component, select a compatible record in the layout tree and choose its
-                component.
-              </p>
+              <p>Choose a record type and a block to start a reusable component.</p>
               <tf-component-authoring
                 [library]="library()"
                 [saved]="savedComponent()"
@@ -368,7 +368,7 @@
   }
   @if (tab() === 'Layout' && panel() !== 'Layouts' && selected(); as node) {
     <section class="properties" [hidden]="!!layoutTrial()" aria-labelledby="studio-properties">
-      <header class="inspector-head">
+      <header class="inspector-head" [inert]="writing()">
         <button
           type="button"
           class="close"
@@ -389,48 +389,92 @@
         @if (node.item && itemNames()[node.item]; as name) {
           <p class="item-name" [title]="name">{{ name }}</p>
         }
-        @if (focusedKey()) {
-          <p>Field &middot; {{ nameFor(focusedKey()) }}</p>
-        }
       </header>
-      <div class="inspector-body">
-        @if (selectedItem(); as item) {
-          @if (fieldKeys().length) {
-            <h3>Content</h3>
-            @if (saveBeforeText()) {
-              <p>Save or undo design changes before editing wording.</p>
-            }
-            <div class="actions block-actions">
-              @for (key of fieldKeys(); track key) {
-                <button
-                  type="button"
-                  [class.selected-field]="focusedKey() === key"
-                  [disabled]="saveBeforeText()"
-                  (click)="editField.emit({ item: item.id, key })"
-                >
-                  {{ nameFor(key) }}
-                </button>
-              }
-            </div>
+      <div
+        class="segments property-tabs"
+        role="group"
+        aria-label="Property views"
+        [inert]="writing()"
+      >
+        @for (view of propertyViews; track view) {
+          @if (view !== 'Content' || hasContent()) {
+            <button
+              type="button"
+              [attr.aria-pressed]="propertyView() === view"
+              (click)="propertyView.set(view)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                @switch (view) {
+                  @case ('Content') {
+                    <path d="M4 18l1-4L16 3l4 4L9 18l-5 1zM14 5l4 4M12 20h8" />
+                  }
+                  @case ('Style') {
+                    <circle cx="12" cy="12" r="9" />
+                    <path fill="currentColor" d="M12 3a9 9 0 0 1 0 18z" />
+                  }
+                  @default {
+                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                  }
+                }</svg
+              >{{ view }}
+            </button>
           }
         }
-        <div class="segments" role="group" aria-label="Property views">
+      </div>
+      @if (writing()) {
+        <div class="wording-actions">
+          <button type="button" (click)="discardWording.emit()">Discard</button>
           <button
             type="button"
-            [attr.aria-pressed]="!componentOpen()"
-            (click)="componentOpen.set(false)"
+            class="primary"
+            [disabled]="!!wording()?.validation"
+            (click)="saveWording.emit()"
           >
-            Style
-          </button>
-          <button
-            type="button"
-            [attr.aria-pressed]="componentOpen()"
-            (click)="componentOpen.set(true)"
-          >
-            Component
+            Save wording
           </button>
         </div>
-        <div [hidden]="componentOpen()">
+        @if (wording()?.validation) {
+          <p role="alert">{{ wording()?.validation }}</p>
+        }
+      }
+      <div class="inspector-body">
+        @if (propertyView() === 'Content') {
+          @if (contentFields().length) {
+            <p>
+              {{
+                saveBeforeText()
+                  ? 'Save or undo design changes before editing wording.'
+                  : 'Changes apply only to this resume.'
+              }}
+            </p>
+            @for (field of contentFields(); track field.key) {
+              <label class="wording-field">
+                {{ field.label }}
+                <textarea
+                  [readOnly]="!field.editable"
+                  #editor
+                  rows="3"
+                  maxlength="16000"
+                  [value]="field.value"
+                  [disabled]="saveBeforeText()"
+                  (focus)="focusField(field.key)"
+                  (input)="
+                    editField.emit({ item: field.item, key: field.key, value: editor.value })
+                  "
+                ></textarea>
+                @if (!field.editable) {
+                  <small>Update this fact in Master profile.</small>
+                }
+              </label>
+            }
+          }
+          @for (child of childBlocks(); track child.id) {
+            <button type="button" class="child-block" (click)="inspect(child.id)">
+              {{ nodeTitle(child) }} <span aria-hidden="true">&#8250;</span>
+            </button>
+          }
+        }
+        <div [hidden]="propertyView() !== 'Style'">
           <tf-style-fields
             [tokens]="node.overrides || {}"
             [allowed]="styleControls()"
@@ -438,7 +482,7 @@
             (valuesChange)="patchNode(node.id, { overrides: $event })"
           />
         </div>
-        <div [hidden]="!componentOpen()">
+        <div [hidden]="propertyView() !== 'Component'">
           @if (selectedItem(); as item) {
             @if (item.kind) {
               <label
@@ -577,7 +621,9 @@
     @if (layoutTrial(); as trial) {
       <div class="trial-controls">
         <h2 id="studio-preview">{{ trial.name }}</h2>
-        <p role="status" [class.preview-busy]="previewPending()">{{ previewMessage() }}</p>
+        <p role="status" [class.preview-busy]="previewPending()">
+          {{ previewMessage() }}
+        </p>
         @if (!currentTrialSaved()) {
           <div class="compare" role="group" aria-label="Compare layouts">
             @for (template of library().templates; track template.id) {
@@ -642,12 +688,14 @@
       </div>
     } @else {
       <h2 id="studio-preview">Design preview</h2>
-      <p role="status" [class.preview-busy]="previewPending()">{{ previewMessage() }}</p>
+      <p role="status" [class.preview-busy]="previewPending()">
+        {{ writing() ? 'Unsaved wording preview' : previewMessage() }}
+      </p>
       @if (currentStyleLabel()) {
         <p>Previewing {{ currentStyleLabel() }}</p>
       }
     }
-    @if (preview(); as current) {
+    @if (livePreview(); as current) {
       @if (layoutTrial()) {
         <tf-document-preview
           #trialPaper
@@ -659,7 +707,8 @@
       } @else {
         <tf-document-preview
           [document]="current.owner"
-          [blockTools]="placement()?.canvasTools()"
+          [inert]="writing()"
+          [blockTools]="writing() ? undefined : placement()?.canvasTools()"
           [inspectionLabels]="previewButtons()"
           [highlighted]="previewHighlight()"
           (inspected)="inspectPreview($event)"

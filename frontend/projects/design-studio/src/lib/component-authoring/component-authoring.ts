@@ -32,6 +32,15 @@ export class ComponentAuthoring {
   protected readonly target = signal<VersionKey | undefined>(undefined);
   protected readonly name = signal('');
   protected readonly kind = signal('');
+  protected readonly search = signal('');
+  protected readonly recordKind = computed(
+    () => this.kind() || this.library().records[0]?.kind || '',
+  );
+  protected readonly matches = computed(() =>
+    this.available().filter((block) =>
+      nameFor(block.id).toLowerCase().includes(this.search().trim().toLowerCase()),
+    ),
+  );
   protected readonly blocks = signal<readonly ComponentBlock[]>([]);
   protected readonly nameFor = nameFor;
   protected readonly currentVersion = computed(() => {
@@ -41,7 +50,8 @@ export class ComponentAuthoring {
       : undefined;
   });
   protected readonly available = computed(
-    () => this.library().records.find((choice) => choice.kind === this.kind())?.primitives ?? [],
+    () =>
+      this.library().records.find((choice) => choice.kind === this.recordKind())?.primitives ?? [],
   );
   protected readonly ready = computed(
     () =>
@@ -107,12 +117,14 @@ export class ComponentAuthoring {
     this.authoring.set(true);
     this.target.set(duplicate ? undefined : component);
     this.name.set(component ? component.definition.name + (duplicate ? ' copy' : '') : '');
-    this.kind.set(component?.definition.recordKind ?? this.library().records[0]?.kind ?? '');
+    this.kind.set(component?.definition.recordKind ?? this.recordKind());
+    this.search.set('');
     this.blocks.set(component?.definition.blocks ?? []);
   }
 
   protected selectKind(kind: string) {
     this.kind.set(kind);
+    this.search.set('');
     this.blocks.set([]);
   }
 
@@ -122,7 +134,8 @@ export class ComponentAuthoring {
 
   protected add(id: string) {
     const primitive = this.available().find((choice) => choice.id === id);
-    if (!primitive || this.blocks().length >= 32) return;
+    if (!primitive || (this.authoring() && this.blocks().length >= 32)) return;
+    if (!this.authoring()) this.edit();
     const slots = Object.fromEntries(
       primitive.slots.flatMap((slot) => {
         const first = slot.choices[0];

@@ -624,21 +624,6 @@ nav[hidden] {
 .tree button[draggable='true'] {
   cursor: grab;
 }
-.block-actions {
-  margin-bottom: 0.75rem;
-  button {
-    font-size: 0.82rem;
-    padding: 0.35rem 0.55rem;
-    overflow-wrap: anywhere;
-  }
-  .selected-field {
-    color: var(--workspace-action);
-    background: var(--workspace-selected);
-  }
-}
-.properties details > summary {
-  font-weight: 600;
-}
 .rail-toggle {
   display: none;
 }
@@ -788,9 +773,6 @@ nav[hidden] {
   }
 }
 
-.block-actions:empty {
-  display: none;
-}
 .inspector-head .item-name {
   white-space: nowrap;
   overflow: hidden;
@@ -802,4 +784,57 @@ nav[hidden] {
     flex: auto;
     height: 27rem;
   }
+}
+.property-tabs button {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+}
+.wording-field {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  font-size: 0.82rem;
+  textarea {
+    margin: 0;
+    padding: 0.6rem;
+    font:
+      400 0.86rem/1.55 Inter,
+      sans-serif;
+    min-width: 0;
+    resize: vertical;
+    field-sizing: content;
+    min-height: 3rem;
+    max-height: 14rem;
+  }
+  textarea[readonly] {
+    background: var(--workspace-canvas);
+  }
+  small {
+    font-weight: 400;
+    color: var(--workspace-muted);
+  }
+}
+.wording-actions,
+.child-block {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.55rem;
+}
+.child-block {
+  width: 100%;
+  border: 1px solid var(--workspace-border);
+  padding: 0.65rem;
+  text-align: start;
+  overflow-wrap: anywhere;
 }

@@ -33,6 +33,8 @@ import {
   type RecordChoice,
   type StudioLibrary,
   type StudioPreview,
+  type StudioWording,
+  type WordingChange,
   type StudioTemplate,
   type VersionKey,
 } from '../design';
@@ -69,7 +71,10 @@ export class Studio {
   readonly readComponent = output<VersionKey>();
   readonly designChange = output<DraftDesign>();
   readonly tryTemplate = output<{ template: StudioTemplate; applyTheme: boolean }>();
-  readonly editField = output<{ item: string; key: string }>();
+  readonly wording = input<StudioWording>();
+  readonly editField = output<WordingChange>();
+  readonly saveWording = output<void>();
+  readonly discardWording = output<void>();
   readonly saveBeforeText = input(false);
   readonly trialChange = output<DraftDesign>();
   readonly applyTemplate = output<void>();
@@ -106,7 +111,54 @@ export class Studio {
       { injector: this.injector },
     );
   }
-  protected readonly componentOpen = signal(false);
+  protected readonly propertyViews = ['Content', 'Style', 'Component'] as const;
+  protected readonly propertyView = signal<'Content' | 'Style' | 'Component'>('Style');
+  protected readonly editingKey = signal('');
+  protected readonly writing = computed(() => !!this.wording()?.pending);
+  protected readonly contentFields = computed(() => {
+    const item = this.selectedItem();
+    const fields = this.wording()?.fields.filter((field) => field.item === item?.id) ?? [];
+    return this.fieldKeys().flatMap((key) => fields.filter((field) => field.key === key));
+  });
+  protected readonly childBlocks = computed(() =>
+    this.selected()?.component === 'section'
+      ? this.rows()
+          .filter((row) => row.parent?.id === this.active() && row.node.item)
+          .map((row) => row.node)
+      : [],
+  );
+  protected readonly hasContent = computed(
+    () => this.contentFields().length > 0 || this.childBlocks().length > 0,
+  );
+
+  protected focusField(key: string) {
+    this.editingKey.set(key);
+    this.revealSelection();
+  }
+
+  // Substitute only plain, directly bound fragments. Keep formatted captions and links intact.
+  protected readonly livePreview = computed(() => {
+    const preview = this.preview();
+    if (!preview || !this.writing()) return preview;
+    const edits = this.contentFields().filter(
+      (field) => field.editable && field.value !== field.saved,
+    );
+    const replacements = new Map(
+      preview.ownerReferences.flatMap(({ handle, field }) => {
+        const edit = edits.find((e) => e.item === field?.item.value && e.key === field.key.value);
+        return edit ? [[handle, edit] as const] : [];
+      }),
+    );
+    function replace(node: DocumentElement): DocumentElement {
+      const edit = replacements.get(node.handle);
+      if (edit && node.role !== 'Link' && node.text === edit.saved.trim())
+        return { ...node, text: edit.value };
+      if (!node.children.length) return node;
+      const children = node.children.map(replace);
+      return children.some((child, i) => child !== node.children[i]) ? { ...node, children } : node;
+    }
+    return { ...preview, owner: { ...preview.owner, root: replace(preview.owner.root) } };
+  });
   private readonly tools = viewChild<ElementRef<HTMLElement>>('toolPanel');
   protected readonly sectionId = computed(() => {
     let node = this.selected();
@@ -146,7 +198,8 @@ export class Studio {
   protected followMove(id: string) {
     if (this.panel() === 'Layouts') this.panel.set('Sections');
     this.tab.set('Layout');
-    if (this.active() !== id) this.componentOpen.set(false);
+    if (this.active() !== id) this.propertyView.set('Style');
+    this.editingKey.set('');
     this.active.set(id);
     this.focusedKey.set('');
     this.revealSelection();
@@ -249,7 +302,10 @@ export class Studio {
       if (!row) return;
       this.tab.set('Layout');
       this.mobilePreview.set(false);
-      untracked(() => this.inspect(row.node.id));
+      untracked(() => {
+        this.inspect(row.node.id);
+        this.propertyView.set('Style');
+      });
     });
     effect(() => {
       if (!this.trialKey()) return;
@@ -306,9 +362,10 @@ export class Studio {
     this.query.set('');
     if (this.panel() === 'Layouts') this.panel.set('Sections');
     this.inspecting.set(true);
-    this.componentOpen.set(false);
+    this.editingKey.set('');
     this.focusedKey.set(key);
     this.active.set(id);
+    this.propertyView.set(this.hasContent() ? 'Content' : 'Style');
     if (!this.sectionId()) this.panel.set('Blocks');
     this.revealSelection();
     afterNextRender(
@@ -432,7 +489,7 @@ export class Studio {
       (root && container(root)) ??
       [...this.previewButtons().keys()].find((candidate) => nodes.get(candidate) === selected);
     const highlights = new Set(handle ? [handle] : []);
-    const key = this.focusedKey();
+    const key = this.editingKey() || this.focusedKey();
     if (key) {
       const field = this.preview()?.ownerReferences.find(
         (ref) => ref.node?.value === selected && ref.field?.key.value === key,

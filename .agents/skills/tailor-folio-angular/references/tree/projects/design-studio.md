@@ -5,20 +5,20 @@ Authors draft layouts, themes and custom components and presents shared previews
 - [`package.json`](../../../../../../frontend/projects/design-studio/package.json) - Declares the `design-studio` package, Angular peer dependencies and public entry point for library consumers.
 - `src/`
   - `lib/`
-    - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
+    - [`design.ts`](../../../../../../frontend/projects/design-studio/src/lib/design.ts) - Types wording fields and edits, designs, library samples and private layout trials, explains resolver diagnostics, walks layout nodes and applies ordered changes.
     - `studio/`
-      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates layout, theme and selection settings with the structure panel and maps preview handles to the section controls.
+      - [`studio.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.ts) - Coordinates direct text previews, layout, theme and selection settings with the structure panel and maps preview handles to the section controls.
       - [`section-placement.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.ts) - Validates section drops, preserves placement identity and applies order or column changes in a single design update.
       - [`section-placement.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.html) - Shares placement and reorder controls between the preview hover toolbar, section options and layout trial.
       - [`section-placement.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/section-placement.scss) - Shows section drop indicators, empty targets and a floating toolbar on hover or keyboard focus.
-      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Places the section navigator and searchable tree beside the preview and supplies interactive section tools to the renderer.
-      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Positions settings on the left and structure on the right with separate scroll areas. Switches views on phones.
-      - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks placement identity, block selection and version-specific style inheritance.
+      - [`studio.html`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.html) - Shows Content, Style and Component tabs with inline wording fields. Places the section navigator and searchable tree beside the preview and supplies interactive section tools to the renderer.
+      - [`studio.scss`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.scss) - Sizes the inspector fields and positions settings on the left and structure on the right with separate scroll areas. Switches views on phones.
+      - [`studio.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/studio/studio.spec.ts) - Checks field order, protected values, edit targets, placement identity, block selection and version-specific style inheritance.
     - `component-authoring/`
-      - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Edits named recipes and allowed field bindings and builds synthetic previews.
-      - [`component-authoring.html`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.html) - Shows the builder, version comparisons and archive controls.
-      - [`component-authoring.scss`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.scss) - Stacks the library entries and recipe controls.
-      - [`component-authoring.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.spec.ts) - Verifies that save emits field selectors and keeps synthetic preview text out of the recipe.
+      - [`component-authoring.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.ts) - Filters the record block palette, starts recipes from tiles, edits named recipes and allowed field bindings and builds synthetic previews.
+      - [`component-authoring.html`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.html) - Shows searchable block tiles, the builder, version comparisons and archive controls.
+      - [`component-authoring.scss`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.scss) - Lays out a two-column palette and stacks the library entries and recipe controls.
+      - [`component-authoring.spec.ts`](../../../../../../frontend/projects/design-studio/src/lib/component-authoring/component-authoring.spec.ts) - Checks tile search and creation. Verifies that save emits field selectors and keeps synthetic preview text out of the recipe.
     - `style-fields/`
       - [`style-fields.ts`](../../../../../../frontend/projects/design-studio/src/lib/style-fields/style-fields.ts) - Edits bounded typed theme or page declarations and removes one override at a time.
       - Pairs the color picker with a hex input, distinguishes inherited values and offers local resets.

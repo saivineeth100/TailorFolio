@@ -2,10 +2,14 @@
   <div>
     <h1 class="sr">Design for {{ title() }}</h1>
     <p role="status" [class.preview-busy]="busy()">
-      {{ status() || (edited() ? 'Unsaved design' : 'Design studio') }}
+      {{
+        wording()?.pending
+          ? 'Unsaved wording'
+          : status() || (edited() ? 'Unsaved design' : 'Design studio')
+      }}
     </p>
   </div>
-  @if (design() && !layoutTrial()) {
+  @if (design() && !layoutTrial() && !wording()?.pending) {
     <div class="actions">
       <button
         type="button"
@@ -48,16 +52,26 @@
   @if (snapshot(); as source) {
     @if (library(); as resources) {
       <main>
-        @if (readOnly() && !busy()) {
+        @if (readOnly() && !busy() && !wording()?.pending) {
           <p role="status">Save or undo the content changes before editing the design.</p>
           <div class="actions"><ng-content /></div>
         }
-        <fieldset [disabled]="readOnly() || busy() || !!retry() || (stale() && !layoutTrial())">
+        <fieldset
+          [disabled]="
+            (readOnly() && !wording()?.pending) ||
+            busy() ||
+            !!retry() ||
+            (stale() && !layoutTrial())
+          "
+        >
           <legend>Private resume design</legend>
           <tf-studio
             [design]="current"
             [saveBeforeText]="edited()"
+            [wording]="wording()"
             (editField)="editField.emit($event)"
+            (saveWording)="saveWording.emit()"
+            (discardWording)="discardWording.emit()"
             [items]="source.items"
             [itemNames]="itemNames()"
             [styleTarget]="styleTarget()"

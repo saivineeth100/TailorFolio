@@ -23,6 +23,8 @@ import {
   type PlacementReview,
   type StudioLibrary,
   type StudioPreview,
+  type StudioWording,
+  type WordingChange,
   type StudioTemplate,
   type ThemeWrite,
   type VersionKey,
@@ -45,7 +47,10 @@ export class DraftDesignEditor implements OnInit {
   readonly styleTarget = input<{ item: string } | null>(null);
   readonly itemNames = input<Readonly<Record<string, string>>>({});
   readonly dirtyChange = output<boolean>();
-  readonly editField = output<{ item: string; key: string }>();
+  readonly wording = input<StudioWording>();
+  readonly editField = output<WordingChange>();
+  readonly saveWording = output<void>();
+  readonly discardWording = output<void>();
   readonly savedVersion = output<number>();
   readonly busyChange = output<boolean>();
   readonly readOnly = input(false);

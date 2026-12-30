@@ -594,6 +594,16 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Live view').tap();
     await button('Opening text / Inspect Style').tap();
     const properties = studioPanel.locator('.properties');
+    const inline = properties.locator('textarea');
+    assert.equal(await inline.inputValue(), 'Opening text');
+    await inline.fill('Temporary edit');
+    await button('Live view').tap();
+    await studioPanel.getByText('Temporary edit', { exact: true }).waitFor();
+    await button('Back to design tools').tap();
+    await properties.getByRole('button', { name: 'Discard' }).tap();
+    await properties.getByRole('button', { name: 'Discard' }).waitFor({ state: 'hidden' });
+    assert.equal(await inline.inputValue(), 'Opening text');
+    await properties.getByRole('button', { name: 'Style', exact: true }).tap();
     await properties.getByLabel('Body Size (pt)', { exact: true }).fill('13');
     await properties.getByLabel('Body Size (pt)', { exact: true }).press('Tab');
     await button('Undo design change').tap();
@@ -601,8 +611,11 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await properties.getByRole('button', { name: 'Reset Body Size to inherited' }).waitFor();
     assert.equal(await properties.getByLabel('Body Size (pt)', { exact: true }).inputValue(), '13');
     await button('Undo design change').tap();
-    await properties.getByRole('button', { name: 'Text', exact: true }).tap();
-    await page.getByRole('dialog').locator('textarea').fill('Revised opening');
+    await properties.getByRole('button', { name: 'Content', exact: true }).tap();
+    await inline.fill(' ');
+    await properties.getByRole('alert').waitFor();
+    assert.equal(await button('Save wording').isDisabled(), true);
+    await inline.fill('Revised opening');
     await button('Save wording').tap();
     await button('Live view').tap();
     await button('Revised opening / Inspect Style').waitFor();
@@ -622,6 +635,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Undo design change').click({ trial: true });
     assert.deepEqual(await blocks.allTextContents(), before.reverse());
     await button('Undo design change').click();
+    await properties.getByRole('button', { name: 'Style', exact: true }).click();
     const color = properties.getByLabel('Body Color', { exact: true });
     await color.fill('#18417b');
     await color.press('Tab');

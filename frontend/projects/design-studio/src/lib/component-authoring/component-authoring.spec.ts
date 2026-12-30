@@ -39,12 +39,20 @@ it('previews synthetic data and emits field selectors without personal content',
     fixture.detectChanges();
   }
   fixture.detectChanges();
-  click('New component');
-  const name = root.querySelector('input');
+  const search = root.querySelector<HTMLInputElement>('input[type=search]')!;
+  search.value = 'Heading';
+  search.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+  expect(root.querySelector('.palette button')).toBeNull();
+  search.value = 'tex';
+  search.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+  click('Text');
+  const name = root.querySelector<HTMLInputElement>('input[maxlength]');
   if (!name) throw new Error('Missing name input');
   name.value = 'Project detail';
   name.dispatchEvent(new Event('input'));
-  click('Add block');
+  fixture.detectChanges();
   expect(root.querySelector('tf-document-preview')?.textContent).toContain('Sample overview');
   click('Save component');
   expect(writes[0]?.definition).toEqual({

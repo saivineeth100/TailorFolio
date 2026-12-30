@@ -203,3 +203,76 @@ it('selects a role in the preview and edits its own style separately from the se
   expect(edited.nodes[1].variant).toBeNull();
   expect(root.textContent).toContain('Previewing Compact');
 });
+
+it('puts the clicked field first and keeps protected and unrelated wording out of edits', () => {
+  const fixture = TestBed.createComponent(Studio);
+  fixture.componentRef.setInput('design', {
+    schema: 1,
+    root: 'role',
+    unplaced: [],
+    nodes: [
+      { id: 'role', item: 'job', component: 'catalog-role', componentVersion: 1, children: [] },
+    ],
+  });
+  fixture.componentRef.setInput('library', {
+    templates: [],
+    themes: [],
+    fonts: [],
+    components: [],
+    records: [],
+  });
+  fixture.componentRef.setInput('items', [
+    { id: 'job', kind: 'Employment', fields: ['company', 'description', 'hidden'] },
+  ]);
+  const description = {
+    item: 'job',
+    key: 'description',
+    label: 'Description',
+    value: 'Job details',
+    saved: 'Job details',
+    editable: true,
+  };
+  fixture.componentRef.setInput('wording', {
+    pending: false,
+    validation: '',
+    fields: [
+      { ...description, item: 'other', value: 'Another job' },
+      {
+        item: 'job',
+        key: 'company',
+        label: 'Company',
+        value: 'Example',
+        saved: 'Example',
+        editable: false,
+      },
+      description,
+    ],
+  });
+  fixture.componentRef.setInput('preview', {
+    owner: {
+      root: { handle: 'summary', role: 'Text', text: 'Job details', style: {}, children: [] },
+      page: {},
+      destinations: [],
+    },
+    ownerReferences: [
+      {
+        handle: 'summary',
+        node: { value: 'role' },
+        field: { item: { value: 'job' }, key: { value: 'description' } },
+      },
+    ],
+    diagnostics: [],
+  });
+  const changes: unknown[] = [];
+  fixture.componentInstance.editField.subscribe((change) => changes.push(change));
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  root.querySelector<HTMLButtonElement>('tf-document-preview button')!.click();
+  fixture.detectChanges();
+  const fields = root.querySelectorAll<HTMLTextAreaElement>('.wording-field textarea');
+  expect([...fields].map((field) => field.value)).toEqual(['Job details', 'Example']);
+  expect(fields[1].readOnly).toBe(true);
+  fields[0].value = 'Updated';
+  fields[0].dispatchEvent(new Event('input'));
+  expect(changes).toEqual([{ item: 'job', key: 'description', value: 'Updated' }]);
+});
