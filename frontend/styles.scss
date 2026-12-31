@@ -28,13 +28,16 @@
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
 }
 :root {
-  --workspace-canvas: #f3f5f8;
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-heading: 1.125rem;
+  --workspace-canvas: #f4f6fc;
   --workspace-surface: #fff;
   --workspace-ink: #172033;
   --workspace-muted: #526071;
-  --workspace-action: #244ac7;
+  --workspace-action: #294edb;
   --workspace-selected: #ebf0ff;
-  --workspace-focus: #244ac7;
+  --workspace-focus: #294edb;
   --workspace-border: #d9dfe8;
   --workspace-panel-radius: 0.5rem;
 }
@@ -43,7 +46,7 @@ body {
   background: var(--workspace-canvas);
   color: var(--workspace-ink);
   font:
-    0.875rem/1.45 Inter,
+    var(--text-body)/1.5 Inter,
     system-ui,
     sans-serif;
 }
@@ -56,7 +59,7 @@ h1 {
 }
 h2,
 h3 {
-  font-size: 1.125rem;
+  font-size: var(--text-heading);
   line-height: 1.35;
   letter-spacing: -0.025em;
 }
@@ -69,22 +72,18 @@ p:where(:not(tf-document-preview *)) {
   align-items: center;
   gap: 0.55rem;
   font-weight: 750;
-  font-size: 1.125rem;
+  font-size: 1.375rem;
   letter-spacing: -0.025em;
   color: var(--workspace-ink);
 }
 .brand::before {
-  content: 'T';
+  content: '';
   display: grid;
   place-items: center;
   width: 1.55em;
   height: 1.55em;
   border-radius: 0.35em;
-  background: var(--workspace-action);
-  color: white;
-  font-style: italic;
-  line-height: 1;
-  font-weight: 750;
+  background: url('./public/favicon.svg') center / contain no-repeat;
 }
 @media print {
   body {

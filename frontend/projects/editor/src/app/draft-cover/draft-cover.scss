@@ -20,7 +20,7 @@ tf-document-preview {
   align-self: start;
 }
 .layout {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   margin: 0.55rem 0 -0.55rem;
   color: var(--workspace-muted);
 }

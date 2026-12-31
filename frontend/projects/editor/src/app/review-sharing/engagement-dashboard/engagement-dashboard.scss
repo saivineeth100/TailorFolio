@@ -27,7 +27,7 @@ p {
   margin: 0;
 }
 .dates {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 .periods,
 .outline,

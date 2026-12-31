@@ -8,7 +8,7 @@ Serves public pages and loads the workspace on demand. Checks access before disp
     - [`app.html`](../../../../../../frontend/projects/editor/src/app/app.html) - Lists private resumes, identifies copy sources and loads the fork editor when a draft opens.
     - [`app.routes.ts`](../../../../../../frontend/projects/editor/src/app/app.routes.ts) - Loads the homepage, hosted pages and guarded workspace on separate routes.
     - [`workspace.routes.ts`](../../../../../../frontend/projects/editor/src/app/workspace.routes.ts) - Groups the editor, admin dashboard and users under the private guard. Preserves the requested URL during sign-in.
-    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Aligns the resume count and library actions, full-page cards, unsaved profile warning, empty state and copy form.
+    - [`app.scss`](../../../../../../frontend/projects/editor/src/app/app.scss) - Aligns the resume count and library actions, full-page cards, unsaved profile warning, illustrated empty state and copy form.
     - [`app.spec.ts`](../../../../../../frontend/projects/editor/src/app/app.spec.ts) - Exercises concurrent profile and list loading, retry, deferred editing, sample creation, Design Studio access, profile saves, durable draft creation and preview privacy.
     - [`app.ts`](../../../../../../frontend/projects/editor/src/app/app.ts) - Starts profile and draft reads together, saves profile parents before children and suggests distinct names for private copies.
     - [`record-selection.ts`](../../../../../../frontend/projects/editor/src/app/record-selection.ts) - Captures eligible standard and custom fields for each selected record. Binds prototype edit slots to one accepted record and key.
@@ -25,7 +25,7 @@ Serves public pages and loads the workspace on demand. Checks access before disp
       - [`private-guard.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.ts) - Checks access before entering a private route. Preserves the requested bookmark on sign-in and the previous history entry on in-app navigation.
       - [`private-guard.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/private-guard.spec.ts) - Checks stale admin permission before any user list request.
       - [`access.html`](../../../../../../frontend/projects/editor/src/app/access/access.html) - Offers login, registration, verification and recovery. Projects role-aware account actions and print settings into the workspace header.
-      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the focused access and recovery panel and account status messages.
+      - [`access.scss`](../../../../../../frontend/projects/editor/src/app/access/access.scss) - Styles the responsive access and recovery layout with a desktop folder illustration and account status messages.
       - [`access.spec.ts`](../../../../../../frontend/projects/editor/src/app/access/access.spec.ts) - Checks access decisions, sign-in input, antiforgery and failed login privacy, account recovery, expiry, sign-out warnings and removal of private forms on account switching.
       - [`access.ts`](../../../../../../frontend/projects/editor/src/app/access/access.ts) - Leaves initial sign-in focus to the browser. Keeps the editor mounted while verifying tab returns. Suspends on history navigation or expiry and recovers edits for the same account.
     - `users/`

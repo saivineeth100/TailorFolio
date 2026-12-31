@@ -1,5 +1,5 @@
 main {
-  max-width: 90rem;
+  max-width: 81rem;
   margin: auto;
   padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 2vw, 1.5rem);
 }
@@ -14,15 +14,20 @@ main {
   flex-wrap: wrap;
 }
 .intro {
-  border-bottom: 1px solid var(--workspace-border);
+  padding-top: 1rem;
   padding-bottom: 1rem;
   margin-bottom: 1.5rem;
 }
 .intro > div {
+  flex-direction: column;
+  align-items: start;
+  gap: 0.25rem;
   margin-right: auto;
   color: var(--workspace-muted);
 }
-h1 {
+.intro h1 {
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  letter-spacing: -0.045em;
   margin: 0;
   color: var(--workspace-ink);
 }
@@ -64,7 +69,7 @@ main button:not(.primary) {
   overflow-wrap: anywhere;
 }
 .caption strong {
-  font-size: 1rem;
+  font-size: var(--text-heading);
   font-weight: 600;
 }
 .caption button {
@@ -86,18 +91,34 @@ main button:not(.primary) {
 time {
   display: block;
   color: var(--workspace-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   margin-top: 0.25rem;
 }
-.empty-library {
-  max-width: 42rem;
-  border: 1px solid var(--workspace-border);
-  border-radius: 0.5rem;
-  background: white;
-  padding: clamp(1rem, 3vw, 2rem);
+
+main .caption button:not(.primary) {
+  color: var(--workspace-action);
+  background: transparent;
+  border-color: transparent;
+  &:hover {
+    background: var(--workspace-selected);
+  }
 }
-.empty-library h2 {
-  margin-top: 0;
+main .caption button.card-copy {
+  color: var(--workspace-muted);
+}
+.empty-library {
+  text-align: center;
+  margin: 3vh auto;
+  max-width: 55ch;
+  &::before {
+    content: '';
+    display: block;
+    height: clamp(9rem, 28vh, 16rem);
+    background: url('../../../../public/folio.svg') center / contain no-repeat;
+  }
+}
+.empty-actions {
+  justify-content: center;
 }
 @media (max-width: 64rem) {
   .cards {
@@ -136,6 +157,6 @@ time {
 @media (max-width: 32rem) {
   .intro button {
     padding-inline: 0.55rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 }

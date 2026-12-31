@@ -8,7 +8,7 @@ p,
 .meta,
 dt {
   color: var(--workspace-muted);
-  font-size: 0.83rem;
+  font-size: var(--text-small);
 }
 p {
   margin: 0.4rem 0 0;
@@ -68,12 +68,12 @@ button[aria-expanded='true'] svg {
   border-radius: 1rem;
 }
 h4 {
-  font-size: 1.05rem;
+  font-size: var(--text-heading);
   letter-spacing: -0.02em;
   margin: 0;
 }
 .metrics h4 {
-  font-size: 0.94rem;
+  font-size: var(--text-body);
   gap: 0.75rem;
 }
 h4 svg {
@@ -107,7 +107,8 @@ dd {
   margin-top: 0.85rem;
 }
 .main-count dd {
-  font-size: 2.2rem;
+  font-size: var(--text-heading);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   letter-spacing: -0.05em;
 }
@@ -130,7 +131,7 @@ li + li {
 .badge,
 .status {
   padding: 0.2rem 0.55rem;
-  font-size: 0.77rem;
+  font-size: var(--text-small);
   font-weight: 600;
   background: var(--workspace-canvas);
   color: var(--workspace-muted);
@@ -209,14 +210,11 @@ summary:hover .link {
     align-items: end;
     margin: 0;
   }
-  .main-count dd {
-    font-size: 1.75rem;
-  }
   .summary {
-    font-size: 0.75rem;
+    font-size: var(--text-small);
     gap: 0;
   }
   button {
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 }

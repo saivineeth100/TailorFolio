@@ -126,7 +126,7 @@
                   </button>
                   <button
                     type="button"
-                    class="open-draft primary"
+                    class="open-draft"
                     [attr.aria-label]="item.title"
                     (click)="openSaved(item.id)"
                   >
@@ -145,7 +145,7 @@
               <p>Start with your profile or write content directly in a private resume.</p>
             }
             <div class="empty-actions">
-              <button class="primary" [disabled]="sampleBusy()" (click)="navigate('profile')">
+              <button [disabled]="sampleBusy()" (click)="navigate('profile')">
                 Build my profile
               </button>
               @if (!profile().entries.length) {
@@ -157,7 +157,6 @@
       }
       @case ('fork') {
         <form class="sheet" (submit)="$event.preventDefault(); copyDraft()">
-          <small class="destination">New private resume</small>
           <h1>Copy a draft</h1>
           <p>
             Edit the new resume independently. Your original draft and master profile stay

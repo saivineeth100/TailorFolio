@@ -35,7 +35,7 @@ label {
 }
 :host {
   display: block;
-  font-size: 0.84rem;
+  font-size: var(--text-small);
 }
 summary {
   font-weight: 600;
@@ -55,7 +55,7 @@ summary {
     min-height: 5rem;
     background: white;
     border: 1px solid var(--workspace-border);
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     padding: 0.4rem;
   }
   button:hover,
@@ -82,22 +82,22 @@ summary {
   h2,
   h3 {
     margin: 0 0 0.9rem;
-    font-size: 1rem;
+    font-size: var(--text-heading);
   }
   h3 {
-    font-size: 0.92rem;
+    font-size: var(--text-body);
   }
   button,
   input,
   select {
     min-height: 2.15rem;
-    font-size: 0.81rem;
+    font-size: var(--text-small);
     padding: 0.4rem 0.6rem;
   }
   p {
     line-height: 1.55;
     color: var(--workspace-muted);
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 }
 .identity,
@@ -127,7 +127,7 @@ summary {
     min-width: 0;
     max-width: 19rem;
     margin: 0;
-    font-size: 0.93rem;
+    font-size: var(--text-body);
     font-weight: 600;
     border-color: transparent;
     text-overflow: ellipsis;
@@ -178,7 +178,7 @@ summary {
   button {
     flex: auto;
     white-space: nowrap;
-    font-size: 0.78rem;
+    font-size: var(--text-small);
   }
   button[aria-pressed='true'] {
     background: white;
@@ -221,7 +221,7 @@ summary {
   }
   label {
     margin-bottom: 1rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
   summary {
     border-top: 1px solid var(--workspace-border);
@@ -346,7 +346,7 @@ summary {
     small {
       display: block;
       margin-top: 0.2rem;
-      font-size: 0.72rem;
+      font-size: var(--text-small);
       letter-spacing: 0;
       font-weight: 400;
     }
@@ -406,7 +406,7 @@ summary {
       display: none;
     }
     .modes button {
-      font-size: 0.75rem;
+      font-size: var(--text-small);
       padding: 0.3rem 0.38rem;
     }
     .commands > button {
@@ -474,7 +474,7 @@ summary {
   }
 }
 .inspector textarea {
-  font-size: 0.86rem;
+  font-size: var(--text-body);
   line-height: 1.5;
   resize: vertical;
 }

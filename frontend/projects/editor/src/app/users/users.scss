@@ -76,7 +76,7 @@ section:last-of-type {
   border-radius: 0 0 0.5rem 0.5rem;
 }
 section p {
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 .bar button {
   background: white;

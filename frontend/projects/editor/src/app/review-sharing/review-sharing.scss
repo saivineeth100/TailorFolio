@@ -83,7 +83,7 @@ p {
   overflow-wrap: anywhere;
 }
 p {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 .review-preview {
@@ -95,7 +95,7 @@ fieldset button {
   border: 1px solid var(--workspace-border);
   border-radius: 0.55rem;
   margin: 0.2rem 0.3rem 0.2rem 0;
-  font-size: 0.88rem;
+  font-size: var(--text-body);
 }
 @media (max-width: 55rem) {
   .review {
@@ -115,7 +115,7 @@ fieldset button {
 .history strong {
   display: inline-block;
   margin-left: 0.45rem;
-  font-size: 0.78rem;
+  font-size: var(--text-small);
   background: var(--workspace-selected);
   padding: 0.2rem 0.45rem;
   border-radius: 0.4rem;
@@ -153,7 +153,7 @@ details > summary {
 
 .delivery-placement {
   display: block;
-  font-size: 0.85rem;
+  font-size: var(--text-body);
 }
 .history li + li,
 .delivery {
@@ -165,7 +165,7 @@ details > summary {
   margin: 0;
 }
 .history span {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   color: var(--workspace-muted);
 }
 .delivery > strong {
@@ -265,7 +265,7 @@ details > summary {
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   color: var(--workspace-muted);
   margin-bottom: 0.65rem;
 }

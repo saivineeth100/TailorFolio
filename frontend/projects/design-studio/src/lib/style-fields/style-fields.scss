@@ -12,7 +12,7 @@ input[type='color'] {
   padding: 0.2rem;
 }
 label span {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: normal;
   color: var(--workspace-muted);
 }
@@ -25,7 +25,7 @@ label span {
     width: 100%;
     min-width: 0;
     padding-inline: 0.25rem;
-    font-size: 0.83rem;
+    font-size: var(--text-small);
   }
 }
 .swatch {
@@ -46,7 +46,7 @@ label span {
   }
 }
 :host {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 .fields {
   grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
@@ -54,7 +54,7 @@ label span {
   select {
     min-height: 2.2rem;
     padding-block: 0.35rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
 }
 details {
@@ -74,13 +74,13 @@ summary {
     position: relative;
   }
   label {
-    font-size: 0.76rem;
+    font-size: var(--text-small);
     padding-right: 1rem;
   }
   button {
     padding: 0;
     min-height: 1.4rem;
-    font-size: 0.82rem;
+    font-size: var(--text-small);
   }
   > div > button {
     position: absolute;
@@ -112,5 +112,5 @@ summary {
   min-height: 1rem;
 }
 .faces button {
-  font-size: 1rem;
+  font-size: var(--text-heading);
 }

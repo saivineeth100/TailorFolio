@@ -15,6 +15,7 @@ const contentTypes = {
   js: 'application/javascript',
   css: 'text/css',
   woff2: 'font/woff2',
+  svg: 'image/svg+xml',
 };
 
 test('homepage server accepts Angular chunk hashes and restricts asset paths', () => {

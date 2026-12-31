@@ -144,7 +144,7 @@ summary {
 .layout-caption {
   display: grid;
   gap: 0.15rem;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .current-layout {
@@ -181,7 +181,7 @@ nav:not([hidden]) {
   gap: 0.3rem;
   button {
     border-radius: 0.5rem;
-    font-size: 0.88rem;
+    font-size: var(--text-body);
     padding: 0.4rem 1rem;
   }
   button[aria-pressed='true'] {
@@ -195,18 +195,18 @@ nav:not([hidden]) {
   min-width: 0;
 }
 .tools {
-  font-size: 0.91rem;
+  font-size: var(--text-body);
 }
 h2,
 h3 {
-  font-size: 1.05rem;
+  font-size: var(--text-heading);
   margin: 0 0 0.45rem;
   line-height: 1.4;
 }
 p {
   margin: 0 0 0.55rem;
   line-height: 1.4;
-  font-size: 0.88rem;
+  font-size: var(--text-body);
 }
 summary {
   font-weight: 600;
@@ -216,7 +216,7 @@ details {
   margin-top: 0.5rem;
 }
 .layout-card button {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   line-height: 1.35;
   padding: 0.3rem;
 }
@@ -228,7 +228,7 @@ details {
   background: var(--workspace-selected);
 }
 .layout-caption {
-  font-size: 0.73rem;
+  font-size: var(--text-small);
   font-weight: 400;
 }
 .gallery-actions button {
@@ -257,21 +257,21 @@ details {
 .tree li > button {
   width: 100%;
   padding: 0.4rem 0.55rem;
-  font-size: 0.87rem;
+  font-size: var(--text-body);
 }
 .tree .actions {
   gap: 0.25rem;
   align-items: center;
 }
 .tree .actions button {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   padding: 0.25rem 0.65rem;
   min-width: 44px;
   border: 1px solid var(--workspace-border);
   border-radius: 0.45rem;
 }
 .tree .actions span[aria-hidden] {
-  font-size: 1.15rem;
+  font-size: var(--text-heading);
 }
 button:disabled,
 button[aria-disabled='true'] {
@@ -319,7 +319,7 @@ button[aria-disabled='true'] {
     justify-content: space-between;
     button {
       padding: 0.3rem 0.36rem;
-      font-size: 0.78rem;
+      font-size: var(--text-small);
     }
     .preview-toggle {
       margin-left: 0;
@@ -336,14 +336,14 @@ button[aria-disabled='true'] {
     padding: 0.15rem;
   }
   .layout-card button {
-    font-size: 0.76rem;
+    font-size: var(--text-small);
     padding: 0.2rem;
   }
   .layout-thumbnail {
     padding: 0.12rem;
   }
   .layout-caption {
-    font-size: 0.75rem;
+    font-size: var(--text-small);
   }
 }
 @media (max-height: 32rem) {
@@ -373,7 +373,7 @@ nav[hidden] {
 }
 #studio-presets > p {
   margin: 0;
-  font-size: 0.81rem;
+  font-size: var(--text-small);
 }
 .layout-cards {
   margin-top: 0.65rem;
@@ -400,7 +400,7 @@ nav[hidden] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .layout-card button {
-    font-size: 0.84rem;
+    font-size: var(--text-small);
   }
 }
 
@@ -460,7 +460,7 @@ nav[hidden] {
   max-height: calc(100dvh - var(--trial-offset) - 1rem);
   overflow: auto;
   h2 {
-    font-size: 1.2rem;
+    font-size: var(--text-heading);
   }
   .trial-actions {
     position: sticky;
@@ -473,7 +473,7 @@ nav[hidden] {
     margin: 1rem 0 0;
     button {
       padding-inline: 0.5rem;
-      font-size: 0.88rem;
+      font-size: var(--text-body);
     }
   }
 }
@@ -489,7 +489,7 @@ nav[hidden] {
     border: 1px solid var(--workspace-border);
     overflow-wrap: anywhere;
     padding: 0.4rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     text-align: left;
   }
   button[aria-pressed='true'] {
@@ -540,7 +540,7 @@ nav[hidden] {
   background: #fff7e8;
   padding: 0.8rem;
   border-radius: 0.5rem;
-  font-size: 0.84rem;
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
   ul {
     margin: 0;
@@ -565,10 +565,10 @@ nav[hidden] {
     max-height: min(56dvh, 28rem);
     padding: 0.65rem;
     h2 {
-      font-size: 1rem;
+      font-size: var(--text-heading);
     }
     p {
-      font-size: 0.8rem;
+      font-size: var(--text-small);
     }
     .trial-actions {
       top: -0.65rem;
@@ -585,7 +585,7 @@ nav[hidden] {
       min-height: 2.75rem;
       justify-content: center;
       padding: 0.3rem;
-      font-size: 0.76rem;
+      font-size: var(--text-small);
       gap: 0.3rem;
       text-align: center;
       &[aria-pressed='true']::after {
@@ -603,7 +603,7 @@ nav[hidden] {
     display: block;
     width: 100%;
     padding: 0.4rem;
-    font-size: 0.82rem;
+    font-size: var(--text-small);
     color: var(--workspace-action);
     background: var(--workspace-selected);
   }
@@ -662,7 +662,7 @@ nav[hidden] {
   margin-bottom: 0.55rem;
   button {
     flex: 1;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     padding: 0.3rem;
     min-height: 2.1rem;
     &[aria-pressed='true'] {
@@ -692,7 +692,7 @@ nav[hidden] {
   > p {
     display: inline-block;
     margin-right: 0.5rem;
-    font-size: 0.8rem;
+    font-size: var(--text-small);
   }
   > p {
     color: var(--workspace-muted);
@@ -702,7 +702,7 @@ nav[hidden] {
   border-bottom: 1px solid var(--workspace-border);
   margin-bottom: 0.5rem;
   button {
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     padding: 0.2rem;
     min-height: 2rem;
     color: var(--workspace-action);
@@ -710,10 +710,10 @@ nav[hidden] {
   .close {
     float: right;
     width: 2rem;
-    font-size: 1.25rem;
+    font-size: var(--text-heading);
   }
   h2 {
-    font-size: 0.95rem;
+    font-size: var(--text-body);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -721,7 +721,7 @@ nav[hidden] {
   }
 }
 .inspector-body {
-  font-size: 0.85rem;
+  font-size: var(--text-body);
   padding: 0.15rem;
 }
 @media (width > 58rem) {
@@ -777,7 +777,7 @@ nav[hidden] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.78rem;
+  font-size: var(--text-small);
 }
 @media (width > 58rem) and (height < 36rem) {
   .studio:not(:has(.trial-preview)) {
@@ -788,7 +788,7 @@ nav[hidden] {
 .segments.property-tabs button {
   white-space: nowrap;
   flex: 1 1 auto;
-  font-size: 0.76rem;
+  font-size: var(--text-small);
   padding-inline: 0.18rem;
   display: grid;
   justify-items: center;
@@ -806,7 +806,7 @@ nav[hidden] {
   display: grid;
   gap: 0.35rem;
   margin: 1rem 0;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   textarea {
     margin: 0;
     padding: 0.6rem;
@@ -864,7 +864,7 @@ nav[hidden] {
   align-items: center;
   cursor: grab;
   padding: 0.55rem;
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   border: 1px solid var(--workspace-border);
   border-radius: 0.45rem;
   margin-bottom: 0.5rem;
@@ -879,7 +879,7 @@ nav[hidden] {
   select {
     margin: 0;
     width: 44%;
-    font-size: 0.76rem;
+    font-size: var(--text-small);
     min-height: 2rem;
     padding: 0.25rem;
   }
@@ -892,7 +892,7 @@ nav[hidden] {
   button,
   strong {
     white-space: nowrap;
-    font-size: 0.78rem;
+    font-size: var(--text-small);
     padding: 0.25rem 0.4rem;
     min-height: 1.9rem;
   }
@@ -904,7 +904,7 @@ nav[hidden] {
   flex: 0 0 1.4rem;
   padding: 0;
   text-align: center;
-  font-size: 1.1rem;
+  font-size: var(--text-heading);
 }
 nav:not([hidden]) {
   align-items: center;
@@ -925,7 +925,7 @@ nav:not([hidden]) {
     select {
       min-height: 2.1rem;
       padding: 0.4rem clamp(0.35rem, 0.68vw, 0.8rem);
-      font-size: 0.8rem;
+      font-size: var(--text-small);
       border-radius: 0.35rem;
     }
     select {
@@ -1009,7 +1009,7 @@ nav:not([hidden]) {
       background-image: radial-gradient(#d6dce6 0.7px, transparent 0.8px);
       background-size: 14px 14px;
       > p {
-        font-size: 0.75rem;
+        font-size: var(--text-small);
         margin: 0 0.45rem 0.8rem;
       }
       > tf-document-preview {
@@ -1022,7 +1022,7 @@ nav:not([hidden]) {
     }
     .tree li > button {
       min-height: 2rem;
-      font-size: 0.78rem;
+      font-size: var(--text-small);
     }
     .tree li > button:not(.branch) {
       flex: 1 1 0;
@@ -1041,7 +1041,7 @@ nav:not([hidden]) {
     }
     .inspector-body p,
     .tool-panel p {
-      font-size: 0.8rem;
+      font-size: var(--text-small);
       color: var(--workspace-muted);
     }
   }
@@ -1066,7 +1066,7 @@ nav:not([hidden]) {
   color: var(--workspace-action);
   background: var(--workspace-selected);
   width: 100%;
-  font-size: 0.83rem;
+  font-size: var(--text-small);
   margin-bottom: 0.8rem;
 }
 
@@ -1075,5 +1075,5 @@ input[aria-label='Find a component'] {
   width: 100%;
   margin-bottom: 0.8rem;
   min-height: 2.25rem;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }

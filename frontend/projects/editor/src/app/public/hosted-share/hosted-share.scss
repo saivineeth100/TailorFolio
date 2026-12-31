@@ -33,7 +33,7 @@ button {
 }
 
 .masthead {
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--workspace-muted);
 }

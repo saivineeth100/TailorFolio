@@ -68,14 +68,14 @@ main {
 
 @media (max-width: 27rem) {
   .brand {
-    font-size: 0.94rem;
+    font-size: 1rem;
   }
   nav {
     margin-inline-start: auto;
   }
   button,
   a {
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     padding-inline: 0.45rem;
   }
 }
