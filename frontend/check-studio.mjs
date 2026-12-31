@@ -180,6 +180,19 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
           return route.fulfill({
             json: { draft, fields: [], preferences: { pinned: [], preferred: [], excluded: [] } },
           });
+        if (pathname === resumes + '/' + id + '/revisions') return route.fulfill({ json: [] });
+        if (pathname === resumes + '/' + id + '/revisions/review') {
+          const document = example(design.template ? 'Education included' : 'Selected content');
+          return route.fulfill({
+            json: {
+              reference,
+              recipient: { formatVersion: 1, document },
+              approval: 'A'.repeat(64),
+              error: null,
+              diagnostics: [],
+            },
+          });
+        }
         if (pathname === studio + '/drafts/' + id)
           return route.fulfill({ json: { reference, design, items: [] } });
         if (pathname === studio + '/drafts/' + id + '/layout') {
@@ -312,6 +325,13 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByRole('button', { name: 'Save design to resume' }).tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
 
+    const reviewTab = phone.getByRole('button', { name: 'Review and sharing' });
+    const reviewed = phone.getByRole('region', { name: 'Reviewed paper preview' });
+    await reviewTab.tap();
+    await phone.getByRole('button', { name: 'Review saved draft' }).tap();
+    await reviewed.getByRole('heading', { name: 'Selected content' }).waitFor();
+    await phone.getByRole('button', { name: 'Design', exact: true }).tap();
+
     // Check trial controls against the full gallery and the sticky editor header.
     const wide = await open(
       { viewport: { width: 1280, height: 850 } },
@@ -394,6 +414,10 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
     assert.equal(layoutRequests, 5);
     assert.equal(reference.version, 2);
+    await phone.getByRole('button', { name: 'Preview', exact: true }).tap();
+    await phone.getByRole('heading', { name: 'Education included' }).waitFor();
+    await reviewTab.tap();
+    await reviewed.getByRole('heading', { name: 'Education included' }).waitFor();
     const reopenedPhone = await open(
       { viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true },
       starters.map(({ id, name, version }) => ({ ...layout, id, name, version })),

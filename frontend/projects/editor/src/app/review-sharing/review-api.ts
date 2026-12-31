@@ -247,10 +247,22 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
               homepage(value) && value.revisionId === id && !!value.publicationId,
           ),
         ),
-    review: (paper: Paper, approvedManual: readonly ManualApproval[]) =>
+    review: (
+      expected: Review['reference'],
+      paper: Paper,
+      approvedManual: readonly ManualApproval[],
+    ) =>
       account
         .reviewSharing(workspace, draft, 'review', undefined, { paper, approvedManual })
-        .pipe(read((value): value is Review => review(value) && value.reference.draft === draft)),
+        .pipe(
+          read(
+            (value): value is Review =>
+              review(value) &&
+              value.reference.draft === draft &&
+              value.reference.draftVersion === expected.draftVersion &&
+              value.reference.version === expected.version,
+          ),
+        ),
     freeze: (request: FreezeRequest) =>
       account
         .reviewSharing(workspace, draft, 'freeze', undefined, request)

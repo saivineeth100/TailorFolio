@@ -44,7 +44,7 @@
       >
         Review saved draft
       </button>
-      @if (review(); as current) {
+      @if (currentReview(); as current) {
         @if (current.diagnostics.length) {
           <ul>
             @for (issue of current.diagnostics; track $index) {
@@ -53,7 +53,7 @@
           </ul>
         }
       }
-      @if (!selected() && manualFields().length) {
+      @if (currentReview() && manualFields().length) {
         <p>Choose which manual-only fields to include in this revision.</p>
         @for (field of manualFields(); track manualKey(field)) {
           <label class="manual-approval">

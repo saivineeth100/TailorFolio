@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   type OnInit,
@@ -63,7 +64,7 @@ export class ReviewSharing implements OnInit {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly paper = signal<Paper>(0);
-  protected readonly review = signal<Review | null>(null);
+  private readonly review = signal<Review | null>(null);
   protected readonly history = signal<readonly Revision[]>([]);
   protected readonly moreHistory = signal(false);
   protected readonly selected = signal<Revision | null>(null);
@@ -122,12 +123,16 @@ export class ReviewSharing implements OnInit {
     const paper = this.frozen()?.page['Paper'];
     return paper?.$type === 'paper' && paper.size === 1 ? 'US Letter' : 'A4';
   });
-  protected readonly preview = computed(() => this.frozen() ?? this.review()?.recipient?.document);
-  protected readonly canFreeze = computed(() => {
+  protected readonly currentReview = computed(() => {
     const review = this.review();
+    return review?.reference.draftVersion === this.draftVersion() ? review : null;
+  });
+  protected readonly preview = computed(
+    () => this.frozen() ?? this.currentReview()?.recipient?.document,
+  );
+  protected readonly canFreeze = computed(() => {
     return (
-      !!review?.approval &&
-      review.reference.draftVersion === this.draftVersion() &&
+      !!this.currentReview()?.approval &&
       !this.blocked() &&
       (this.rendered()?.measuredPages() ?? 0) > 0
     );
@@ -180,6 +185,17 @@ export class ReviewSharing implements OnInit {
         this.refreshHomepage();
       },
     );
+  }
+
+  constructor() {
+    // Review stays mounted across tabs. Only renew an existing draft review,
+    // never start the first review or replace a selected frozen revision.
+    effect(() => {
+      const previous = this.review();
+      if (this.activeView() && previous && previous.reference.draftVersion < this.draftVersion()) {
+        this.reviewDraft();
+      }
+    });
   }
 
   ngOnInit() {
@@ -238,7 +254,7 @@ export class ReviewSharing implements OnInit {
     this.review.set(null);
     this.run(
       this.prepareLayout().pipe(
-        switchMap(() => this.api().review(this.paper(), this.approvedManual())),
+        switchMap((reference) => this.api().review(reference, this.paper(), this.approvedManual())),
       ),
       (review) => {
         this.review.set(review);

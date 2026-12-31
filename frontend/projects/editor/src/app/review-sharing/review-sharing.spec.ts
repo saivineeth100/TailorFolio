@@ -89,6 +89,68 @@ it('saves only a missing default design and advances the draft before review', (
   expect(reviewSharing).toHaveBeenCalledTimes(3);
 });
 
+it('renews a saved draft review only when active and unblocked, keeping paper but clearing approvals', () => {
+  const draft = '08360b71-32f6-4eb1-9f85-a95813a46fbb';
+  const design = { schema: 1, root: 'root', nodes: [], unplaced: [] };
+  const first = { draft, draftVersion: 1, version: 1 };
+  const next = { draft, draftVersion: 2, version: 2 };
+  const studio = vi
+    .fn()
+    .mockReturnValueOnce(of({ reference: first, design, items: [] }))
+    .mockReturnValue(of({ reference: next, design, items: [] }));
+  const result = { recipient: null, approval: null, error: null, diagnostics: [] };
+  const reviewSharing = vi
+    .fn()
+    .mockReturnValueOnce(of([]))
+    .mockReturnValueOnce(of({ ...result, reference: first }))
+    .mockReturnValueOnce(of({ ...result, reference: next }))
+    .mockReturnValue(of({ ...result, reference: first }));
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: Account,
+        useValue: { studio, reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReviewSharing);
+  const component = fixture.componentInstance;
+  fixture.componentRef.setInput('workspace', 'workspace');
+  fixture.componentRef.setInput('draft', draft);
+  fixture.componentRef.setInput('draftVersion', 1);
+  fixture.detectChanges();
+  component['setPaper']('1');
+  component['approvedManual'].set([{ item: 'entry', field: 'text' }]);
+  fixture.componentRef.setInput('activeView', false);
+  fixture.componentRef.setInput('draftVersion', 2);
+  fixture.detectChanges();
+  expect(component['currentReview']()).toBeNull();
+  expect(studio).toHaveBeenCalledTimes(1);
+  fixture.componentRef.setInput('blocked', true);
+  fixture.componentRef.setInput('activeView', true);
+  fixture.detectChanges();
+  expect(studio).toHaveBeenCalledTimes(1);
+  fixture.componentRef.setInput('blocked', false);
+  fixture.detectChanges();
+  expect(component['currentReview']()?.reference).toEqual(next);
+  expect(reviewSharing).toHaveBeenLastCalledWith('workspace', draft, 'review', undefined, {
+    paper: 1,
+    approvedManual: [],
+  });
+  fixture.componentRef.setInput('activeView', false);
+  fixture.detectChanges();
+  fixture.componentRef.setInput('activeView', true);
+  fixture.detectChanges();
+  expect(studio).toHaveBeenCalledTimes(2);
+
+  // An obsolete response must not trigger a review loop.
+  component['reviewDraft']();
+  fixture.detectChanges();
+  expect(component['currentReview']()).toBeNull();
+  expect(component['message']()).toContain('Could not review');
+  expect(studio).toHaveBeenCalledTimes(3);
+});
+
 it('requires confirmation and publishes only the selected approved revision with the current token', () => {
   const draft = '08360b71-32f6-4eb1-9f85-a95813a46fbb';
   const id = 'd7165180-32f6-4eb1-9f85-a95813a46fbb';
