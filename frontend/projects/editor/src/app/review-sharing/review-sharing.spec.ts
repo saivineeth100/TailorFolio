@@ -184,7 +184,7 @@ it('requires confirmation and publishes only the selected approved revision with
   fixture.componentRef.setInput('draftVersion', 4);
   fixture.detectChanges();
   expect(fixture.nativeElement.textContent).toContain('Select an approved revision');
-  fixture.componentInstance['selected'].set(revision);
+  fixture.componentInstance['selectRevision'](revision, null, []);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
   const click = (label: string) => {
@@ -279,15 +279,18 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   fixture.componentRef.setInput('draftVersion', 1);
   fixture.componentRef.setInput('activeView', false);
   fixture.detectChanges();
-  fixture.componentInstance['selected'].set(revision);
-  fixture.componentInstance['frozen'].set({
-    root: { handle: 'root', role: 'Document', children: [], style: {} },
-    page: {},
-    destinations: [
-      { handle: 'portfolio', destination },
-      { handle: 'portfolio-again', destination },
-    ],
-  });
+  fixture.componentInstance['selectRevision'](
+    revision,
+    {
+      root: { handle: 'root', role: 'Document', children: [], style: {} },
+      page: {},
+      destinations: [
+        { handle: 'portfolio', destination },
+        { handle: 'portfolio-again', destination },
+      ],
+    },
+    [],
+  );
   fixture.detectChanges();
 
   const root: HTMLElement = fixture.nativeElement;

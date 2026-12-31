@@ -67,8 +67,13 @@ export class ReviewSharing implements OnInit {
   private readonly review = signal<Review | null>(null);
   protected readonly history = signal<readonly Revision[]>([]);
   protected readonly moreHistory = signal(false);
-  protected readonly selected = signal<Revision | null>(null);
-  protected readonly frozen = signal<ResumeDocument | null>(null);
+  private readonly selection = signal<{
+    readonly revision: Revision;
+    readonly document: ResumeDocument | null;
+    readonly draftVersionAtSelection: number;
+  } | null>(null);
+  protected readonly selected = computed(() => this.selection()?.revision ?? null);
+  protected readonly frozen = computed(() => this.selection()?.document ?? null);
   protected readonly nextShare = signal<string | undefined>(undefined);
   protected readonly shares = signal<readonly Share[]>([]);
   protected readonly hasWebLink = (share: Share) => share.sharePath !== '';
@@ -188,11 +193,13 @@ export class ReviewSharing implements OnInit {
   }
 
   constructor() {
-    // Review stays mounted across tabs. Only renew an existing draft review,
-    // never start the first review or replace a selected frozen revision.
     effect(() => {
-      const previous = this.review();
-      if (this.activeView() && previous && previous.reference.draftVersion < this.draftVersion()) {
+      if (!this.activeView()) return;
+      // An older revision can be opened deliberately. Only a save after that
+      // selection should switch the preview back to the draft.
+      const previousVersion =
+        this.selection()?.draftVersionAtSelection ?? this.review()?.reference.draftVersion;
+      if (previousVersion !== undefined && previousVersion < this.draftVersion()) {
         this.reviewDraft();
       }
     });
@@ -246,8 +253,7 @@ export class ReviewSharing implements OnInit {
       this.approvedManual.set([]);
     }
     this.confirming.set(null);
-    this.selected.set(null);
-    this.frozen.set(null);
+    this.selection.set(null);
     this.nextShare.set(undefined);
     this.shares.set([]);
     this.resetDeliveryChoices();
@@ -321,12 +327,7 @@ export class ReviewSharing implements OnInit {
               revision,
               ...items.filter((item) => item.id !== revision.id),
             ]);
-            this.selected.set(revision);
-            this.frozen.set(review?.recipient?.document ?? null);
-            this.review.set(null);
-            this.nextShare.set(undefined);
-            this.shares.set([]);
-            this.resetDeliveryChoices();
+            this.selectRevision(revision, review?.recipient?.document ?? null, []);
             this.message.set('Revision ' + revision.number + ' saved.');
           }),
         ),
@@ -348,15 +349,20 @@ export class ReviewSharing implements OnInit {
     const api = this.api();
     this.run(
       forkJoin({ document: api.revision(revision.id), shares: api.shares(revision.id) }),
-      (value) => {
-        this.selected.set(revision);
-        this.review.set(null);
-        this.frozen.set(value.document);
-        this.resetDeliveryChoices();
-        this.setSharePage(value.shares, false);
-      },
+      (value) => this.selectRevision(revision, value.document, value.shares),
       'Could not open this saved revision.',
     );
+  }
+
+  private selectRevision(
+    revision: Revision,
+    document: ResumeDocument | null,
+    shares: readonly Share[],
+  ) {
+    this.selection.set({ revision, document, draftVersionAtSelection: this.draftVersion() });
+    this.review.set(null);
+    this.resetDeliveryChoices();
+    this.setSharePage(shares, false);
   }
 
   protected loadMoreShares() {

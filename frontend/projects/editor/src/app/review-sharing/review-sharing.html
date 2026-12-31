@@ -380,6 +380,12 @@
         Draft version {{ revision.draftVersion }}, design version {{ revision.designVersion }} /
         {{ frozenPaper() }}
       </p>
+    } @else if (currentReview(); as current) {
+      <h3>Saved draft</h3>
+      <p>
+        Draft version {{ current.reference.draftVersion }}, design version
+        {{ current.reference.version }} / {{ paper() === 1 ? 'US Letter' : 'A4' }}
+      </p>
     } @else {
       <h3>Recipient print preview</h3>
     }

@@ -25,6 +25,15 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     });
     let longPreview = false;
     let deepSection = false;
+    const singleColumn = (hex = '#244A82') => ({
+      root: element('heading', 'Heading', {
+        level: 2,
+        text: 'Selected content',
+        style: { HeadingColor: { $type: 'color', hex } },
+      }),
+      page: {},
+      destinations: [],
+    });
     const example = (text, hex = '#244A82') => ({
       root: element('document', 'Document', {
         children: [
@@ -74,6 +83,10 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     let layoutRequests = 0;
     const resumes = '/v1/workspaces/w/resumes';
     const studio = '/v1/workspaces/w/design-studio';
+    const revisions = resumes + '/' + id + '/revisions';
+    const revisionId = 'd7165180-32f6-4eb1-9f85-a95813a46fbb';
+    let frozen;
+    let publicationCount = 0;
     const draft = { id, version: 1, title: 'Studio check', created: '2026-12-26T00:00:00Z' };
     const samples = [
       draft,
@@ -120,7 +133,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       const page = await browser.newPage(options);
       page.setDefaultTimeout(10000);
       const responses = new Map([
-        ['/v1/auth/session', { userId: 'owner', roles: ['User'] }],
+        ['/v1/auth/session', { userId: 'owner', roles: ['User', 'Admin'] }],
         ['/v1/auth/csrf', { token: 'fixture' }],
         ['/v1/workspaces/current', { id: 'w' }],
         ['/v1/workspaces/w/profile', { ownerId: 'owner', entries: [], next: null }],
@@ -180,9 +193,34 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
           return route.fulfill({
             json: { draft, fields: [], preferences: { pinned: [], preferred: [], excluded: [] } },
           });
-        if (pathname === resumes + '/' + id + '/revisions') return route.fulfill({ json: [] });
-        if (pathname === resumes + '/' + id + '/revisions/review') {
-          const document = example(design.template ? 'Education included' : 'Selected content');
+        if (pathname === revisions && request.method() === 'GET')
+          return route.fulfill({ json: frozen ? [frozen] : [] });
+        if (pathname === revisions) {
+          frozen = {
+            id: revisionId,
+            draft: id,
+            draftVersion: draft.version,
+            designVersion: reference.version,
+            number: 1,
+            created: draft.created,
+          };
+          return route.fulfill({ json: frozen });
+        }
+        if (pathname === revisions + '/homepage')
+          return route.fulfill({ json: { publicationId: null, revisionId: null } });
+        if (pathname === revisions + '/' + revisionId + '/homepage') {
+          publicationCount++;
+          return route.fulfill({
+            json: { publicationId: '650c63c4-e0f3-46c2-893e-cbcfe374353b', revisionId },
+          });
+        }
+        if (pathname === revisions + '/' + revisionId + '/recipient')
+          return route.fulfill({
+            json: { formatVersion: 1, document: singleColumn() },
+          });
+        if (pathname === '/v1/workspaces/w/distributions') return route.fulfill({ json: [] });
+        if (pathname === revisions + '/review') {
+          const document = design.template ? example('Education included') : singleColumn();
           return route.fulfill({
             json: {
               reference,
@@ -235,18 +273,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
             json: {
               owner: body.design.template
                 ? example(includesEducation ? 'Education included' : 'Selected content', hex)
-                : {
-                    root: {
-                      handle: 'heading',
-                      role: 'Heading',
-                      level: 2,
-                      text: 'Selected content',
-                      style: { HeadingColor: { $type: 'color', hex } },
-                      children: [],
-                    },
-                    page: {},
-                    destinations: [],
-                  },
+                : singleColumn(hex),
               ownerReferences: deepSection
                 ? [
                     {
@@ -330,6 +357,10 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await reviewTab.tap();
     await phone.getByRole('button', { name: 'Review saved draft' }).tap();
     await reviewed.getByRole('heading', { name: 'Selected content' }).waitFor();
+    await phone.getByRole('button', { name: 'Approve and save revision' }).tap();
+    await phone.getByRole('button', { name: 'Set as default resume' }).tap();
+    await phone.getByRole('button', { name: 'Publish revision 1' }).tap();
+    await phone.getByText('Revision 1 is now public on the homepage.').waitFor();
     await phone.getByRole('button', { name: 'Design', exact: true }).tap();
 
     // Check trial controls against the full gallery and the sticky editor header.
@@ -418,6 +449,17 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByRole('heading', { name: 'Education included' }).waitFor();
     await reviewTab.tap();
     await reviewed.getByRole('heading', { name: 'Education included' }).waitFor();
+    await reviewed.getByRole('heading', { name: 'Saved draft' }).waitFor();
+    await reviewed.locator('.print-pages .columns').first().waitFor();
+    await phone.getByRole('button', { name: 'Approve and save revision' }).waitFor();
+    const publishedRevision = phone.getByRole('button', { name: /Revision 1.*Homepage default/ });
+    assert.equal(await publishedRevision.getAttribute('aria-pressed'), 'false');
+    assert.equal(publicationCount, 1);
+    // Deliberately reopening the published snapshot must still show the old layout.
+    await publishedRevision.tap();
+    await reviewed.getByRole('heading', { name: 'Selected content' }).waitFor();
+    assert.equal(await publishedRevision.getAttribute('aria-pressed'), 'true');
+    assert.equal(await reviewed.locator('.columns').count(), 0);
     const reopenedPhone = await open(
       { viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true },
       starters.map(({ id, name, version }) => ({ ...layout, id, name, version })),
