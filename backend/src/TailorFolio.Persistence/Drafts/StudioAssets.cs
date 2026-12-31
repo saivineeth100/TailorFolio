@@ -24,7 +24,7 @@ public sealed partial class DraftStore
     public async Task<StudioLibrary?> LibraryAsync(Owner owner, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var assets = Assets(owner);
         var latest = await assets.Where(row => !assets.Any(next =>
                 next.Id == row.Id && next.Kind == row.Kind && next.Version > row.Version))

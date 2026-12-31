@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Api.Controllers;
 
@@ -37,7 +38,7 @@ public sealed class AdminController(AccountContext db, UserManager<IdentityUser>
         var status = StatusCodes.Status204NoContent;
         if (!await admins.ContainsAsync(actor, token)) status = StatusCodes.Status403Forbidden;
         else if (role is not ("Admin" or "User") || id.Length > 64) status = StatusCodes.Status400BadRequest;
-        else if (assign && (actor == id || (role == "Admin" && id == AccountContext.SharedEditorId))) status = StatusCodes.Status403Forbidden;
+        else if (assign && (actor == id || (role == "Admin" && DemoUserSeed.PublicAccount(id)))) status = StatusCodes.Status403Forbidden;
         else if (await users.FindByIdAsync(id) is not { EmailConfirmed: true } target) status = StatusCodes.Status404NotFound;
         else if (!assign && role == "Admin" && !await admins.AnyAsync(key => key != id, token))
             status = StatusCodes.Status409Conflict;

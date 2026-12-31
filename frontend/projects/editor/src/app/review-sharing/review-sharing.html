@@ -1,11 +1,19 @@
 <section class="review" aria-labelledby="review-heading">
   <div class="review-controls">
-    <h2 #reviewHeading id="review-heading" tabindex="-1">Review and sharing</h2>
+    <h2 #reviewHeading id="review-heading" tabindex="-1">
+      {{
+        initialRevision()
+          ? 'Saved revision'
+          : inspectDraft()
+            ? 'Draft preview'
+            : 'Review and sharing'
+      }}
+    </h2>
     <p role="status">{{ busy() ? 'Working...' : message() }}</p>
     @if (preview()) {
       <button type="button" class="jump" (click)="paperPreview.focus()">View print preview</button>
     }
-    @if (selected()) {
+    @if (selected() && canEdit()) {
       <button
         type="button"
         class="report-link"
@@ -18,179 +26,194 @@
         View engagement report
       </button>
     }
-    <fieldset [disabled]="busy()">
-      <legend>Review saved draft</legend>
-      <p>First review saves the default layout if you have not chosen one.</p>
-      @if (blocked()) {
-        <p>Save or resolve your draft edits before reviewing a new revision.</p>
-      }
-      <label>
-        Paper size
-        <select
-          #size
-          [value]="paper()"
-          [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
-          (change)="setPaper(size.value)"
-        >
-          <option value="0">A4</option>
-          <option value="1">US Letter</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
-        class="primary"
-        (click)="reviewDraft()"
-      >
-        Review saved draft
-      </button>
-      @if (currentReview(); as current) {
-        @if (current.diagnostics.length) {
-          <ul>
-            @for (issue of current.diagnostics; track $index) {
-              <li>{{ diagnostic(issue.code) }}</li>
-            }
-          </ul>
+    @if (!initialRevision() && (canEdit() || canApprove())) {
+      <fieldset [disabled]="busy()">
+        <legend>Review saved draft</legend>
+        @if (canEdit()) {
+          <p>First review saves the default layout if you have not chosen one.</p>
+        } @else {
+          <p>Review the saved layout before approving this draft.</p>
         }
-      }
-      @if (currentReview() && manualFields().length) {
-        <p>Choose which manual-only fields to include in this revision.</p>
-        @for (field of manualFields(); track manualKey(field)) {
-          <label class="manual-approval">
-            <input
-              #approved
-              type="checkbox"
-              [checked]="isApproved(field)"
-              [disabled]="blocked() || !!pendingFreeze()"
-              (change)="approveManual(field, approved.checked)"
-            />
-            {{ itemNames()[field.item] || 'Resume field' }} / {{ fieldName(field.field) }}
-          </label>
+        @if (blocked()) {
+          <p>Save or resolve your draft edits before reviewing a new revision.</p>
         }
-      }
-      @if (canFreeze() || pendingFreeze()) {
         <label>
-          Revision name (optional)
-          <input
-            #name
-            type="text"
-            [maxLength]="revisionNameLimit"
-            [value]="newRevisionName()"
-            [disabled]="!!pendingFreeze()"
-            (input)="newRevisionName.set(name.value)"
-          />
-        </label>
-        <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
-          {{
-            pendingFreeze()
-              ? busy()
-                ? 'Saving revision...'
-                : 'Retry saving revision'
-              : 'Approve and save revision'
-          }}
-        </button>
-      }
-    </fieldset>
-
-    <fieldset [disabled]="busy() || !!pendingFreeze() || !!pendingShare()">
-      <legend>Revision history</legend>
-      @if (!history().length) {
-        <p>No saved revisions yet.</p>
-        <button type="button" (click)="loadHistory()">Refresh history</button>
-      }
-      <ul class="history">
-        @for (revision of history(); track revision.id) {
-          <li>
-            <button
-              type="button"
-              [attr.aria-pressed]="selected()?.id === revision.id"
-              (click)="openRevision(revision)"
-            >
-              Revision {{ revision.number }}
-              @if (revision.name) {
-                <span class="revision-name">{{ revision.name }}</span>
-              }
-              @if (homepage()?.revisionId === revision.id) {
-                <strong>Homepage default</strong>
-              }
-              <span>{{ revision.created | date: 'medium' }}</span>
-            </button>
-          </li>
-        }
-      </ul>
-      @if (selected(); as revision) {
-        @if (renaming()) {
-          <form (submit)="$event.preventDefault(); renameRevision(editedName.value)">
-            <label
-              >Private name for revision {{ revision.number }}
-              <input
-                #editedName
-                type="text"
-                [maxLength]="revisionNameLimit"
-                [value]="revision.name ?? ''"
-              />
-            </label>
-            <button type="submit">Save name</button>
-            <button type="button" (click)="renaming.set(false)">Cancel</button>
-          </form>
-        } @else {
-          <button type="button" (click)="renaming.set(true)">
-            Rename revision {{ revision.number }}
-          </button>
-        }
-      }
-      @if (moreHistory()) {
-        <button type="button" (click)="loadHistory(history().at(-1)?.number)">
-          Older revisions
-        </button>
-      }
-    </fieldset>
-
-    <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
-      <legend>Public homepage</legend>
-      @if (!admin()) {
-        <p>
-          Only an administrator who owns this resume can publish it. If you just received the Admin
-          role, sign out and back in.
-        </p>
-        <button type="button" disabled>Set as default resume</button>
-      } @else if (!selected()) {
-        <p>Select an approved revision from history or review and approve the saved draft first.</p>
-        <button type="button" disabled>Set as default resume</button>
-      } @else if (selected(); as revision) {
-        @if (checkingHomepage()) {
-          <p role="status">Checking homepage status...</p>
-        } @else if (!homepage()) {
-          <p>Could not verify publication access. The shared demo account cannot publish.</p>
-          <button type="button" (click)="refreshHomepage()">Check homepage status</button>
-        } @else if (homepage()?.revisionId === revision.id) {
-          <p>Revision {{ revision.number }} is the default resume. Further edits stay private.</p>
-        } @else if (confirming() === revision.id) {
-          <p>
-            Replace the public homepage with revision {{ revision.number }}? Anyone can view this
-            version, including its contact details. It will remain public until replaced or
-            withdrawn.
-          </p>
-          <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
-            Publish revision {{ revision.number }}
-          </button>
-          <button type="button" (click)="confirming.set(null)">Cancel</button>
-        } @else {
-          <p>Use this approved version as the resume visitors see on the homepage.</p>
-          <button
-            type="button"
-            class="primary"
-            [disabled]="blocked()"
-            (click)="confirming.set(revision.id)"
+          Paper size
+          <select
+            #size
+            [value]="paper()"
+            [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
+            (change)="setPaper(size.value)"
           >
-            Set as default resume
+            <option value="0">A4</option>
+            <option value="1">US Letter</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
+          class="primary"
+          (click)="reviewDraft()"
+        >
+          Review saved draft
+        </button>
+        @if (currentReview(); as current) {
+          @if (current.diagnostics.length) {
+            <ul>
+              @for (issue of current.diagnostics; track $index) {
+                <li>{{ diagnostic(issue.code) }}</li>
+              }
+            </ul>
+          }
+        }
+        @if (currentReview() && manualFields().length) {
+          <p>Choose which manual-only fields to include in this revision.</p>
+          @for (field of manualFields(); track manualKey(field)) {
+            <label class="manual-approval">
+              <input
+                #approved
+                type="checkbox"
+                [checked]="isApproved(field)"
+                [disabled]="blocked() || !!pendingFreeze()"
+                (change)="approveManual(field, approved.checked)"
+              />
+              {{ itemNames()[field.item] || 'Resume field' }} / {{ fieldName(field.field) }}
+            </label>
+          }
+        }
+        @if (canApprove() && (canFreeze() || pendingFreeze())) {
+          <label>
+            Revision name (optional)
+            <input
+              #name
+              type="text"
+              [maxLength]="revisionNameLimit"
+              [value]="newRevisionName()"
+              [disabled]="!!pendingFreeze()"
+              (input)="newRevisionName.set(name.value)"
+            />
+          </label>
+          <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
+            {{
+              pendingFreeze()
+                ? busy()
+                  ? 'Saving revision...'
+                  : 'Retry saving revision'
+                : 'Approve and save revision'
+            }}
           </button>
         }
-      }
-      <a href="/" target="_blank" rel="noopener noreferrer">View homepage (opens in a new tab)</a>
-    </fieldset>
+        @if (!canApprove()) {
+          <p>A reviewer or admin can approve this draft.</p>
+        }
+      </fieldset>
+    }
+    @if (!inspectDraft() || selected()) {
+      <fieldset [disabled]="busy() || !!pendingFreeze() || !!pendingShare()">
+        <legend>{{ initialRevision() ? 'Version' : 'Revision history' }}</legend>
+        @if (!history().length) {
+          <p>No saved revisions yet.</p>
+          <button type="button" (click)="loadHistory()">Refresh history</button>
+        }
+        <ul class="history">
+          @for (revision of history(); track revision.id) {
+            <li>
+              <button
+                type="button"
+                [attr.aria-pressed]="selected()?.id === revision.id"
+                (click)="openRevision(revision)"
+              >
+                Revision {{ revision.number }}
+                @if (revision.name) {
+                  <span class="revision-name">{{ revision.name }}</span>
+                }
+                @if (homepage()?.revisionId === revision.id) {
+                  <strong>Homepage default</strong>
+                }
+                <span>{{ revision.created | date: 'medium' }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (canApprove() && selected(); as revision) {
+          @if (renaming()) {
+            <form (submit)="$event.preventDefault(); renameRevision(editedName.value)">
+              <label
+                >Private name for revision {{ revision.number }}
+                <input
+                  #editedName
+                  type="text"
+                  [maxLength]="revisionNameLimit"
+                  [value]="revision.name ?? ''"
+                />
+              </label>
+              <button type="submit">Save name</button>
+              <button type="button" (click)="renaming.set(false)">Cancel</button>
+            </form>
+          } @else {
+            <button type="button" (click)="renaming.set(true)">
+              Rename revision {{ revision.number }}
+            </button>
+          }
+        }
+        @if (moreHistory()) {
+          <button type="button" (click)="loadHistory(history().at(-1)?.number)">
+            Older revisions
+          </button>
+        }
+      </fieldset>
 
-    @if (selected(); as revision) {
+      @if (!initialRevision() || admin()) {
+        <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
+          <legend>Public homepage</legend>
+          @if (!admin()) {
+            <p>This role cannot publish to the homepage.</p>
+            <button type="button" disabled>Set as default resume</button>
+          } @else if (!selected()) {
+            <p>
+              Select an approved revision from history or review and approve the saved draft first.
+            </p>
+            <button type="button" disabled>Set as default resume</button>
+          } @else if (selected(); as revision) {
+            @if (checkingHomepage()) {
+              <p role="status">Checking homepage status...</p>
+            } @else if (!homepage()) {
+              <p>Could not verify publication access. Try again.</p>
+              <button type="button" (click)="refreshHomepage()">Check homepage status</button>
+            } @else if (homepage()?.revisionId === revision.id) {
+              <p>
+                Revision {{ revision.number }} is the default resume. Further edits stay private.
+              </p>
+            } @else if (confirming() === revision.id) {
+              <p>
+                Replace the public homepage with revision {{ revision.number }}? Anyone can view
+                this version, including its contact details. It will remain public until replaced or
+                withdrawn.
+              </p>
+              <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
+                Publish revision {{ revision.number }}
+              </button>
+              <button type="button" (click)="confirming.set(null)">Cancel</button>
+            } @else {
+              <p>Use this approved version as the resume visitors see on the homepage.</p>
+              <button
+                type="button"
+                class="primary"
+                [disabled]="blocked()"
+                (click)="confirming.set(revision.id)"
+              >
+                Set as default resume
+              </button>
+            }
+          }
+          <a href="/" target="_blank" rel="noopener noreferrer"
+            >View homepage (opens in a new tab)</a
+          >
+        </fieldset>
+      }
+    }
+
+    @if (canEdit() && selected(); as revision) {
       <fieldset [disabled]="busy()">
         <legend>Deliver revision {{ revision.number }}</legend>
         @if (pendingShare(); as pending) {
@@ -424,6 +447,8 @@
         Draft version {{ current.reference.draftVersion }}, design version
         {{ current.reference.version }} / {{ paper() === 1 ? 'US Letter' : 'A4' }}
       </p>
+    } @else if (draftCover()) {
+      <h3>Draft version {{ draftVersion() }}</h3>
     } @else {
       <h3>Recipient print preview</h3>
     }
@@ -443,7 +468,12 @@
   </section>
 </section>
 
-<div #reportPanel class="report-panel" tabindex="-1" [hidden]="!activeView() || !selected()">
+<div
+  #reportPanel
+  class="report-panel"
+  tabindex="-1"
+  [hidden]="!canEdit() || !activeView() || !selected()"
+>
   <div class="report-nav">
     <button type="button" (click)="reviewHeading.focus()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
@@ -451,7 +481,7 @@
     </button>
     <span>Revision {{ selected()?.number }}</span>
   </div>
-  @if (activeView() && selected(); as revision) {
+  @if (canEdit() && activeView() && selected(); as revision) {
     @for (item of [revision]; track item.id) {
       <app-engagement-dashboard
         [workspace]="workspace()"

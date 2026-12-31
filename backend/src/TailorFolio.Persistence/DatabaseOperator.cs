@@ -6,6 +6,7 @@ using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Operations;
+using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Persistence;
 
@@ -26,7 +27,7 @@ public sealed class DatabaseOperator(AccountContext db)
     internal async Task<bool> AssignFirstAdminAsync(string target, CancellationToken token)
     {
         var now = DateTimeOffset.UtcNow;
-        var allowed = target != AccountContext.SharedEditorId &&
+        var allowed = !DemoUserSeed.PublicAccount(target) &&
             !await db.UserRoles.AnyAsync(row => row.RoleId == "Admin", token) &&
             await db.Users.AnyAsync(user => user.Id == target && user.EmailConfirmed &&
                 (user.LockoutEnd == null || user.LockoutEnd <= now), token);

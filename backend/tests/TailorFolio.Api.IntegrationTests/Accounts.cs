@@ -64,6 +64,37 @@ public sealed class Accounts(IntegrationHost host)
     }
 
     [Fact]
+    public async Task SharedWorkspacesKeepPersonalDraftsSeparateAndEnforceMembershipChanges()
+    {
+        using var admin = Client(host);
+        using var member = Client(host);
+        await Register(admin);
+        var email = await Register(member);
+        var original = await Read(member, "/v1/workspaces/current", "id");
+        var created = await admin.PostAsJsonAsync("/v1/workspaces", new { name = "Engineering" }, Token);
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
+        var root = $"/v1/workspaces/{id}";
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root, Token)).StatusCode);
+        async Task Change(string? role, string? expectedRole) =>
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(root + "/members",
+                new { email, role, expectedRole }, Token)).StatusCode);
+        await Change("Editor", null);
+        Assert.Equal(2, (await member.GetFromJsonAsync<JsonElement>(root, Token)).GetProperty("spaces").GetArrayLength());
+        Assert.Equal(original, await Read(member, "/v1/workspaces/current", "id"));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/members", Token)).StatusCode);
+        var samples = await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token);
+        samples.EnsureSuccessStatusCode();
+        Assert.Equal(2, (await admin.GetFromJsonAsync<JsonElement>(root + "/resumes", Token)).GetProperty("drafts").GetArrayLength());
+        await Change("Viewer", "Editor");
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token)).StatusCode);
+        await Change(null, "Viewer");
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(original, await Read(member, "/v1/workspaces/current", "id"));
+    }
+
+    [Fact]
     public async Task SharedEditorUsesOrdinaryIdentityAndHasNoAdminAccess()
     {
         using var client = Client(host);

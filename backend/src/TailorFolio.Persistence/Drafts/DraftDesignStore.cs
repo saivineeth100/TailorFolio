@@ -99,7 +99,7 @@ public sealed partial class DraftStore : IDraftDesigns
     public async Task<DraftDesignSnapshot?> ReadDesignAsync(Owner owner, Guid id, int? version, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
         if (draft is null || (version ?? draft.DesignVersion) is not { } desired) return null;
         var stored = await Designs(owner, id).SingleOrDefaultAsync(row => row.Version == desired, token);

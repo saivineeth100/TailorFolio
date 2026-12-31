@@ -81,7 +81,11 @@ Before activating the account API, configure a root-only `/etc/tailorfolio-mail.
 
 The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSeed.cs) installs the [shared User account](../README.md#sign-in-to-the-editor) and one workspace with InitialAccount. The database restricts its role. Never grant this identity administrator access.
 
-Keep recovery disabled for this public login. Revoke its sessions before retiring it. Never reuse the public password for a private account.
+The WorkspaceMembership migration preserves personal spaces and adds a separate TailorFolio Studio with [four public demo roles](../README.md#try-the-public-demo). Apply the accompanying `api-access.sql` grants before starting the restricted API. A studio admin has no site-wide role. Set `Demo__PublishHomepage=true` for the API only on a demo installation where anyone may replace its homepage with an approved studio revision. This is disabled by default. Site admins can also publish from workspaces they administer.
+
+Back up the database before migrating. To roll back after use, restore the backup. A schema downgrade drops memberships and studio data and cannot restore the old unique owner index while a user owns multiple workspaces.
+
+Keep recovery disabled for all public logins. Revoke its sessions before retiring it. Never reuse the public password for a private account.
 
 ### Seed private accounts
 

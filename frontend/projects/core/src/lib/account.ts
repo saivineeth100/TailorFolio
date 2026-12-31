@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { inject, Service, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import {
   type Observable,
   catchError,
@@ -17,6 +17,61 @@ import {
 const requestTimeoutMs = 20_000;
 // The PDF broker allows 75 seconds for staging. Leave time for transport and activation.
 const renderTimeoutMs = 90_000;
+
+export type WorkspaceRole = 'Admin' | 'Editor' | 'Reviewer' | 'Viewer';
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+  owned: boolean;
+  canPublish?: boolean;
+}
+export interface WorkspaceMember {
+  email: string;
+  role: WorkspaceRole;
+  fixed: boolean;
+}
+export interface SavedVersion {
+  id: string;
+  draft: string;
+  title: string;
+  name?: string | null;
+  number: number;
+  draftVersion: number;
+  designVersion: number;
+  created: string;
+  published: boolean;
+  activeLinks: number;
+  links: number;
+}
+function workspaceRole(value: unknown): value is WorkspaceRole {
+  return value === 'Admin' || value === 'Editor' || value === 'Reviewer' || value === 'Viewer';
+}
+function space(value: unknown): value is WorkspaceInfo {
+  return (
+    object(value) &&
+    id(value['id']) &&
+    typeof value['name'] === 'string' &&
+    workspaceRole(value['role']) &&
+    typeof value['owned'] === 'boolean' &&
+    (value['canPublish'] === undefined || typeof value['canPublish'] === 'boolean')
+  );
+}
+function version(value: unknown): value is SavedVersion {
+  return (
+    object(value) &&
+    id(value['id']) &&
+    id(value['draft']) &&
+    typeof value['title'] === 'string' &&
+    (value['name'] == null || typeof value['name'] === 'string') &&
+    typeof value['created'] === 'string' &&
+    Number.isFinite(Date.parse(value['created'])) &&
+    typeof value['published'] === 'boolean' &&
+    ['number', 'draftVersion', 'designVersion', 'activeLinks', 'links'].every((key) =>
+      Number.isSafeInteger(value[key]),
+    )
+  );
+}
 
 export type Destination = 'admin' | 'users' | 'editor';
 export type AuthAction =
@@ -134,8 +189,26 @@ export class Account {
   heartbeat(verifyAccess = false) {
     const current = this.state();
     if (!('id' in current)) return of(null);
+    const active = this.activeSpace();
     const scope = current.page === 'editor' ? 'editor' : 'admin';
     return this.readSession(verifyAccess ? scope : undefined).pipe(
+      switchMap((session) => {
+        if (current.page !== 'editor' || !active || active.owned) return of(session);
+        // Revoke the open view when the user loses membership or their role changes.
+        return this.http.get<unknown>('/v1/workspaces/current').pipe(
+          map((data) => {
+            if (
+              !object(data) ||
+              !Array.isArray(data['spaces']) ||
+              !data['spaces'].some(
+                (item) => space(item) && item.id === active.id && item.role === active.role,
+              )
+            )
+              return null;
+            return session;
+          }),
+        );
+      }),
       timeout(15000),
       takeUntil(this.stop),
       tap((data) => {
@@ -223,17 +296,118 @@ export class Account {
     );
   }
 
+  readonly spaces = signal<readonly WorkspaceInfo[]>([]);
+  readonly directoryOpen = signal(false);
+  readonly missingSpace = signal(false);
+  readonly activeSpace = signal<WorkspaceInfo | undefined>(undefined);
+  readonly canEdit = computed(() =>
+    ['Editor', 'Admin'].includes(this.activeSpace()?.role ?? 'Admin'),
+  );
+  readonly canApprove = computed(() =>
+    ['Reviewer', 'Admin'].includes(this.activeSpace()?.role ?? 'Admin'),
+  );
+
   workspace() {
     return this.protect('editor', () =>
       this.http.get<unknown>('/v1/workspaces/current').pipe(
         map((data) => {
           if (!object(data) || !id(data['id'])) throw new Error('Invalid workspace');
-          return data['id'];
+          const spaces = data['spaces'] ?? [];
+          if (!Array.isArray(spaces) || !spaces.every(space)) throw new Error('Invalid directory');
+          const query = new URLSearchParams(location.search);
+          const requested = query.get('workspace');
+          const active = spaces.find((item) => item.id === (requested ?? data['id']));
+          this.missingSpace.set(!!requested && !active);
+          this.directoryOpen.set(query.get('view') === 'workspaces' || this.missingSpace());
+          this.spaces.set(spaces);
+          this.activeSpace.set(active);
+          return active?.id ?? data['id'];
         }),
       ),
     );
   }
 
+  createSpace(name: string) {
+    return this.protect('editor', () =>
+      this.write('POST', '/v1/workspaces', { name }).pipe(
+        map(({ body }) => {
+          if (!space(body)) throw new Error('Invalid workspace');
+          return body;
+        }),
+      ),
+    );
+  }
+
+  members(workspace: string) {
+    return this.protect('editor', () =>
+      this.http.get<unknown>(this.spacePath(workspace) + '/members').pipe(
+        map((data) => {
+          if (
+            !Array.isArray(data) ||
+            !data.every(
+              (m): m is WorkspaceMember =>
+                object(m) &&
+                typeof m['email'] === 'string' &&
+                workspaceRole(m['role']) &&
+                typeof m['fixed'] === 'boolean',
+            )
+          )
+            throw new Error('Invalid members');
+          return data;
+        }),
+      ),
+    );
+  }
+
+  changeMember(workspace: string, email: string, role: string | null, expectedRole: string | null) {
+    return this.protect('editor', () =>
+      this.write('POST', this.spacePath(workspace) + '/members', {
+        email,
+        role,
+        expectedRole,
+      }).pipe(
+        map((result) => {
+          if (result.status !== 204) throw new Error('Membership not confirmed');
+        }),
+      ),
+    );
+  }
+
+  versions(workspace: string, sharing: boolean, after?: string) {
+    return this.protect('editor', () =>
+      this.http
+        .get<unknown>(this.spacePath(workspace) + '/library', {
+          params: { sharing, ...(after ? { after } : {}) },
+        })
+        .pipe(
+          map((data) => {
+            if (!Array.isArray(data) || !data.every(version))
+              throw new Error('Invalid revision list');
+            return data;
+          }),
+        ),
+    );
+  }
+
+  restoreVersion(workspace: string, revision: SavedVersion, title: string, requestId: string) {
+    return this.protect('editor', () =>
+      this.write(
+        'POST',
+        this.draftPath(workspace, revision.draft) + '/revisions/' + revision.id + '/restore',
+        { title, requestId },
+      ).pipe(
+        map(({ body }) => {
+          if (!object(body) || !id(body['id'])) throw new Error('Restore not confirmed');
+          return body['id'];
+        }),
+      ),
+    );
+  }
+
+  private spacePath(workspace: string) {
+    if (!id(workspace)) throw new Error('Invalid workspace');
+    return '/v1/workspaces/' + workspace;
+  }
   context(
     workspace: string,
     resource: 'jobs' | 'evidence' | 'vocabulary' | 'preview-undo',

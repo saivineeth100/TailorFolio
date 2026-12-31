@@ -67,7 +67,9 @@
     .workspace:not([hidden]) .preview tf-document-preview,
     .review-preview tf-document-preview
   ) {
-    > :not(app-fork-editor),
+    > :not(app-fork-editor, main),
+    > main:not(:has(app-workspace-hub .review-preview tf-document-preview)),
+    app-workspace-hub > :not(app-review-sharing),
     app-fork-editor > :not(main, app-review-sharing),
     .workspace > :not(.preview),
     .preview > :not(tf-document-preview),
@@ -75,6 +77,7 @@
     .review-preview > :not(tf-document-preview) {
       display: none !important;
     }
+    > main:has(app-workspace-hub),
     .workspace:not([hidden]),
     .preview,
     .review,

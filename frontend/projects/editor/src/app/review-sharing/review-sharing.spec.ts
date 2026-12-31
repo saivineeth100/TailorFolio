@@ -9,7 +9,13 @@ it('loads revision history and prevents review while there are unsaved edits', (
     providers: [
       {
         provide: Account,
-        useValue: { reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
       },
     ],
   });
@@ -57,7 +63,14 @@ it('saves only a missing default design and advances the draft before review', (
     providers: [
       {
         provide: Account,
-        useValue: { studio, reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          studio,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
       },
     ],
   });
@@ -109,7 +122,14 @@ it('renews a saved draft review only when active and unblocked, keeping paper bu
     providers: [
       {
         provide: Account,
-        useValue: { studio, reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          studio,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
       },
     ],
   });
@@ -174,7 +194,13 @@ it('requires confirmation and publishes only the selected approved revision with
     providers: [
       {
         provide: Account,
-        useValue: { reviewSharing, session: () => ({ page: 'editor', roles: ['Admin', 'User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['Admin', 'User'] }),
+        },
       },
     ],
   });
@@ -266,6 +292,9 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
       {
         provide: Account,
         useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
           reviewSharing,
           deliveryControls,
           session: () => ({ page: 'editor', roles: ['User'] }),
@@ -294,7 +323,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   fixture.detectChanges();
 
   const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelector('.publication')?.textContent).toContain('Only an administrator');
+  expect(root.querySelector('.publication')?.textContent).toContain('This role cannot publish');
   const publish = root.querySelector<HTMLButtonElement>('.publication button');
   expect(publish?.textContent?.trim()).toBe('Set as default resume');
   expect(publish?.disabled).toBe(true);

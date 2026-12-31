@@ -14,7 +14,7 @@ internal sealed class CustomComponentStore(AccountContext db, TimeProvider clock
     public async Task<CustomComponentVersion?> ReadAsync(Owner owner, Guid id, int version, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var row = await Versions(owner, id).SingleOrDefaultAsync(row => row.Version == version, token);
         return row is null ? null : ToVersion(row);
     }

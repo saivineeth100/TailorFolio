@@ -20,8 +20,59 @@ public sealed class SampleResumes(IntegrationHost host)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>() }
+        Converters = { new JsonStringEnumConverter<RecordKind>(), new JsonStringEnumConverter<Visibility>(),
+            new JsonStringEnumConverter<MeasurementSignals>(), new JsonStringEnumConverter<LinkDelivery>() }
     };
+
+    [Fact]
+    public async Task StudioRolesSeparateEditingApprovalAndDelivery()
+    {
+        async Task<HttpClient> SignIn(string name)
+        {
+            var client = Accounts.Client(host);
+            async Task Csrf()
+            {
+                client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+                client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await Accounts.Read(client, "/v1/auth/csrf", "token"));
+            }
+            await Csrf();
+            var login = await client.PostAsJsonAsync("/v1/auth/login", new { email = name + "@example.test", password = "Demo@123456" }, Token);
+            login.EnsureSuccessStatusCode();
+            await Csrf();
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/admin/users", Token)).StatusCode);
+            return client;
+        }
+        using var admin = await SignIn("admin");
+        using var editor = await SignIn("editor");
+        using var reviewer = await SignIn("reviewer");
+        using var viewer = await SignIn("viewer");
+        var id = await Accounts.Read(admin, "/v1/workspaces/current", "id");
+        var root = $"/v1/workspaces/{id}";
+        foreach (var client in new[] { editor, reviewer, viewer })
+            Assert.Equal(id, await Accounts.Read(client, "/v1/workspaces/current", "id"));
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(root + "/members", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync(root + "/members", Token)).StatusCode);
+        var samples = await PostAsync<DraftsController.Page>(editor, root + "/resumes/sample", new { });
+        var draft = samples.Drafts[0];
+        var path = $"{root}/resumes/{draft.Id}";
+        var studio = await GetAsync<StudioDraft>(editor, $"{root}/design-studio/drafts/{draft.Id}");
+        var save = new SaveDraftDesign(Guid.NewGuid(), draft.Version, studio.Design);
+        Assert.Equal(HttpStatusCode.NotFound, (await reviewer.PostAsJsonAsync(path + "/design", save, Web, Token)).StatusCode);
+        var design = await PostAsync<DraftDesignVersion>(editor, path + "/design", save);
+        var review = await PostAsync<RevisionReview>(reviewer, path + "/revisions/review", new ReviewRevision());
+        var freeze = new FreezeRevision(Guid.NewGuid(), design.DraftVersion, design.Version, Assert.IsType<string>(review.Approval))
+        { Name = "First review" };
+        foreach (var denied in new[] { editor, viewer })
+            Assert.Equal(HttpStatusCode.NotFound, (await denied.PostAsJsonAsync(path + "/revisions", freeze, Web, Token)).StatusCode);
+        var revision = await PostAsync<RevisionSummary>(reviewer, path + "/revisions", freeze);
+        var library = await GetAsync<JsonElement[]>(viewer, root + "/library");
+        Assert.Equal(revision.Id, Assert.Single(library).GetProperty("id").GetGuid());
+        var request = new CreateDistribution(Guid.NewGuid(), revision.Id, DateTimeOffset.UtcNow.AddDays(1));
+        Assert.Equal(HttpStatusCode.NotFound, (await viewer.PostAsJsonAsync(root + "/distributions", request, Web, Token)).StatusCode);
+        await PostAsync<DistributionReference>(editor, root + "/distributions", request);
+        Assert.Equal(1, Assert.Single(await GetAsync<JsonElement[]>(admin, root + "/library?sharing=true")).GetProperty("activeLinks").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await reviewer.GetAsync(root + "/library?sharing=true", Token)).StatusCode);
+    }
 
     [Fact]
     public async Task SamplesPersistThroughRetriesAndOpenInDesignStudio()

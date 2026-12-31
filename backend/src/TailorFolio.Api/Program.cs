@@ -35,6 +35,8 @@ var connection = builder.Configuration.GetConnectionString("TailorFolio")
 builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
+builder.Services.AddSingleton(new TailorFolio.Persistence.Distribution.DemoPublication(
+    builder.Configuration.GetValue<bool>("Demo:PublishHomepage")));
 builder.Services.AddSingleton(new DistributionLinkOrigin(builder.Configuration["DistributionLinks:Origin"]));
 builder.Services.AddSingleton(ReadMeasurementPolicy(builder.Configuration));
 var pdf = builder.Configuration.GetSection("SharePdf");

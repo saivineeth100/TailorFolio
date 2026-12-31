@@ -121,14 +121,14 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         Assert.False(await db.Users.AnyAsync(user => user.Email == admin, token));
         Assert.True(await Seed(admin, editor, second));
         Assert.False(await Seed("second@example.invalid", "another@example.invalid", second));
-        Assert.Equal(3, await db.Workspaces.Select(row => row.OwnerId).Distinct().CountAsync(token));
+        Assert.Equal(4, await db.Workspaces.Select(row => row.OwnerId).Distinct().CountAsync(token));
         var administrator = await db.Users.SingleAsync(user => user.Email == admin, token);
         var author = await db.Users.SingleAsync(user => user.Email == editor, token);
         var hasher = new PasswordHasher<IdentityUser>();
         Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(administrator, administrator.PasswordHash!, first));
         Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(author, author.PasswordHash!, second));
         Assert.Equal(administrator.Id, await db.UserRoles.Where(row => row.RoleId == "Admin").Select(row => row.UserId).SingleAsync(token));
-        Assert.Equal(3, await db.UserRoles.CountAsync(row => row.RoleId == "User", token));
+        Assert.Equal(7, await db.UserRoles.CountAsync(row => row.RoleId == "User", token));
         Assert.True(await db.RoleChanges.AnyAsync(row => row.Target == administrator.Id && row.Allowed, token));
     }
 

@@ -19,6 +19,7 @@ using TailorFolio.Domain.Matching;
 using TailorFolio.Domain.Profiles;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Operations;
 
 namespace TailorFolio.Mcp.IntegrationTests;
 
@@ -30,6 +31,48 @@ public sealed class DraftTests(IntegrationHost host)
     private const string SourceText = "Built deployment tooling for two teams.";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private readonly McpFixture fixture = new(host);
+
+    [Fact]
+    public async Task SharedEditorCanArrangeOnlyGrantedItemsAndLosesEditOnDemotion()
+    {
+        using var scope = host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var setup = await SeedAsync(services);
+        var owner = fixture.Owner;
+        var guest = new Owner(Guid.NewGuid().ToString(), Guid.NewGuid(), "web");
+        await fixture.RegisterAsync(guest);
+        var member = guest with { Workspace = owner.Workspace };
+        var directory = services.GetRequiredService<WorkspaceDirectory>();
+        var email = guest.Actor + "@example.invalid";
+        Assert.True(await directory.ChangeAsync(owner, email, "Editor", null, Token));
+        var second = Guid.NewGuid();
+        Assert.NotNull((await services.GetRequiredService<IProfiles>().SaveAsync(owner,
+            Profile(second, 0, "Second project."), Token)).Saved);
+        var drafts = services.GetRequiredService<IDrafts>();
+        var draft = (await drafts.CreateAsync(owner, new CreateDraft(Guid.NewGuid(), "Team", setup.Job,
+            [new(setup.Source, 1, ["overview"]), new(second, 1, ["overview"])], [])
+        { ExpectedApplicationVersion = 1 }, Token)).Saved!;
+        var fields = (await drafts.ReadAsync(owner, draft.Id, Token))!.Fields;
+        var order = fields.Select(f => Guid.Parse(f.Target.Item.Value)).Reverse().ToArray();
+        var grant = await fixture.GrantAsync(member, [new(Read, draft.Id),
+            new("search_evidence", setup.Source, "overview", Application: setup.Job),
+            new("search_evidence", second, "overview", Application: setup.Job),
+            .. order.Select(item => new Permission("edit_resume", draft.Id, ProposalTarget.ConsentField(item, "overview")))]);
+        using var http = fixture.CreateClient("drafts.arrange drafts.read evidence.search", grant: grant, caller: member);
+        await using var client = await McpFixture.ConnectAsync(http);
+        var request = new ArrangeDelegatedDraft(Guid.NewGuid(), 1, order);
+        Assert.True((await client.CallToolAsync("edit_resume", Args("draft", Guid.NewGuid(), request), cancellationToken: Token)).IsError);
+        Content(await client.CallToolAsync("edit_resume", Args("draft", draft.Id, request), cancellationToken: Token));
+        Assert.Equal(2, (await drafts.ReadAsync(owner, draft.Id, Token))!.Draft.Version);
+        Assert.True(await directory.ChangeAsync(owner, email, "Viewer", "Editor", Token));
+        Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: Token), t => t.Name == "edit_resume");
+        Assert.True((await client.CallToolAsync("edit_resume", Args("draft", draft.Id,
+            new ArrangeDelegatedDraft(Guid.NewGuid(), 2, order.Reverse().ToArray())), cancellationToken: Token)).IsError);
+        Assert.True(await directory.ChangeAsync(owner, email, null, "Viewer", Token));
+        var denied = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+            await client.CallToolAsync(Read, Args("draft", draft.Id), cancellationToken: Token));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    }
 
     [Fact]
     public async Task CreatesOnePrivateDraftAndRecoversAnOpaqueReceiptWithoutDraftReadConsent()

@@ -17,7 +17,8 @@ import { EngagementDashboard } from './engagement-dashboard/engagement-dashboard
 import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
-import { DocumentPreview, type ResumeDocument } from 'resume-components';
+import { object } from '../profile-forms/storage';
+import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 import { defer, finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   linkMode,
@@ -50,6 +51,9 @@ export class ReviewSharing implements OnInit {
   readonly workspace = input.required<string>();
   readonly draft = input.required<string>();
   readonly draftVersion = input.required<number>();
+  readonly initialRevision = input<Revision>();
+  readonly inspectDraft = input(false);
+  protected readonly draftCover = signal<ResumeDocument | null>(null);
   readonly blocked = input(false);
   readonly activeView = input(true);
   readonly onePageGoal = input(false);
@@ -60,6 +64,8 @@ export class ReviewSharing implements OnInit {
   protected readonly dashboard = viewChild(EngagementDashboard);
   private readonly rendered = viewChild(DocumentPreview);
   private readonly account = inject(Account);
+  protected readonly canEdit = this.account.canEdit;
+  protected readonly canApprove = this.account.canApprove;
   private readonly destroy = inject(DestroyRef);
   private readonly api = computed(() => reviewApi(this.account, this.workspace(), this.draft()));
   protected readonly busy = signal(false);
@@ -137,7 +143,7 @@ export class ReviewSharing implements OnInit {
     return review?.reference.draftVersion === this.draftVersion() ? review : null;
   });
   protected readonly preview = computed(
-    () => this.frozen() ?? this.currentReview()?.recipient?.document,
+    () => this.frozen() ?? this.currentReview()?.recipient?.document ?? this.draftCover(),
   );
   protected readonly canFreeze = computed(() => {
     return (
@@ -149,7 +155,10 @@ export class ReviewSharing implements OnInit {
 
   protected readonly admin = computed(() => {
     const session = this.account.session();
-    return session.page === 'editor' && session.roles.includes('Admin');
+    return (
+      this.account.activeSpace()?.canPublish ??
+      (session.page === 'editor' && session.roles.includes('Admin'))
+    );
   });
   protected readonly checkingHomepage = signal(false);
   protected readonly homepage = signal<Homepage | null>(null);
@@ -211,7 +220,21 @@ export class ReviewSharing implements OnInit {
 
   ngOnInit() {
     this.refreshHomepage();
-    this.loadHistory();
+    const revision = this.initialRevision();
+    if (revision) {
+      this.history.set([revision]);
+      this.openRevision(revision);
+    } else if (this.inspectDraft()) {
+      this.run(
+        this.account.studio(this.workspace(), 'cover', { draft: this.draft() }),
+        (data) => {
+          if (object(data) && isResumeDocument(data['document']))
+            this.draftCover.set(data['document']);
+          else this.message.set('No draft preview available.');
+        },
+        'Could not open this draft.',
+      );
+    } else this.loadHistory();
   }
 
   protected loadHistory(before?: number) {
@@ -232,6 +255,7 @@ export class ReviewSharing implements OnInit {
       switchMap(({ reference, design }) => {
         if (reference.draftVersion !== expectedVersion) throw new Error('Draft changed');
         if (reference.version > 0) return of(reference);
+        if (!this.canEdit()) throw new Error('Editor layout required');
         if (design.unplaced.length) throw new Error('Placement required');
         return studio.writeDesign({ design, expectedVersion, requestId: crypto.randomUUID() }).pipe(
           tap((saved) => {
@@ -257,6 +281,7 @@ export class ReviewSharing implements OnInit {
       this.approvedManual.set([]);
     }
     this.confirming.set(null);
+    this.draftCover.set(null);
     this.renaming.set(false);
     this.selection.set(null);
     this.nextShare.set(undefined);
@@ -278,7 +303,9 @@ export class ReviewSharing implements OnInit {
         this.manualFields.set([...fields.values()]);
         if (review.error) this.message.set(previewDiagnostic(review.error));
       },
-      'Could not review this draft. Save its layout in Design, then try again.',
+      this.canEdit()
+        ? 'Could not review this draft. Save its layout in Design, then try again.'
+        : 'An editor must save the layout before approval. Reopen the draft after it is saved.',
     );
   }
 
@@ -355,7 +382,10 @@ export class ReviewSharing implements OnInit {
     this.confirming.set(null);
     const api = this.api();
     this.run(
-      forkJoin({ document: api.revision(revision.id), shares: api.shares(revision.id) }),
+      forkJoin({
+        document: api.revision(revision.id),
+        shares: this.canEdit() ? api.shares(revision.id) : of([] as Share[]),
+      }),
       (value) => this.selectRevision(revision, value.document, value.shares),
       'Could not open this saved revision.',
     );

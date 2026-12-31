@@ -2,15 +2,17 @@
 <ng-template #accountActions>
   <div class="account-actions" aria-label="Account">
     @if (state.page === 'editor') {
-      <button
-        (click)="settingsVisited.set(true); settingsOpen.set(!settingsOpen())"
-        [attr.aria-expanded]="settingsOpen()"
-        aria-controls="workspace-print-settings"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z M17 11.5h1" /></svg
-        >Print settings
-      </button>
+      @if (!account.directoryOpen() && account.activeSpace()?.owned !== false) {
+        <button
+          (click)="settingsVisited.set(true); settingsOpen.set(!settingsOpen())"
+          [attr.aria-expanded]="settingsOpen()"
+          aria-controls="workspace-print-settings"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z M17 11.5h1" /></svg
+          >Print settings
+        </button>
+      }
       @if (state.roles.includes('Admin')) {
         <button (click)="openAdministration()">Administration</button>
       }
@@ -133,6 +135,7 @@
     } @else {
       <h1 tabindex="-1">Access restricted</h1>
       <p>We couldn't confirm your permission to view this page.</p>
+      <a href="/admin/editor?view=workspaces">Choose a workspace</a>
       <button class="primary" (click)="recheck()">Check again</button>
     }
     @if (state.page !== 'admin' && state.page !== 'login') {

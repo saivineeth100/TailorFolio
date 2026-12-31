@@ -68,6 +68,7 @@ public static class Registration
         services.AddScoped<IProposalFields, GrantStore>();
         services.AddSingleton<IProposalGrantWatch, ProposalGrantWatch>();
         services.AddScoped<IProposalStore, GrantStore>();
+        services.AddScoped<WorkspaceDirectory>();
         services.AddScoped<IOperations, OperationsStore>();
         services.AddScoped<IMatchingContext, MatchingStore>();
         services.AddScoped<IProfiles, ProfileStore>();

@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231051417_RevisionNames";
+    public override string LastMigrationId => "20261231093941_WorkspaceMembership";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -173,6 +173,70 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                         SecurityStamp = "850da588-cbb5-48d5-a603-ba5ae84e2860",
                         TwoFactorEnabled = false,
                         UserName = "demo@user.com"
+                    },
+                    new
+                    {
+                        Id = "fe41944b-47b9-430f-ad9a-285fc872ea41",
+                        AccessFailedCount = 0,
+                        ConcurrencyStamp = "b7b53aaf-c7d1-4ef6-bd1c-7715491fb2fa",
+                        Email = "admin@example.test",
+                        EmailConfirmed = true,
+                        LockoutEnabled = true,
+                        NormalizedEmail = "ADMIN@EXAMPLE.TEST",
+                        NormalizedUserName = "ADMIN@EXAMPLE.TEST",
+                        PasswordHash = "AQAAAAIAAYagAAAAEEvAcNN4Lk46u/wtjQTGZ6NXW0DYcTWuGPX/ViCAMbxD+xlUKRM8kVsWxVtLJFt8MA==",
+                        PhoneNumberConfirmed = false,
+                        SecurityStamp = "859005bf-4c79-44a4-b6c3-0604be3bde83",
+                        TwoFactorEnabled = false,
+                        UserName = "admin@example.test"
+                    },
+                    new
+                    {
+                        Id = "08ee4606-e0a0-4e91-8dfc-7585bfb21a32",
+                        AccessFailedCount = 0,
+                        ConcurrencyStamp = "972d6969-74e3-4652-8010-9f855f5301a7",
+                        Email = "editor@example.test",
+                        EmailConfirmed = true,
+                        LockoutEnabled = true,
+                        NormalizedEmail = "EDITOR@EXAMPLE.TEST",
+                        NormalizedUserName = "EDITOR@EXAMPLE.TEST",
+                        PasswordHash = "AQAAAAIAAYagAAAAEDlkii3xGPJq1120vyQ6sDs/rbeUP5rz6TpnNsxkIA7GMsacVsVNs1KKU3D07BsO9Q==",
+                        PhoneNumberConfirmed = false,
+                        SecurityStamp = "fec8b332-4f8d-42b5-848d-19bb7728d7e5",
+                        TwoFactorEnabled = false,
+                        UserName = "editor@example.test"
+                    },
+                    new
+                    {
+                        Id = "42246d6c-26a8-448b-99cc-a578561aa718",
+                        AccessFailedCount = 0,
+                        ConcurrencyStamp = "78523b5f-3cd7-4d11-bdd0-7a4e9a685e88",
+                        Email = "reviewer@example.test",
+                        EmailConfirmed = true,
+                        LockoutEnabled = true,
+                        NormalizedEmail = "REVIEWER@EXAMPLE.TEST",
+                        NormalizedUserName = "REVIEWER@EXAMPLE.TEST",
+                        PasswordHash = "AQAAAAIAAYagAAAAENM5IqkQEqc02LekTaCJFVlFDmwa0unpfwEvp6fvijfPdyKi8qnZKEio0CnohMskkw==",
+                        PhoneNumberConfirmed = false,
+                        SecurityStamp = "4e06caab-6a27-4d73-a4b6-fd0395ef2f07",
+                        TwoFactorEnabled = false,
+                        UserName = "reviewer@example.test"
+                    },
+                    new
+                    {
+                        Id = "92111a73-0c16-4ab6-b270-e2df8ce3b7cf",
+                        AccessFailedCount = 0,
+                        ConcurrencyStamp = "66e35c45-e047-4893-a991-60320fcd41a9",
+                        Email = "viewer@example.test",
+                        EmailConfirmed = true,
+                        LockoutEnabled = true,
+                        NormalizedEmail = "VIEWER@EXAMPLE.TEST",
+                        NormalizedUserName = "VIEWER@EXAMPLE.TEST",
+                        PasswordHash = "AQAAAAIAAYagAAAAEE4iBhMzQCehNj3+rwXdhkqL8dt9QRbvAd5Aua6I0L4/i2hJMRguGrAmS2MaL+5IzA==",
+                        PhoneNumberConfirmed = false,
+                        SecurityStamp = "0601182a-e636-4077-9245-bedf01356e8f",
+                        TwoFactorEnabled = false,
+                        UserName = "viewer@example.test"
                     });
             });
 
@@ -244,6 +308,26 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     new
                     {
                         UserId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
+                        RoleId = "User"
+                    },
+                    new
+                    {
+                        UserId = "fe41944b-47b9-430f-ad9a-285fc872ea41",
+                        RoleId = "User"
+                    },
+                    new
+                    {
+                        UserId = "08ee4606-e0a0-4e91-8dfc-7585bfb21a32",
+                        RoleId = "User"
+                    },
+                    new
+                    {
+                        UserId = "42246d6c-26a8-448b-99cc-a578561aa718",
+                        RoleId = "User"
+                    },
+                    new
+                    {
+                        UserId = "92111a73-0c16-4ab6-b270-e2df8ce3b7cf",
                         RoleId = "User"
                     });
             });
@@ -1278,6 +1362,10 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<string>("Name")
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
                 b.Property<string>("OwnerId")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1287,8 +1375,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("OwnerId")
-                    .IsUnique();
+                b.HasIndex("OwnerId");
 
                 b.ToTable("Workspaces");
 
@@ -1298,6 +1385,59 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                         Id = new Guid("11a4f616-a05c-48e5-86b8-33ed129ef220"),
                         OwnerId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
                         PolicyVersion = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("86b7e456-4932-47ef-ac2e-02f4bf654941"),
+                        Name = "TailorFolio Studio",
+                        OwnerId = "fe41944b-47b9-430f-ad9a-285fc872ea41",
+                        PolicyVersion = 1
+                    });
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.WorkspaceMember", b =>
+            {
+                b.Property<Guid>("SpaceId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.HasKey("SpaceId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("WorkspaceMembers");
+
+                b.HasData(
+                    new
+                    {
+                        SpaceId = new Guid("86b7e456-4932-47ef-ac2e-02f4bf654941"),
+                        UserId = "08ee4606-e0a0-4e91-8dfc-7585bfb21a32",
+                        Role = "Editor"
+                    },
+                    new
+                    {
+                        SpaceId = new Guid("86b7e456-4932-47ef-ac2e-02f4bf654941"),
+                        UserId = "42246d6c-26a8-448b-99cc-a578561aa718",
+                        Role = "Reviewer"
+                    },
+                    new
+                    {
+                        SpaceId = new Guid("86b7e456-4932-47ef-ac2e-02f4bf654941"),
+                        UserId = "92111a73-0c16-4ab6-b270-e2df8ce3b7cf",
+                        Role = "Viewer"
+                    },
+                    new
+                    {
+                        SpaceId = new Guid("86b7e456-4932-47ef-ac2e-02f4bf654941"),
+                        UserId = "e7c502a9-33d0-4c7d-b738-bfae18fd9981",
+                        Role = "Editor"
                     });
             });
 
@@ -2046,8 +2186,23 @@ partial class AccountContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("TailorFolio.Persistence.Identity.Workspace", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
-                    .WithOne()
-                    .HasForeignKey("TailorFolio.Persistence.Identity.Workspace", "OwnerId")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.WorkspaceMember", b =>
+            {
+                b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
+                    .WithMany()
+                    .HasForeignKey("SpaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

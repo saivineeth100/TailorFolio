@@ -201,7 +201,7 @@ public sealed partial class DraftStore
         CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var field = await Fields(owner, id).SingleOrDefaultAsync(f => f.Item == item && f.Key == key, token);
         if (field is null) return null;
         if (field.SourceRecord is not Guid record) return [];

@@ -22,7 +22,7 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
 
     public async Task<Grant?> ApproveAsync(Owner owner, Consent consent, CancellationToken token)
     {
-        if (consent.RequestId == Guid.Empty || owner.Actor == AccountContext.SharedEditorId || !server.Enabled ||
+        if (consent.RequestId == Guid.Empty || owner.Actor == AccountContext.SharedEditorId && owner.Workspace != Seeding.DemoUserSeed.Team || !server.Enabled ||
             string.IsNullOrWhiteSpace(consent.Client) || consent.Client == "web" || consent.Client.Length > 200 ||
             consent.Client.Any(char.IsControl) || consent.Permissions is not { Length: > 0 and <= MaxPermissions })
             return null;
@@ -30,7 +30,10 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         if (permissions.Any(p => p is null || !p.Valid()) || permissions.Distinct().Count() != permissions.Length)
             return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
+        var role = await DelegatedRoleAsync(owner, token);
+        if (!permissions.All(p => CanDelegate(role, p))) return null;
+        await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
         // The owner's operation key is also the grant ID. Never reactivate a revoked retry.
         var prior = await Rows(owner).SingleOrDefaultAsync(g => g.Id == consent.RequestId, token);
         var expires = consent.Expires.ToUniversalTime();
@@ -55,7 +58,7 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
     public async Task<IReadOnlyList<Grant>?> ListAsync(Owner owner, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var rows = await Rows(owner).OrderBy(g => g.Client).ThenBy(g => g.Id).ToListAsync(token);
         return rows.Select(Describe).ToArray();
     }
@@ -63,7 +66,8 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
     public async Task<bool> RevokeAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return false;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return false;
+        await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
         var rows = Rows(owner).Where(g => g.Id == id);
         var now = clock.GetUtcNow();
         var changed = await rows.Where(g => g.Revoked == null).ExecuteUpdateAsync(update => update
@@ -72,6 +76,17 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         await tx.CommitAsync(token);
         return found;
     }
+
+    private async Task<string> DelegatedRoleAsync(Owner owner, CancellationToken token) =>
+        await WorkspaceAccess.MembershipAsync(db, owner, token) ?? "Admin";
+
+    private static bool CanDelegate(string role, Permission permission) => permission.Action switch
+    {
+        "list_components" or "list_templates" or "list_themes" or "get_application" or "search_evidence" or
+            "get_resume" or "get_resume_design" or "validate_resume" or "get_operation" => true,
+        "save_revision" => WorkspaceAccess.Allows(role, Capability.Approve),
+        _ => WorkspaceAccess.Allows(role, Capability.Edit)
+    };
 
     private async Task<ClientGrant?> LiveAsync(Delegation caller, CancellationToken token)
     {
@@ -82,7 +97,14 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         var row = await Rows(owner).SingleOrDefaultAsync(g => g.Id == caller.Grant && g.Client == owner.Client &&
             g.Issuer == server.Issuer && g.Version == caller.Version && g.Revoked == null, token);
         var now = clock.GetUtcNow();
-        return row?.Expires > now && caller.Expires > now ? row : null;
+        if (row == null || row.Expires <= now || caller.Expires <= now) return null;
+        // Re-evaluate the live membership for discovery and direct calls, including
+        // outstanding grants issued before a role change. Keep every resource constraint.
+        var role = await DelegatedRoleAsync(owner, token);
+        if (WorkspaceAccess.Allows(role, Capability.Edit))
+            await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
+        var allowed = Describe(row).Consent.Permissions.Where(p => CanDelegate(role, p)).ToArray();
+        return row with { Permissions = JsonSerializer.Serialize(allowed) };
     }
 
     private sealed class EligibleField

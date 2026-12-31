@@ -19,6 +19,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     internal static Guid? PublishHomepage(Guid workspace, Guid draft, Guid revision, Guid? expected) =>
         throw new NotSupportedException();
 
+    public DbSet<WorkspaceMember> Memberships => Set<WorkspaceMember>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WebSession> Sessions => Set<WebSession>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();
@@ -51,7 +52,13 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         // The published login must never acquire management permissions, even through operator bootstrap.
         builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
             "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));
-        builder.Entity<Workspace>().HasOne<IdentityUser>().WithOne().HasForeignKey<Workspace>(x => x.OwnerId);
+        builder.Entity<Workspace>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.OwnerId);
+        builder.Entity<Workspace>().Property(w => w.Name).HasMaxLength(80);
+        var members = builder.Entity<WorkspaceMember>().ToTable("WorkspaceMembers");
+        members.HasKey(m => new { m.SpaceId, m.UserId });
+        members.HasOne<Workspace>().WithMany().HasForeignKey(m => m.SpaceId);
+        members.HasOne<IdentityUser>().WithMany().HasForeignKey(m => m.UserId);
+        members.Property(m => m.Role).HasMaxLength(12);
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
         RoleSeed.Configure(builder);
         DemoUserSeed.Configure(builder);
@@ -71,6 +78,10 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         this.SetScopeAsync("app.owner_id", ownerId, token);
 }
 
-public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion);
+public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion)
+{
+    public string? Name { get; init; }
+}
+public sealed record WorkspaceMember(Guid SpaceId, string UserId, string Role);
 public sealed record WebSession(Guid Id, string UserId, DateTimeOffset Expires);
 public sealed record RoleChange(Guid Id, string Actor, string Target, string Role, bool Assign, bool Allowed, DateTimeOffset At);

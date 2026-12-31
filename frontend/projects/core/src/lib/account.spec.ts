@@ -168,3 +168,35 @@ it('waits for PDF staging without extending other requests or surviving session 
     vi.useRealTimers();
   }
 });
+
+it('selects a workspace membership without inheriting the personal owner role', async () => {
+  const api = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  const path = location.href;
+  try {
+    history.replaceState(null, '', '?workspace=team');
+    api.check('editor').subscribe();
+    http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+    http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+    const loading = firstValueFrom(api.workspace());
+    http.expectOne('/v1/workspaces/current').flush({
+      id: 'personal',
+      spaces: [
+        { id: 'personal', name: 'My space', role: 'Admin', owned: true },
+        { id: 'team', name: 'Studio', role: 'Reviewer', owned: false },
+      ],
+    });
+    expect(await loading).toBe('team');
+    expect(api.canEdit()).toBe(false);
+    expect(api.canApprove()).toBe(true);
+    const listing = firstValueFrom(api.versions('team', false));
+    http.expectOne('/v1/workspaces/team/library?sharing=false').flush([{ id: 'bad' }]);
+    await expect(listing).rejects.toThrow('Invalid revision list');
+    api.heartbeat().subscribe();
+    http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+    http.expectOne('/v1/workspaces/current').flush({ id: 'personal', spaces: [] });
+    expect(api.session().page).toBe('forbidden');
+  } finally {
+    history.replaceState(null, '', path);
+  }
+});

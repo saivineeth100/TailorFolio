@@ -64,7 +64,7 @@ public sealed class WorkQueue(AccountContext db, TimeProvider clock) : IWorkQueu
     }
 
     private async Task<bool> IsCurrentAsync(Owner owner, OutboxEvent source, CancellationToken token) =>
-        (await OperationsStore.AuthorizeAsync(db, owner, clock, token))?.PolicyVersion == source.PolicyVersion &&
+        (await OperationsStore.AuthorizeAsync(db, owner, clock, token, Capability.Owner))?.PolicyVersion == source.PolicyVersion &&
         await db.Defaults.AnyAsync(d => d.WorkspaceId == owner.Workspace && d.Version == source.Version, token);
 
     private IQueryable<WorkItem> Item(Lease lease) =>

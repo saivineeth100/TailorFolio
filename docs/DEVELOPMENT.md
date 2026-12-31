@@ -50,7 +50,7 @@ Open `http://localhost:4200/` and choose **My resumes**. The same build serves t
 
 The editor at `/admin/editor/` requires the `User` role. Administration at `/admin/` requires the `Admin` role. Each role grants access only to its own page. Use the [shared editor login](../README.md#sign-in-to-the-editor) on a migrated installation. The guarded shell checks the page decision and session identity before opening the requested route. After sign-out it clears local drafts and rechecks access. A signed-in user without the requested role sees an access notice.
 
-Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply InitialAccount before using the README credentials. The shared account cannot request or redeem password recovery codes.
+Use **Create account** with a private address and enter the single-use verification code. **Forgot password?** opens the recovery flow. Development sends codes to the private pickup folder described under Account API. The shared editor is for fictional data only. Apply the WorkspaceMembership migration and deployment grants before using the README credentials. Public accounts cannot request or redeem password recovery codes.
 
 - Open **Print settings** on the editor route. Change the paper, take the network offline and save. Restore connectivity and choose Retry. Check that the selection survived and the saved value returns on reload. Settings persist in the workspace independently of the sample resume.
 - Expire the session while editing. The app suspends the editor until the original user signs back in. Verify that another account gets a fresh editor. Switch tabs while typing. The editor should keep focus and content during the background permission and identity check. Browser history restoration still requires full access verification.
@@ -70,6 +70,18 @@ Use a fresh test account with editor access and synthetic details. Anyone with t
 New drafts use explicitly selected fields from saved profile records. Existing drafts keep their snapshots. Hidden and private fields stay out of new drafts. Notes and evidence are always private.
 
 The public app reads the separately published database snapshot. The sample action calls `POST /v1/workspaces/{workspace}/resumes/sample` to save a master profile and two private drafts based on the curated public resume in an empty workspace. The backend creates them in one owner-scoped transaction. Retrying returns the saved sample resumes with their current versions. Existing profile records and drafts prevent a new seed.
+
+### Workspaces and membership
+
+Open `/admin/editor?view=workspaces` to list owned and joined spaces. A personal workspace remains private until an admin adds members. New workspaces start with the creator as their owner. Use `/admin/editor?workspace={id}` to open a specific space. A missing membership returns the user to the directory. See [demo roles](../README.md#try-the-public-demo) for a walkthrough.
+
+The following routes require the editor session. Include the antiforgery token on writes.
+
+- `GET /v1/workspaces` lists available workspaces. POST a JSON object with a `name` to create one. The existing `/v1/workspaces/current` endpoint includes all memberships and homepage permissions alongside the default ID.
+- `GET /v1/workspaces/{id}/members` lists confirmed members for workspace admins. POST `email`, `role` and `expectedRole` to the same path. Use a null expected role to add a member or a null role to remove one. A conflict requires refreshing the list.
+- `GET /v1/workspaces/{id}/library` returns up to 50 saved revisions ordered by creation time and ID. Pass the last ID in `after` for the next page. Editors and admins can filter to versions with link history using `sharing=true`.
+
+A member can read all drafts and versions in that workspace. Editors and admins edit and share. Reviewers and admins approve and rename revisions. Only the owner changes print defaults. Site administrators also administer the demo studio. Other workspaces require explicit access. Workspace membership never replaces a separate MCP grant for the resource, action and fields. The server rechecks both on every delegated call.
 
 ## Run the backend
 
@@ -582,7 +594,7 @@ Project version 2 can retain an explicit link node in the original field's readi
 
 ### Document previews (E06)
 
-Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require the owner session, including when previewing recipient output.
+Use `GET /v1/workspaces/{workspace}/resumes/{id}/design/preview` with the owner session for the current draft and design versions, the visible owner preview, and private repair and field-inspection details. Append `/recipient` for just the recipient-safe document and its separate logical destination inventory. Both routes require a workspace member session, including when previewing recipient output.
 
 The server uses each field's accepted version and rechecks current eligibility. Hidden or revoked text, matching context and private notes stay out of previews. Manual-only content stays in the owner view unless a trusted delivery caller separately authorizes specific fields. The recipient projection exposes output handles and eligible destinations. The owner keeps the mapping to source fields and placement slots.
 
@@ -681,7 +693,7 @@ The migration adds optional job and activation state. Existing web shares remain
 
 Open **Review and sharing** inside a resume with its layout saved. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
 
-Before approval, optionally enter a private **Revision name** of up to 100 characters. In **Revision history**, select a revision and choose **Rename revision** to change its name. Save a blank name to remove it. Names stay in the owner workspace. Renaming leaves the revision number, recipient content, links and homepage publication unchanged.
+Before approval, optionally enter a private **Revision name** of up to 100 characters. In **Revision history**, select a revision and choose **Rename revision** to change its name. Save a blank name to remove it. Only workspace members see these names. Renaming leaves the revision number, recipient content, links and homepage publication unchanged.
 
 The RevisionNames migration adds a nullable column. Apply the matching API grants so only that column can be updated on ResumeRevisions. Rolling back the migration drops names and preserves frozen content.
 

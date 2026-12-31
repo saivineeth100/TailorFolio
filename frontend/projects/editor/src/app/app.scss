@@ -160,3 +160,14 @@ main .caption button.card-copy {
     font-size: var(--text-small);
   }
 }
+
+.workspace-bar nav a {
+  color: var(--workspace-action);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0.6rem;
+}
+.intro h2 {
+  margin: 0;
+  color: var(--workspace-ink);
+}

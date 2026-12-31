@@ -1,3 +1,4 @@
+import { WorkspaceHub } from './workspace-hub/workspace-hub';
 import { DatePipe } from '@angular/common';
 import { Account } from 'core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,13 +34,13 @@ type Screen = 'home' | 'profile' | 'fork';
 @Component({
   selector: 'app-editor',
   host: { '(window:beforeunload)': 'warn($event)' },
-  imports: [DatePipe, DraftCover, ForkEditor, ProfileForms, SourcePicker],
+  imports: [WorkspaceHub, DatePipe, DraftCover, ForkEditor, ProfileForms, SourcePicker],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   protected readonly screen = signal<Screen>('home');
-  private readonly account = inject(Account);
+  protected readonly account = inject(Account);
   private readonly destroyRef = inject(DestroyRef);
   protected workspace = '';
   protected readonly ready = signal(false);
@@ -90,6 +91,10 @@ export class App {
       .pipe(
         switchMap((workspace) => {
           this.workspace = workspace;
+          if (this.account.directoryOpen()) {
+            this.ready.set(true);
+            return EMPTY;
+          }
           return merge(
             loadProfile(this.account, workspace),
             this.fetchDrafts().pipe(ignoreElements()),

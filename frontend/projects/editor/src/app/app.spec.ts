@@ -513,3 +513,65 @@ it('commits the parent first and preserves unsaved children on a version conflic
   view.detectChanges();
   expect(root.querySelector('[name=parentId]')?.matches(':disabled')).toBe(true);
 });
+
+it('lists memberships without loading drafts and keeps the viewer library read-only', () => {
+  const { view, http } = demo();
+  view.destroy();
+  const path = location.href;
+  const directory = {
+    id: 'w',
+    spaces: [
+      { id: 'w', name: 'Personal workspace', role: 'Admin', owned: true },
+      { id: 'team', name: 'Studio', role: 'Viewer', owned: false },
+    ],
+  };
+  try {
+    history.replaceState(null, '', '?view=workspaces');
+    const listing = TestBed.createComponent(App);
+    http.expectOne('/v1/workspaces/current').flush(directory);
+    listing.detectChanges();
+    const list: HTMLElement = listing.nativeElement;
+    expect(list.querySelectorAll('.directory a')).toHaveLength(2);
+    const team = list.querySelector<HTMLAnchorElement>('a[href*="workspace=team"]')!;
+    expect(team.textContent).toContain('Viewer');
+    http.verify();
+    history.replaceState(null, '', team.href);
+    listing.destroy();
+
+    const detail = TestBed.createComponent(App);
+    http.expectOne('/v1/workspaces/current').flush(directory);
+    http
+      .expectOne('/v1/workspaces/team/profile')
+      .flush({ ownerId: 'owner', entries: [], next: null });
+    http.expectOne('/v1/workspaces/team/resumes').flush({ drafts: [], next: null });
+    detail.detectChanges();
+    const root: HTMLElement = detail.nativeElement;
+    const tabs = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('nav[aria-label="Workspace sections"] button'),
+    );
+    expect(tabs.map((button) => button.textContent.trim())).toEqual(['Drafts', 'Saved resumes']);
+    tabs[1].click();
+    http.expectOne('/v1/workspaces/team/library?sharing=false').flush([
+      {
+        id: 'revision',
+        draft: 'draft',
+        name: 'Application',
+        title: 'Resume',
+        number: 1,
+        created: '2026-12-01T00:00:00Z',
+        draftVersion: 2,
+        designVersion: 1,
+        published: false,
+        activeLinks: 0,
+        links: 0,
+      },
+    ]);
+    detail.detectChanges();
+    expect(root.textContent).toContain('Application');
+    expect(root.querySelector('button.open')).not.toBeNull();
+    expect(root.textContent).not.toContain('Restore as copy');
+    expect(root.textContent).not.toContain('Master profile');
+  } finally {
+    history.replaceState(null, '', path);
+  }
+});
