@@ -56,8 +56,8 @@ main {
   .reading {
     background: white;
   }
-  // Print pagination needs a measurable surface even on a phone's first load.
-  .paper-hidden {
+  // Keep physical paper measurable without exposing another copy on screen.
+  .print-source {
     position: absolute;
     visibility: hidden;
     inset-inline: 0;
@@ -91,8 +91,10 @@ main {
     width: auto;
     padding: 0;
   }
+  // Use the reading layout if printing starts before pagination finishes or fails.
   .masthead,
-  .reading {
+  .print-source:not(.ready),
+  .print-source.ready + .reading {
     display: none;
   }
   main {

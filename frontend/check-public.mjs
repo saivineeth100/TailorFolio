@@ -91,26 +91,25 @@ test('homepage fits the approved paper layout and preserves usable links on phon
         }
       }
       const papers = main.locator('.print-pages.fitted .paper');
+      await papers.first().waitFor({ state: 'attached' });
       assert.equal(await papers.count(), 2);
+      assert.ok(await main.locator('.reading').isVisible());
+      assert.equal(await page.getByRole('button', { name: /Reading view|Page view/ }).count(), 0);
       await checkColumns();
 
       assert.deepEqual(privateRequests, []);
       const workspace = page.getByRole('link', { name: 'My resumes' });
       assert.equal(await workspace.getAttribute('href'), '/admin/editor');
       const print = page.getByRole('button', { name: 'Print resume' });
-      for (const control of [
-        page.getByRole('button', { name: 'Reading view' }),
-        workspace,
-        print,
-      ]) {
-        await page.keyboard.press('Tab');
-        assert.ok(await control.evaluate((element) => element === document.activeElement));
-      }
+      await page.keyboard.press('Tab');
+      assert.ok(await print.evaluate((element) => element === document.activeElement));
       await page.evaluate(() => {
         window.print = () => document.body.setAttribute('data-print-requested', '');
       });
       await page.keyboard.press('Enter');
       await page.locator('body[data-print-requested]').waitFor();
+      await page.keyboard.press('Tab');
+      assert.ok(await workspace.evaluate((element) => element === document.activeElement));
       const links = main.getByRole('link');
       const labels = [
         'Accounting Companion',
@@ -137,9 +136,8 @@ test('homepage fits the approved paper layout and preserves usable links on phon
       );
 
       await page.setViewportSize({ width: 320, height: 800 });
-      const paper = papers.first();
-      assert.ok((await paper.boundingBox()).width <= 320);
-      await checkColumns();
+      assert.ok((await skills.boundingBox()).y > (await experience.boundingBox()).y);
+      assert.ok(await print.isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
       await page.reload();
@@ -166,8 +164,7 @@ test('homepage fits the approved paper layout and preserves usable links on phon
       } finally {
         await load.destroy();
       }
-      await page.getByRole('button', { name: 'Page view' }).click();
-      await print.waitFor();
+      assert.ok(await print.isVisible());
       assert.deepEqual(privateRequests, []);
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ media: 'print' });

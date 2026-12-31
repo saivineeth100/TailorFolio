@@ -104,10 +104,10 @@ Serves public pages and loads the workspace on demand. Checks access before disp
         - [`engagement-summary.scss`](../../../../../../frontend/projects/editor/src/app/review-sharing/engagement-dashboard/engagement-summary/engagement-summary.scss) - Styles the responsive count cards, placement bars, coverage badges and notes.
         - [`engagement-summary.spec.ts`](../../../../../../frontend/projects/editor/src/app/review-sharing/engagement-dashboard/engagement-summary/engagement-summary.spec.ts) - Verifies guidance for missing, unmeasured and unavailable copies.
     - `public/`
-      - [`homepage.ts`](../../../../../../frontend/projects/editor/src/app/public/homepage.ts) - Loads and validates the anonymous publication. Starts narrow screens in reading mode and allows retry on temporary failures.
-      - [`homepage.html`](../../../../../../frontend/projects/editor/src/app/public/homepage.html) - Switches between reading and measured paper views and links to the workspace.
-      - [`homepage.scss`](../../../../../../frontend/projects/editor/src/app/public/homepage.scss) - Fits the masthead on phones and keeps the print layout measurable in reading mode. Hides site controls in print.
-      - [`homepage.spec.ts`](../../../../../../frontend/projects/editor/src/app/public/homepage.spec.ts) - Checks public content, fallback, withdrawal and retry without a private session.
+      - [`homepage.ts`](../../../../../../frontend/projects/editor/src/app/public/homepage.ts) - Loads and validates the anonymous publication. Opens the browser print dialog and allows retry on temporary failures.
+      - [`homepage.html`](../../../../../../frontend/projects/editor/src/app/public/homepage.html) - Displays reading view, prepares measured pages for printing and links to the workspace.
+      - [`homepage.scss`](../../../../../../frontend/projects/editor/src/app/public/homepage.scss) - Fits the masthead on phones and keeps the print layout measurable in reading mode. Hides site controls in print and falls back to the reading layout when pagination is unavailable.
+      - [`homepage.spec.ts`](../../../../../../frontend/projects/editor/src/app/public/homepage.spec.ts) - Checks public reading content, the header print action, withdrawal and retry without a private session.
       - [`hosted-reference.ts`](../../../../../../frontend/projects/editor/src/app/public/hosted-reference.ts) - Validates the opaque reference and builds the share API path.
       - `hosted-share/`
         - [`hosted-share.ts`](../../../../../../frontend/projects/editor/src/app/public/hosted-share/hosted-share.ts) - Loads the approved document, rechecks access on tab return, and keeps the same measurement choice view during a recheck.

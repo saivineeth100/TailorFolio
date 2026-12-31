@@ -16,12 +16,14 @@ interface PublishedResume {
   styleUrl: './homepage.scss',
 })
 export class Homepage {
-  // Choose once so a resize or rotation never overrides the reader's choice.
-  protected readonly reading = signal(window.matchMedia?.('(max-width: 40rem)').matches ?? false);
   protected readonly resume = signal<ResumeDocument | null>(null);
   protected readonly status = signal('Loading resume...');
   private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
+
+  protected printResume() {
+    window.print();
+  }
 
   constructor() {
     this.load();

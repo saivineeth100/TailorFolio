@@ -4,7 +4,7 @@ TailorFolio is a resume editor in development. You can [visit the public homepag
 
 ## Explore the public resume
 
-The homepage shows the approved revision an administrator selected as the default. A new installation starts with no published resume. Once published, the resume uses the saved design. Phones start in **Reading view** so you can read at full text size. **Page view** restores the paper layout. Choose **Print resume** to print the document without the site controls. **My resumes** opens the private workspace.
+The homepage shows the approved revision an administrator selected as the default. A new installation starts with no published resume. Once published, the resume uses the saved design. The homepage opens in **Reading view** at every screen size. Choose **Print resume** in the header to print the saved paper layout without site controls. **My resumes** opens the private workspace.
 
 ## Sign in to the editor
 
