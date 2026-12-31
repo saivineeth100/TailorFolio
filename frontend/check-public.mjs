@@ -9,6 +9,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const expected = new URL('../fixtures/homepage-v1.json', import.meta.url);
 const assets = new URL('./dist/editor/browser/', import.meta.url);
+const assetPath = /^\/(?:media\/)?[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+$/;
 const contentTypes = {
   html: 'text/html',
   js: 'application/javascript',
@@ -16,12 +17,19 @@ const contentTypes = {
   woff2: 'font/woff2',
 };
 
+test('homepage server accepts Angular chunk hashes and restricts asset paths', () => {
+  assert.match('/chunk-C-n_TUVu.js', assetPath);
+  assert.match('/media/font_A-1.woff2', assetPath);
+  assert.doesNotMatch('/media/../index.html', assetPath);
+  assert.doesNotMatch('/other/chunk-A.js', assetPath);
+});
+
 test('homepage fits the approved paper layout and preserves usable links on phones and in print', async () => {
   const bundle = await readFile(expected);
   const server = createServer(async (request, response) => {
     try {
       const path = request.url === '/' ? '/index.html' : request.url;
-      if (!/^\/(?:media\/)?[a-zA-Z0-9.-]+$/.test(path)) {
+      if (!assetPath.test(path)) {
         response.writeHead(404).end();
         return;
       }

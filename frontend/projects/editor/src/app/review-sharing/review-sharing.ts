@@ -55,6 +55,7 @@ export class ReviewSharing implements OnInit {
   readonly layoutSaved = output<number>();
   readonly busyChange = output<boolean>();
 
+  protected readonly dashboard = viewChild(EngagementDashboard);
   private readonly rendered = viewChild(DocumentPreview);
   private readonly account = inject(Account);
   private readonly destroy = inject(DestroyRef);

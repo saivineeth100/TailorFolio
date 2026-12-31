@@ -4,6 +4,13 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {
+  openPage,
+  packagedOrigin,
+  openTrackedRevision,
+  trackingTitle,
+  loadReport,
+} from './delivery-browser.mjs';
 import { launchPrintBrowser } from './print-runtime.mjs';
 
 const destination = 'https://example.test/approved-portfolio';
@@ -20,7 +27,7 @@ function sessionCookies(jar) {
     .join('; ');
 }
 
-async function fixture(owner, workspace) {
+async function fixture(owner, workspace, title) {
   const record = randomUUID();
   await owner(workspace + '/profile', {
     requestId: randomUUID(),
@@ -36,7 +43,7 @@ async function fixture(owner, workspace) {
   const lines = Array.from({ length: 80 }, (_, index) => 'Approved page entry ' + (index + 1));
   const draft = await owner(workspace + '/resumes', {
     requestId: randomUUID(),
-    title: 'Synthetic delivery draft',
+    title,
     selections: [{ record, version: 1, fields: ['name', 'overview', 'links'] }],
     originalText: [...lines, privateText],
   });
@@ -124,38 +131,6 @@ async function annotations(bytes) {
   } finally {
     await load.destroy();
   }
-}
-
-function packagedOrigin() {
-  const origin = new URL(process.env.DELIVERY_ORIGIN);
-  assert.equal(origin.hostname, 'localhost', 'The packaged host must be on loopback');
-  origin.hostname = '127.0.0.1';
-  return origin;
-}
-
-// Supply the production SPA exactly where Nginx would. API requests go to the
-// packaged host, including cookies, CSRF checks and recipient authorization.
-async function openPage(browser, origin, unexpectedOrigins) {
-  const page = await browser.newPage({ serviceWorkers: 'block' });
-  page.setDefaultTimeout(20_000);
-  const assets = new URL('./dist/editor/browser/', import.meta.url);
-  await page.route('**/*', (route) => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin.origin) {
-      unexpectedOrigins.push(url.origin);
-      return route.abort();
-    }
-    if (/^\/(?:admin(?:\/(?:editor|users))?\/?|(?:r|viewer)\/[a-f0-9]{64}\/?)?$/.test(url.pathname))
-      return route.fulfill({ path: new URL('index.html', assets).pathname });
-    if (
-      /^\/(?:media\/|pdfjs\/(?:wasm\/)?)?[a-zA-Z0-9_.-]+\.(?:js|mjs|css|woff2|wasm|svg|ico)$/.test(
-        url.pathname,
-      )
-    )
-      return route.fulfill({ path: new URL(url.pathname.slice(1), assets).pathname });
-    return route.continue();
-  });
-  return page;
 }
 
 test('builds a profile and custom resume, prints a revision and withdraws its link in the UI', async () => {
@@ -367,11 +342,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
   }
 });
 
-test('serves the approved revision and staged PDF through the real hosted viewer', async () => {
-  const origin = packagedOrigin();
+async function deliveryApi(origin) {
   const workspace = '/v1/workspaces/' + process.env.DELIVERY_WORKSPACE;
-  const staging = process.env.DELIVERY_STAGE;
-  const endpoint = workspace + '/distributions';
   const cookie = sessionCookies(await readFile('cookies', 'utf8'));
   assert.ok(cookie && process.env.DELIVERY_CSRF, 'The synthetic owner session is required');
   const request = (path, options) =>
@@ -389,12 +361,20 @@ test('serves the approved revision and staged PDF through the real hosted viewer
     assert.ok(response.ok, 'Owner delivery operation returned HTTP ' + response.status);
     if (response.status !== 204) return response.json();
   };
+  return { owner, workspace, request };
+}
+
+test('serves the approved revision and staged PDF through the real hosted viewer', async () => {
+  const origin = packagedOrigin();
+  const { owner, workspace, request } = await deliveryApi(origin);
+  const staging = process.env.DELIVERY_STAGE;
+  const endpoint = workspace + '/distributions';
   const status = async (path, expected, headers) => {
     const response = await request(path, { headers });
     assert.equal(response.status, expected, 'Recipient delivery status');
     return response;
   };
-  const { revision, approved } = await fixture(owner, workspace);
+  const { revision, approved } = await fixture(owner, workspace, 'Synthetic delivery draft');
   const slots = approved.document.destinations.map(({ handle }) => handle);
   assert.equal(
     new Set(slots).size,
@@ -514,7 +494,102 @@ test('serves the approved revision and staged PDF through the real hosted viewer
         cleanPdf.artifact,
       ),
     );
+    // The UI offers whole days. Issue a short-lived copy through the same API to exercise real expiry.
+    const expires = Date.now() + 5000;
+    const temporary = await issue({
+      expiresAt: new Date(expires).toISOString(),
+      measurement: 'WebActivity',
+    });
+    await status(temporary.sharePath, 200);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, expires - Date.now())));
+    await page.goto(new URL(temporary.sharePath, origin).href);
+    await page.getByText('This share is unavailable.').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Allow measurement' }).count(), 0);
+    await status(
+      '/v1/public/shares/' + temporary.sharePath.slice('/r/'.length) + '/measurement',
+      404,
+    );
     assert.deepEqual(unexpectedOrigins, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('tracks a consenting visit, direct link and hosted PDF before the worker runs', async () => {
+  const origin = packagedOrigin();
+  const { owner, workspace } = await deliveryApi(origin);
+  await fixture(owner, workspace, trackingTitle);
+  const browser = await launchPrintBrowser();
+  try {
+    const unexpected = [];
+    const page = await openPage(browser, origin, unexpected);
+    const guest = await openPage(browser, origin, unexpected);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await guest.setViewportSize({ width: 390, height: 844 });
+    await openTrackedRevision(page, origin);
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const checkbox = (name) => page.getByRole('checkbox', { name });
+    await page.getByText('Measurement and destinations', { exact: true }).click();
+    assert.ok(await checkbox('PDF download requests').isDisabled());
+    await checkbox('Allow recipient PDF downloads').check();
+    for (const name of [
+      'Web page activity',
+      'Hosted PDF activity',
+      'PDF download requests',
+      'Direct links opened',
+    ]) {
+      assert.equal(await checkbox(name).isChecked(), false);
+      await checkbox(name).check();
+    }
+    await button('Create web link').click();
+    const web = await page.getByRole('link', { name: 'Open web link' }).getAttribute('href');
+    await button('Delivery settings').click();
+    await page.getByText('Measurement requested', { exact: true }).waitFor();
+    await button('Prepare hosted PDF').click();
+    const viewer = await page
+      .getByRole('link', { name: 'Open hosted PDF' })
+      .getAttribute('href', { timeout: 95_000 });
+
+    const accept = guest.getByRole('button', { name: 'Allow measurement' });
+    const signal = async (path) => {
+      const response = await guest.waitForResponse((r) => r.url().endsWith('/measurement/' + path));
+      assert.equal(response.status(), path === 'pixel' ? 200 : 204, path);
+      return response;
+    };
+    await guest.goto(new URL(web, origin).href);
+    await guest.getByRole('button', { name: 'Continue without measurement' }).click();
+    await guest.getByText('Activity measurement is off for this visit.').waitFor();
+    const empty = await loadReport(page);
+    await empty.getByText(/No eligible activity/).waitFor();
+    await guest.reload();
+    await Promise.all([signal('page-visible'), signal('pixel'), accept.click()]);
+    // Keep the approved external destination local while the browser posts the real click.
+    await guest.route(destination, (route) => route.fulfill({ status: 204 }));
+    const [click] = await Promise.all([
+      signal('link-request'),
+      guest.locator('a[data-resume-link]').first().click(),
+    ]);
+    const duplicate = await guest.request.post(click.url(), {
+      data: click.request().postDataJSON(),
+    });
+    assert.equal(duplicate.status(), 204);
+
+    await guest.goto(new URL(viewer, origin).href);
+    await Promise.all([signal('viewer-request'), signal('page-visible'), accept.click()]);
+    await Promise.all([
+      signal('page-visible'),
+      guest.getByRole('button', { name: 'Next page' }).click(),
+    ]);
+    await guest.getByRole('button', { name: 'Previous page' }).click();
+    await guest.getByText(/^Page 1 of /).waitFor();
+    const [download] = await Promise.all([
+      guest.waitForEvent('download'),
+      guest.getByRole('button', { name: 'Download PDF' }).click(),
+    ]);
+    assert.equal(await download.failure(), null);
+    const pending = await loadReport(page);
+    await pending.getByText('2 observations awaiting classification.').waitFor();
+    assert.deepEqual(unexpected, []);
   } finally {
     await browser.close();
   }

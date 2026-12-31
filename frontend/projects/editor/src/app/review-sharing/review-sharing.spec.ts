@@ -285,6 +285,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   expect(root.textContent).toContain('Could not prepare the PDF');
   click(first, 'Delivery settings');
   expect(first.textContent).toContain('Measurement requested');
+  expect(first.textContent).toContain('Load the engagement report');
   expect(first.textContent).toContain(destination);
   click(first, 'Turn off measurement');
   expect(first.textContent).toContain('Measurement turned off');

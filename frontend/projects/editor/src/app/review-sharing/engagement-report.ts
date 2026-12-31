@@ -1,6 +1,11 @@
 import { guid, object } from '../profile-forms/storage';
 import { measurementState, type MeasurementState } from './review-api';
 
+// A document fragment number stays stable when the owner filters repeated destinations.
+export function placementLabel(placement: string) {
+  return placement.replace(/^fragment-(\d+)$/, 'Position $1');
+}
+
 export const coverageLabels = {
   TrackingOff: 'Measurement off',
   Unavailable: 'Measurement unavailable',

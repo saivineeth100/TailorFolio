@@ -231,3 +231,50 @@ details > summary {
 .review-controls .primary {
   width: 100%;
 }
+
+.report-link {
+  color: var(--workspace-action);
+  background: var(--workspace-selected);
+  margin-block: 0.5rem;
+}
+
+.report-panel {
+  max-inline-size: 82rem;
+  margin-inline: auto;
+  padding: 1rem clamp(0.875rem, 3vw, 2.5rem) 2rem;
+  min-block-size: calc(100dvh - var(--report-offset, 0px));
+  background: var(--workspace-canvas);
+  border-top: 1px solid var(--workspace-border);
+  scroll-margin-top: var(--report-offset, 0px);
+}
+
+// Only the wide editor pins its toolbar above the report.
+@media (width > 64rem) and (min-height: 38rem) {
+  .report-panel {
+    --report-offset: 3rem;
+  }
+}
+
+@media print {
+  .report-panel {
+    display: none;
+  }
+}
+
+.report-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.82rem;
+  color: var(--workspace-muted);
+  margin-bottom: 0.65rem;
+}
+.report-nav button {
+  color: var(--workspace-action);
+  margin-left: -0.55rem;
+  padding-inline: 0.55rem;
+}
+.report-nav span {
+  border-left: 1px solid #c3cad7;
+  padding-left: 0.85rem;
+}

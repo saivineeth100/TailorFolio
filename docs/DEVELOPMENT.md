@@ -973,6 +973,19 @@ viewer is open. The clean copy remains accessible. The test fixture uses
 a loopback API and removes its database, staged files and browser state
 on exit.
 
+The delivery check also enables a test-only measurement policy for the
+disposable API and worker. A separate owner session issues a measured share.
+A recipient declines measurement, then opts in on a new visit, clicks one
+of two identical links and allows PDF measurement. The browser revisits a
+page and retries a click to check deduplication. The external destination
+is intercepted locally. All measurement requests reach the packaged API.
+
+After the restricted worker runs, a new browser session checks the report
+at 1440, 390 and 320 pixels. It verifies one visible navigation, one unknown
+link request, two distinct PDF pages and one download. It exercises filters
+and confirms the share remains readable after disabling measurement.
+Another copy expires through the normal API. No production settings change.
+
 ### Measurement verification (Q09)
 
 Run the focused backend checks from `backend/`. The integration host provisions
@@ -1066,12 +1079,22 @@ dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~
 
 ### Owner engagement dashboard (W13)
 
-In Review and sharing, open a saved revision and load its engagement report.
-Choose a delivery copy, a start date, an exclusive end date and an IANA
-time zone. The copy ID prefix matches the delivery card. Select a copy to
-filter by one of its link placements. Placement and classification filters
-apply to link counts. Web and hosted PDF counts use the same copy and date
-window.
+Open a saved revision in **Review and sharing** and choose **View engagement report**.
+This loads the last seven days in UTC. **Back to sharing** returns to the revision controls.
+The 7, 30 and 90 day shortcuts include today in the selected time zone.
+**Refresh** updates the report without losing the selected filters or breakdown.
+
+Open **Filters** to set a custom range and IANA time zone. Both dates are included.
+The client sends the following calendar day as the API's exclusive end date.
+Select a delivery copy to filter by one of its link placements. The copy ID prefix
+matches the delivery card. Placement and classification filters apply only to link
+requests. Web and hosted PDF counts use the same copy and date window.
+**Clear filters** keeps the current date range and zone. **Reset filters** restores
+the initial seven days in UTC. Escape cancels edits.
+
+Choose **Show breakdown** for page requests, PDF downloads and detailed counts.
+Each bar shows a placement's share of direct link requests in the filtered report.
+Expand a placement to inspect its destination host and counts.
 
 Read coverage per copy. Partial history can produce first-observed labels.
 Measurement disabled can coexist with retained history. Unknown requests
