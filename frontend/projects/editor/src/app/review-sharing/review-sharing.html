@@ -9,7 +9,11 @@
       <button
         type="button"
         class="report-link"
-        (click)="reportPanel.focus({ preventScroll: true }); reportPanel.scrollIntoView()"
+        (click)="
+          dashboard()?.refresh();
+          reportPanel.focus({ preventScroll: true });
+          reportPanel.scrollIntoView()
+        "
       >
         View engagement report
       </button>
@@ -396,7 +400,13 @@
 </section>
 
 <div #reportPanel class="report-panel" tabindex="-1" [hidden]="!activeView() || !selected()">
-  <button type="button" class="report-link" (click)="reviewHeading.focus()">Back to sharing</button>
+  <div class="report-nav">
+    <button type="button" (click)="reviewHeading.focus()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+      Back to sharing
+    </button>
+    <span>Revision {{ selected()?.number }}</span>
+  </div>
   @if (activeView() && selected(); as revision) {
     @for (item of [revision]; track item.id) {
       <app-engagement-dashboard

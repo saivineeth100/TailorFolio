@@ -1079,12 +1079,22 @@ dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~
 
 ### Owner engagement dashboard (W13)
 
-In **Review and sharing**, open a saved revision, choose **View engagement report** and select **Load report**. **Back to sharing** returns to the revision controls.
-Choose a delivery copy, a start date, an exclusive end date and an IANA
-time zone. The copy ID prefix matches the delivery card. Select a copy to
-filter by one of its link placements. Placement and classification filters
-apply to link counts. Web and hosted PDF counts use the same copy and date
-window.
+Open a saved revision in **Review and sharing** and choose **View engagement report**.
+This loads the last seven days in UTC. **Back to sharing** returns to the revision controls.
+The 7, 30 and 90 day shortcuts include today in the selected time zone.
+**Refresh** updates the report without losing the selected filters or breakdown.
+
+Open **Filters** to set a custom range and IANA time zone. Both dates are included.
+The client sends the following calendar day as the API's exclusive end date.
+Select a delivery copy to filter by one of its link placements. The copy ID prefix
+matches the delivery card. Placement and classification filters apply only to link
+requests. Web and hosted PDF counts use the same copy and date window.
+**Clear filters** keeps the current date range and zone. **Reset filters** restores
+the initial seven days in UTC. Escape cancels edits.
+
+Choose **Show breakdown** for page requests, PDF downloads and detailed counts.
+Each bar shows a placement's share of direct link requests in the filtered report.
+Expand a placement to inspect its destination host and counts.
 
 Read coverage per copy. Partial history can produce first-observed labels.
 Measurement disabled can coexist with retained history. Unknown requests

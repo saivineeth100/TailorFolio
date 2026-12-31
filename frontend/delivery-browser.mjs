@@ -48,13 +48,17 @@ export async function openTrackedRevision(page, origin) {
   await page.getByRole('button', { name: 'Print resume' }).waitFor();
 }
 
-export async function loadReport(page) {
+export async function loadReport(page, action = /^(Load report|Refresh)$/) {
   const report = page.getByRole('region', { name: 'Engagement report' });
+  const controls = action === 'View engagement report' ? page : report;
   const [response] = await Promise.all([
     page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/engagement')),
-    report.getByRole('button', { name: 'Load report' }).click(),
+    controls.getByRole('button', { name: action, exact: true }).click(),
   ]);
   assert.equal(response.status(), 200);
-  await report.getByText(/Report for /).waitFor();
+  await report
+    .getByRole('status')
+    .filter({ hasText: /Updated/ })
+    .waitFor();
   return report;
 }

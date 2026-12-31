@@ -1,0 +1,139 @@
+@let data = report();
+<div class="summary">
+  <span role="status">Updated {{ data.asOf | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC</span>
+  @if (measured()) {
+    <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+      {{ expanded() ? 'Hide breakdown' : 'Show breakdown' }}
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+  }
+</div>
+@if (data.awaitingClassification) {
+  <p class="note">
+    {{ data.awaitingClassification | number }}
+    {{ data.awaitingClassification === 1 ? 'observation' : 'observations' }} awaiting
+    classification.
+  </p>
+}
+@if (!data.distributions.length) {
+  <div class="panel">
+    <h4>No delivery copies for this revision.</h4>
+    <p>Create a web link in sharing and choose which activities to measure.</p>
+  </div>
+} @else {
+  @if (measured()) {
+    <div class="metrics">
+      @for (card of cards(); track card.title) {
+        <section class="panel">
+          <h4>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="card.icon" /></svg>
+            {{ card.title }}
+          </h4>
+          <dl>
+            <div class="main-count">
+              <dt>{{ card.primary }}</dt>
+              <dd>{{ card.count | number }}</dd>
+            </div>
+            @if (expanded()) {
+              @for (row of card.rows; track row.label) {
+                <div>
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.value === null ? 'Unavailable' : (row.value | number) }}</dd>
+                </div>
+              }
+            }
+          </dl>
+        </section>
+      }
+    </div>
+    @if (expanded()) {
+      <p class="note">
+        First and repeat counts include only activity classified as likely human. First observed
+        means earlier history may be incomplete.
+      </p>
+    }
+  }
+  <div class="panels">
+    @if (measured()) {
+      <section class="panel">
+        <h4>
+          Link placements <span class="badge">{{ data.links.length | number }}</span>
+        </h4>
+        @if (data.links.length) {
+          <p>Share of direct link requests in this report</p>
+          <ul class="placements">
+            @for (entry of data.links; track entry.distribution + entry.occurrence) {
+              <li>
+                <details>
+                  <summary>
+                    <span class="link">{{ entry.label }}</span>
+                    <strong>{{ entry.counts.requests | number }}</strong>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+                    <span class="meta"
+                      >Copy {{ entry.distribution.slice(0, 8) }} &middot;
+                      {{ placementLabel(entry.placement) }}</span
+                    >
+                    <span class="bar" aria-hidden="true">
+                      <span
+                        [style.width.%]="
+                          data.linkTotals.requests
+                            ? (100 * entry.counts.requests) / data.linkTotals.requests
+                            : 0
+                        "
+                      ></span>
+                    </span>
+                  </summary>
+                  <p>{{ entry.host }}</p>
+                  <dl>
+                    @for (metric of linkMetrics; track metric[0]) {
+                      <div>
+                        <dt>{{ metric[1] }}</dt>
+                        <dd>{{ entry.counts[metric[0]] | number }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </details>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>No direct links for the selected copies.</p>
+        }
+      </section>
+    }
+    <section class="panel">
+      <h4>
+        Copy coverage <span class="badge">{{ data.distributions.length | number }}</span>
+      </h4>
+      @if (!measured()) {
+        <p>These copies have no reportable activity. Check measurement in Delivery settings.</p>
+      }
+      <ul class="coverage">
+        @for (entry of data.distributions; track entry.distribution) {
+          <li>
+            <div class="copy">
+              <strong>Copy {{ entry.distribution.slice(0, 8) }}</strong>
+              <span
+                class="status"
+                [class.covered]="entry.coverage === 'Covered'"
+                [class.partial]="entry.coverage === 'Partial'"
+                >{{ coverageLabels[entry.coverage] }}</span
+              >
+            </div>
+            @if (entry.measurement.status === 'Disabled') {
+              <p>Measurement disabled</p>
+            }
+            @if (entry.retainedFrom; as retained) {
+              <p>History from {{ retained | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC</p>
+            }
+            @if (entry.insufficientEvidence) {
+              <p class="note">
+                Insufficient classification evidence. Unknown activity does not count as human.
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+}

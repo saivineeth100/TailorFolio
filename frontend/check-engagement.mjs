@@ -14,27 +14,39 @@ async function expectMetrics(report, counts) {
 }
 
 async function checkFilters(page, report) {
+  const toggle = report.getByRole('button', { name: 'Filters', exact: true });
   const copy = report.getByLabel('Delivery copy');
-  await copy.selectOption({ index: 1 });
   const placement = report.getByRole('combobox', { name: 'Link placement', exact: true });
+  await toggle.click();
+  assert.equal(await placement.isDisabled(), true);
+  await copy.selectOption({ index: 1 });
   await placement.locator('option').nth(2).waitFor({ state: 'attached' });
   const counts = [];
   for (const index of [1, 2]) {
     await placement.selectOption({ index });
-    await loadReport(page);
+    await loadReport(page, 'Apply filters');
     assert.equal(await report.locator('.placements li').count(), 1);
     counts.push(await metric(report, 'Requests').innerText());
+    await toggle.click();
   }
   assert.deepEqual(counts.sort(), ['0', '1']);
   await placement.selectOption({ index: 0 });
   const classification = report.getByLabel('Link classification');
   for (const label of ['Likely human', 'Suspected automation', 'Unknown']) {
     await classification.selectOption({ label });
-    await loadReport(page);
+    await loadReport(page, 'Apply filters');
     await expectMetrics(report, { Requests: label === 'Unknown' ? 1 : 0, 'Viewer starts': 1 });
+    await toggle.click();
   }
-  await classification.selectOption({ index: 0 });
-  await copy.selectOption({ index: 0 });
+  await classification.waitFor();
+  await classification.press('Escape');
+  await report.locator('.scope').filter({ hasText: 'Unknown' }).waitFor();
+  await loadReport(page, 'Clear filters');
+  assert.equal(await report.locator('.placements li').count(), 2);
+  assert.equal(
+    await report.getByRole('button', { name: '30 days' }).getAttribute('aria-pressed'),
+    'true',
+  );
 }
 
 // The packaged worker processes check-delivery's queued requests between these browser sessions.
@@ -62,16 +74,33 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
       'Unknown requests': 1,
       'Suspected automated requests': 0,
     };
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      await button('View engagement report').click();
-      await page.locator('.report-panel:focus').waitFor();
+      const report = await loadReport(page, 'View engagement report');
+      const panel = page.locator('.report-panel:focus');
+      await panel.waitFor();
+      const top = Math.round((await panel.boundingBox()).y);
+      const toolbar = await page.locator('header.toolbar').boundingBox();
+      assert.ok(top >= 0 && top <= Math.max(0, toolbar.y + toolbar.height));
       const heading = page.getByRole('heading', { name: 'Engagement report' });
       const bounds = await heading.boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 900);
-      const report = await loadReport(page);
       await report.getByText(/Insufficient classification evidence/).waitFor();
       assert.equal(await report.getByText(/awaiting classification/).count(), 0);
+      assert.equal(await report.locator('.main-count').count(), 3);
+      assert.equal(await metric(report, 'Offline opens').count(), 0);
+      await button('Show breakdown').press('Enter');
+      await expectMetrics(report, totals);
+      const bars = await report
+        .locator('.bar span')
+        .evaluateAll((items) => items.map((item) => item.style.width));
+      assert.deepEqual(bars.sort(), ['0%', '100%']);
+      const link = report.locator('.placements summary').first();
+      await link.press('Enter');
+      await report.locator('details[open]').getByText('Unknown requests').waitFor();
+      await link.press('Enter');
+      await loadReport(page, '30 days');
+      assert.equal(await button('30 days').getAttribute('aria-pressed'), 'true');
       await expectMetrics(report, totals);
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -82,24 +111,27 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
         .evaluateAll(
           (items) => new Set(items.map((item) => item.getBoundingClientRect().left)).size,
         );
-      assert.equal(columns, width === 1440 ? 3 : 1);
+      assert.equal(columns, width >= 768 ? 3 : 1);
       await checkFilters(page, report);
+      await button('Hide breakdown').click();
       await button('Back to sharing').click();
       await page.locator('#review-heading:focus').waitFor();
     }
     const report = page.getByRole('region', { name: 'Engagement report' });
-    const until = report.getByLabel('Until (end excluded)');
-    const end = await until.inputValue();
-    await until.fill(await report.getByLabel('From', { exact: true }).inputValue());
-    await button('Load report').click();
+    await button('Filters').click();
+    const through = report.getByLabel('Through');
+    const end = await through.inputValue();
+    await through.fill('2000-01-01');
+    await button('Apply filters').click();
     await report
       .getByRole('alert')
       .filter({ hasText: /Enter a time zone/ })
       .waitFor();
-    await until.fill(end);
+    await through.fill(end);
     await report.getByLabel('Time zone').fill('America/Los_Angeles');
-    await loadReport(page);
-    await report.getByText(/Report for .*America\/Los_Angeles/).waitFor();
+    await loadReport(page, 'Apply filters');
+    await report.locator('.dates').filter({ hasText: 'America/Los_Angeles' }).waitFor();
+    await button('Show breakdown').click();
     await expectMetrics(report, totals);
     await button('Delivery settings').click();
     await button('Turn off measurement').click();

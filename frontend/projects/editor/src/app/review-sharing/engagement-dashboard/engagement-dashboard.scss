@@ -1,117 +1,143 @@
 :host {
   display: block;
-  min-inline-size: 0;
-}
-
-section,
-li {
   overflow-wrap: anywhere;
 }
 
-.filters,
-.metrics,
-.placements {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-}
-
-label {
-  display: grid;
-  align-content: start;
-  gap: 0.25rem;
-  margin: 0;
-  min-inline-size: 0;
-}
-
-input,
-select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-}
-
-button {
-  margin-block-start: 0.75rem;
-}
-
-dl {
-  margin-block: 0.5rem;
-}
-
-dl > div {
+header,
+.toolbar,
+.periods,
+footer,
+.scope {
   display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+header {
   justify-content: space-between;
-  padding-block: 0.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  gap: 1.1rem;
+}
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  letter-spacing: -0.04em;
+}
+p {
+  margin: 0;
+}
+.dates {
+  font-size: 0.9rem;
+}
+.periods,
+.outline,
+form,
+.scope {
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-surface);
+  border-radius: 0.65rem;
+}
+.periods {
+  gap: 0;
+  padding: 0 0.15rem;
+}
+button {
+  font-size: 0.875rem;
+  border-radius: 0.55rem;
+}
+.periods button {
+  padding-inline: 0.8rem;
+}
+.periods button[aria-pressed='true'] {
+  background: var(--workspace-selected);
+  color: var(--workspace-action);
+  border-block: 3px solid white;
+}
+.toolbar > button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   gap: 0.5rem;
 }
-
-dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-
-.placements {
-  padding: 0;
-  list-style: none;
-}
-
-.placements li,
-.metrics section {
-  padding: 0.75rem;
-  border: 1px solid var(--workspace-border);
-  border-radius: 0.5rem;
-}
-
-h3 {
-  margin-block: 0.75rem 1rem;
-}
-
-h4 {
+button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  fill: none;
   margin: 0;
 }
-
-.coverage {
-  padding: 0;
-  list-style: none;
-  margin-block: 0.5rem;
+form,
+.scope {
+  padding: 1rem;
+  margin-bottom: 1.25rem;
 }
-
-.coverage li {
-  border-left: 3px solid var(--workspace-action);
-  padding: 0.65rem;
-  background: var(--workspace-selected);
+.scope {
+  color: var(--workspace-muted);
+  padding-block: 0.25rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
-
-.metrics {
-  margin-block: 1rem 1.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-}
-
-.placements {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-}
-
-.metrics h4 {
+.scope button {
   color: var(--workspace-action);
 }
-
-dl > div + div {
-  border-top: 1px solid var(--workspace-border);
+.filters {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0.75rem;
 }
-
-dl,
-p {
-  font-size: 0.9375rem;
+label {
+  margin: 0;
+  min-width: 0;
 }
-
-@media (max-width: 32rem) {
-  button {
-    inline-size: 100%;
+.filters input,
+.filters select {
+  max-width: 100%;
+  min-width: 0;
+}
+[role='alert'] {
+  color: #a32924;
+  margin-block: 0.6rem;
+}
+footer {
+  margin-top: 0.75rem;
+  justify-content: flex-end;
+}
+@media (max-width: 50rem) {
+  .toolbar {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .periods {
+    flex: 1 1 16rem;
+  }
+  .toolbar button {
+    flex: auto;
+    padding-inline: 0.5rem;
+  }
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-[role='status'] {
-  scroll-margin-block-start: 5rem;
+@media (max-width: 34rem) {
+  .periods {
+    flex-basis: 100%;
+  }
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filters input,
+  .filters select {
+    font-size: 1rem;
+  }
+  footer button {
+    padding-inline: 0.45rem;
+    flex: auto;
+  }
+  header {
+    margin-bottom: 1rem;
+  }
 }

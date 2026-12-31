@@ -1,43 +1,98 @@
 <section aria-label="Engagement report">
-  <h3>Engagement report</h3>
+  @let current = result();
+  @let range = applied();
+  <header>
+    <div>
+      <h3>Engagement report</h3>
+      <p class="dates">
+        {{ range.from | date: 'MMM d, y' }} &ndash; {{ range.through | date: 'MMM d, y' }} &middot;
+        {{ range.timeZone }}
+      </p>
+    </div>
+    <div class="toolbar">
+      <div class="periods" role="group" aria-label="Report period">
+        @for (days of periods; track days) {
+          <button
+            type="button"
+            [attr.aria-pressed]="activeDays() === days"
+            [disabled]="editing() && filters.dirty"
+            (click)="chooseDays(days)"
+          >
+            {{ days }} days
+          </button>
+        }
+      </div>
+      <button
+        #toggle
+        type="button"
+        class="outline"
+        [attr.aria-expanded]="editing()"
+        aria-controls="report-filters"
+        (click)="toggleFilters()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+          <circle cx="9" cy="7" r="2" />
+          <circle cx="15" cy="17" r="2" />
+        </svg>
+        Filters
+      </button>
+      <button
+        class="primary"
+        type="button"
+        (click)="refresh()"
+        [disabled]="current.state === 'loading' || (editing() && filters.dirty)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 4v6h-6M4 20v-6h6M20 10a8 8 0 0 0-14-3m-2 7a8 8 0 0 0 14 3" />
+        </svg>
+        {{
+          current.state === 'idle' ? 'Load report' : current.state === 'error' ? 'Retry' : 'Refresh'
+        }}
+      </button>
+    </div>
+  </header>
+  @if (scope() && !editing()) {
+    <div class="scope">
+      {{ scope() }} <button type="button" (click)="clearScope()">Clear filters</button>
+    </div>
+  }
   <form
-    #filters
-    (submit)="
-      $event.preventDefault(); load(from.value, until.value, zone.value, classification.value)
-    "
+    id="report-filters"
+    [hidden]="!editing()"
+    [formGroup]="filters"
+    (ngSubmit)="apply()"
+    (keydown.escape)="toggleFilters(); toggle.focus()"
   >
     <div class="filters">
-      <label>From <input #from type="date" [value]="fromDate" required /></label>
-      <label>Until (end excluded) <input #until type="date" [value]="untilDate" required /></label>
-      <label>Time zone <input #zone value="UTC" maxlength="128" required /></label>
-      <label>
-        Delivery copy
-        <select #copy [value]="distribution()" (change)="selectCopy(copy.value)">
+      <label>From <input type="date" formControlName="from" required /></label>
+      <label
+        >Through <input type="date" formControlName="through" max="9999-12-30" required
+      /></label>
+      <label>Time zone <input formControlName="timeZone" maxlength="128" required /></label>
+      <label
+        >Delivery copy
+        <select formControlName="distribution" (change)="filters.controls.occurrence.setValue('')">
           <option value="">All copies</option>
           @for (id of copyIds(); track id) {
-            <option [value]="id">{{ copyName(id) }}</option>
+            <option [value]="id">Copy {{ id.slice(0, 8) }}</option>
           }
         </select>
       </label>
-      <label>
-        Link placement
-        <select
-          #link
-          [disabled]="!links().length"
-          [value]="occurrence()"
-          (change)="occurrence.set(link.value)"
-        >
+      <label
+        >Link placement
+        <select formControlName="occurrence">
           <option value="">All link placements</option>
           @for (entry of links(); track entry.occurrence) {
             <option [value]="entry.occurrence">
-              {{ $index + 1 }}. {{ entry.label }} ({{ entry.host }})
+              {{ $index + 1 }}. {{ entry.label }} ({{ placementLabel(entry.placement) }})
             </option>
           }
         </select>
       </label>
-      <label>
-        Link classification
-        <select #classification>
+      <label
+        >Link classification
+        <select formControlName="linkClassification">
           <option value="">All classifications</option>
           @for (entry of classifications; track entry[0]) {
             <option [value]="entry[0]">{{ entry[1] }}</option>
@@ -45,117 +100,34 @@
         </select>
       </label>
     </div>
-    @if (distribution() && !links().length) {
-      <p>Load the copy's report to see its link placements.</p>
+    <p>
+      @if (distribution() && !links().length) {
+        Apply filters to check this copy for link placements.
+      } @else {
+        Select a copy to filter its links.
+      }
+      Placement and classification apply only to direct link requests.
+    </p>
+    @if (issue()) {
+      <p role="alert">{{ issue() }}</p>
     }
-    <button type="submit" class="primary">Load report</button>
+    <footer>
+      <button type="button" (click)="reset()">Reset filters</button>
+      <button class="primary" type="submit">Apply filters</button>
+    </footer>
   </form>
-
-  @if (result(); as current) {
-    @switch (current.state) {
-      @case ('loading') {
-        <p role="status">Loading engagement report...</p>
-      }
-      @case ('error') {
-        <p role="alert">{{ current.message }}</p>
-      }
-      @case ('ready') {
-        @let report = current.report;
-        <p #summary role="status">
-          Report for {{ current.range }}. Updated {{ report.asOf | date: 'medium' }}.
-        </p>
-        @if (!report.distributions.length) {
-          <p>No delivery copies for this revision.</p>
-        } @else {
-          <h4>Copy coverage</h4>
-          <ul class="coverage">
-            @for (entry of report.distributions; track entry.distribution) {
-              <li>
-                <strong>{{ copyName(entry.distribution) }}</strong>
-                <span> - {{ coverageLabels[entry.coverage] }}</span>
-                @if (entry.measurement.status === 'Disabled') {
-                  <span> - Measurement disabled</span>
-                }
-                @if (entry.retainedFrom; as retained) {
-                  <span> - History retained from {{ retained | date: 'medium' }}</span>
-                }
-                @if (entry.insufficientEvidence) {
-                  <span> - Insufficient classification evidence</span>
-                }
-              </li>
-            }
-          </ul>
-          @if (report.awaitingClassification) {
-            <p>{{ report.awaitingClassification }} observations awaiting classification.</p>
-          }
-          @if (hasCoverage(report)) {
-            <p>
-              Only activity classified as likely human counts toward first and repeat views or
-              clicks. First observed means earlier history may be incomplete.
-            </p>
-            <div class="metrics">
-              <section>
-                <h4>Hosted web</h4>
-                <dl>
-                  @for (metric of webMetrics; track metric[0]) {
-                    <div>
-                      <dt>{{ metric[1] }}</dt>
-                      <dd>{{ report.web[metric[0]] }}</dd>
-                    </div>
-                  }
-                </dl>
-              </section>
-              <section>
-                <h4>Hosted PDF</h4>
-                <dl>
-                  @for (metric of pdfMetrics; track metric[0]) {
-                    <div>
-                      <dt>{{ metric[1] }}</dt>
-                      <dd>{{ report.hostedPdf[metric[0]] }}</dd>
-                    </div>
-                  }
-                  <div>
-                    <dt>Offline opens</dt>
-                    <dd>Unavailable</dd>
-                  </div>
-                </dl>
-              </section>
-              <section>
-                <h4>Direct web links</h4>
-                <dl>
-                  @for (metric of linkMetrics; track metric[0]) {
-                    <div>
-                      <dt>{{ metric[1] }}</dt>
-                      <dd>{{ report.linkTotals[metric[0]] }}</dd>
-                    </div>
-                  }
-                </dl>
-              </section>
-            </div>
-            @if (report.links.length) {
-              <h4>Link placements</h4>
-              <ul class="placements">
-                @for (entry of report.links; track entry.occurrence) {
-                  <li>
-                    <strong>{{ entry.label }}</strong>
-                    <p>
-                      {{ copyName(entry.distribution) }} / {{ entry.host }} / {{ entry.placement }}
-                    </p>
-                    <dl>
-                      @for (metric of linkMetrics; track metric[0]) {
-                        <div>
-                          <dt>{{ metric[1] }}</dt>
-                          <dd>{{ entry.counts[metric[0]] }}</dd>
-                        </div>
-                      }
-                    </dl>
-                  </li>
-                }
-              </ul>
-            }
-          }
-        }
-      }
+  @switch (current.state) {
+    @case ('idle') {
+      <p>Load this revision's report to see activity from shared copies.</p>
+    }
+    @case ('loading') {
+      <p role="status">Loading engagement report...</p>
+    }
+    @case ('error') {
+      <p role="alert">{{ current.message }}</p>
+    }
+    @case ('ready') {
+      <app-engagement-summary [report]="current.report" [(expanded)]="expanded" />
     }
   }
 </section>
