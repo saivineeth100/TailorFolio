@@ -42,6 +42,37 @@ public sealed class Revisions(IntegrationHost host)
     private readonly Operations accounts = new(host);
 
     [Fact]
+    public async Task RevisionNamesArePrivateAndCannotOverwriteAnotherOwnersOrStaleChanges()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        var request = new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval!)
+        {
+            Name = "  Private application  "
+        };
+        var revision = await PostAsync<RevisionSummary>(client, fixture.Revisions, request);
+        Assert.Equal("Private application", revision.Name);
+        var path = $"{fixture.Revisions}/{revision.Id}";
+        var before = await client.GetStringAsync($"{path}/recipient", Token);
+        Assert.DoesNotContain("Private application", before);
+        var rename = new RenameRevision(revision.Name, "Interview copy");
+        var updated = await PostAsync<RevisionSummary>(client, $"{path}/name", rename);
+        Assert.Equal(revision with { Name = rename.Name }, updated);
+        Assert.Equal(updated, await PostAsync<RevisionSummary>(client, $"{path}/name", rename));
+        Assert.Equal(updated, Assert.Single(await GetAsync<RevisionSummary[]>(client, fixture.Revisions)));
+        await ExpectAsync(client, $"{path}/name", rename with { Name = "Stale" }, HttpStatusCode.PreconditionFailed);
+        await ExpectAsync(client, $"{path}/name", new RenameRevision(updated.Name, new string('x', IDraftRevisions.MaxNameLength + 1)),
+            HttpStatusCode.UnprocessableEntity);
+        using var other = Accounts.Client(host);
+        var foreign = await PrepareAsync(other);
+        var clear = new RenameRevision(updated.Name, null);
+        await ExpectAsync(other, $"{foreign.Revisions}/{revision.Id}/name", clear, HttpStatusCode.NotFound);
+        Assert.Null((await PostAsync<RevisionSummary>(client, $"{path}/name", clear)).Name);
+        Assert.Equal(before, await client.GetStringAsync($"{path}/recipient", Token));
+    }
+
+    [Fact]
     public async Task HomepageRequiresAdminOwnershipAndPublishesOnlyFrozenRecipientContent()
     {
         using var client = Accounts.Client(host);
@@ -214,9 +245,11 @@ public sealed class Revisions(IntegrationHost host)
             """).SingleAsync(Token));
         await using var tx = await db.Database.BeginTransactionAsync(Token);
         await db.SetOwnerAsync(fixture.Owner.Actor, Token);
-        Assert.False(await db.Database.SqlQuery<bool>($"""
-            SELECT has_any_column_privilege('public."ResumeRevisions"', 'UPDATE') OR
-                has_table_privilege('public."ResumeRevisions"', 'DELETE') AS "Value"
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT NOT has_table_privilege('public."ResumeRevisions"', 'DELETE')
+                AND bool_and(has_column_privilege(attrelid, attnum, 'UPDATE') = (attname = 'Name')) AS "Value"
+            FROM pg_attribute
+            WHERE attrelid = 'public."ResumeRevisions"'::regclass AND attnum > 0 AND NOT attisdropped
             """).SingleAsync(Token));
     }
 

@@ -47,6 +47,10 @@ legend {
   font-weight: 700;
 }
 
+.revision-name {
+  overflow-wrap: anywhere;
+}
+
 .history {
   margin: 0;
   padding: 0;
@@ -54,12 +58,16 @@ legend {
 }
 
 .history button {
+  border: 0;
+  margin: 0;
   display: block;
   inline-size: 100%;
   text-align: start;
 }
 
 .history span {
+  font-size: var(--text-small);
+  color: var(--workspace-muted);
   display: block;
   font-weight: 400;
 }
@@ -159,14 +167,6 @@ details > summary {
 .delivery {
   border-top: 1px solid var(--workspace-border);
   padding-top: 0.5rem;
-}
-.history button {
-  border: 0;
-  margin: 0;
-}
-.history span {
-  font-size: var(--text-small);
-  color: var(--workspace-muted);
 }
 .delivery > strong {
   display: block;

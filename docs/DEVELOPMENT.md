@@ -681,6 +681,10 @@ The migration adds optional job and activation state. Existing web shares remain
 
 Open **Review and sharing** inside a resume with its layout saved. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
 
+Before approval, optionally enter a private **Revision name** of up to 100 characters. In **Revision history**, select a revision and choose **Rename revision** to change its name. Save a blank name to remove it. Names stay in the owner workspace. Renaming leaves the revision number, recipient content, links and homepage publication unchanged.
+
+The RevisionNames migration adds a nullable column. Apply the matching API grants so only that column can be updated on ResumeRevisions. Rolling back the migration drops names and preserves frozen content.
+
 Open a numbered revision to see its exact recipient content and delivery links. **Create web link** issues an expiring link for that revision. Copy it, use device sharing where available, or withdraw it. An issued link identifies the original revision after the current draft changes. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
 
 The deployment migration adds an owner-only flag and excludes those exports from recipient row access. Revoking them before removing the flag preserves privacy on schema downgrade. Integration tests exercise the selected paper, private export and revision history, and the Chromium fork check exercises the approval and delivery UI at a phone viewport.

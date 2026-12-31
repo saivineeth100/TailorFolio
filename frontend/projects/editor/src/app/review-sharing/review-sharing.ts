@@ -23,6 +23,7 @@ import {
   linkMode,
   measurementOptions,
   reviewApi,
+  revisionNameLimit,
   type DeliveryLink,
   type LinkMode,
   type MeasurementSignal,
@@ -115,6 +116,9 @@ export class ReviewSharing implements OnInit {
     }
     return labels;
   });
+  protected readonly revisionNameLimit = revisionNameLimit;
+  protected readonly newRevisionName = signal('');
+  protected readonly renaming = signal(false);
   protected readonly pendingFreeze = signal<FreezeRequest | null>(null);
   protected readonly preparingPdf = signal<string | null>(null);
   protected readonly pendingShare = signal<ShareRequest | null>(null);
@@ -253,6 +257,7 @@ export class ReviewSharing implements OnInit {
       this.approvedManual.set([]);
     }
     this.confirming.set(null);
+    this.renaming.set(false);
     this.selection.set(null);
     this.nextShare.set(undefined);
     this.shares.set([]);
@@ -309,6 +314,7 @@ export class ReviewSharing implements OnInit {
       if (!review?.approval || !this.canFreeze()) return;
       request = {
         requestId: crypto.randomUUID(),
+        name: this.newRevisionName().trim() || undefined,
         expectedDraftVersion: review.reference.draftVersion,
         expectedDesignVersion: review.reference.version,
         approval: review.approval,
@@ -323,6 +329,7 @@ export class ReviewSharing implements OnInit {
         .pipe(
           tap((revision) => {
             this.pendingFreeze.set(null);
+            this.newRevisionName.set('');
             this.history.update((items) => [
               revision,
               ...items.filter((item) => item.id !== revision.id),
@@ -359,10 +366,35 @@ export class ReviewSharing implements OnInit {
     document: ResumeDocument | null,
     shares: readonly Share[],
   ) {
+    this.renaming.set(false);
     this.selection.set({ revision, document, draftVersionAtSelection: this.draftVersion() });
     this.review.set(null);
     this.resetDeliveryChoices();
     this.setSharePage(shares, false);
+  }
+
+  protected renameRevision(value: string) {
+    const selection = this.selection();
+    if (!selection || !this.renaming() || this.busy() || this.pendingShare()) return;
+    const name = value.trim() || null;
+    this.run(
+      this.api().rename(selection.revision, name),
+      (revision) => {
+        this.selection.set({ ...selection, revision });
+        this.history.update((items) =>
+          items.map((item) => (item.id === revision.id ? revision : item)),
+        );
+        this.renaming.set(false);
+        this.message.set(name ? 'Revision name saved.' : 'Revision name removed.');
+      },
+      'Could not save the revision name. Try again.',
+      (error) => {
+        if (error instanceof HttpErrorResponse && error.status === 412)
+          this.message.set(
+            'Another tab changed the name. Reopen this resume to see the latest name.',
+          );
+      },
+    );
   }
 
   protected loadMoreShares() {

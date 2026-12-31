@@ -53,6 +53,15 @@ public sealed class RevisionsController(IDraftRevisions revisions, IOptions<Json
         return result.Saved is { } saved ? Ok(saved) : Failure(result.Error);
     }
 
+    [HttpPost("{revision:guid}/name")]
+    [RequestSizeLimit(4096)]
+    public async Task<ActionResult<RevisionSummary>> Rename(Guid workspace, Guid id, Guid revision, RenameRevision request,
+        CancellationToken token)
+    {
+        var result = await revisions.RenameAsync(Current(workspace), id, revision, request, token);
+        return result.Saved is { } saved ? Ok(saved) : Failure(result.Error);
+    }
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<RevisionSummary>>> List(Guid workspace, Guid id, int? before, CancellationToken token)
     {

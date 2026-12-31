@@ -162,7 +162,7 @@ BEGIN
         ('DraftDesignVersions', 'SELECT, INSERT', NULL, true),
         ('DraftPlacements', 'SELECT, INSERT', NULL, true),
         ('DesignLibraryVersions', 'SELECT, INSERT', NULL, true),
-        ('ResumeRevisions', 'SELECT, INSERT', NULL, true),
+        ('ResumeRevisions', 'SELECT, INSERT', ARRAY['Name'], true),
         ('RevisionSources', 'SELECT, INSERT', NULL, true),
         ('ClientGrants', 'SELECT, INSERT', ARRAY['Revoked','Version'], true),
         ('Drafts', 'SELECT, INSERT', ARRAY['Version','Pinned','Preferred','Excluded','DesignVersion'], true),

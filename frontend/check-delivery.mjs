@@ -153,6 +153,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     const summary = 'I design accessible maps.';
     const revised = 'I build route planners for cyclists.';
     const note = 'Private profile note';
+    const originalName = 'Private first copy';
+    const renamed = 'Private interview copy';
     const project = 'Maple Atlas';
     const detail = 'Mapped local cycle paths.';
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -254,6 +256,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
         'Sign out',
         'Print resume',
         'Revision history',
+        originalName,
+        renamed,
       ])
         assert.ok(!output.text.includes(text), 'Unexpected content in printed resume');
     };
@@ -267,8 +271,15 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await click('Back to review');
     assert.ok(await page.locator('#review-heading:focus').isVisible());
     await page.setViewportSize({ width: 1440, height: 900 });
+    await field('Revision name (optional)').fill(originalName);
     await click('Approve and save revision');
     await button('Create web link').waitFor();
+    const history = page.locator('.history');
+    await history.getByText(originalName, { exact: true }).waitFor();
+    await click('Rename revision 1');
+    await field('Private name for revision 1').fill(renamed);
+    await click('Save name');
+    await history.getByText(renamed, { exact: true }).waitFor();
     await printed();
     await click('Prepare clean PDF');
     await page.getByText('Preparing clean PDF...', { exact: true }).waitFor();
@@ -280,12 +291,14 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     assert.equal(clean.pages, 1);
     assert.ok(clean.text.includes(revised) && clean.text.includes(detail));
     assert.ok(!clean.text.includes(note));
+    assert.ok(!clean.text.includes(renamed));
     await click('Create web link');
     const link = await page.getByRole('link', { name: 'Open web link' }).getAttribute('href');
     assert.ok(/^\/r\/[a-f0-9]{64}$/.test(link));
     await guest.setViewportSize(mobile);
     await guest.goto(new URL(link, origin).href);
     await guest.getByText(revised, { exact: true }).waitFor();
+    assert.equal(await guest.getByText(renamed).count(), 0);
     assert.equal(await guest.getByText(note).count(), 0);
     assert.equal(await guest.locator('app-editor, app-access').count(), 0);
     await click('Withdraw link');

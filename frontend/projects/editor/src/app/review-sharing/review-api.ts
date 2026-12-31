@@ -5,7 +5,10 @@ import { guid, object } from '../profile-forms/storage';
 
 export type Paper = 0 | 1;
 
+export const revisionNameLimit = 100;
+
 export interface Revision {
+  readonly name?: string | null;
   readonly id: string;
   readonly draft: string;
   readonly number: number;
@@ -93,6 +96,7 @@ export interface ShareRequest {
 }
 
 export interface FreezeRequest {
+  readonly name?: string;
   readonly requestId: string;
   readonly expectedDraftVersion: number;
   readonly expectedDesignVersion: number;
@@ -147,6 +151,8 @@ function revision(value: unknown): value is Revision {
     object(value) &&
     guid(value['id']) &&
     guid(value['draft']) &&
+    (value['name'] == null ||
+      (typeof value['name'] === 'string' && value['name'].length <= revisionNameLimit)) &&
     version(value['number']) &&
     version(value['draftVersion']) &&
     version(value['designVersion']) &&
@@ -267,6 +273,18 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
       account
         .reviewSharing(workspace, draft, 'freeze', undefined, request)
         .pipe(read(draftRevision)),
+    rename: (revision: Revision, name: string | null) =>
+      account
+        .reviewSharing(workspace, draft, 'rename-revision', revision.id, {
+          expectedName: revision.name ?? null,
+          name,
+        })
+        .pipe(
+          read(
+            (value): value is Revision =>
+              draftRevision(value) && value.id === revision.id && (value.name ?? null) === name,
+          ),
+        ),
     history: (before?: number) =>
       account
         .reviewSharing(workspace, draft, 'history', undefined, undefined, before)

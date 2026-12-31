@@ -375,6 +375,7 @@ export class Account {
       | 'homepage'
       | 'publish-homepage'
       | 'freeze'
+      | 'rename-revision'
       | 'history'
       | 'revision'
       | 'shares'
@@ -401,6 +402,10 @@ export class Account {
             return this.http.get<unknown>(revisions + '/homepage');
           case 'publish-homepage':
             return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
+              map((response) => response.body),
+            );
+          case 'rename-revision':
+            return this.write('POST', revisions + '/' + resource + '/name', body).pipe(
               map((response) => response.body),
             );
           case 'freeze':

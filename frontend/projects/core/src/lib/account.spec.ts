@@ -46,6 +46,24 @@ it('rejects a profile page from a changed session and an unrelated save receipt'
   await expect(save).rejects.toThrow('Unconfirmed save');
 });
 
+it('protects a revision rename and scopes it to the selected draft', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+  const body = { expectedName: null, name: 'Interview' };
+  const saved = firstValueFrom(
+    account.reviewSharing('w', 'draft', 'rename-revision', 'frozen', body),
+  );
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });
+  const request = http.expectOne('/v1/workspaces/w/resumes/draft/revisions/frozen/name');
+  expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('fixture');
+  expect(request.request.body).toEqual(body);
+  request.flush({ name: 'Interview' });
+  expect(await saved).toEqual({ name: 'Interview' });
+});
+
 it('keeps the revision when requesting another page of shares', async () => {
   const account = TestBed.inject(Account);
   const http = TestBed.inject(HttpTestingController);

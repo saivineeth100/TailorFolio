@@ -69,6 +69,17 @@
         }
       }
       @if (canFreeze() || pendingFreeze()) {
+        <label>
+          Revision name (optional)
+          <input
+            #name
+            type="text"
+            [maxLength]="revisionNameLimit"
+            [value]="newRevisionName()"
+            [disabled]="!!pendingFreeze()"
+            (input)="newRevisionName.set(name.value)"
+          />
+        </label>
         <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
           {{
             pendingFreeze()
@@ -96,6 +107,9 @@
               (click)="openRevision(revision)"
             >
               Revision {{ revision.number }}
+              @if (revision.name) {
+                <span class="revision-name">{{ revision.name }}</span>
+              }
               @if (homepage()?.revisionId === revision.id) {
                 <strong>Homepage default</strong>
               }
@@ -104,6 +118,27 @@
           </li>
         }
       </ul>
+      @if (selected(); as revision) {
+        @if (renaming()) {
+          <form (submit)="$event.preventDefault(); renameRevision(editedName.value)">
+            <label
+              >Private name for revision {{ revision.number }}
+              <input
+                #editedName
+                type="text"
+                [maxLength]="revisionNameLimit"
+                [value]="revision.name ?? ''"
+              />
+            </label>
+            <button type="submit">Save name</button>
+            <button type="button" (click)="renaming.set(false)">Cancel</button>
+          </form>
+        } @else {
+          <button type="button" (click)="renaming.set(true)">
+            Rename revision {{ revision.number }}
+          </button>
+        }
+      }
       @if (moreHistory()) {
         <button type="button" (click)="loadHistory(history().at(-1)?.number)">
           Older revisions
@@ -376,6 +411,9 @@
   <section #paperPreview tabindex="-1" class="review-preview" aria-label="Reviewed paper preview">
     @if (selected(); as revision) {
       <h3>Revision {{ revision.number }}</h3>
+      @if (revision.name) {
+        <p class="revision-name">{{ revision.name }}</p>
+      }
       <p>
         Draft version {{ revision.draftVersion }}, design version {{ revision.designVersion }} /
         {{ frozenPaper() }}
