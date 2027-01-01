@@ -50,6 +50,7 @@ builder.Services.AddSingleton<IRewriteEvidence>(services => services.GetRequired
 builder.Services.AddScoped<GenerateProposal>();
 builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IPdfLinkTokens, PdfLinkTokens>();
 builder.Services.AddScoped<WebMeasurementContexts>();
 builder.Services.AddScoped<ViewerMeasurementContexts>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");

@@ -362,7 +362,9 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
         pdfReady: false,
       });
     });
-  const measurementPolicy = vi.fn().mockReturnValue(of({ available: true, automatic: true }));
+  const measurementPolicy = vi
+    .fn()
+    .mockReturnValue(of({ available: true, automatic: true, pdfLinks: true }));
   const deliveryControls = vi
     .fn()
     .mockReturnValueOnce(of(requested))
@@ -432,6 +434,11 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   expect(root.textContent).toContain('Placement 1 of 2');
   expect(root.textContent).toContain('Placement 2 of 2');
   checkbox()?.click();
+  const pdfLinks = Array.from(root.querySelectorAll('label'))
+    .find((label) => label.textContent.includes('Links in hosted and downloaded PDFs'))
+    ?.querySelector('input');
+  expect(pdfLinks?.matches(':disabled')).toBe(false);
+  pdfLinks?.click();
   const mode = root.querySelector<HTMLSelectElement>('.destination select');
   if (!mode) throw new Error('Missing link choice');
   mode.value = 'Unmeasured';
@@ -444,7 +451,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     'create-share',
     undefined,
     expect.objectContaining({
-      measurement: 'WebActivity',
+      measurement: 'WebActivity, PdfLinkRequests',
       links: [{ slot: 'portfolio', mode: 'Unmeasured' }],
     }),
   );

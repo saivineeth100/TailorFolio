@@ -239,6 +239,38 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         return File(pdf, "application/pdf", "resume.pdf");
     }
 
+    [HttpGet("/l/pdf/{host}/{ticket}")]
+    public async Task<IActionResult> ResolvePdfLink(string host, string ticket, [FromServices] IPdfLinkTokens tokens,
+        CancellationToken token)
+    {
+        PreventDisclosure();
+        if (tokens.Read(ticket) is not { } link ||
+            await distributions.ResolvePdfLinkAsync(link, token) is not { } target ||
+            !string.Equals(new Uri(target.Destination).IdnHost, host, StringComparison.OrdinalIgnoreCase))
+            return NotFound();
+
+        if (target.Measurement is { } scope && !MeasurementDeclined && HttpMethods.IsGet(Request.Method) &&
+            Request.Cookies["tf-measurement-off"] != "1" && !Request.Headers.ContainsKey("Purpose") &&
+            !Request.Headers.ContainsKey("Sec-Purpose"))
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(OptionalMeasurementTimeout);
+            try
+            {
+                await requests.RecordPdfLinkAsync(link, scope, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                // Never block access to the approved site on optional measurement.
+            }
+            catch (DbException)
+            {
+                logger.LogWarning("Optional PDF link measurement could not be recorded.");
+            }
+        }
+        return Redirect(target.Destination);
+    }
+
     [HttpGet("/l/{reference}")]
     public async Task<IActionResult> ResolveLink(string reference, CancellationToken token)
     {

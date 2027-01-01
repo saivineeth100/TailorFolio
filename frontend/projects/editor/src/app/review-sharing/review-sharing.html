@@ -151,6 +151,7 @@
                     @if (preparingPdf() === share.id) {
                       <span role="status">Preparing hosted PDF...</span>
                     } @else if (share.pdfReady) {
+                      <a [href]="ownerPdf(share)" download="resume.pdf">Download PDF</a>
                       <a [href]="viewerPath(share)" rel="noreferrer" target="_blank"
                         >Open hosted PDF</a
                       >
@@ -226,6 +227,15 @@
                                 : 'Choose More, then Prepare hosted PDF to measure PDF activity.'
                             }}
                             Offline opens cannot be measured.
+                          </p>
+                        }
+                        @if (
+                          details.measurement.requested === 'All' ||
+                          details.measurement.requested.includes('PdfLinkRequests')
+                        ) {
+                          <p>
+                            PDF links work online until this share expires or is withdrawn. Use More
+                            to prepare the PDF, then download it or share the viewer link.
                           </p>
                         }
                       } @else if (details.measurement.disabledAt) {
@@ -376,15 +386,31 @@
                         [checked]="
                           policyAvailable() &&
                           measurement().includes(option.value) &&
+                          (option.value !== 'PdfLinkRequests' || pdfLinksAvailable()) &&
                           (option.value !== 'DownloadRequests' || allowPdfDownload())
                         "
-                        [disabled]="option.value === 'DownloadRequests' && !allowPdfDownload()"
+                        [disabled]="
+                          (option.value === 'DownloadRequests' && !allowPdfDownload()) ||
+                          (option.value === 'PdfLinkRequests' && !pdfLinksAvailable())
+                        "
                         (change)="setMeasurement(option.value, requested.checked)"
                       />
                       {{ option.label }}
                     </label>
                   }
                 </div>
+                @if (policyAvailable() && !pdfLinksAvailable()) {
+                  <p>
+                    PDF link tracking requires automatic measurement and a configured public link
+                    address.
+                  </p>
+                } @else if (measurement().includes('PdfLinkRequests') && pdfLinksAvailable()) {
+                  <p>
+                    Direct website links in this PDF will go through TailorFolio. They require
+                    internet access and stop working when the share expires or is withdrawn. Clean
+                    PDFs keep direct links.
+                  </p>
+                }
                 <p>
                   Hosted PDFs can report viewer visits and visible pages.
                   {{

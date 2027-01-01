@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101030708_PermissionRoles";
+    public override string LastMigrationId => "20270101140513_PdfLinkRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -610,7 +610,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ResumeDistributions", t =>
                     {
-                        t.HasCheckConstraint("distribution_measurement_versions", "\"MeasurementRequested\" BETWEEN 0 AND 15\nAND (\"MeasurementPolicyVersion\" IS NULL OR (\"MeasurementPolicyVersion\" > 0 AND \"MeasurementRequested\" <> 0))\nAND (NOT \"PrivateExport\" OR \"MeasurementRequested\" = 0)\nAND ((\"MeasurementDisabledAt\" IS NULL AND \"CollectionVersion\" = 1)\n     OR (\"MeasurementDisabledAt\" IS NOT NULL AND \"CollectionVersion\" = 2 AND \"MeasurementRequested\" <> 0))");
+                        t.HasCheckConstraint("distribution_measurement_versions", "\"MeasurementRequested\" BETWEEN 0 AND 31\nAND (\"MeasurementPolicyVersion\" IS NULL OR (\"MeasurementPolicyVersion\" > 0 AND \"MeasurementRequested\" <> 0))\nAND (NOT \"PrivateExport\" OR \"MeasurementRequested\" = 0)\nAND ((\"MeasurementDisabledAt\" IS NULL AND \"CollectionVersion\" = 1)\n     OR (\"MeasurementDisabledAt\" IS NOT NULL AND \"CollectionVersion\" = 2 AND \"MeasurementRequested\" <> 0))");
 
                         t.HasCheckConstraint("distribution_pdf_ready_requires_job", "NOT \"PdfReady\" OR \"PdfJob\" IS NOT NULL");
                     });
@@ -770,6 +770,11 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("DetailUntil")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("FromPdf")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
 
                 b.Property<Guid>("Navigation")
                     .HasColumnType("uuid");

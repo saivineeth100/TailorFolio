@@ -8,7 +8,7 @@ public sealed record ViewerMeasurementNotice(string Notice, string Challenge, Da
     ViewerMeasurementConsent? Automatic = null);
 public sealed record ViewerMeasurementChoice(string? Challenge, bool Accepted);
 public sealed record ViewerMeasurementConsent(string Proof, DateTimeOffset ExpiresAt, bool PageVisibilityAllowed,
-    bool ViewerActivityAllowed, bool DownloadAllowed);
+    bool ViewerActivityAllowed, bool DownloadAllowed, bool PdfLinksAllowed = false);
 public sealed record ViewerMeasurementSignal(string? Proof);
 public sealed record ViewerPageSignal(string? Proof, int Page);
 
@@ -41,8 +41,10 @@ public sealed class ViewerMeasurementContexts(IViewerMeasurement viewer, IShareP
             if (includesViewer) signals.Add("viewer visits");
             if (includesPages) signals.Add("visible pages");
             if (includesDownload) signals.Add("download requests");
+            var links = scope.Signals.HasFlag(MeasurementSignals.PdfLinkRequests);
+            if (links) signals.Add("PDF link requests");
             return new($"This PDF measures {string.Join(", ", signals)}.", "", until,
-                new(proof, until, includesPages, includesViewer, includesDownload));
+                new(proof, until, includesPages, includesViewer, includesDownload, links));
         }
         var notice = (includesPages, includesViewer, includesDownload) switch
         {

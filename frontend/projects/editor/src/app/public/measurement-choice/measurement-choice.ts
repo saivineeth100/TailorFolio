@@ -106,6 +106,7 @@ export class MeasurementChoice implements OnInit {
     const current = this.choice();
     if (current.kind !== 'automatic') return;
     const turningOff = !!current.text;
+    this.saveRedirectPreference(turningOff);
     try {
       const storage = this.document.defaultView?.localStorage;
       if (turningOff) storage?.setItem(optOutKey, '1');
@@ -115,6 +116,19 @@ export class MeasurementChoice implements OnInit {
     }
     if (turningOff) this.stopAutomatic();
     else this.loadNotice();
+  }
+
+  private saveRedirectPreference(off: boolean) {
+    // PDF applications open links in the browser before Angular can read local storage.
+    try {
+      this.document.cookie =
+        'tf-measurement-off=' +
+        (off ? '1; Max-Age=31536000' : '; Max-Age=0') +
+        '; Path=/l/pdf/; SameSite=Lax' +
+        (this.document.location.protocol === 'https:' ? '; Secure' : '');
+    } catch {
+      // Browser privacy controls can restrict cookies.
+    }
   }
 
   protected preferenceChanged(event: StorageEvent) {
@@ -184,6 +198,7 @@ export class MeasurementChoice implements OnInit {
             'viewerActivityAllowed' in response &&
             response.viewerActivityAllowed === false
           ) {
+            if ('pdfLinksAllowed' in response && response.pdfLinksAllowed === true) return EMPTY;
             return of(downloadAllowed ? downloadMessage : unavailable);
           }
           const linkAllowed = !viewer && 'linkAllowed' in response && response.linkAllowed === true;
@@ -319,6 +334,7 @@ export class MeasurementChoice implements OnInit {
             } catch {
               // A visitor can still stop measurement on this page.
             }
+            if (optedOut) this.saveRedirectPreference(true);
             this.choice.set({ kind: 'automatic', text: optedOut ? '' : response.notice });
             if (!optedOut) this.measure(of(grant));
             return;

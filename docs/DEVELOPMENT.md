@@ -729,13 +729,13 @@ Production setup installs the public HTTPS origin through `DistributionLinks__Or
 
 Use the owner-authenticated `GET /v1/workspaces/{workspace}/distributions/{id}/links` to read the occurrence IDs, approved destinations and applied modes. A retry with the same request and choices keeps the same map. A new distribution assigns fresh occurrences, including when it uses the same revision. Use `DELETE .../links/{occurrence}` to disable a single unmeasured redirect. Withdrawal and expiry also end redirect access. Previously downloaded PDFs keep their original bytes. Links in those PDFs work through TailorFolio only while their mappings are active.
 
-The migration creates a capability-scoped link table. Existing distributions have no link rows and keep their original bundles and staged PDFs. If downgrading the schema, the migration withdraws distributions issued with changed links before removing the mapping table. Clean copies keep their direct links. The API currently resolves redirects without collecting engagement events.
+The migration creates a capability-scoped link table. Existing distributions have no link rows and keep their original bundles and staged PDFs. If downgrading the schema, the migration withdraws distributions issued with changed links before removing the mapping table. Clean copies keep their direct links. Unmeasured redirects do not collect engagement events.
 
 ### Measurement eligibility (I09)
 
 The optional `measurement` value on distribution creation defaults to `None`.
-An owner can request `WebActivity`, `ViewerActivity`, `DownloadRequests` and
-`LinkRequests` as a comma-separated enum string. Private exports accept only
+An owner can request `WebActivity`, `ViewerActivity`, `DownloadRequests`,
+`LinkRequests` and `PdfLinkRequests` as a comma-separated enum string. Private exports accept only
 `None`. An enabled deployment pins its current policy version at issuance.
 A request made without approved policy stays ineligible if a deployment later
 enables measurement. Delivery proceeds in either case. In **Delivery settings**
@@ -787,6 +787,36 @@ activity, select **Hosted PDF activity**, issue the web link and use **More**
 then **Prepare hosted PDF**. Send the viewer link. To count download requests,
 enable downloads and select **PDF download requests** before issuance.
 An offline file cannot report opens or page views.
+
+### PDF link requests
+
+Enable **Links in hosted and downloaded PDFs** on a new web link. In **More**,
+prepare the hosted PDF. **Download PDF** saves the same bytes for sending as
+an attachment. The owner download works independently of the recipient
+download permission. The clean PDF export remains direct and unmeasured.
+
+This signal needs automatic measurement and a stable `DistributionLinks__Origin`.
+Use a public HTTPS origin for copies that leave the local machine. Keep the
+ASP.NET Data Protection keys available for the lifetime of those links.
+Only direct website slots are rewritten for PDF rendering. The web resume,
+direct contacts, disabled slots and unmeasured redirects retain their original
+delivery choices. Each PDF URL binds a protected share reference, PDF job
+and slot. The API checks the active copy and host against the approved
+inventory. A measurement opt-out or policy change leaves delivery working.
+Withdrawal or expiry ends access, including for links in saved PDFs.
+
+PDF link requests combine viewer and attachment clicks. An online redirect
+can also come from a scanner. It does not establish that a person opened
+or read a saved file. Known prefetch and privacy headers suppress intake.
+The automatic opt-out also sets a preference cookie scoped to `/l/pdf/`
+for browser requests to this origin. Another browser or device may not
+share this preference.
+
+Apply the PdfLinkRequests migration and refresh both API and worker grants.
+The report counts web and PDF requests after filtering and deduplication.
+Before a database downgrade restore a pre-upgrade backup if PDF tracking
+has been issued. The older constraint cannot represent signal 16 and the
+older application cannot resolve protected PDF links.
 
 ### Automatic measurement for a configured policy
 

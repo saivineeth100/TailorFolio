@@ -30,7 +30,10 @@ DECLARE
     $navigation$;
     web_link_share constant text := $link_share$
         share."Reference" = current_setting('app.share_ref', true)
-        AND (share."MeasurementRequested" & 8) = 8
+        AND CASE WHEN nullif(current_setting('app.pdf_link_job', true), '') IS NULL
+            THEN (share."MeasurementRequested" & 8) = 8
+            ELSE (share."MeasurementRequested" & 16) = 16 AND share."PdfReady"
+                AND share."PdfJob"::text = current_setting('app.pdf_link_job', true) END
         AND share."MeasurementPolicyVersion" IS NOT NULL
         AND share."MeasurementDisabledAt" IS NULL
         AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
@@ -236,7 +239,7 @@ BEGIN
         readable := CASE rule.relation
             WHEN 'WebPageRequests' THEN ARRAY['WorkspaceId','Distribution','Navigation','Revision',
                 'PolicyVersion','CollectionVersion','ObservedAt','DetailUntil','VisibleAt','Session','PixelAt']
-            WHEN 'WebLinkRequests' THEN ARRAY['WorkspaceId','Distribution','Occurrence','Intent','ObservedAt','DetailUntil','Pending']
+            WHEN 'WebLinkRequests' THEN ARRAY['WorkspaceId','Distribution','Occurrence','Intent','ObservedAt','DetailUntil','Pending','FromPdf']
             WHEN 'PdfViewerRequests' THEN ARRAY['WorkspaceId','Distribution','Session','ObservedAt','DetailUntil']
             WHEN 'PdfViewerPages' THEN ARRAY['WorkspaceId','Distribution','Session','Page','ObservedAt']
             WHEN 'PdfDownloadRequests' THEN ARRAY['WorkspaceId','Distribution','Intent','ObservedAt','DetailUntil']

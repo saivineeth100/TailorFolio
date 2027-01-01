@@ -34,6 +34,16 @@
               <dt>{{ card.primary }}</dt>
               <dd>{{ card.count | number }}</dd>
             </div>
+            @if (!expanded() && card.primary === 'Requests') {
+              <div>
+                <dt>Web link requests</dt>
+                <dd>{{ data.linkTotals.webRequests | number }}</dd>
+              </div>
+              <div>
+                <dt>PDF link requests</dt>
+                <dd>{{ data.linkTotals.pdfRequests | number }}</dd>
+              </div>
+            }
             @if (expanded()) {
               @for (row of card.rows; track row.label) {
                 <div>
@@ -49,7 +59,8 @@
     @if (expanded()) {
       <p class="note">
         First and repeat counts include only activity classified as likely human. First observed
-        means earlier history may be incomplete.
+        means earlier history may be incomplete. PDF link requests include the hosted viewer and
+        saved copies. Link scanners can also request these URLs.
       </p>
     }
   }
@@ -60,7 +71,7 @@
           Link placements <span class="badge">{{ data.links.length | number }}</span>
         </h4>
         @if (data.links.length) {
-          <p>Share of direct link requests in this report</p>
+          <p>Web and PDF requests by link</p>
           <ul class="placements">
             @for (entry of data.links; track entry.distribution + entry.occurrence) {
               <li>
@@ -72,6 +83,10 @@
                     <span class="meta"
                       >Copy {{ entry.distribution.slice(0, 8) }} &middot;
                       {{ placementLabel(entry.placement) }}</span
+                    >
+                    <span class="meta"
+                      >Web {{ entry.counts.webRequests | number }} &middot; PDF
+                      {{ entry.counts.pdfRequests | number }}</span
                     >
                     <span class="bar" aria-hidden="true">
                       <span

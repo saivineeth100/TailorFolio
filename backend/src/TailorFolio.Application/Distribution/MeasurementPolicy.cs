@@ -8,7 +8,8 @@ public enum MeasurementSignals
     ViewerActivity = 2,
     DownloadRequests = 4,
     LinkRequests = 8,
-    All = WebActivity | ViewerActivity | DownloadRequests | LinkRequests
+    PdfLinkRequests = 16,
+    All = WebActivity | ViewerActivity | DownloadRequests | LinkRequests | PdfLinkRequests
 }
 
 public enum MeasurementSurface { Web, HostedPdf, DownloadedPdf }
@@ -54,7 +55,7 @@ public static class MeasurementRules
             (!context.ChoiceSatisfied && !policy.Automatic) || !context.SignalVerified || context.IsPreview ||
             context.ObservedAt > now || context.ObservedAt >= expires || expires <= now ||
             !Compatible(context.Surface, context.Signal) || !state.Requested.HasFlag(context.Signal) ||
-            (context.Signal == MeasurementSignals.LinkRequests) != context.Occurrence.HasValue)
+            (context.Signal is MeasurementSignals.LinkRequests or MeasurementSignals.PdfLinkRequests) != context.Occurrence.HasValue)
             return null;
 
         if (context.ObservedAt <= now.AddDays(-policy.DetailDays)) return null;
@@ -67,7 +68,7 @@ public static class MeasurementRules
     {
         MeasurementSurface.Web => signal is MeasurementSignals.WebActivity or MeasurementSignals.LinkRequests,
         MeasurementSurface.HostedPdf => signal is MeasurementSignals.ViewerActivity or MeasurementSignals.DownloadRequests,
-        MeasurementSurface.DownloadedPdf => signal == MeasurementSignals.LinkRequests,
+        MeasurementSurface.DownloadedPdf => signal == MeasurementSignals.PdfLinkRequests,
         _ => false
     };
 }

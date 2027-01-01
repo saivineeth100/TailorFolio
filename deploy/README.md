@@ -38,6 +38,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | [Administration](https://tailorfolio.saivineeth.com/admin/) | Workspace checks for the `Admin` role |
 | [Users](https://tailorfolio.saivineeth.com/admin/users/) | Admin-only account status and role changes |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | 401 without an owner session, 403 without the role, 204 with the role |
+| `GET /l/pdf/{host}/{ticket}` | Resolves a protected PDF annotation and counts eligible online requests |
 | `GET /l/{reference}` | Temporary redirect for an active approved link occurrence |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
@@ -49,7 +50,7 @@ Each deployment installs the hosted page routes, PDF worker MIME type and redire
 
 The browser and Nginx allow 90 seconds for PDF preparation, including the 75-second broker window. Ordinary workspace requests still time out in the client after 20 seconds.
 
-The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname stable for existing PDF links.
+The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname and the ASP.NET Data Protection key ring stable for existing PDF links. PDF link measurement requires a matching automatic policy version, the PdfLinkRequests migration and refreshed API and worker permissions. Expiry and withdrawal disable the corresponding PDF redirects. See the [measurement guide](../docs/DEVELOPMENT.md#pdf-link-requests) for opt-out behavior and rollback limits.
 
 ## Updates and recovery
 

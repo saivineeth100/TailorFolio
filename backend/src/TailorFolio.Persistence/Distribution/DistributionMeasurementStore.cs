@@ -44,7 +44,7 @@ internal sealed partial class DistributionStore
         if (row is null) return null;
         var now = clock.GetUtcNow();
         // Link intake validates the approved occurrence together with the recipient proof.
-        if (context.Signal == MeasurementSignals.LinkRequests) return null;
+        if (context.Signal is MeasurementSignals.LinkRequests or MeasurementSignals.PdfLinkRequests) return null;
         return MeasurementRules.Evaluate(measurementPolicy, State(row, now), row.ExpiresAt, context, now);
     }
 

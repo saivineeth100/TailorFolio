@@ -52,6 +52,7 @@ export const measurementOptions = [
   { value: 'ViewerActivity', label: 'Hosted PDF activity' },
   { value: 'DownloadRequests', label: 'PDF download requests' },
   { value: 'LinkRequests', label: 'Direct links opened on the web resume' },
+  { value: 'PdfLinkRequests', label: 'Links in hosted and downloaded PDFs' },
 ] as const;
 
 export type MeasurementSignal = (typeof measurementOptions)[number]['value'];

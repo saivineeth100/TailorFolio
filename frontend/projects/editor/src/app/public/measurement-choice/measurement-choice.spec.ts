@@ -301,3 +301,22 @@ it('uses an automatic PDF grant only for the allowed signals', () => {
   expect(pages).not.toHaveBeenCalled();
   http.verify();
 });
+
+it('keeps PDF links measurable without reporting a viewer start or download', () => {
+  const { http, element, fixture } = setup('viewer');
+  http.expectOne(viewerUrl).flush({
+    notice: 'This PDF measures PDF link requests.',
+    expiresAt,
+    automatic: {
+      proof: 'pdf',
+      expiresAt,
+      viewerActivityAllowed: false,
+      downloadAllowed: false,
+      pdfLinksAllowed: true,
+    },
+  });
+  fixture.detectChanges();
+  expect(element.textContent).toContain('This PDF measures PDF link requests.');
+  expect(element.textContent).toContain('Turn off measurement');
+  http.verify();
+});

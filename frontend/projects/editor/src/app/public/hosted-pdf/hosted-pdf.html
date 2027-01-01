@@ -76,7 +76,7 @@
         <ul>
           @for (link of links(); track link) {
             <li>
-              <a [href]="link" rel="noreferrer">{{ link }}</a>
+              <a [href]="link" rel="noreferrer">{{ linkLabel(link) }}</a>
             </li>
           }
         </ul>

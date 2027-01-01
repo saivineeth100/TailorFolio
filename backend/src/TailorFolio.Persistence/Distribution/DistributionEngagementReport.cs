@@ -65,7 +65,7 @@ internal sealed partial class DistributionStore
             join version in decisions on new { row.WorkspaceId, row.Distribution, Occurrence = (Guid?)row.Occurrence, Intent = (Guid?)row.Intent }
                 equals new { version.WorkspaceId, version.Distribution, version.Occurrence, version.Intent } into versions
             from decision in versions.DefaultIfEmpty()
-            select new ReportClick(row.Distribution, row.Occurrence, row.Intent, row.ObservedAt,
+            select new ReportClick(row.Distribution, row.Occurrence, row.Intent, row.ObservedAt, row.FromPdf,
                 (EngagementClass?)decision.Classification, (DateTimeOffset?)decision.DecidedAt))
             .Take(ReportObservationLimit + 1).ToArrayAsync(token);
         var queued = await linkRequests.Where(row => row.Pending).GroupBy(row => row.Distribution)
@@ -107,7 +107,7 @@ internal sealed partial class DistributionStore
             row.Session, row.RequestedAt, row.PixelAt, row.VisibleAt, row.Classification ?? EngagementClass.Unknown)), start, end, prior);
         var pdfCounts = ActivitySeries.CountHostedPdf(viewers, pages, downloads, start, end);
         var allCounted = LinkSeries.Recompute(clicks.Select(row => new LinkObservation(new(row.Distribution, row.Occurrence),
-            row.Intent, row.ObservedAt, row.Classification ?? EngagementClass.Unknown)), start, end, linkPrior);
+            row.Intent, row.ObservedAt, row.Classification ?? EngagementClass.Unknown, row.FromPdf)), start, end, linkPrior);
         var counted = allCounted.Where(row => query.LinkClassification is null ||
             row.Observation.Classification == query.LinkClassification).ToArray();
         var byLink = counted.ToLookup(row => row.Observation.Link);
@@ -177,6 +177,6 @@ internal sealed partial class DistributionStore
 
     private sealed record ReportNavigation(Guid Distribution, Guid Navigation, Guid? Session, DateTimeOffset RequestedAt,
         DateTimeOffset? PixelAt, DateTimeOffset? VisibleAt, EngagementClass? Classification, DateTimeOffset? DecidedAt);
-    private sealed record ReportClick(Guid Distribution, Guid Occurrence, Guid Intent, DateTimeOffset ObservedAt,
+    private sealed record ReportClick(Guid Distribution, Guid Occurrence, Guid Intent, DateTimeOffset ObservedAt, bool FromPdf,
         EngagementClass? Classification, DateTimeOffset? DecidedAt);
 }

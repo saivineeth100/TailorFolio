@@ -204,6 +204,12 @@ export class HostedPdf {
     }
   }
 
+  protected linkLabel(link: string) {
+    const url = new URL(link);
+    const match = /^\/l\/pdf\/([^/]+)\/[^/]+$/.exec(url.pathname);
+    return match && url.origin === this.document.location.origin ? match[1] : link;
+  }
+
   private reset() {
     this.generation++;
     this.rendering?.cancel();

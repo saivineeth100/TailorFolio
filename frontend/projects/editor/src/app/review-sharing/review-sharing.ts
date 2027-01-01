@@ -168,6 +168,7 @@ export class ReviewSharing implements OnInit {
   protected readonly policy = signal<'loading' | 'unavailable' | 'error' | 'automatic' | 'opt-in'>(
     'loading',
   );
+  protected readonly pdfLinksAvailable = signal(false);
   protected readonly policyAvailable = computed(
     () => this.policy() === 'automatic' || this.policy() === 'opt-in',
   );
@@ -296,6 +297,7 @@ export class ReviewSharing implements OnInit {
     effect((cleanup) => {
       if (!this.managing() || !this.canShare()) return;
       this.policy.set('loading');
+      this.pdfLinksAvailable.set(false);
       const subscription = untracked(() =>
         this.account.measurementPolicy().subscribe({
           next: (value) => {
@@ -307,6 +309,9 @@ export class ReviewSharing implements OnInit {
               this.policy.set('error');
               return;
             }
+            this.pdfLinksAvailable.set(
+              value['available'] && value['automatic'] && value['pdfLinks'] === true,
+            );
             this.policy.set(
               !value['available'] ? 'unavailable' : value['automatic'] ? 'automatic' : 'opt-in',
             );
@@ -694,7 +699,9 @@ export class ReviewSharing implements OnInit {
     const revision = this.selected();
     if (!revision || this.busy()) return;
     const measurement = (this.policyAvailable() ? this.measurement() : []).filter(
-      (signal) => signal !== 'DownloadRequests' || this.allowPdfDownload(),
+      (signal) =>
+        (signal !== 'DownloadRequests' || this.allowPdfDownload()) &&
+        (signal !== 'PdfLinkRequests' || this.pdfLinksAvailable()),
     );
     const links = [...this.linkChoices()].map(([slot, mode]) => ({ slot, mode }));
     const request: ShareRequest = this.pendingShare() ?? {

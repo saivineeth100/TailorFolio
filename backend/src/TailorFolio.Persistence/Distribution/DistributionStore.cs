@@ -19,7 +19,7 @@ internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision,
 }
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin,
-    MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes,
+    MeasurementPolicy measurementPolicy, IPdfLinkTokens pdfLinks) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes,
     IWebMeasurementRequests, IViewerMeasurement, IEngagementReports
 {
     private const int PageSize = 50;
@@ -66,6 +66,10 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
 
         if (PlanLinks(owner, request.RequestId, bundle, expires, choices) is not { } plan)
             return new(null, "INVALID_LINK_PLAN");
+
+        if (request.Measurement.HasFlag(MeasurementSignals.PdfLinkRequests) &&
+            (!measurementPolicy.Automatic || linkOrigin.Value is null))
+            return new(null, "PDF_LINKS_UNAVAILABLE");
 
         var measured = request.Measurement != MeasurementSignals.None && measurementPolicy.Available;
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,

@@ -2,9 +2,14 @@ namespace TailorFolio.Application.Engagement;
 
 public readonly record struct LinkOccurrence(Guid Distribution, Guid Occurrence);
 
-public sealed record LinkObservation(LinkOccurrence Link, Guid Intent, DateTimeOffset ObservedAt, EngagementClass Classification);
+public sealed record LinkObservation(LinkOccurrence Link, Guid Intent, DateTimeOffset ObservedAt, EngagementClass Classification,
+    bool FromPdf = false);
 public sealed record CountedLinkRequest(LinkObservation Observation, ActivityOrder? ClickLabel);
-public sealed record LinkCounts(int Requests, int First, int Repeat, int FirstObserved, int Automated, int Unknown);
+public sealed record LinkCounts(int Requests, int First, int Repeat, int FirstObserved, int Automated, int Unknown,
+    int PdfRequests = 0)
+{
+    public int WebRequests => Requests - PdfRequests;
+}
 
 public static class LinkSeries
 {
@@ -48,5 +53,6 @@ public static class LinkSeries
         requests.Count(item => item.ClickLabel == ActivityOrder.Repeat),
         requests.Count(item => item.ClickLabel == ActivityOrder.FirstObserved),
         requests.Count(item => item.Observation.Classification == EngagementClass.SuspectedAutomation),
-        requests.Count(item => item.Observation.Classification == EngagementClass.Unknown));
+        requests.Count(item => item.Observation.Classification == EngagementClass.Unknown),
+        requests.Count(item => item.Observation.FromPdf));
 }
