@@ -4,7 +4,8 @@ using TailorFolio.Application.Distribution;
 
 namespace TailorFolio.Public.Measurement;
 
-public sealed record ViewerMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt);
+public sealed record ViewerMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt,
+    ViewerMeasurementConsent? Automatic = null);
 public sealed record ViewerMeasurementChoice(string? Challenge, bool Accepted);
 public sealed record ViewerMeasurementConsent(string Proof, DateTimeOffset ExpiresAt, bool PageVisibilityAllowed,
     bool ViewerActivityAllowed, bool DownloadAllowed);
@@ -13,13 +14,14 @@ public sealed record ViewerPageSignal(string? Proof, int Page);
 
 /// <summary>Issues purpose-specific consent for one hosted PDF artifact and viewer session.</summary>
 public sealed class ViewerMeasurementContexts(IViewerMeasurement viewer, ISharePdfFiles pdfFiles,
-    IDataProtectionProvider protection, TimeProvider clock)
+    IDataProtectionProvider protection, TimeProvider clock, MeasurementPolicy policy)
 {
     private static readonly TimeSpan NoticeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
 
     private readonly IDataProtector offers = protection.CreateProtector("TailorFolio.ViewerMeasurement.Offer.v1");
-    private readonly IDataProtector consents = protection.CreateProtector("TailorFolio.ViewerMeasurement.Consent.v1");
+    private readonly IDataProtector consents = protection.CreateProtector(
+        policy.Automatic ? "TailorFolio.ViewerMeasurement.Automatic.v1" : "TailorFolio.ViewerMeasurement.Consent.v1");
 
     public async Task<ViewerMeasurementNotice?> OfferAsync(string reference, CancellationToken token)
     {
@@ -31,6 +33,17 @@ public sealed class ViewerMeasurementContexts(IViewerMeasurement viewer, IShareP
         var includesPages = includesViewer && await pdfFiles.ReadPageCountAsync(scope.PdfJob, token) is not null;
         var offer = new ViewerMeasurementSession(scope, Guid.NewGuid(), expiry, includesPages);
         var includesDownload = scope.Signals.HasFlag(MeasurementSignals.DownloadRequests);
+        if (policy.Automatic)
+        {
+            var until = Earlier(scope.ExpiresAt, now.Add(SessionLifetime));
+            var proof = consents.Protect(JsonSerializer.Serialize(offer with { ExpiresAt = until }));
+            var signals = new List<string>();
+            if (includesViewer) signals.Add("viewer visits");
+            if (includesPages) signals.Add("visible pages");
+            if (includesDownload) signals.Add("download requests");
+            return new($"This PDF measures {string.Join(", ", signals)}.", "", until,
+                new(proof, until, includesPages, includesViewer, includesDownload));
+        }
         var notice = (includesPages, includesViewer, includesDownload) switch
         {
             (true, _, true) => "Allow optional measurement of this visit, visible PDF pages, and PDF downloads.",
@@ -44,6 +57,7 @@ public sealed class ViewerMeasurementContexts(IViewerMeasurement viewer, IShareP
 
     public async Task<ViewerMeasurementConsent?> AcceptAsync(string reference, string? challenge, CancellationToken token)
     {
+        if (policy.Automatic) return null;
         var offer = await ReadCurrentAsync(reference, challenge, offers, token);
         if (offer is null) return null;
 

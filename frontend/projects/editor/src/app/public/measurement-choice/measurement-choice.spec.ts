@@ -30,7 +30,7 @@ function setup(surface: 'web' | 'viewer' = 'web') {
     },
     click: (label: string) => {
       const button = Array.from(element.querySelectorAll('button')).find(
-        (candidate) => candidate.textContent === label,
+        (candidate) => candidate.textContent.trim() === label,
       );
       if (!button) throw new Error('Missing activity measurement action');
       button.click();
@@ -234,5 +234,70 @@ it('records one viewer start with its own proof after opt-in', () => {
   expect(element.querySelector('[role="status"]')?.textContent).toContain(
     'Viewer measurement allowed for this visit.',
   );
+  http.verify();
+});
+
+it('measures automatic visits without a consent post and stops further activity on opt-out', () => {
+  const { http, element, fixture, click } = setup();
+  const stopped = vi.fn();
+  fixture.componentInstance.stopped.subscribe(stopped);
+  const offer = {
+    notice: 'Visits are measured.',
+    expiresAt,
+    automatic: { proof: 'visit', expiresAt, webActivityAllowed: true },
+  };
+  try {
+    http.expectOne({ method: 'GET', url }).flush(offer);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Visits are measured.');
+    expect(element.textContent).not.toContain('Allow measurement');
+    http.expectNone({ method: 'POST', url });
+    const pending = http.expectOne(url + '/page-request');
+    expect(pending.request.body).toEqual({ proof: 'visit' });
+    click('Turn off measurement');
+    fixture.detectChanges();
+    expect(pending.cancelled).toBe(true);
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(element.textContent).toContain('measurement is off');
+    expect(localStorage.getItem('tailorfolio.measurement-off')).toBe('1');
+    click('Turn on measurement');
+    http.expectOne({ method: 'GET', url }).flush(offer);
+    http.expectOne(url + '/page-request').flush(null);
+    http.verify();
+  } finally {
+    localStorage.removeItem('tailorfolio.measurement-off');
+  }
+});
+
+it('respects an existing opt-out on hosted PDFs without sending activity', () => {
+  localStorage.setItem('tailorfolio.measurement-off', '1');
+  try {
+    const { http, element, fixture } = setup('viewer');
+    http.expectOne(viewerUrl).flush({
+      notice: 'Viewer activity',
+      expiresAt,
+      automatic: { proof: 'viewer', expiresAt, viewerActivityAllowed: true },
+    });
+    fixture.detectChanges();
+    expect(element.textContent).toContain('measurement is off');
+    http.verify();
+  } finally {
+    localStorage.removeItem('tailorfolio.measurement-off');
+  }
+});
+
+it('uses an automatic PDF grant only for the allowed signals', () => {
+  const { http, fixture } = setup('viewer');
+  const download = vi.fn();
+  const pages = vi.fn();
+  fixture.componentInstance.downloadConsent.subscribe(download);
+  fixture.componentInstance.viewerConsent.subscribe(pages);
+  http.expectOne(viewerUrl).flush({
+    notice: 'Download requests',
+    expiresAt,
+    automatic: { proof: 'file', expiresAt, viewerActivityAllowed: false, downloadAllowed: true },
+  });
+  expect(download).toHaveBeenCalledWith({ proof: 'file', expiresAt: Date.parse(expiresAt) });
+  expect(pages).not.toHaveBeenCalled();
   http.verify();
 });

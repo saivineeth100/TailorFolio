@@ -42,7 +42,7 @@ internal sealed partial class DistributionStore
         if (share is null || session.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return false;
 
         var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
-            MeasurementSurface.HostedPdf, MeasurementSignals.ViewerActivity, NoticeSatisfied: true, ChoiceSatisfied: true,
+            MeasurementSurface.HostedPdf, MeasurementSignals.ViewerActivity, NoticeSatisfied: true, ChoiceSatisfied: !measurementPolicy.Automatic,
             SignalVerified: true, IsPreview: false, observedAt);
         var retention = MeasurementRules.Evaluate(measurementPolicy, State(share.Measurement, now),
             share.Measurement.ExpiresAt, context, now);
@@ -92,7 +92,7 @@ internal sealed partial class DistributionStore
         if (share is null || session.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return false;
 
         var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
-            MeasurementSurface.HostedPdf, MeasurementSignals.DownloadRequests, NoticeSatisfied: true, ChoiceSatisfied: true,
+            MeasurementSurface.HostedPdf, MeasurementSignals.DownloadRequests, NoticeSatisfied: true, ChoiceSatisfied: !measurementPolicy.Automatic,
             SignalVerified: true, IsPreview: false, observedAt);
         var retention = MeasurementRules.Evaluate(measurementPolicy, State(share.Measurement, now),
             share.Measurement.ExpiresAt, context, now);

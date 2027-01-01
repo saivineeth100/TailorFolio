@@ -4,7 +4,8 @@ using TailorFolio.Application.Distribution;
 
 namespace TailorFolio.Public.Measurement;
 
-public sealed record WebMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt, Guid SessionScope);
+public sealed record WebMeasurementNotice(string Notice, string Challenge, DateTimeOffset ExpiresAt, Guid SessionScope,
+    WebMeasurementConsent? Automatic = null);
 public sealed record WebMeasurementChoice(string? Challenge, bool Accepted, string? Session = null);
 public sealed record WebMeasurementConsent(string Proof, DateTimeOffset ExpiresAt, bool WebActivityAllowed, bool LinkAllowed);
 
@@ -25,7 +26,8 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
     private readonly IDataProtector pixels = protection.CreateProtector("TailorFolio.WebMeasurement.Pixel.v1");
     private readonly IDataProtector sessions = protection.CreateProtector("TailorFolio.WebMeasurement.Session.v1");
     private readonly IDataProtector offers = protection.CreateProtector("TailorFolio.WebMeasurement.Offer.v1");
-    private readonly IDataProtector consents = protection.CreateProtector("TailorFolio.WebMeasurement.Consent.v1");
+    private readonly IDataProtector consents = protection.CreateProtector(
+        policy.Automatic ? "TailorFolio.WebMeasurement.Automatic.v1" : "TailorFolio.WebMeasurement.Consent.v1");
 
     public async Task<WebMeasurementNotice?> OfferAsync(string reference, CancellationToken token)
     {
@@ -36,6 +38,13 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
         var webActivity = scope.Signals.HasFlag(MeasurementSignals.WebActivity);
         var links = scope.Signals.HasFlag(MeasurementSignals.LinkRequests);
         var ticket = new WebNavigationConsent(scope, Guid.NewGuid(), expiry, PixelAllowed: webActivity && policy.PixelAvailable);
+        if (policy.Automatic)
+        {
+            var until = Earlier(scope.ExpiresAt, now.Add(NavigationLifetime));
+            var proof = consents.Protect(JsonSerializer.Serialize(ticket with { ExpiresAt = until }));
+            var signals = webActivity && links ? "Visits and direct link clicks" : webActivity ? "Visits" : "Direct link clicks";
+            return new(signals + " are measured.", "", until, scope.Distribution, new(proof, until, webActivity, links));
+        }
         var notice = (webActivity, links) switch
         {
             (true, true) => "Allow optional measurement of visits and opening direct web links in this shared resume.",
@@ -49,6 +58,7 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
 
     public async Task<WebMeasurementConsent?> AcceptAsync(string reference, string? challenge, string? session, CancellationToken token)
     {
+        if (policy.Automatic) return null;
         var ticket = await ReadCurrentAsync(reference, challenge, offers, token);
         if (ticket is null) return null;
 
@@ -65,7 +75,7 @@ public sealed class WebMeasurementContexts(IWebMeasurementScopes scopes, IDataPr
     public WebMeasurementSession? ContinueSession(WebMeasurementScope scope, WebPageRequestReceipt receipt)
     {
         var expiry = Earlier(scope.ExpiresAt, receipt.ObservedAt.Add(SessionInactivity));
-        if (receipt.Session is not { } session || expiry <= clock.GetUtcNow()) return null;
+        if (policy.Automatic || receipt.Session is not { } session || expiry <= clock.GetUtcNow()) return null;
         var ticket = new SessionTicket(scope, new WebSessionContinuation(session, expiry));
         return new(sessions.Protect(JsonSerializer.Serialize(ticket)), expiry);
     }

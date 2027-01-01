@@ -64,6 +64,7 @@ const measurementStatuses = [
 ] as const;
 
 export interface MeasurementState {
+  readonly automatic?: boolean;
   readonly requested: string;
   readonly policyVersion: number | null;
   readonly collectionVersion: number;
@@ -72,6 +73,10 @@ export interface MeasurementState {
 }
 
 export function measurementGuidance(state: MeasurementState): string {
+  if (state.status === 'Off')
+    return 'This link was created without measurement. Select activity on a new link to start measuring.';
+  if (state.status === 'Disabled')
+    return 'Measurement disabled for this link. To measure future activity, create a new link.';
   if (state.status !== 'PolicyUnavailable') return '';
   return state.policyVersion === null
     ? 'This link was created before measurement was enabled. It cannot record visits. Use a new link with measurement selected.'
@@ -213,6 +218,7 @@ export function measurementState(value: unknown): value is MeasurementState {
         signals.every((signal) => measurementOptions.some(({ value }) => value === signal)))) &&
     (value['policyVersion'] === null || version(value['policyVersion'])) &&
     version(value['collectionVersion']) &&
+    (value['automatic'] === undefined || typeof value['automatic'] === 'boolean') &&
     measurementStatuses.some((status) => status === value['status']) &&
     (value['disabledAt'] === null || date(value['disabledAt']))
   );

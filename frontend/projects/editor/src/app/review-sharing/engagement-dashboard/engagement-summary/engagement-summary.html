@@ -126,10 +126,12 @@
               entry.measurement.status === 'Requested' && entry.coverage === 'NoEligibleActivity'
             ) {
               <p>
-                Measurement is enabled for this copy. Activity appears after a recipient opts in.
+                {{
+                  entry.measurement.automatic
+                    ? 'Measurement is automatic for this copy. No matching activity has been processed yet.'
+                    : 'Measurement is enabled for this copy. Activity appears after a recipient opts in.'
+                }}
               </p>
-            } @else if (entry.measurement.status === 'Disabled') {
-              <p>Measurement disabled</p>
             }
             @if (entry.retainedFrom; as retained) {
               <p>History from {{ retained | date: 'MMM d, y, HH:mm' : 'UTC' }} UTC</p>

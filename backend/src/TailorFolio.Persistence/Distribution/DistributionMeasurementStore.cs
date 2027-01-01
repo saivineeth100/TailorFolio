@@ -81,6 +81,7 @@ internal sealed partial class DistributionStore
             row.RevokedAt.HasValue || row.ExpiresAt <= now ? MeasurementStatus.Inactive :
             !measurementPolicy.Available || row.PolicyVersion != measurementPolicy.Version ? MeasurementStatus.PolicyUnavailable :
             MeasurementStatus.Requested;
-        return new(row.Requested, row.PolicyVersion, row.CollectionVersion, status, row.DisabledAt);
+        return new(row.Requested, row.PolicyVersion, row.CollectionVersion, status, row.DisabledAt,
+            status == MeasurementStatus.Requested && measurementPolicy.Automatic);
     }
 }

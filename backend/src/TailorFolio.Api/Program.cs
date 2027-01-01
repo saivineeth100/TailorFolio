@@ -143,7 +143,8 @@ static MeasurementPolicy ReadMeasurementPolicy(IConfiguration configuration)
     _ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
     _ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
     _ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
-    return new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled);
+    _ = int.TryParse(measurement["AutomaticPolicyVersion"], out var automaticPolicyVersion);
+    return new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled, automaticPolicyVersion);
 }
 
 public partial class Program;

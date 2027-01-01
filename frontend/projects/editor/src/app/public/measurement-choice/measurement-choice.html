@@ -1,5 +1,12 @@
 @let current = choice();
-@if (current.kind !== 'hidden') {
+@if (current.kind === 'automatic') {
+  <div class="measurement-status">
+    <span role="status">{{ current.text || 'Activity measurement is off.' }}</span>
+    <button type="button" (click)="toggleAutomatic()">
+      {{ current.text ? 'Turn off measurement' : 'Turn on measurement' }}
+    </button>
+  </div>
+} @else if (current.kind !== 'hidden') {
   <aside aria-labelledby="measurement-title">
     <h2 id="measurement-title">Optional activity measurement</h2>
     @if (current.kind === 'available') {

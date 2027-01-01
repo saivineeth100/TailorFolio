@@ -16,16 +16,18 @@ public enum MeasurementSurface { Web, HostedPdf, DownloadedPdf }
 public enum MeasurementStatus { Off, PolicyUnavailable, Disabled, Inactive, Requested }
 
 public sealed record MeasurementState(MeasurementSignals Requested, int? PolicyVersion, int CollectionVersion,
-    MeasurementStatus Status, DateTimeOffset? DisabledAt);
+    MeasurementStatus Status, DateTimeOffset? DisabledAt, bool Automatic = false);
 
 /// <summary>Approved deployment configuration. Unset or incomplete policy suppresses measurement.</summary>
 public sealed record MeasurementPolicy(int Version, int DetailDays, int AggregateDays, bool RetentionAvailable,
-    bool WebPixelEnabled = false)
+    bool WebPixelEnabled = false, int AutomaticPolicyVersion = 0)
 {
     public bool Available => Version > 0 && RetentionAvailable &&
         DetailDays is > 0 and <= 365 && AggregateDays >= DetailDays && AggregateDays <= 365;
 
-    public bool PixelAvailable => Available && WebPixelEnabled;
+    // Automatic collection is scoped to a particular policy and does not use the optional pixel.
+    public bool Automatic => Available && AutomaticPolicyVersion == Version;
+    public bool PixelAvailable => Available && !Automatic && WebPixelEnabled;
 }
 
 /// <summary>Server-verified recipient choice and signal. Only trusted delivery code may construct this context.</summary>
@@ -49,7 +51,7 @@ public static class MeasurementRules
         if (!policy.Available || state.Status != MeasurementStatus.Requested ||
             state.PolicyVersion != policy.Version || context.PolicyVersion != policy.Version ||
             context.CollectionVersion != state.CollectionVersion || !context.NoticeSatisfied ||
-            !context.ChoiceSatisfied || !context.SignalVerified || context.IsPreview ||
+            (!context.ChoiceSatisfied && !policy.Automatic) || !context.SignalVerified || context.IsPreview ||
             context.ObservedAt > now || context.ObservedAt >= expires || expires <= now ||
             !Compatible(context.Surface, context.Signal) || !state.Requested.HasFlag(context.Signal) ||
             (context.Signal == MeasurementSignals.LinkRequests) != context.Occurrence.HasValue)

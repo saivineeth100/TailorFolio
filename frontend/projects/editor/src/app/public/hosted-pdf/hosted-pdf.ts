@@ -105,7 +105,7 @@ export class HostedPdf {
     intent.value = proof.value ? (globalThis.crypto?.randomUUID?.() ?? '') : '';
   }
 
-  protected startViewerMeasurement(consent: MeasurementConsent) {
+  protected startViewerMeasurement(consent: MeasurementConsent | null) {
     this.viewerConsent.set(consent);
   }
 

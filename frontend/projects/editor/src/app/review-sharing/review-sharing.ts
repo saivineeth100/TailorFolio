@@ -165,6 +165,12 @@ export class ReviewSharing implements OnInit {
   protected readonly hasWebLink = (share: Share) => share.sharePath !== '';
   protected readonly days = signal(7);
   protected readonly allowPdfDownload = signal(false);
+  protected readonly policy = signal<'loading' | 'unavailable' | 'error' | 'automatic' | 'opt-in'>(
+    'loading',
+  );
+  protected readonly policyAvailable = computed(
+    () => this.policy() === 'automatic' || this.policy() === 'opt-in',
+  );
   protected readonly measurementGuidance = measurementGuidance;
   protected readonly measurementOptions = measurementOptions;
   protected readonly measurement = signal<readonly MeasurementSignal[]>([]);
@@ -287,6 +293,29 @@ export class ReviewSharing implements OnInit {
   }
 
   constructor() {
+    effect((cleanup) => {
+      if (!this.managing() || !this.canShare()) return;
+      this.policy.set('loading');
+      const subscription = untracked(() =>
+        this.account.measurementPolicy().subscribe({
+          next: (value) => {
+            if (
+              !object(value) ||
+              typeof value['available'] !== 'boolean' ||
+              typeof value['automatic'] !== 'boolean'
+            ) {
+              this.policy.set('error');
+              return;
+            }
+            this.policy.set(
+              !value['available'] ? 'unavailable' : value['automatic'] ? 'automatic' : 'opt-in',
+            );
+          },
+          error: () => this.policy.set('error'),
+        }),
+      );
+      cleanup(() => subscription.unsubscribe());
+    });
     afterRenderEffect(() => {
       const dashboard = this.dashboard();
       if (dashboard) {
@@ -664,7 +693,7 @@ export class ReviewSharing implements OnInit {
   protected createShare(privateExport: boolean) {
     const revision = this.selected();
     if (!revision || this.busy()) return;
-    const measurement = this.measurement().filter(
+    const measurement = (this.policyAvailable() ? this.measurement() : []).filter(
       (signal) => signal !== 'DownloadRequests' || this.allowPdfDownload(),
     );
     const links = [...this.linkChoices()].map(([slot, mode]) => ({ slot, mode }));

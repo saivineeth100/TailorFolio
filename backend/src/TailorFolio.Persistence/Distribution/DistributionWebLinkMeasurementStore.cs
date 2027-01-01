@@ -37,7 +37,7 @@ internal sealed partial class DistributionStore
         if (match is null || consent.ExpiresAt <= now || DocumentDestinations.Web(match.Destination) is null) return false;
 
         var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
-            MeasurementSurface.Web, MeasurementSignals.LinkRequests, NoticeSatisfied: true, ChoiceSatisfied: true,
+            MeasurementSurface.Web, MeasurementSignals.LinkRequests, NoticeSatisfied: true, ChoiceSatisfied: !measurementPolicy.Automatic,
             SignalVerified: true, IsPreview: false, observedAt, match.Occurrence);
         var retention = MeasurementRules.Evaluate(measurementPolicy, State(match.State, now), match.State.ExpiresAt, context, now);
         if (retention is null) return false;

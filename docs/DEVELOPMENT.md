@@ -757,7 +757,7 @@ and deletion controls are operational. The detailed period must be at most the
 aggregate period, and both are bounded to 365 days. Missing or invalid policy
 suppresses eligibility. Update the version when approved policy changes.
 The internal gate verifies active delivery, eligible signals, the current
-versions, server-verified recipient notice and choice, and preview exclusion.
+versions, notice, the choice required by the active policy and preview exclusion.
 Retention deadlines are bounded by both the policy and the distribution expiry.
 
 This change adds the eligibility check. The I10 intake and persistence task
@@ -776,13 +776,41 @@ resumes the original request. **Copy link** reuses the existing share.
 
 Inspect the approved destinations before issuing a link. Web destinations can
 be direct, unmeasured redirects or disabled. Email and telephone stay direct.
-Unmeasured redirects require the configured public link origin. Choose **More** on a share and open
-**Delivery settings** to inspect its issued destinations and measurement state.
+Unmeasured redirects require the configured public link origin. Open **Delivery settings** on a share to inspect its issued destinations and measurement state.
 **Turn off measurement** preserves recipient access. **Disable link** stops
 one existing redirect on that copy.
 
-The owner controls display policy availability and distinguish requested measurement
-from observed activity.
+The editor reads the server mode from authenticated `GET /v1/measurement-policy`.
+If the policy is unavailable the choices stay visible and disabled. Delivery
+settings show the original selection even after collection stops. For PDF
+activity, select **Hosted PDF activity**, issue the web link and use **More**
+then **Prepare hosted PDF**. Send the viewer link. To count download requests,
+enable downloads and select **PDF download requests** before issuance.
+An offline file cannot report opens or page views.
+
+### Automatic measurement for a configured policy
+
+The default policy requires explicit recipient opt-in. For a demo with a
+policy that permits automatic measurement, set
+`Measurement__AutomaticPolicyVersion` to the active positive
+`Measurement__PolicyVersion` on the API and worker. Leave it unset to use the
+opt-in flow. Changing the policy version requires a new matching value.
+Use a fresh version for a new production policy so existing shares retain
+their original collection limits. The automatic setting applies to all
+eligible links issued under the matching version, including existing ones.
+It cannot enable a link with no policy, a disabled link or a clean export.
+
+In automatic mode the web and hosted PDF notice responses include a
+short-lived `automatic` grant limited to the selected signals. No acceptance
+is posted. Automatic and consent-based grants use separate protection
+purposes. The viewer shows an inline status and control to stop future
+activity. The browser stores only the opt-out preference across automatic
+links on the same origin. Blocked storage limits the opt-out to the page.
+Global Privacy Control and Do Not Track suppress the offer. Automatic mode
+skips the pixel and does not resume sessions across web navigations.
+Intake, expiry, revocation and retention checks still apply.
+
+The explicit choice and consent exchanges below describe the default mode.
 
 ### Recipient web measurement choice (I10.a)
 

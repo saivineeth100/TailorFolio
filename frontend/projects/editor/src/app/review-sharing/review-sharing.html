@@ -101,6 +101,19 @@
                       ></a>
                       <button
                         type="button"
+                        [attr.aria-expanded]="delivery()?.share === share.id"
+                        [attr.aria-controls]="'delivery-' + share.id"
+                        [disabled]="!!pendingShare()"
+                        (click)="toggleDelivery(share)"
+                      >
+                        {{
+                          delivery()?.share === share.id
+                            ? 'Hide delivery settings'
+                            : 'Delivery settings'
+                        }}
+                      </button>
+                      <button
+                        type="button"
                         [attr.aria-expanded]="expanded() === share.id"
                         [attr.aria-controls]="'actions-' + share.id"
                         (click)="toggleActions(share.id)"
@@ -152,20 +165,6 @@
 
                     <button
                       type="button"
-                      [attr.aria-expanded]="delivery()?.share === share.id"
-                      [attr.aria-controls]="'delivery-' + share.id"
-                      [disabled]="!!pendingShare()"
-                      (click)="toggleDelivery(share)"
-                    >
-                      {{
-                        delivery()?.share === share.id
-                          ? 'Hide delivery settings'
-                          : 'Delivery settings'
-                      }}
-                    </button>
-
-                    <button
-                      type="button"
                       class="withdraw"
                       [disabled]="!!pendingShare()"
                       (click)="confirmWithdraw.set(share.id)"
@@ -184,74 +183,105 @@
                       <button type="button" (click)="confirmWithdraw.set(null)">Cancel</button>
                     </div>
                   }
-                  <div [id]="'delivery-' + share.id">
-                    @if (delivery(); as details) {
-                      @if (details.share === share.id) {
-                        <p>{{ measurementLabel[details.measurement.status] }}</p>
-                        @if (measurementGuidance(details.measurement); as guidance) {
-                          <p>{{ guidance }}</p>
-                        }
-                        @if (selectedSignals(details.measurement); as signals) {
-                          <p>Requested signals {{ signals }}</p>
-                        }
+                </div>
+                <div
+                  [class.copy-options]="delivery()?.share === share.id"
+                  [id]="'delivery-' + share.id"
+                >
+                  @if (delivery(); as details) {
+                    @if (details.share === share.id) {
+                      <p>{{ measurementLabel[details.measurement.status] }}</p>
+                      @if (measurementGuidance(details.measurement); as guidance) {
+                        <p>{{ guidance }}</p>
+                      }
+                      @if (selectedSignals(details.measurement); as signals) {
+                        <p>
+                          {{
+                            details.measurement.status === 'Requested'
+                              ? 'Selected activity'
+                              : 'Original selection'
+                          }}
+                          &middot; {{ signals }}
+                        </p>
+                      }
 
-                        @if (details.measurement.status === 'Requested') {
+                      @if (details.measurement.status === 'Requested') {
+                        <p>
+                          {{
+                            details.measurement.automatic
+                              ? 'Selected activity is measured automatically unless recipients turn it off.'
+                              : 'Recipients choose whether to allow measurement.'
+                          }}
+                          Load the engagement report to see recorded activity.
+                        </p>
+                        @if (
+                          details.measurement.requested === 'All' ||
+                          details.measurement.requested.includes('ViewerActivity') ||
+                          details.measurement.requested.includes('DownloadRequests')
+                        ) {
                           <p>
-                            Recipients choose whether to allow measurement. Load the engagement
-                            report to see recorded activity.
+                            {{
+                              share.pdfReady
+                                ? 'Share the PDF viewer link from More to measure PDF activity.'
+                                : 'Choose More, then Prepare hosted PDF to measure PDF activity.'
+                            }}
+                            Offline opens cannot be measured.
                           </p>
                         }
-                        @if (
-                          details.measurement.status === 'Requested' ||
-                          details.measurement.status === 'PolicyUnavailable'
-                        ) {
-                          <button
-                            type="button"
-                            [disabled]="!!pendingShare()"
-                            (click)="disableMeasurement(share)"
-                          >
-                            Turn off measurement
-                          </button>
-                        }
+                      } @else if (details.measurement.disabledAt) {
+                        <p>Turned off {{ details.measurement.disabledAt | date: 'medium' }}</p>
+                      }
+                      @if (
+                        details.measurement.status === 'Requested' ||
+                        (details.measurement.status === 'PolicyUnavailable' &&
+                          details.measurement.policyVersion !== null)
+                      ) {
                         <button
                           type="button"
                           [disabled]="!!pendingShare()"
-                          (click)="openDelivery(share)"
+                          (click)="disableMeasurement(share)"
                         >
-                          Refresh settings
+                          Turn off measurement
                         </button>
-                        @if (details.links.length) {
-                          <ul class="delivery-destinations" aria-label="Destinations for this copy">
-                            @for (link of details.links; track link.occurrence) {
-                              <li>
-                                <span class="destination">{{ link.destination }}</span>
-                                @if (duplicatePlacements().get(link.slot); as placement) {
-                                  <span class="delivery-placement">{{ placement }}</span>
-                                }
-                                <span>{{ link.disabled ? 'Disabled' : linkLabel[link.mode] }}</span>
-                                @if (link.mode === 'Unmeasured' && !link.disabled) {
-                                  <button
-                                    type="button"
-                                    [attr.aria-label]="
-                                      'Disable link to ' +
-                                      link.destination +
-                                      (duplicatePlacements().get(link.slot)
-                                        ? ', ' + duplicatePlacements().get(link.slot)
-                                        : '')
-                                    "
-                                    [disabled]="!!pendingShare()"
-                                    (click)="disableLink(share, link)"
-                                  >
-                                    Disable link
-                                  </button>
-                                }
-                              </li>
-                            }
-                          </ul>
-                        }
+                      }
+                      <button
+                        type="button"
+                        [disabled]="!!pendingShare()"
+                        (click)="openDelivery(share)"
+                      >
+                        Refresh settings
+                      </button>
+                      @if (details.links.length) {
+                        <ul class="delivery-destinations" aria-label="Destinations for this copy">
+                          @for (link of details.links; track link.occurrence) {
+                            <li>
+                              <span class="destination">{{ link.destination }}</span>
+                              @if (duplicatePlacements().get(link.slot); as placement) {
+                                <span class="delivery-placement">{{ placement }}</span>
+                              }
+                              <span>{{ link.disabled ? 'Disabled' : linkLabel[link.mode] }}</span>
+                              @if (link.mode === 'Unmeasured' && !link.disabled) {
+                                <button
+                                  type="button"
+                                  [attr.aria-label]="
+                                    'Disable link to ' +
+                                    link.destination +
+                                    (duplicatePlacements().get(link.slot)
+                                      ? ', ' + duplicatePlacements().get(link.slot)
+                                      : '')
+                                  "
+                                  [disabled]="!!pendingShare()"
+                                  (click)="disableLink(share, link)"
+                                >
+                                  Disable link
+                                </button>
+                              }
+                            </li>
+                          }
+                        </ul>
                       }
                     }
-                  </div>
+                  }
                 </div>
               }
             </article>
@@ -291,16 +321,52 @@
                   #download
                   type="checkbox"
                   [checked]="allowPdfDownload()"
-                  (change)="allowPdfDownload.set(download.checked)"
+                  (change)="
+                    allowPdfDownload.set(download.checked);
+                    !download.checked && setMeasurement('DownloadRequests', false)
+                  "
                 />
                 Allow recipient PDF downloads on this link
               </label>
             </div>
-            <details>
-              <summary>Measurement and destinations</summary>
-              <fieldset class="delivery-options signals">
-                <legend>Request measurement</legend>
-                <p>Off by default. Collection requires an approved policy and recipient consent.</p>
+            <details [open]="policy() === 'unavailable' || policy() === 'error'">
+              <summary>
+                <span>Measurement and destinations</span> &middot;
+                {{
+                  policy() === 'loading'
+                    ? 'Checking...'
+                    : !policyAvailable()
+                      ? 'Unavailable'
+                      : measurement().length
+                        ? 'Selected'
+                        : 'Off'
+                }}
+              </summary>
+              <fieldset class="delivery-options signals" [disabled]="!policyAvailable()">
+                <legend>Activity to measure</legend>
+                @switch (policy()) {
+                  @case ('loading') {
+                    <p>Checking measurement settings...</p>
+                  }
+                  @case ('error') {
+                    <p>
+                      Could not check measurement settings. Reopen sharing to retry. You can still
+                      create an unmeasured link.
+                    </p>
+                  }
+                  @case ('unavailable') {
+                    <p>
+                      Measurement is disabled on this server. An administrator must enable a
+                      measurement policy before you create a measured link.
+                    </p>
+                  }
+                  @case ('automatic') {
+                    <p>Selected activity is measured automatically. Recipients can turn it off.</p>
+                  }
+                  @case ('opt-in') {
+                    <p>Selected activity is measured after recipients opt in.</p>
+                  }
+                }
                 <div class="signal-options">
                   @for (option of measurementOptions; track option.value) {
                     <label class="manual-approval">
@@ -308,6 +374,7 @@
                         #requested
                         type="checkbox"
                         [checked]="
+                          policyAvailable() &&
                           measurement().includes(option.value) &&
                           (option.value !== 'DownloadRequests' || allowPdfDownload())
                         "
@@ -318,6 +385,15 @@
                     </label>
                   }
                 </div>
+                <p>
+                  Hosted PDFs can report viewer visits and visible pages.
+                  {{
+                    !allowPdfDownload()
+                      ? 'Allow PDF downloads above to count download requests.'
+                      : 'Download requests count when recipients use the viewer download button.'
+                  }}
+                  Offline opens cannot be measured.
+                </p>
               </fieldset>
               @if (frozen()?.destinations?.length) {
                 <fieldset class="delivery-options">

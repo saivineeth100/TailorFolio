@@ -697,6 +697,10 @@ export class Account {
     });
   }
 
+  measurementPolicy() {
+    return this.protect('editor', () => this.http.get<unknown>('/v1/measurement-policy'));
+  }
+
   reviewSharing(
     workspace: string,
     draft: string,

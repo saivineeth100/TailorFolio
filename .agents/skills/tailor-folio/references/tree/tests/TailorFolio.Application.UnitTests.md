@@ -18,7 +18,7 @@ Checks catalog filtering, cancellation and job interpretation.
 - [Operations/CommandTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Operations/CommandTests.cs) - Checks normalized ordered changes, invalid batches and fingerprint scope.
 - [AccessTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Grants/AccessTests.cs) - Separates actions with shared scopes, rejects owner-only operations and checks locked batches.
 
-- [Distribution/MeasurementRulesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Distribution/MeasurementRulesTests.cs) - Checks retention bounds, recipient choice, stale versions, trusted signals and preview exclusion.
+- [Distribution/MeasurementRulesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Distribution/MeasurementRulesTests.cs) - Checks the version-specific automatic policy, retention bounds, recipient choice, stale versions, trusted signals and preview exclusion.
 
 - [Engagement/ActivitySeriesTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/ActivitySeriesTests.cs) - Replays the navigation and hosted viewer fixture and verifies replay, anchored session ordering, window boundaries and copy isolation.
 - [Engagement/EngagementWindowTests.cs](../../../../../../backend/tests/TailorFolio.Application.UnitTests/Engagement/EngagementWindowTests.cs) - Checks local-date conversion for 23-hour and 25-hour days and rejects invalid report windows.

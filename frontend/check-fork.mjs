@@ -349,6 +349,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       }
       if (pathname === revisions + '/' + revisionId + '/recipient')
         return route.fulfill({ json: approvedDocument() });
+      if (pathname === '/v1/measurement-policy')
+        return route.fulfill({ json: { available: true, automatic: false } });
       if (pathname === distributions && request.method() === 'GET')
         return route.fulfill({ json: exports });
       if (pathname === distributions) {

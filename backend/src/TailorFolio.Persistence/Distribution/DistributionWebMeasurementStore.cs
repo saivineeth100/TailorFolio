@@ -80,7 +80,7 @@ internal sealed partial class DistributionStore
         if (share is null || consent.ExpiresAt <= now || share.Measurement.ExpiresAt != scope.ExpiresAt) return null;
 
         var context = new MeasurementContext(scope.Distribution, scope.Revision, scope.PolicyVersion, scope.CollectionVersion,
-            MeasurementSurface.Web, MeasurementSignals.WebActivity, NoticeSatisfied: true, ChoiceSatisfied: true,
+            MeasurementSurface.Web, MeasurementSignals.WebActivity, NoticeSatisfied: true, ChoiceSatisfied: !measurementPolicy.Automatic,
             SignalVerified: true, IsPreview: false, observedAt);
         var retention = MeasurementRules.Evaluate(measurementPolicy, State(share.Measurement, now),
             share.Measurement.ExpiresAt, context, now);

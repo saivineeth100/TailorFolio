@@ -58,6 +58,7 @@
   @for (reference of measurementReferences(); track reference) {
     <app-measurement-choice
       [reference]="reference"
+      (stopped)="startViewerMeasurement(null); downloadConsent.set(null)"
       surface="viewer"
       [hidden]="!ready()"
       (viewerConsent)="startViewerMeasurement($event)"

@@ -362,6 +362,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
         pdfReady: false,
       });
     });
+  const measurementPolicy = vi.fn().mockReturnValue(of({ available: true, automatic: true }));
   const deliveryControls = vi
     .fn()
     .mockReturnValueOnce(of(requested))
@@ -380,6 +381,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
           canShare: () => true,
           canApprove: () => true,
           reviewSharing,
+          measurementPolicy,
           deliveryControls,
           session: () => ({ page: 'editor', roles: ['User'] }),
         },
@@ -426,6 +428,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
       .find((label) => label.textContent.includes('Web page activity'))
       ?.querySelector('input');
   expect(checkbox()?.checked).toBe(false);
+  expect(root.textContent).toContain('Selected activity is measured automatically');
   expect(root.textContent).toContain('Placement 1 of 2');
   expect(root.textContent).toContain('Placement 2 of 2');
   checkbox()?.click();
@@ -477,6 +480,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   expect(first.textContent).toContain(destination);
   click(first, 'Turn off measurement');
   expect(first.textContent).toContain('Measurement turned off');
+  expect(first.textContent).toContain('To measure future activity, create a new link');
   expect(first.querySelector('a[href^="/r/"]')).not.toBeNull();
   click(first, 'Disable link');
   expect(first.textContent).toContain('Disabled');
@@ -494,4 +498,10 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     'disable-link',
     occurrence,
   );
+  click(root, 'Back to review');
+  measurementPolicy.mockReturnValue(of({ available: false, automatic: false }));
+  click(root, 'Manage sharing');
+  expect(root.querySelector('details')?.open).toBe(true);
+  expect(root.textContent).toContain('Measurement is disabled on this server');
+  expect(checkbox()?.matches(':disabled')).toBe(true);
 });
