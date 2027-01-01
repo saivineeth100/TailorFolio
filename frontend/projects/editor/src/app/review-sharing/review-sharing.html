@@ -188,6 +188,9 @@
                     @if (delivery(); as details) {
                       @if (details.share === share.id) {
                         <p>{{ measurementLabel[details.measurement.status] }}</p>
+                        @if (measurementGuidance(details.measurement); as guidance) {
+                          <p>{{ guidance }}</p>
+                        }
                         @if (selectedSignals(details.measurement); as signals) {
                           <p>Requested signals {{ signals }}</p>
                         }

@@ -120,7 +120,15 @@
                 >{{ coverageLabels[entry.coverage] }}</span
               >
             </div>
-            @if (entry.measurement.status === 'Disabled') {
+            @if (measurementGuidance(entry.measurement); as guidance) {
+              <p>{{ guidance }}</p>
+            } @else if (
+              entry.measurement.status === 'Requested' && entry.coverage === 'NoEligibleActivity'
+            ) {
+              <p>
+                Measurement is enabled for this copy. Activity appears after a recipient opts in.
+              </p>
+            } @else if (entry.measurement.status === 'Disabled') {
               <p>Measurement disabled</p>
             }
             @if (entry.retainedFrom; as retained) {

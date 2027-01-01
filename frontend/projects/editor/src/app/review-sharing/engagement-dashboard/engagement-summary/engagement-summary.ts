@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, input, model } from '@angular/core';
+import { measurementGuidance } from '../../review-api';
 import {
   coverageLabels,
   linkMetrics,
@@ -19,6 +20,7 @@ export class EngagementSummary {
   readonly report = input.required<EngagementReport>();
   readonly expanded = model(false);
   protected readonly placementLabel = placementLabel;
+  protected readonly measurementGuidance = measurementGuidance;
   protected readonly coverageLabels = coverageLabels;
   protected readonly linkMetrics = linkMetrics;
   protected readonly measured = computed(() =>

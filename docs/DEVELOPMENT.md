@@ -738,7 +738,11 @@ An owner can request `WebActivity`, `ViewerActivity`, `DownloadRequests` and
 `LinkRequests` as a comma-separated enum string. Private exports accept only
 `None`. An enabled deployment pins its current policy version at issuance.
 A request made without approved policy stays ineligible if a deployment later
-enables measurement. Delivery proceeds in either case.
+enables measurement. Delivery proceeds in either case. In **Delivery settings**
+and the engagement report, check the eight-character copy ID. A copy created
+without a policy cannot collect activity. Once a policy is available, issue a
+new web link with the required signals and use the new URL. The original
+link remains accessible until expiry or withdrawal.
 
 Use the owner-authenticated `GET /v1/workspaces/{workspace}/distributions/{id}/measurement`
 to read requested signals, policy and collection versions, and current status.

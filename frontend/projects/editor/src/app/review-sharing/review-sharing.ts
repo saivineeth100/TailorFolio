@@ -26,6 +26,7 @@ import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-c
 import { defer, finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   linkMode,
+  measurementGuidance,
   measurementOptions,
   reviewApi,
   revisionNameLimit,
@@ -164,6 +165,7 @@ export class ReviewSharing implements OnInit {
   protected readonly hasWebLink = (share: Share) => share.sharePath !== '';
   protected readonly days = signal(7);
   protected readonly allowPdfDownload = signal(false);
+  protected readonly measurementGuidance = measurementGuidance;
   protected readonly measurementOptions = measurementOptions;
   protected readonly measurement = signal<readonly MeasurementSignal[]>([]);
   protected readonly linkChoices = signal<ReadonlyMap<string, LinkMode>>(new Map());
@@ -174,7 +176,7 @@ export class ReviewSharing implements OnInit {
   } | null>(null);
   protected readonly measurementLabel: Readonly<Record<MeasurementState['status'], string>> = {
     Off: 'Measurement off',
-    PolicyUnavailable: 'Measurement unavailable under the current policy',
+    PolicyUnavailable: 'Measurement unavailable for this link',
     Disabled: 'Measurement turned off',
     Inactive: 'Measurement closed',
     Requested: 'Measurement requested',

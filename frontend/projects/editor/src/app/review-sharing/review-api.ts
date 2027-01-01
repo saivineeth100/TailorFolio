@@ -71,6 +71,13 @@ export interface MeasurementState {
   readonly disabledAt: string | null;
 }
 
+export function measurementGuidance(state: MeasurementState): string {
+  if (state.status !== 'PolicyUnavailable') return '';
+  return state.policyVersion === null
+    ? 'This link was created before measurement was enabled. It cannot record visits. Use a new link with measurement selected.'
+    : 'The policy for this link is no longer active. Check the current policy before creating a new link.';
+}
+
 export type LinkMode = 'Direct' | 'Unmeasured' | 'Disabled';
 
 interface LinkChoice {
