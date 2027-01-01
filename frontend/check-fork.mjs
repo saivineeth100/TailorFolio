@@ -56,7 +56,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const revisionId = '48887ab9-a490-449a-a940-29dd07eaac35';
     const webPath = '/r/' + 'a'.repeat(64);
     const viewerPath = '/viewer/' + 'a'.repeat(64);
-    const portfolio = 'https://example.invalid/portfolio';
+    const portfolio = 'https://example.invalid/portfolio/' + 'long-destination'.repeat(7);
     const occurrence = '3feb26de-3eb3-4f37-84e8-e6d0abb2e324';
     const measurement = {
       requested: 'WebActivity',
@@ -607,6 +607,19 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .getByRole('checkbox', { name: 'Allow recipient PDF downloads on this link' })
       .check();
     await review.getByText('Measurement and destinations', { exact: true }).click();
+    for (const width of [966, 1440, 320]) {
+      await page.setViewportSize({ width, height: 650 });
+      const options = review.locator('.link-form details[open]');
+      const bounds = await options.boundingBox();
+      const grid = await review.locator('.share-grid').boundingBox();
+      assert.ok(bounds.width >= grid.width * 0.8, 'Expanded settings use the sharing width');
+      assert.ok(await options.evaluate((element) => element.scrollWidth <= element.clientWidth));
+      const address = await options.locator('.destination span').first().boundingBox();
+      const mode = await review.getByLabel(portfolio).boundingBox();
+      if (width >= 966) assert.ok(address.x + address.width <= mode.x);
+      else assert.ok(address.y + address.height <= mode.y);
+    }
+    await page.setViewportSize(viewport);
     const webMeasurement = review.getByRole('checkbox', { name: 'Web page activity' });
     assert.equal(await webMeasurement.isChecked(), false);
     await webMeasurement.press('Space');

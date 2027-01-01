@@ -1,5 +1,5 @@
 .sharing {
-  max-width: 77rem;
+  max-width: 68rem;
   padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 2.5rem;
   margin: auto;
   overflow-wrap: anywhere;
@@ -89,7 +89,7 @@
 }
 .share-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 29%);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
   border: 0;
@@ -98,8 +98,6 @@
   padding: 0;
 }
 .new-share {
-  grid-column: 2;
-  grid-row: 1;
   display: grid;
   gap: 1rem;
   min-width: 0;
@@ -117,17 +115,11 @@
   margin: 0 0 1rem;
   letter-spacing: -0.02em;
 }
-.new-share details {
-  font-size: var(--text-body);
-  margin: 0.7rem 0;
-  color: var(--workspace-action);
+.copies > .copy-row {
+  margin-bottom: 1rem;
 }
-.new-share details fieldset {
-  color: var(--workspace-ink);
-}
-.copies {
-  grid-column: 1;
-  grid-row: 1;
+.copies h3 {
+  margin: 0;
 }
 .delivery {
   border-top: 1px solid var(--workspace-border);
@@ -200,30 +192,7 @@
   padding-left: 0.75rem;
   margin-top: 0.9rem;
 }
-.empty {
-  text-align: center;
-  padding: clamp(1.5rem, 7vw, 5rem) 0.75rem;
-  border-top: 1px solid var(--workspace-border);
-}
-.empty svg {
-  color: var(--workspace-action);
-  display: block;
-  margin: 0 auto 1rem;
-  width: 2rem;
-  height: 2rem;
-}
-.empty p {
-  margin-top: 0.5rem;
-}
 @media (max-width: 52rem) {
-  .no-copies {
-    display: none;
-  }
-  .share-grid {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
   .new-share > section,
   .copies {
     padding: 1rem;

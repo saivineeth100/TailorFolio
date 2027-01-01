@@ -49,7 +49,7 @@ const dayMilliseconds = 24 * 60 * 60 * 1000;
   selector: 'app-review-sharing',
   imports: [DatePipe, DocumentPreview, EngagementDashboard],
   templateUrl: './review-sharing.html',
-  styleUrls: ['./review-sharing.scss', './sharing.scss'],
+  styleUrls: ['./review-sharing.scss', './sharing.scss', './link-options.scss'],
 })
 export class ReviewSharing implements OnInit {
   readonly workspace = input.required<string>();

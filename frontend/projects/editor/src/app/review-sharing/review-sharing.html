@@ -38,235 +38,228 @@
     </div>
     <p class="notice" role="status">{{ busy() && !preparingPdf() ? 'Working...' : message() }}</p>
     <fieldset class="share-grid" [disabled]="busy()">
-      <section class="copies" [class.no-copies]="!shares().length">
-        <h3>Links and files</h3>
-        @if (shares().length > 1) {
-          <button type="button" class="jump" (click)="newLink.focus()">
-            New link or PDF &darr;
-          </button>
-        }
-        @if (!shares().length) {
-          <div class="empty">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
-              />
-            </svg>
-            <strong>No links or files yet</strong>
-            <p>Create a link or prepare a PDF for this revision.</p>
+      @if (shares().length) {
+        <section class="copies">
+          <div class="copy-row">
+            <h3>Links and files</h3>
+            @if (shares().length > 1) {
+              <button type="button" (click)="newLink.focus()">New link or PDF &darr;</button>
+            }
           </div>
-        }
-        @for (share of shares(); track share.id) {
-          <article class="delivery" [attr.aria-label]="'Copy ' + share.id.slice(0, 8)">
-            <div class="copy-row">
-              <div class="copy-info">
-                <span class="copy-icon" [class.file]="!share.sharePath">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
+          @for (share of shares(); track share.id) {
+            <article class="delivery" [attr.aria-label]="'Copy ' + share.id.slice(0, 8)">
+              <div class="copy-row">
+                <div class="copy-info">
+                  <span class="copy-icon" [class.file]="!share.sharePath">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      @if (share.sharePath) {
+                        <path
+                          d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+                        />
+                      } @else {
+                        <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4" />
+                      }
+                    </svg>
+                  </span>
+                  <div>
+                    <strong>{{ share.sharePath ? 'Web link' : 'Clean PDF' }}</strong>
+                    <span class="code">{{ share.id.slice(0, 8) }}</span>
+                    @if (active(share)) {
+                      <p>
+                        <span class="live">{{ share.sharePath ? 'Active' : 'Private' }}</span>
+                        &middot; Expires {{ share.expiresAt | date: 'mediumDate' }}
+                      </p>
+                    } @else {
+                      <p>
+                        {{
+                          share.revokedAt
+                            ? 'Web link withdrawn'
+                            : 'Expired ' + (share.expiresAt | date: 'mediumDate')
+                        }}
+                      </p>
+                    }
+                  </div>
+                </div>
+                @if (active(share)) {
+                  <div class="copy-actions">
                     @if (share.sharePath) {
-                      <path
-                        d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
-                      />
-                    } @else {
-                      <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4" />
-                    }
-                  </svg>
-                </span>
-                <div>
-                  <strong>{{ share.sharePath ? 'Web link' : 'Clean PDF' }}</strong>
-                  <span class="code">{{ share.id.slice(0, 8) }}</span>
-                  @if (active(share)) {
-                    <p>
-                      <span class="live">{{ share.sharePath ? 'Active' : 'Private' }}</span>
-                      &middot; Expires {{ share.expiresAt | date: 'mediumDate' }}
-                    </p>
-                  } @else {
-                    <p>
-                      {{
-                        share.revokedAt
-                          ? 'Web link withdrawn'
-                          : 'Expired ' + (share.expiresAt | date: 'mediumDate')
-                      }}
-                    </p>
-                  }
-                </div>
-              </div>
-              @if (active(share)) {
-                <div class="copy-actions">
-                  @if (share.sharePath) {
-                    <button class="copy-link" type="button" (click)="copyLink(share.sharePath)">
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="8" y="8" width="12" height="13" rx="2" />
-                        <path d="M15 5V3H3v12h2" />
-                      </svg>
-                      Copy link
-                    </button>
-                    <a
-                      [href]="share.sharePath"
-                      aria-label="Open web link"
-                      rel="noreferrer"
-                      target="_blank"
-                      >Open
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M6 18 18 6M7 6h11v11" /></svg
-                    ></a>
-                    <button
-                      type="button"
-                      [attr.aria-expanded]="expanded() === share.id"
-                      [attr.aria-controls]="'actions-' + share.id"
-                      (click)="toggleActions(share.id)"
-                    >
-                      More
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                    </button>
-                  } @else {
-                    @if (preparingPdf() === share.id) {
-                      <span role="status">Preparing clean PDF...</span>
-                    } @else if (share.pdfReady) {
-                      <a [href]="ownerPdf(share)" download="resume.pdf">Download clean PDF</a>
-                    } @else {
-                      <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
-                        Retry preparing PDF
+                      <button class="copy-link" type="button" (click)="copyLink(share.sharePath)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="8" y="8" width="12" height="13" rx="2" />
+                          <path d="M15 5V3H3v12h2" />
+                        </svg>
+                        Copy link
                       </button>
+                      <a
+                        [href]="share.sharePath"
+                        aria-label="Open web link"
+                        rel="noreferrer"
+                        target="_blank"
+                        >Open
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M6 18 18 6M7 6h11v11" /></svg
+                      ></a>
+                      <button
+                        type="button"
+                        [attr.aria-expanded]="expanded() === share.id"
+                        [attr.aria-controls]="'actions-' + share.id"
+                        (click)="toggleActions(share.id)"
+                      >
+                        More
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                      </button>
+                    } @else {
+                      @if (preparingPdf() === share.id) {
+                        <span role="status">Preparing clean PDF...</span>
+                      } @else if (share.pdfReady) {
+                        <a [href]="ownerPdf(share)" download="resume.pdf">Download clean PDF</a>
+                      } @else {
+                        <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
+                          Retry preparing PDF
+                        </button>
+                      }
                     }
-                  }
-                </div>
-              }
-            </div>
-            @if (share.sharePath && active(share)) {
-              <div
-                [id]="'actions-' + share.id"
-                class="copy-options"
-                [hidden]="expanded() !== share.id"
-              >
-                <p>Access ends {{ share.expiresAt | date: 'medium' }}</p>
-                <div class="extra-actions">
-                  @if (canShareWithDevice) {
-                    <button type="button" (click)="shareLink(share.sharePath)">
-                      Share from device
-                    </button>
-                  }
-                  @if (preparingPdf() === share.id) {
-                    <span role="status">Preparing hosted PDF...</span>
-                  } @else if (share.pdfReady) {
-                    <a [href]="viewerPath(share)" rel="noreferrer" target="_blank"
-                      >Open hosted PDF</a
-                    >
-                    <button type="button" (click)="copyLink(viewerPath(share))">
-                      Copy PDF viewer link
-                    </button>
-                  } @else {
-                    <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
-                      Prepare hosted PDF
-                    </button>
-                  }
-
-                  <button
-                    type="button"
-                    [attr.aria-expanded]="delivery()?.share === share.id"
-                    [attr.aria-controls]="'delivery-' + share.id"
-                    [disabled]="!!pendingShare()"
-                    (click)="toggleDelivery(share)"
-                  >
-                    {{
-                      delivery()?.share === share.id
-                        ? 'Hide delivery settings'
-                        : 'Delivery settings'
-                    }}
-                  </button>
-
-                  <button
-                    type="button"
-                    class="withdraw"
-                    [disabled]="!!pendingShare()"
-                    (click)="confirmWithdraw.set(share.id)"
-                  >
-                    Withdraw link
-                  </button>
-                </div>
-                @if (confirmWithdraw() === share.id) {
-                  <div class="confirm">
-                    <p>Anyone using this link will lose access to the resume and its hosted PDF.</p>
-                    <button type="button" class="withdraw" (click)="withdraw(share)">
-                      Confirm withdrawal
-                    </button>
-                    <button type="button" (click)="confirmWithdraw.set(null)">Cancel</button>
                   </div>
                 }
-                <div [id]="'delivery-' + share.id">
-                  @if (delivery(); as details) {
-                    @if (details.share === share.id) {
-                      <p>{{ measurementLabel[details.measurement.status] }}</p>
-                      @if (selectedSignals(details.measurement); as signals) {
-                        <p>Requested signals {{ signals }}</p>
-                      }
+              </div>
+              @if (share.sharePath && active(share)) {
+                <div
+                  [id]="'actions-' + share.id"
+                  class="copy-options"
+                  [hidden]="expanded() !== share.id"
+                >
+                  <p>Access ends {{ share.expiresAt | date: 'medium' }}</p>
+                  <div class="extra-actions">
+                    @if (canShareWithDevice) {
+                      <button type="button" (click)="shareLink(share.sharePath)">
+                        Share from device
+                      </button>
+                    }
+                    @if (preparingPdf() === share.id) {
+                      <span role="status">Preparing hosted PDF...</span>
+                    } @else if (share.pdfReady) {
+                      <a [href]="viewerPath(share)" rel="noreferrer" target="_blank"
+                        >Open hosted PDF</a
+                      >
+                      <button type="button" (click)="copyLink(viewerPath(share))">
+                        Copy PDF viewer link
+                      </button>
+                    } @else {
+                      <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
+                        Prepare hosted PDF
+                      </button>
+                    }
 
-                      @if (details.measurement.status === 'Requested') {
-                        <p>
-                          Recipients choose whether to allow measurement. Load the engagement report
-                          to see recorded activity.
-                        </p>
-                      }
-                      @if (
-                        details.measurement.status === 'Requested' ||
-                        details.measurement.status === 'PolicyUnavailable'
-                      ) {
+                    <button
+                      type="button"
+                      [attr.aria-expanded]="delivery()?.share === share.id"
+                      [attr.aria-controls]="'delivery-' + share.id"
+                      [disabled]="!!pendingShare()"
+                      (click)="toggleDelivery(share)"
+                    >
+                      {{
+                        delivery()?.share === share.id
+                          ? 'Hide delivery settings'
+                          : 'Delivery settings'
+                      }}
+                    </button>
+
+                    <button
+                      type="button"
+                      class="withdraw"
+                      [disabled]="!!pendingShare()"
+                      (click)="confirmWithdraw.set(share.id)"
+                    >
+                      Withdraw link
+                    </button>
+                  </div>
+                  @if (confirmWithdraw() === share.id) {
+                    <div class="confirm">
+                      <p>
+                        Anyone using this link will lose access to the resume and its hosted PDF.
+                      </p>
+                      <button type="button" class="withdraw" (click)="withdraw(share)">
+                        Confirm withdrawal
+                      </button>
+                      <button type="button" (click)="confirmWithdraw.set(null)">Cancel</button>
+                    </div>
+                  }
+                  <div [id]="'delivery-' + share.id">
+                    @if (delivery(); as details) {
+                      @if (details.share === share.id) {
+                        <p>{{ measurementLabel[details.measurement.status] }}</p>
+                        @if (selectedSignals(details.measurement); as signals) {
+                          <p>Requested signals {{ signals }}</p>
+                        }
+
+                        @if (details.measurement.status === 'Requested') {
+                          <p>
+                            Recipients choose whether to allow measurement. Load the engagement
+                            report to see recorded activity.
+                          </p>
+                        }
+                        @if (
+                          details.measurement.status === 'Requested' ||
+                          details.measurement.status === 'PolicyUnavailable'
+                        ) {
+                          <button
+                            type="button"
+                            [disabled]="!!pendingShare()"
+                            (click)="disableMeasurement(share)"
+                          >
+                            Turn off measurement
+                          </button>
+                        }
                         <button
                           type="button"
                           [disabled]="!!pendingShare()"
-                          (click)="disableMeasurement(share)"
+                          (click)="openDelivery(share)"
                         >
-                          Turn off measurement
+                          Refresh settings
                         </button>
-                      }
-                      <button
-                        type="button"
-                        [disabled]="!!pendingShare()"
-                        (click)="openDelivery(share)"
-                      >
-                        Refresh settings
-                      </button>
-                      @if (details.links.length) {
-                        <ul class="delivery-destinations" aria-label="Destinations for this copy">
-                          @for (link of details.links; track link.occurrence) {
-                            <li>
-                              <span class="destination">{{ link.destination }}</span>
-                              @if (duplicatePlacements().get(link.slot); as placement) {
-                                <span class="delivery-placement">{{ placement }}</span>
-                              }
-                              <span>{{ link.disabled ? 'Disabled' : linkLabel[link.mode] }}</span>
-                              @if (link.mode === 'Unmeasured' && !link.disabled) {
-                                <button
-                                  type="button"
-                                  [attr.aria-label]="
-                                    'Disable link to ' +
-                                    link.destination +
-                                    (duplicatePlacements().get(link.slot)
-                                      ? ', ' + duplicatePlacements().get(link.slot)
-                                      : '')
-                                  "
-                                  [disabled]="!!pendingShare()"
-                                  (click)="disableLink(share, link)"
-                                >
-                                  Disable link
-                                </button>
-                              }
-                            </li>
-                          }
-                        </ul>
+                        @if (details.links.length) {
+                          <ul class="delivery-destinations" aria-label="Destinations for this copy">
+                            @for (link of details.links; track link.occurrence) {
+                              <li>
+                                <span class="destination">{{ link.destination }}</span>
+                                @if (duplicatePlacements().get(link.slot); as placement) {
+                                  <span class="delivery-placement">{{ placement }}</span>
+                                }
+                                <span>{{ link.disabled ? 'Disabled' : linkLabel[link.mode] }}</span>
+                                @if (link.mode === 'Unmeasured' && !link.disabled) {
+                                  <button
+                                    type="button"
+                                    [attr.aria-label]="
+                                      'Disable link to ' +
+                                      link.destination +
+                                      (duplicatePlacements().get(link.slot)
+                                        ? ', ' + duplicatePlacements().get(link.slot)
+                                        : '')
+                                    "
+                                    [disabled]="!!pendingShare()"
+                                    (click)="disableLink(share, link)"
+                                  >
+                                    Disable link
+                                  </button>
+                                }
+                              </li>
+                            }
+                          </ul>
+                        }
                       }
                     }
-                  }
+                  </div>
                 </div>
-              </div>
-            }
-          </article>
-        }
-        @if (nextShare()) {
-          <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
-        }
-      </section>
+              }
+            </article>
+          }
+          @if (nextShare()) {
+            <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
+          }
+        </section>
+      }
       <div class="new-share">
-        <section>
+        <section class="link-form">
           <h3 #newLink tabindex="-1">New web link</h3>
           @if (pendingShare(); as pending) {
             <button type="button" class="primary" (click)="createShare(pending.privateExport)">
@@ -281,43 +274,47 @@
               }}
             </button>
           } @else {
-            <label
-              >Link expiry
-              <select #expiry [value]="days()" (change)="days.set(+expiry.value)">
-                <option value="1">1 day</option>
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-              </select>
-            </label>
-            <label class="manual-approval">
-              <input
-                #download
-                type="checkbox"
-                [checked]="allowPdfDownload()"
-                (change)="allowPdfDownload.set(download.checked)"
-              />
-              Allow recipient PDF downloads on this link
-            </label>
+            <div class="link-basics">
+              <label
+                >Link expiry
+                <select #expiry [value]="days()" (change)="days.set(+expiry.value)">
+                  <option value="1">1 day</option>
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                </select>
+              </label>
+              <label class="manual-approval">
+                <input
+                  #download
+                  type="checkbox"
+                  [checked]="allowPdfDownload()"
+                  (change)="allowPdfDownload.set(download.checked)"
+                />
+                Allow recipient PDF downloads on this link
+              </label>
+            </div>
             <details>
               <summary>Measurement and destinations</summary>
-              <fieldset class="delivery-options">
+              <fieldset class="delivery-options signals">
                 <legend>Request measurement</legend>
-                <p>Off by default. Collection requires an approved policy and recipient choice.</p>
-                @for (option of measurementOptions; track option.value) {
-                  <label class="manual-approval">
-                    <input
-                      #requested
-                      type="checkbox"
-                      [checked]="
-                        measurement().includes(option.value) &&
-                        (option.value !== 'DownloadRequests' || allowPdfDownload())
-                      "
-                      [disabled]="option.value === 'DownloadRequests' && !allowPdfDownload()"
-                      (change)="setMeasurement(option.value, requested.checked)"
-                    />
-                    {{ option.label }}
-                  </label>
-                }
+                <p>Off by default. Collection requires an approved policy and recipient consent.</p>
+                <div class="signal-options">
+                  @for (option of measurementOptions; track option.value) {
+                    <label class="manual-approval">
+                      <input
+                        #requested
+                        type="checkbox"
+                        [checked]="
+                          measurement().includes(option.value) &&
+                          (option.value !== 'DownloadRequests' || allowPdfDownload())
+                        "
+                        [disabled]="option.value === 'DownloadRequests' && !allowPdfDownload()"
+                        (change)="setMeasurement(option.value, requested.checked)"
+                      />
+                      {{ option.label }}
+                    </label>
+                  }
+                </div>
               </fieldset>
               @if (frozen()?.destinations?.length) {
                 <fieldset class="delivery-options">
@@ -328,10 +325,12 @@
                   @for (link of frozen()?.destinations; track link.handle) {
                     @if (webDestination(link.destination)) {
                       <label class="destination">
-                        <span>{{ link.destination }}</span>
-                        @if (duplicatePlacements().get(link.handle); as placement) {
-                          <span class="delivery-placement">{{ placement }}</span>
-                        }
+                        <span
+                          >{{ link.destination }}
+                          @if (duplicatePlacements().get(link.handle); as placement) {
+                            <span class="delivery-placement">{{ placement }}</span>
+                          }
+                        </span>
                         <select
                           #mode
                           [value]="linkChoices().get(link.handle) ?? 'Direct'"
@@ -356,8 +355,10 @@
         </section>
         @if (!pendingShare()) {
           <section class="export">
-            <h3>Clean PDF</h3>
-            <p>Download a copy with direct links and no tracking.</p>
+            <div>
+              <h3>Clean PDF</h3>
+              <p>Download a copy with direct links and no tracking.</p>
+            </div>
             <button type="button" (click)="createShare(true)">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
