@@ -25,11 +25,11 @@ These four public logins share **TailorFolio Studio**. Use fictional information
 
 The original `demo@user.com` / `Demo@123456` login retains its old workspace and can also access TailorFolio Studio as an editor. Public logins cannot use password recovery or site-wide administration. The four example roles are fixed in the studio. Try changing roles in a new workspace.
 
-1. Sign in as the editor. If the studio is empty, choose **Add sample resumes**. Open a draft, save a design or choose **Review saved draft** to save its default layout.
+1. Sign in as the editor. If the studio is empty, choose **Add sample resumes**. Open a draft, save a design or choose **Review and sharing** then **Review saved draft** to save its default layout.
 2. Sign in as the reviewer. Open the same draft, choose **Review saved draft**, give the revision a name and approve it.
 3. Choose **Saved resumes** to open or print any approved version. Editors and admins can use **Restore as copy** to start a new draft without changing the original.
-4. As an editor or admin, open a saved revision and create a web link. Use **Sharing** to open the revision, copy or withdraw its links and check engagement.
-5. Choose **Workspaces** to create another space. Under **Members**, add a registered, confirmed account by email. Members can read the entire workspace. Remove a member to end their access.
+4. As an editor or admin, open a saved revision and create a web link. Use **Sharing** to open the revision and copy or withdraw its links. **View engagement report** opens a separate page. **Back to sharing** returns to the revision.
+5. Choose **Workspaces** to create another space. Workspace admins can rename the space and use **Members** to add a confirmed account by email, edit its role or remove it. Members can read the entire workspace. Owners can delete eligible workspaces by typing the current name. Deletion withdraws shared links and hides the workspace from all members.
 
 ### MCP access
 
@@ -37,11 +37,11 @@ A signed-in user can grant an MCP client access within a workspace. Use the work
 
 ## Open Design Studio
 
-In **Drafts**, open a draft, then choose **Design** in the resume toolbar. If you have unsaved wording changes, select **Save this resume** first.
+Open a draft to start in Design Studio. Choose **Layouts** (**Layout** on phones) and select a layout to update the canvas immediately. Use **Undo** to go back, or **Save design** to keep it. Choose **Print preview** to check the pages. On phones, open **Live view** first.
 
 In an empty workspace, choose **Add sample resumes** to save two drafts and a sample master profile. Open either draft to try Design Studio. Reviewers and admins can approve either sample. The samples and your edits remain available after a reload.
 
-In **Design**, choose **Components** to build a reusable block. Save the component, apply it to a record and save the design. Use **Preview** to check the print layout. In **Review and sharing**, review the saved draft and have a reviewer or admin approve a revision before creating a link. Withdrawing a link stops future access through that link.
+In **Design**, choose **Components** to build a reusable block. Save the component, apply it to a record and save the design. Open the **Review and sharing** dialog and choose **Review saved draft**. A reviewer or admin can give the revision a name and approve it before an editor creates a link. Withdrawing a link stops future access through that link.
 
 ## For developers
 

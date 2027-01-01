@@ -21,7 +21,6 @@ import {
   type DesignSnapshot,
   type DraftDesign,
   type LayoutCandidate,
-  type LayoutTrial,
   type NamedWrite,
   type PlacementReview,
   type StudioLibrary,
@@ -44,6 +43,9 @@ const previewDelayMs = 200;
   styleUrl: './draft-design.scss',
 })
 export class DraftDesignEditor implements OnInit {
+  readonly editFields = output<void>();
+  readonly allowTailoring = input(false);
+  readonly tailor = output<void>();
   readonly sharedToolbar = input(false);
   readonly toolbar = viewChild<TemplateRef<unknown>>('designToolbar');
   readonly workspace = input.required<string>();
@@ -69,8 +71,6 @@ export class DraftDesignEditor implements OnInit {
   protected readonly savedComponent = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly comparison = signal<StudioLibrary['components'][number] | null>(null);
   protected readonly review = signal<readonly PlacementReview[]>([]);
-  private readonly arrangements = new Map<string, LayoutTrial>();
-  protected readonly layoutTrial = signal<LayoutTrial | null>(null);
   protected readonly preview = signal<StudioPreview | null>(null);
   protected readonly previewPending = signal(false);
   protected readonly previewError = signal('');
@@ -94,22 +94,21 @@ export class DraftDesignEditor implements OnInit {
       return this.preview()
         ? 'Provisional preview. Updating the design.'
         : 'Loading design preview.';
-    if (this.layoutTrial()) return 'Preview only. Apply the layout, then save your design.';
     return this.edited()
       ? 'Provisional preview of the unsaved design.'
       : 'Select text for options. Double-click editable text to type.';
   });
   protected readonly componentDirty = signal(false);
   private readonly unsaved = computed(
-    () => this.edited() || this.componentDirty() || !!this.layoutTrial() || !!this.retry(),
+    () => this.edited() || this.componentDirty() || !!this.retry(),
   );
 
   constructor() {
     effect(() => this.dirtyChange.emit(this.unsaved()));
     effect(() => this.busyChange.emit(this.busy()));
     effect((onCleanup) => {
-      const candidate = this.candidate(this.layoutTrial()?.design ?? this.design());
-      const delay = this.edited() && !this.layoutTrial();
+      const candidate = this.candidate(this.design());
+      const delay = this.edited();
       const api = this.api();
       this.previewRequest();
       if (!candidate || this.stale()) return;
@@ -157,7 +156,6 @@ export class DraftDesignEditor implements OnInit {
       this.history.set([]);
       this.future.set([]);
       this.review.set([]);
-      this.endTrial();
       this.stale.set(false);
       this.retry.set(null);
       this.preview.set(null);
@@ -209,16 +207,15 @@ export class DraftDesignEditor implements OnInit {
     this.previewRequest.update((request) => request + 1);
   }
 
-  protected tryLayout({ template, applyTheme }: { template: StudioTemplate; applyTheme: boolean }) {
+  protected chooseLayout({
+    template,
+    applyTheme,
+  }: {
+    template: StudioTemplate;
+    applyTheme: boolean;
+  }) {
     const candidate = this.candidate();
     if (!candidate || this.busy() || this.readOnly() || this.stale()) return;
-    const arranged = this.arrangements.get(template.id);
-    if (arranged) {
-      this.status.set('');
-      this.preview.set(null);
-      this.layoutTrial.set(arranged);
-      return;
-    }
     this.read(
       this.api().layout({
         ...candidate,
@@ -226,45 +223,16 @@ export class DraftDesignEditor implements OnInit {
         applyTheme,
       }),
       (layout) => {
-        this.preview.set(null);
-        this.layoutTrial.set({ ...layout, name: template.name });
+        this.change(layout.design);
+        this.review.set(layout.review);
+        this.status.set('Layout updated. Undo to revert or save to keep it.');
       },
     );
   }
 
-  protected arrangeTrial(design: DraftDesign) {
-    const current = this.layoutTrial();
-    if (!current || this.busy() || this.stale() || this.readOnly()) return;
-    const arranged = { ...current, design };
-    if (design.template) this.arrangements.set(design.template.id, arranged);
-    this.layoutTrial.set(arranged);
-  }
-
-  private endTrial() {
-    this.arrangements.clear();
-    this.layoutTrial.set(null);
-  }
-
-  protected applyLayout() {
-    const trial = this.layoutTrial();
-    if (!trial || !this.preview() || this.previewPending() || this.stale() || this.readOnly())
-      return;
-    this.change(trial.design);
-    this.review.set(trial.review);
-    this.endTrial();
-    this.status.set('Layout applied. Save the design to keep it.');
-  }
-
-  protected cancelLayout() {
-    this.endTrial();
-    this.preview.set(null);
-    this.status.set('Layout trial canceled.');
-  }
-
   protected saveDesign() {
     const candidate = this.candidate();
-    if (!candidate || !this.canSave() || this.layoutTrial() || this.stale() || this.readOnly())
-      return;
+    if (!candidate || !this.canSave() || this.stale() || this.readOnly()) return;
     if (
       candidate.design.unplaced.length &&
       !window.confirm(

@@ -29,31 +29,22 @@
     }
   </p>
   @if (snapshot()) {
-    <nav class="views" aria-label="Resume views" [inert]="panelBusy()">
-      <button type="button" [attr.aria-pressed]="mode() === 'Content'" (click)="open('Content')">
-        Content
-      </button>
-      <button
-        type="button"
-        data-open-design
-        [disabled]="busy()"
-        [attr.aria-pressed]="designOpen()"
-        (click)="open('Design')"
-      >
-        Design
-      </button>
-      <button type="button" [attr.aria-pressed]="mode() === 'Preview'" (click)="open('Preview')">
-        Preview
-      </button>
-      @if (snapshot()?.draft?.application) {
-        <button type="button" [attr.aria-pressed]="tailoringOpen()" (click)="open('Tailoring')">
-          Tailoring
+    <div class="document-actions">
+      @if (designOpen()) {
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          [disabled]="designBusy() || busy()"
+          (click)="reviewOpen.set(true)"
+        >
+          Review<span class="sharing-label"> and sharing</span>
+        </button>
+      } @else {
+        <button type="button" [disabled]="busy() || panelBusy()" (click)="open('Design')">
+          Back to design
         </button>
       }
-      <button type="button" [attr.aria-pressed]="reviewOpen()" (click)="open('Review')">
-        Review<span class="sharing-label"> and sharing</span>
-      </button>
-    </nav>
+    </div>
   }
   @if (snapshot() && !panelOpen()) {
     <div class="actions">
@@ -133,19 +124,23 @@
       (reloadDraft)="refresh()"
     />
   }
-  @if (reviewVisited()) {
-    <app-review-sharing
-      [hidden]="!reviewOpen()"
-      [activeView]="reviewOpen()"
-      [onePageGoal]="onePageGoal()"
-      [workspace]="workspace()"
-      [draft]="id()"
-      [draftVersion]="current.draft.version"
-      [itemNames]="itemNames()"
-      [blocked]="reviewBlocked()"
-      (layoutSaved)="designVisited.set(false); designSaved($event)"
-      (busyChange)="reviewBusy.set($event)"
-    />
+  @if (reviewOpen()) {
+    <app-workspace-dialog
+      [heading]="current.draft.title"
+      [busy]="reviewBusy()"
+      (cancelled)="closeReview()"
+    >
+      <app-review-sharing
+        [onePageGoal]="onePageGoal()"
+        [workspace]="workspace()"
+        [draft]="id()"
+        [draftVersion]="current.draft.version"
+        [itemNames]="itemNames()"
+        [blocked]="reviewBlocked()"
+        (layoutSaved)="reviewedLayout($event)"
+        (busyChange)="reviewBusy.set($event)"
+      />
+    </app-workspace-dialog>
   }
 }
 
@@ -204,6 +199,9 @@
     [styleTarget]="styleTarget()"
     [wording]="studioWording()"
     (editField)="editInDesign($event)"
+    (editFields)="open('Content')"
+    [allowTailoring]="!!snapshot()?.draft?.application"
+    (tailor)="open('Tailoring')"
     (saveWording)="save()"
     (discardWording)="discardWording()"
     [readOnly]="designReadOnly()"
@@ -224,7 +222,7 @@
   <p class="notice" role="status">{{ validation() }}</p>
 }
 
-@if (!panelOpen() && !snapshot() && !busy()) {
+@if (!snapshot() && !busy()) {
   <p class="notice"><button type="button" (click)="refresh()">Retry loading resume</button></p>
 }
 
@@ -257,12 +255,7 @@
 }
 
 @if (content(); as draft) {
-  <main
-    class="workspace"
-    [hidden]="panelOpen()"
-    [class.preview-active]="mode() === 'Preview'"
-    [class.tools-open]="toolsOpen()"
-  >
+  <main class="workspace" [hidden]="panelOpen()" [class.tools-open]="toolsOpen()">
     @if (mode() === 'Content') {
       <div class="mobile-tools">
         @if (!toolsOpen() && selected(); as field) {
@@ -382,8 +375,6 @@
             />
             One-page goal
           </label>
-        } @else if (mode() === 'Preview') {
-          <button type="button" (click)="paperLayout.set(true)">Show print layout</button>
         }
         <tf-document-preview
           [printable]="!panelOpen()"

@@ -19,6 +19,7 @@
       }
       <p>Choose where to work. Your role can vary by workspace.</p>
     </div>
+    <button class="primary" (click)="prompt({ kind: 'Create workspace' })">Create workspace</button>
   </div>
   <div class="directory">
     @for (item of account.spaces(); track item.id) {
@@ -36,18 +37,24 @@
       </a>
     }
   </div>
-  <form (submit)="$event.preventDefault(); create(name.value)">
-    <label
-      >New workspace name<input #name required maxlength="80" placeholder="e.g. Product team"
-    /></label>
-    <button class="primary" [disabled]="busy()">Create workspace</button>
-  </form>
 } @else {
   @if (space(); as current) {
     <div class="heading">
       <div>
         <h1>{{ current.name }}</h1>
       </div>
+      @if (current.role === 'Admin') {
+        <div class="manage">
+          <button (click)="prompt({ kind: 'Rename workspace', space: current })">
+            Rename workspace
+          </button>
+          @if (current.canDelete) {
+            <button class="danger" (click)="prompt({ kind: 'Delete workspace', space: current })">
+              Delete workspace
+            </button>
+          }
+        </div>
+      }
       <div class="permission">
         <strong>{{ current.role }}</strong>
         <small>
@@ -86,46 +93,35 @@
     </nav>
   }
   @if (page() === 'Members') {
-    <h2>Workspace members</h2>
-    <form
-      #invite
-      (submit)="$event.preventDefault(); change(email.value, access.value, null, invite)"
-    >
-      <label
-        >Registered email<input #email type="email" placeholder="name@example.com" required
-      /></label>
-      <label
-        >Workspace role<select #access>
-          @for (role of roles; track role) {
-            <option>{{ role }}</option>
-          }
-        </select></label
-      >
-      <button class="primary" [disabled]="busy()">Add member</button>
-    </form>
-    <p>Members can read the full profile and every draft. Only add people you trust.</p>
+    <div class="heading">
+      <div>
+        <h2>Workspace members</h2>
+        <p>Members can read the full profile and every draft. Only add people you trust.</p>
+      </div>
+      <button class="primary" [disabled]="busy()" (click)="prompt({ kind: 'Add member' })">
+        Add member
+      </button>
+    </div>
     <ul>
       @for (item of members(); track item.email) {
         <li>
-          <strong>{{ item.email }}</strong>
-          @if (item.fixed) {
-            <span>{{ item.role }}</span>
-          } @else {
-            <select #role [attr.aria-label]="'Role for ' + item.email" [disabled]="busy()">
-              @for (choice of roles; track choice) {
-                <option [selected]="choice === item.role">{{ choice }}</option>
-              }
-            </select>
-            <button [disabled]="busy()" (click)="change(item.email, role.value, item.role)">
-              Save role
+          <strong>{{ item.email }}</strong><span>{{ item.role }}</span>
+          @if (!item.fixed) {
+            <button [disabled]="busy()" (click)="prompt({ kind: 'Edit member', member: item })">
+              Edit role
             </button>
-            <button [disabled]="busy()" (click)="change(item.email, null, item.role)">
+            <button
+              class="danger"
+              [disabled]="busy()"
+              (click)="prompt({ kind: 'Remove member', member: item })"
+            >
               Remove
             </button>
           }
         </li>
       }
     </ul>
+    <p>Owner and demo roles are fixed. Another admin can change your own assigned role.</p>
     <button (click)="loadMembers()" [disabled]="busy()">Refresh members</button>
   } @else if (page() !== 'Drafts') {
     @let sharing = page() === 'Sharing';
@@ -162,21 +158,6 @@
             {{ sharing ? 'Manage links' : 'Open revision' }} &rarr;
           </button>
         </li>
-        @if (restore()?.id === item.id) {
-          <li>
-            <form (submit)="$event.preventDefault(); copy(item, title.value)">
-              <label
-                >New draft title<input
-                  #title
-                  maxlength="160"
-                  required
-                  [value]="(item.title + ' - Revision ' + item.number).slice(0, 160)"
-              /></label>
-              <button class="primary" [disabled]="busy()">Create draft copy</button>
-              <button type="button" (click)="restore.set(null)" [disabled]="busy()">Cancel</button>
-            </form>
-          </li>
-        }
       } @empty {
         @if (!busy() && !message()) {
           <li>
@@ -199,7 +180,103 @@
     }
   }
 }
-@if (busy() || message()) {
+@if (action(); as dialog) {
+  <app-workspace-dialog
+    [heading]="dialog.kind"
+    [busy]="busy()"
+    [error]="message()"
+    [action]="
+      dialog.kind === 'Edit member' || dialog.kind === 'Rename workspace'
+        ? 'Save changes'
+        : dialog.kind === 'Restore as copy'
+          ? 'Create draft copy'
+          : dialog.kind
+    "
+    [destructive]="dialog.kind === 'Remove member' || dialog.kind === 'Delete workspace'"
+    (cancelled)="action.set(null); message.set('')"
+    (submitted)="save(dialog, $event)"
+  >
+    @switch (dialog.kind) {
+      @case ('Create workspace') {
+        <label
+          >New workspace name<input
+            name="name"
+            maxlength="80"
+            required
+            placeholder="e.g. Product team"
+        /></label>
+        <p>You will be the owner. Add teammates from Members.</p>
+      }
+      @case ('Rename workspace') {
+        <label
+          >Workspace name<input name="name" [value]="dialog.space.name" maxlength="80" required
+        /></label>
+        <p>Everyone in this workspace will see the new name.</p>
+      }
+      @case ('Delete workspace') {
+        <p>
+          All members will lose access to the drafts and saved revisions. Shared links will stop
+          working. This cannot be undone here.
+        </p>
+        <label
+          >Type <strong>{{ dialog.space.name }}</strong> to confirm<input
+            name="name"
+            required
+            autocomplete="off"
+        /></label>
+      }
+      @case ('Remove member') {
+        <p>
+          Remove <strong>{{ dialog.member.email }}</strong> from {{ space()?.name }}? They will lose
+          workspace and MCP access. Their work will stay here.
+        </p>
+      }
+      @case ('Restore as copy') {
+        <label
+          >New draft title<input
+            name="name"
+            maxlength="160"
+            required
+            [value]="(dialog.item.title + ' - Revision ' + dialog.item.number).slice(0, 160)"
+        /></label>
+        <p>The saved revision and its links will stay unchanged.</p>
+      }
+      @default {
+        @if (dialog.kind === 'Add member') {
+          <label
+            >Registered email<input
+              name="email"
+              type="email"
+              required
+              placeholder="name@example.com"
+          /></label>
+        } @else if (dialog.kind === 'Edit member') {
+          <p>{{ dialog.member.email }}</p>
+        }
+        <label
+          >Workspace role<select name="role" #access (change)="roleHint.set(access.value)">
+            @for (role of roles; track role) {
+              <option [selected]="dialog.kind === 'Edit member' && role === dialog.member.role">
+                {{ role }}
+              </option>
+            }
+          </select></label
+        >
+        <p>
+          {{
+            roleHint() === 'Admin'
+              ? 'Manage members, edit resumes, approve revisions and share links.'
+              : roleHint() === 'Editor'
+                ? 'Edit drafts and designs and manage sharing.'
+                : roleHint() === 'Reviewer'
+                  ? 'Review drafts and approve or rename revisions.'
+                  : 'Read and print drafts and saved revisions.'
+          }}
+        </p>
+      }
+    }
+  </app-workspace-dialog>
+} @else if (busy() || message()) {
   <p role="status">{{ busy() ? 'Loading...' : message() }}</p>
 }
 <div [hidden]="!!detail() || page() !== 'Drafts'"><ng-content /></div>

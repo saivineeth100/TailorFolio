@@ -221,7 +221,7 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
     await button('Retry creation').tap();
     await page
       .locator('app-fork-editor')
-      .getByRole('heading', { name: 'Graduate resume' })
+      .getByRole('heading', { name: 'Graduate resume', exact: true })
       .waitFor();
     await page
       .locator('app-fork-editor')
@@ -236,7 +236,7 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
     await button('Retry copy').tap();
     await page
       .locator('app-fork-editor')
-      .getByRole('heading', { name: 'Graduate resume copy' })
+      .getByRole('heading', { name: 'Graduate resume copy', exact: true })
       .waitFor();
     await page
       .locator('app-fork-editor')
@@ -245,7 +245,7 @@ test('mobile resume library creates, copies, reopens, and clears private covers 
     await button('Graduate resume').tap();
     await page
       .locator('app-fork-editor')
-      .getByRole('heading', { name: 'Graduate resume' })
+      .getByRole('heading', { name: 'Graduate resume', exact: true })
       .waitFor();
     await page
       .locator('app-fork-editor')

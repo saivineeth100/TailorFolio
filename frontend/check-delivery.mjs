@@ -143,11 +143,6 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     const button = (name) => page.getByRole('button', { name, exact: true });
     const click = (name) => button(name).click();
     const field = (name) => page.getByLabel(name, { exact: true });
-    const view = (name) =>
-      page
-        .getByRole('navigation', { name: 'Resume views' })
-        .getByRole('button', { name, exact: true })
-        .click();
     const mobile = { width: 360, height: 800 };
     const title = 'Product engineer';
     const summary = 'I design accessible maps.';
@@ -200,6 +195,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await page.getByText('2 of 2 profile entries selected.').waitFor();
     assert.equal(await page.getByText(note).count(), 0);
     await click('Create draft');
+    await click('Edit fields');
     await button(summary + ' / Inspect Summary').click();
     await field('Only in this resume').fill(revised);
     await click('Apply wording');
@@ -208,7 +204,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await click('Redo');
     await click('Save this resume');
     await page.getByText('Saved.', { exact: true }).waitFor();
-    await view('Design');
+    await click('Back to design');
     await click('Components');
     await page.getByRole('combobox', { name: 'Record type' }).selectOption({ label: 'Project' });
     await click('New component');
@@ -240,8 +236,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await page.reload();
     await click(title);
     await page.setViewportSize(mobile);
-    await view('Preview');
-    await click('Show print layout');
+    await click('Live view');
+    await click('Print preview');
     const printed = async () => {
       await button('Print resume').waitFor();
       const output = await annotations(await page.pdf({ preferCSSPageSize: true }));
@@ -263,7 +259,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     };
     await printed();
     await page.setViewportSize({ width: 1280, height: 900 });
-    await view('Review and sharing');
+    await click('Review and sharing');
     await click('Review saved draft');
     await page.setViewportSize(mobile);
     await click('View print preview');
@@ -306,10 +302,12 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await guest.reload();
     await guest.getByText('This share is unavailable.').waitFor();
     assert.equal(await guest.getByText(revised).count(), 0);
+    await click('Close dialog');
     await click('My resumes');
     await click('Copy a draft');
     await field('New resume title').fill('Second role');
     await click('Create copy');
+    await click('Edit fields');
     await click(revised + ' / Inspect Summary');
     await field('Only in this resume').fill('I map walking routes.');
     await click('Apply wording');
@@ -317,14 +315,17 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await page.getByText('Saved.', { exact: true }).waitFor();
     await page.reload();
     await click('Second role');
+    await click('Edit fields');
     await button('I map walking routes. / Inspect Summary').waitFor();
     await click('My resumes');
     await click(title);
+    await click('Edit fields');
     await button(revised + ' / Inspect Summary').waitFor();
     await click('My resumes');
     await click('Master profile');
     assert.equal(await field('Summary').inputValue(), summary);
     await click('My resumes');
+    await page.setViewportSize(mobile);
     // A manual resume must not inherit the previously selected master profile.
     for (const [mode, name, text] of [
       ['Write from scratch', 'Writing sample', 'I drew thirty trail maps.'],
@@ -336,8 +337,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
       const manual = mode === 'Write from scratch';
       await field(manual ? 'Text block 1' : 'Resume-only text (optional)').fill(text);
       await click('Create draft');
-      await view('Preview');
-      await click('Show print layout');
+      await click('Live view');
+      await click('Print preview');
       await button('Print resume').waitFor();
       const paper = await annotations(await page.pdf({ preferCSSPageSize: true }));
       assert.ok(paper.text.includes(text));
@@ -572,7 +573,7 @@ test('tracks a consenting visit, direct link and hosted PDF before the worker ru
     await guest.goto(new URL(web, origin).href);
     await guest.getByRole('button', { name: 'Continue without measurement' }).click();
     await guest.getByText('Activity measurement is off for this visit.').waitFor();
-    const empty = await loadReport(page);
+    const empty = await loadReport(page, 'View engagement report');
     await empty.getByText(/No eligible activity/).waitFor();
     await guest.reload();
     await Promise.all([signal('page-visible'), signal('pixel'), accept.click()]);

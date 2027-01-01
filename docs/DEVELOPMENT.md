@@ -58,8 +58,8 @@ Use **Create account** with a private address and enter the single-use verificat
 
 Use a fresh test account with editor access and synthetic details. Anyone with the same shared login can see its saved profile. The editor saves master profiles, job context, print settings and [private drafts](#independent-drafts-b06) on the server.
 
-1. Choose **Add sample resumes** on the empty home screen. Open **.NET SDK Developer**, select a project overview and edit the wording. Save, reload and open **Design studio**. Check **FinTech Systems Architect** and **Master profile** for their independent wording.
-2. Choose **Create a resume** to select profile fields, or **Copy a draft** to fork a saved resume. On phones, switch between **Content** and **Preview**. Open **Design studio** from the saved resume toolbar.
+1. Choose **Add sample resumes** on the empty home screen. Open **.NET SDK Developer**, select a project overview and edit the wording. Save, reload and reopen the draft in Design Studio. Check **FinTech Systems Architect** and **Master profile** for their independent wording.
+2. Choose **Create a resume** to select profile fields, or **Copy a draft** to fork a saved resume. Drafts open directly in Design Studio. On phones, choose **Live view** then **Print preview**. Use **Edit fields** for detailed content changes.
 3. In a fresh workspace with an incomplete profile, open **Master profile** and add education without employment. Switch sections and return to confirm the values remain.
 4. Enter two roles with the same employer, title and dates. Choose **Keep both**. Add two achievements to one role and edit each separately. Check that private notes and evidence stay out of the entry preview.
 5. Enter an end date before the start date, then correct it. Try a year or year and month when the exact day is unknown.
@@ -78,6 +78,7 @@ Open `/admin/editor?view=workspaces` to list owned and joined spaces. A personal
 The following routes require the editor session. Include the antiforgery token on writes.
 
 - `GET /v1/workspaces` lists available workspaces. POST a JSON object with a `name` to create one. The existing `/v1/workspaces/current` endpoint includes all memberships and homepage permissions alongside the default ID.
+- `PUT /v1/workspaces/{id}` accepts `name` and `expectedName` for an admin rename. Owners can send `DELETE` to the same path with `expectedName` when `canDelete` is true. A stale name fails with a conflict. Deletion hides the workspace, blocks member and MCP access and withdraws its shared links. The demo studio, workspaces serving the homepage and required personal workspaces are protected.
 - `GET /v1/workspaces/{id}/members` lists confirmed members for workspace admins. POST `email`, `role` and `expectedRole` to the same path. Use a null expected role to add a member or a null role to remove one. A conflict requires refreshing the list.
 - `GET /v1/workspaces/{id}/library` returns up to 50 saved revisions ordered by creation time and ID. Pass the last ID in `after` for the next page. Editors and admins can filter to versions with link history using `sharing=true`.
 
@@ -488,7 +489,7 @@ Sign in with a synthetic account. In **My resumes**, create a draft from saved p
 
 In one resume, tailor two descriptive fields. Hide and show one, then reset only that field from **Compare wording and reset**. Compare the saved source, current source and draft wording after editing the master in another tab. Use **Keep this wording** to retain reviewed local wording while accepting the current source version. A lock protects a field from automated changes, and the owner can still make deliberate edits.
 
-On a narrow viewport, move a content item with **Move up** or **Move down** using the keyboard or touch. Undo and redo the move, open **Preview**, save and reload. The provisional content preview follows the current item order. Authored design trees define the layout and reading order of their resolved documents.
+On a narrow viewport, use **Edit fields** then **Edit content**. Move a content item with **Move up** or **Move down** using the keyboard or touch. Undo and redo the move, choose **Back to page**, save and reload. The provisional content preview follows the current item order. Authored design trees define the layout and reading order of their resolved documents.
 
 Open the same resume in two tabs. Change the same field and a different field in the second tab, then save the first tab. On the second tab, attempt to save and choose **Load latest version**. Review the overlapping wording before choosing a version. Check that the independent edit survives, save and reopen the resume. To exercise recovery from an unconfirmed save, interrupt the response and retry the same request.
 
@@ -502,7 +503,7 @@ GET `/v1/workspaces/{workspace}/resumes/{id}/design` for the active design and c
 
 ### Design studio (W07)
 
-Open a saved resume and choose **Design**. The shared header keeps the resume views together. In **Content** and **Preview**, the page icon switches between **Full page** and **Reading view**. In **Design**, the header actions control design history, preview refresh and saving. Save pending content changes before opening the studio. On desktop, use the left panel for layouts, themes, components and selection settings. The **Structure** panel on the right lists sections and blocks. Hover over a section in the preview to reveal its drag handle, column picker and order arrows. Drop above or below another section to reorder it or switch columns. The same drag works in **Sections**, where you can also drop on an empty column. Open the three-dot menu beside a section to place or reorder it without dragging. Select text in the preview to see the containing section and edit the block. The left inspector opens **Content** with the selected field first. Edit wording and choose **Save wording** or **Discard**. Direct text bindings preview as you type. Links and composed captions refresh after saving. Protected facts are read-only. Save or undo pending design changes before editing wording. Switch to **Style** or **Component** for appearance and binding options. On phones, use **Live view** to see the selection and close properties to return to the list.
+Open a draft to start in Design Studio. The header contains review, undo, redo, preview refresh and save actions. Choose **Edit fields** in the section controls for detailed field editing and **Back to design** to return. On desktop, use the left panel for layouts, themes, components and selection settings. The **Structure** panel on the right lists sections and blocks. Hover over a section in the preview to reveal its drag handle, column picker and order arrows. Drop above or below another section to reorder it or switch columns. The same drag works in **Sections**, where you can also drop on an empty column. Open the three-dot menu beside a section to place or reorder it without dragging. Select text in the preview to see the containing section and edit the block. The left inspector opens **Content** with the selected field first. Edit wording and choose **Save wording** or **Discard**. Direct text bindings preview as you type. Links and composed captions refresh after saving. Protected facts are read-only. Save or undo pending design changes before editing wording. Switch to **Style** or **Component** for appearance and binding options. On phones, use **Live view** to see the selection and close properties to return to the list.
 
 On desktop, double-click editable text or focus it and press F2 to type on the canvas. Escape ends inline typing and keeps the edit pending. Select another field to continue editing. **Save wording** and **Discard** apply to the whole batch. Click empty paper with no pending wording to open Components. The toolbar can hide either pane, zoom the canvas or open a paginated **Print preview**. **Back to edit** restores the panels.
 
@@ -520,17 +521,17 @@ In **Themes**, create a named set of design settings and apply a specific saved 
 
 Use **Save as new template** to capture the candidate layout. The server exports structural slots, pinned component and theme references, and style tokens. Resume wording, private captions, and draft item identities stay in the source draft. Apply the saved template to a different resume, check the candidate preview and unplaced-item list, and place the intended items before saving.
 
-The studio uses the owner-scoped `/v1/workspaces/{workspace}/design-studio` routes. Preview and layout planning validate the candidate against the expected draft version and the selected sources. The draft design save uses the B08 endpoint and its retry receipt. The DesignStudioLibrary migration adds immutable template and theme versions and a component archive flag. The release seeds insert and read permissions on the design library. An application rollback can retain this schema. Earlier applications do not interpret component archive flags. Reverting the migration removes library versions and archive state.
+The studio uses the workspace-scoped `/v1/workspaces/{workspace}/design-studio` routes. Preview and layout planning validate the candidate against the expected draft version and the selected sources. The draft design save uses the B08 endpoint and its retry receipt. The DesignStudioLibrary migration adds immutable template and theme versions and a component archive flag. The release seeds insert and read permissions on the design library. An application rollback can retain this schema. Earlier applications do not interpret component archive flags. Reverting the migration removes library versions and archive state.
 
 Run `scripts/verify.sh frontend-tests` for the mobile and desktop Chromium scenario. Run `scripts/verify.sh backend-tests` for workspace ownership, private template reuse, exact theme and component versions, stale saves and archive behavior. Run `deploy/publish.sh` and `deploy/test-package.sh` to check upgrades and the API role grants.
 
 ### Live preview (W08)
 
-Open a saved resume and select underlined text in **Preview** with a click, tap or Enter. The editor focuses the inspector for that draft field. A diagnostic with a field target can open the inspector even when the resolver omits the field from the document. Diagnostics without a field target explain what needs review in the design studio.
+Choose **Edit fields** and select underlined text with a click, tap or Enter. Choose **More field options** to focus the inspector for that draft field. A diagnostic with a field target can open the inspector even when the resolver omits the field from the document. Diagnostics without a field target explain what needs review in the design studio.
 
 Type in the inspector to update the provisional content preview. Save to see the edits in the resolved layout. In the design studio, a layout or theme change refreshes the candidate preview automatically. While it refreshes, the preview labels the previous result as provisional and keeps the design controls active.
 
-Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window. The fork check increases text spacing so the unsaved status wraps, then verifies that the scroll and wording field position stay steady after typing.
+Run `scripts/verify.sh frontend-tests` for exact field selection, stale-version recovery, keyboard and touch operation, scroll retention, narrow viewport reflow and live theme preview. The Chromium fixtures emulate mobile and a 320 CSS pixel viewport for the reflow expected at 200% zoom on a 640 CSS pixel window. The fork check increases the text spacing of the save status, then verifies that the scroll and wording field position stay steady after typing.
 
 ### Manual isolation gate (Q06)
 
@@ -548,7 +549,7 @@ Provider proposals, restoration of issued revisions and end-to-end publication e
 
 ### Paper layout and measurement (E07)
 
-In the saved draft's **Preview**, select **Paper layout**. The private preview uses the document's A4 or US Letter geometry, orientation, margins and reserved space. It keeps the configured column widths on narrow screens and shows text without field inspection controls. The draft's responsive preview is available from the same toggle.
+Open a draft and choose **Print preview**. On phones, choose **Live view** first. The private preview uses the document's A4 or US Letter geometry, orientation, margins and reserved space. It keeps the configured column widths on narrow screens and shows text without field inspection controls. Select **Back to edit** to return to the canvas.
 
 The paper surface loads the self-hosted Noto Sans and Noto Serif variable faces, with Noto Sans Devanagari and Noto Sans Telugu in the fallback stacks. All four `@fontsource-variable` packages are pinned to `6.0.0` with OFL 1.1 license notices in the editor build. The CLI install used `npm install --save-dev --save-exact --no-audit --ignore-scripts` with the four explicit versions.
 
@@ -558,7 +559,7 @@ Run `scripts/verify.sh frontend-tests` to exercise the private paper toggle and 
 
 ### Pagination (E08)
 
-Open a saved resume and select **Preview**, then **Paper layout**. The editor shows the measured page count. Select **One-page goal** to show spacing and content suggestions when the layout needs more pages. The goal applies to the current private preview. It does not change the draft or its paper settings.
+Open a saved resume and select **Edit fields**, then **Full page**. The editor shows the measured page count. Select **One-page goal** to show spacing and content suggestions when the layout needs more pages. The goal applies to the current private preview. It does not change the draft or its paper settings.
 
 The shared renderer fills physical pages using the available body space. It keeps section headings with their first entry, moves records that fit intact on a fresh page and breaks oversized records between bullets or at shaped line boundaries. Continued bullets keep one marker and retain consecutive grapheme ranges. Sequential columns fill in reading order at each column's width. A sidebar starts after the preceding region's final content. When a block cannot fit, the preview reports the affected fragment and withholds the partial pages. Explicit page boundaries and empty pages are handled before the paper plan is shown.
 
@@ -1096,7 +1097,7 @@ dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~
 ### Owner engagement dashboard (W13)
 
 Open a saved revision in **Review and sharing** and choose **View engagement report**.
-This loads the last seven days in UTC. **Back to sharing** returns to the revision controls.
+The report opens on a separate page and loads the last seven days in UTC. **Back to sharing** returns to the revision controls.
 The 7, 30 and 90 day shortcuts include today in the selected time zone.
 **Refresh** updates the report without losing the selected filters or breakdown.
 
@@ -1140,7 +1141,7 @@ The gallery lists the newest version of each starter. Keep previous versions in 
 | Regulated profession | Certifications, experience | Education, publications, compact skills (3 to 2) |
 | Research | Education, publications, projects, experience, awards | None |
 
-Review unmatched records under Needs placement before saving. Trials use the private draft and gallery thumbnails use an isolated fictional profile. The application bundles Inter for controls. Resumes retain their own authorized font choices and block overrides.
+Review unmatched records under Needs placement before saving. Layout changes use the private draft and gallery thumbnails use an isolated fictional profile. The application bundles Inter for controls. Resumes retain their own authorized font choices and block overrides.
 
 The host reads the embedded [record definitions](../backend/src/TailorFolio.Domain/Catalog/record-components.json) and [starter layouts](../backend/src/TailorFolio.ResumeEngine/Designs/starter-layouts.json) at startup. The studio library exposes variant IDs and labels for the selected component version. Version layout or component changes in the seed data and keep referenced definitions available. Existing catalog IDs still use the EF catalog migrations.
 
@@ -1148,7 +1149,7 @@ In **Design**, select a mapped line on the canvas or a block in the layout tree.
 
 Select a field under **Content** in properties to edit its wording. Save or undo design edits first because both operations advance the same draft version. **Save wording** updates only this resume and refreshes the design. Source facts remain managed in Master profile.
 
-Choose a starter in **Design > Layouts** (on phones, **Design > Layout > Layouts**) to preview the selected draft. Under **Arrange sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. A highlighted item can be placed directly in the preview before applying. Switching between starters keeps each arrangement until you apply or cancel. **Apply layout** updates the editable design. **Save design** keeps it on the draft. **Cancel trial** leaves the previous design intact.
+Select a starter in **Layouts** (**Layout** on phones) to update the canvas in place. Under **Sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. Use **Undo** to restore the previous layout or save the design to keep it. Open **Review and sharing** to review the saved draft, name a revision and approve it with a reviewer or admin account. From a saved revision, **View engagement report** opens a separate page. Test refresh and browser Back with the same revision selected.
 
 All nine current starters include active manual text and achievements. Version 2 of the three general layouts includes all standard record types. Version 3 of each specialized layout keeps its curated sections and flags unmatched records for placement. An empty sidebar stays available as a destination in Studio and takes no space on the printed page.
 

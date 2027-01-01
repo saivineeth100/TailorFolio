@@ -149,10 +149,6 @@ export interface LayoutCandidate {
   readonly review: readonly PlacementReview[];
 }
 
-export interface LayoutTrial extends LayoutCandidate {
-  readonly name: string;
-}
-
 export interface StudioLibrary {
   readonly templates: readonly StudioTemplate[];
   readonly themes: readonly StudioTheme[];

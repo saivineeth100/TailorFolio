@@ -1,0 +1,32 @@
+<dialog
+  [class.wide]="!action()"
+  #modal
+  aria-labelledby="workspace-dialog-title"
+  (cancel)="cancel($event)"
+>
+  <header>
+    <h2 id="workspace-dialog-title">{{ heading() }}</h2>
+    <button type="button" aria-label="Close dialog" [disabled]="busy()" (click)="cancel($event)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+    </button>
+  </header>
+  <ng-template #body><ng-content /></ng-template>
+  @if (action()) {
+    <form #form (submit)="submit($event, form)">
+      <fieldset [disabled]="busy()"><ng-container [ngTemplateOutlet]="body" /></fieldset>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <footer>
+        <button class="cancel" type="button" [disabled]="busy()" (click)="cancel($event)">
+          Cancel
+        </button>
+        <button class="primary" [class.danger]="destructive()" [disabled]="busy()">
+          {{ busy() ? 'Saving...' : action() }}
+        </button>
+      </footer>
+    </form>
+  } @else {
+    <ng-container [ngTemplateOutlet]="body" />
+  }
+</dialog>

@@ -40,10 +40,7 @@ export async function openTrackedRevision(page, origin) {
   await page.getByLabel('Password', { exact: true }).fill('Demo@123456');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('button', { name: trackingTitle, exact: true }).click();
-  await page
-    .getByRole('navigation', { name: 'Resume views' })
-    .getByRole('button', { name: 'Review and sharing' })
-    .click();
+  await page.getByRole('button', { name: 'Review and sharing' }).click();
   await page.getByRole('button', { name: /^Revision 1/ }).click();
   await page.getByRole('button', { name: 'Print resume' }).waitFor();
 }

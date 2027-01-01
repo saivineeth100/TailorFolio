@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { DatePipe, Location } from '@angular/common';
 import {
+  afterRenderEffect,
+  type ElementRef,
+  untracked,
   Component,
   computed,
   DestroyRef,
@@ -12,7 +16,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EngagementDashboard } from './engagement-dashboard/engagement-dashboard';
 import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
@@ -61,7 +65,58 @@ export class ReviewSharing implements OnInit {
   readonly layoutSaved = output<number>();
   readonly busyChange = output<boolean>();
 
-  protected readonly dashboard = viewChild(EngagementDashboard);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('reportPanel');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('reviewHeading');
+  private readonly dashboard = viewChild(EngagementDashboard);
+  private returningFromReport = false;
+  private openedHere = false;
+  protected readonly report = computed(() => {
+    const revision = this.selected() ?? this.initialRevision();
+    const query = this.params();
+    return this.activeView() &&
+      this.canEdit() &&
+      revision &&
+      query.get('view') === 'engagement' &&
+      query.get('workspace') === this.workspace() &&
+      query.get('draft') === this.draft() &&
+      query.get('revision') === revision.id
+      ? revision
+      : null;
+  });
+
+  protected openReport() {
+    const revision = this.selected();
+    if (!revision || !this.canEdit()) return;
+    this.openedHere = true;
+    void this.router.navigate(['/admin/editor'], {
+      queryParams: {
+        view: 'engagement',
+        workspace: this.workspace(),
+        draft: this.draft(),
+        revision: revision.id,
+        number: revision.number,
+      },
+    });
+  }
+
+  closeReport() {
+    if (!this.report()) return false;
+    this.backToSharing();
+    return true;
+  }
+
+  protected backToSharing() {
+    if (this.openedHere) this.location.back();
+    else
+      void this.router.navigate(['/admin/editor'], {
+        queryParams: { workspace: this.workspace() },
+        replaceUrl: true,
+      });
+  }
+
   private readonly rendered = viewChild(DocumentPreview);
   private readonly account = inject(Account);
   protected readonly canEdit = this.account.canEdit;
@@ -206,6 +261,20 @@ export class ReviewSharing implements OnInit {
   }
 
   constructor() {
+    afterRenderEffect(() => {
+      const dashboard = this.dashboard();
+      if (dashboard) {
+        this.returningFromReport = true;
+        this.panel()?.nativeElement.focus({ preventScroll: true });
+        const dialog = this.panel()?.nativeElement.closest('dialog');
+        if (dialog) dialog.scrollTo(0, 0);
+        else window.scrollTo(0, 0);
+        untracked(() => dashboard.refresh());
+      } else if (this.returningFromReport && this.heading()) {
+        this.returningFromReport = false;
+        this.heading()?.nativeElement.focus();
+      }
+    });
     effect(() => {
       if (!this.activeView()) return;
       // An older revision can be opened deliberately. Only a save after that

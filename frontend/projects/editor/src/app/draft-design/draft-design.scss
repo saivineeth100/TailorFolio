@@ -80,9 +80,9 @@ legend {
 }
 
 @media (width > 58rem) and (min-height: 36rem) {
-  :host(:not([hidden])):not(:has(.trial-preview)),
-  main:not(:has(.trial-preview)),
-  fieldset:not(:has(.trial-preview)) {
+  :host(:not([hidden])),
+  main,
+  fieldset {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -100,7 +100,7 @@ legend {
   }
 }
 @media (width>58rem) {
-  main:not(:has(.trial-preview)) {
+  main {
     max-width: none;
     padding-inline: 0;
   }

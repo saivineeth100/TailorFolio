@@ -86,12 +86,28 @@ public sealed class Accounts(IntegrationHost host)
         var samples = await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token);
         samples.EnsureSuccessStatusCode();
         Assert.Equal(2, (await admin.GetFromJsonAsync<JsonElement>(root + "/resumes", Token)).GetProperty("drafts").GetArrayLength());
+        async Task<HttpStatusCode> Delete(HttpClient client, string expectedName)
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Delete, root) { Content = JsonContent.Create(new { expectedName }) };
+            return (await client.SendAsync(message, Token)).StatusCode;
+        }
+        var rename = new { name = "Product", expectedName = "Engineering" };
+        Assert.Equal(HttpStatusCode.Conflict, (await member.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(admin, "Engineering"));
         await Change("Viewer", "Editor");
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token)).StatusCode);
         await Change(null, "Viewer");
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
         Assert.Equal(original, await Read(member, "/v1/workspaces/current", "id"));
+        await Change("Admin", null);
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(member, "Product"));
+        Assert.Equal(HttpStatusCode.NoContent, await Delete(admin, "Product"));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(root, Token)).StatusCode);
+        Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/v1/workspaces", Token)).EnumerateArray());
     }
 
     [Fact]

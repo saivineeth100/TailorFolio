@@ -40,6 +40,10 @@ internal static class WorkspaceAccess
         // for users who belong to each other's spaces. Recheck membership after waiting.
         foreach (var id in new[] { owner.Actor, workspace.OwnerId }.Distinct().Order(StringComparer.Ordinal))
             await db.LockOwnerAsync(id, token);
+        // A concurrent rename or deletion may have committed while the lock was pending.
+        workspace = await db.Workspaces.AsNoTracking().SingleOrDefaultAsync(
+            w => w.Id == owner.Workspace && w.DeletedAt == null, token);
+        if (workspace is null) return null;
         var now = clock.GetUtcNow();
         if (!await db.Users.AnyAsync(u => u.Id == owner.Actor && u.EmailConfirmed &&
             (u.LockoutEnd == null || u.LockoutEnd <= now) &&

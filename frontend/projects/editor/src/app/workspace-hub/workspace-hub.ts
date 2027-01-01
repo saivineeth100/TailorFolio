@@ -1,15 +1,24 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, output, signal, type OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Account, type SavedVersion, type WorkspaceMember } from 'core';
+import { Account, type SavedVersion, type WorkspaceInfo, type WorkspaceMember } from 'core';
 import { finalize, type Observable } from 'rxjs';
+import { WorkspaceDialog } from '../workspace-dialog/workspace-dialog';
+import { guid } from '../profile-forms/storage';
+import { reviewApi, type Revision } from '../review-sharing/review-api';
 import { ReviewSharing } from '../review-sharing/review-sharing';
 import type { DraftSummary } from '../fork-editor/draft-api';
+
+type Action =
+  | { kind: 'Create workspace' | 'Add member' }
+  | { kind: 'Rename workspace' | 'Delete workspace'; space: WorkspaceInfo }
+  | { kind: 'Edit member' | 'Remove member'; member: WorkspaceMember }
+  | { kind: 'Restore as copy'; item: SavedVersion; request: string };
 
 type Page = 'Workspaces' | 'Drafts' | 'Saved resumes' | 'Sharing' | 'Members';
 
 @Component({
-  imports: [DatePipe, ReviewSharing],
+  imports: [DatePipe, ReviewSharing, WorkspaceDialog],
   selector: 'app-workspace-hub',
   styleUrl: './workspace-hub.scss',
   templateUrl: './workspace-hub.html',
@@ -21,25 +30,56 @@ export class WorkspaceHub implements OnInit {
   protected readonly space = this.account.activeSpace;
   protected readonly tabs: Page[] = ['Drafts', 'Saved resumes', 'Sharing', 'Members'];
   protected readonly roles = ['Viewer', 'Reviewer', 'Editor', 'Admin'];
+  protected readonly roleHint = signal<string>('Viewer');
   protected readonly page = signal<Page>('Drafts');
   protected readonly library = signal<readonly SavedVersion[]>([]);
   protected readonly members = signal<readonly WorkspaceMember[]>([]);
   protected readonly more = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
-  protected readonly detail = signal<{ draft: DraftSummary; revision?: SavedVersion } | null>(null);
-  protected readonly restore = signal<SavedVersion | null>(null);
+  protected readonly detail = signal<{ draft: DraftSummary; revision?: Revision } | null>(null);
+  protected readonly action = signal<Action | null>(null);
   private readonly destroy = inject(DestroyRef);
-  private restoreKey = '';
 
   ngOnInit() {
-    if (this.account.directoryOpen()) this.show('Workspaces');
+    if (this.account.directoryOpen()) return this.show('Workspaces');
+    const query = new URLSearchParams(location.search);
+    const space = this.space();
+    if (query.get('view') !== 'engagement' || !space) return;
+    const draft = query.get('draft');
+    const number = Number(query.get('number'));
+    const unavailable = 'This engagement report is unavailable. Check your access and revision.';
+    if (!this.account.canEdit() || !guid(draft) || !Number.isSafeInteger(number) || number < 1) {
+      this.message.set(unavailable);
+      return;
+    }
+    // A refreshed report can point beyond the first page of revision history.
+    this.page.set('Sharing');
+    this.run(
+      reviewApi(this.account, space.id, draft).history(number + 1),
+      ([revision]) => {
+        if (!revision || revision.number !== number || revision.id !== query.get('revision')) {
+          this.message.set(unavailable);
+          return;
+        }
+        this.open(
+          this.drafts().find((row) => row.id === draft) ?? {
+            id: draft,
+            title: revision.name || 'Revision ' + number,
+            version: revision.draftVersion,
+            created: revision.created,
+          },
+          revision,
+        );
+      },
+      unavailable,
+    );
   }
 
   show(page: Page) {
     if (this.busy()) return;
     this.detail.set(null);
-    this.restore.set(null);
+    this.action.set(null);
     this.message.set('');
     this.page.set(page);
     if (page === 'Members') this.loadMembers();
@@ -78,15 +118,6 @@ export class WorkspaceHub implements OnInit {
     );
   }
 
-  protected create(name: string) {
-    if (!name.trim()) return;
-    this.run(
-      this.account.createSpace(name.trim()),
-      (space) => location.assign('/admin/editor?workspace=' + space.id),
-      'Could not create the workspace. Refresh the list before retrying.',
-    );
-  }
-
   protected loadMembers() {
     const space = this.space();
     if (space)
@@ -97,34 +128,74 @@ export class WorkspaceHub implements OnInit {
       );
   }
 
-  protected change(
-    email: string,
-    role: string | null,
-    previous: string | null,
-    form?: HTMLFormElement,
-  ) {
-    const space = this.space();
-    if (!space || role === previous || !email.trim()) return;
-    if (role === null && !confirm('Remove ' + email + ' from this workspace?')) return;
-    this.run(
-      this.account.changeMember(space.id, email.trim(), role, previous),
-      () => {
-        form?.reset();
-        this.members.update((rows) =>
-          role
-            ? [
-                ...rows.filter((m) => m.email !== email),
-                { email: email.trim(), role: role as WorkspaceMember['role'], fixed: false },
-              ]
-            : rows.filter((m) => m.email !== email),
-        );
-        this.message.set(role ? 'Membership saved.' : 'Member removed.');
-      },
-      'Check the registered email and current role. Public demo roles are fixed. Refresh members to retry.',
-    );
+  protected prompt(action: Action) {
+    this.message.set('');
+    this.roleHint.set('member' in action ? action.member.role : 'Viewer');
+    this.action.set(action);
   }
 
-  open(draft: DraftSummary, revision?: SavedVersion) {
+  protected save(action: Action, data: FormData) {
+    const value = (key: string) => String(data.get(key) ?? '').trim();
+    const name = value('name');
+    if (action.kind === 'Create workspace') {
+      if (!name) return this.message.set('Enter a workspace name.');
+      this.run(
+        this.account.createSpace(name),
+        (space) => location.assign('/admin/editor?workspace=' + space.id),
+        'Could not create the workspace. Check the name and try again.',
+      );
+    } else if ('space' in action) {
+      const deleting = action.kind === 'Delete workspace';
+      if (deleting && name !== action.space.name)
+        return this.message.set('Enter the exact workspace name to confirm.');
+      if (!name) return this.message.set('Enter a workspace name.');
+      this.run(
+        this.account.updateSpace(action.space, deleting ? null : name),
+        () => {
+          if (deleting) location.replace('/admin/editor?view=workspaces');
+          else {
+            this.action.set(null);
+            this.message.set('Workspace renamed.');
+          }
+        },
+        deleting
+          ? 'Could not delete this workspace. Check that the homepage uses a different workspace and refresh before retrying.'
+          : 'Could not rename this workspace. Refresh to check its current name and your access.',
+      );
+    } else if (action.kind === 'Restore as copy') {
+      const space = this.space();
+      if (!space || !name) return this.message.set('Enter a title.');
+      this.run(
+        this.account.restoreVersion(space.id, action.item, name, action.request),
+        (id) => this.restored.emit(id),
+        'Could not restore this version. Check the source fields and design, then retry.',
+      );
+    } else {
+      const existing = 'member' in action ? action.member : null;
+      const email = existing?.email ?? value('email');
+      const role = action.kind === 'Remove member' ? null : value('role');
+      const space = this.space();
+      if (!space || !email) return;
+      if (role === existing?.role) return this.action.set(null);
+      this.run(
+        this.account.changeMember(space.id, email, role, existing?.role ?? null),
+        () => {
+          this.action.set(null);
+          this.members.update((rows) => {
+            if (!role) return rows.filter((m) => m.email !== email);
+            const updated = { email, role: role as WorkspaceMember['role'], fixed: false };
+            return existing
+              ? rows.map((m) => (m.email === email ? updated : m))
+              : [...rows, updated];
+          });
+          this.message.set(role ? 'Membership saved.' : 'Member removed.');
+        },
+        'Check the registered email and current role. Public demo roles are fixed. Refresh members to retry.',
+      );
+    }
+  }
+
+  open(draft: DraftSummary, revision?: Revision) {
     this.message.set('');
     this.detail.set({ draft, revision });
     window.scrollTo(0, 0);
@@ -137,17 +208,6 @@ export class WorkspaceHub implements OnInit {
   }
 
   protected beginRestore(item: SavedVersion) {
-    this.restore.set(item);
-    this.restoreKey = crypto.randomUUID();
-  }
-
-  protected copy(item: SavedVersion, title: string) {
-    const space = this.space();
-    if (!space || !title.trim()) return;
-    this.run(
-      this.account.restoreVersion(space.id, item, title.trim(), this.restoreKey),
-      (id) => this.restored.emit(id),
-      'Could not restore this version. Check the source fields and design, then retry.',
-    );
+    this.prompt({ kind: 'Restore as copy', item, request: crypto.randomUUID() });
   }
 }

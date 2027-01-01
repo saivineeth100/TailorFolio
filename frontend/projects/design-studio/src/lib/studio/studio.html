@@ -1,9 +1,4 @@
-<nav
-  [class.clean]="clean()"
-  #toolNavigation
-  aria-label="Design tools"
-  [hidden]="!!layoutTrial() || building()"
->
+<nav [class.clean]="clean()" #toolNavigation aria-label="Design tools" [hidden]="building()">
   <button
     type="button"
     class="desktop-layouts design-tool"
@@ -30,7 +25,6 @@
       class="design-tool"
       [inert]="writing()"
       [class.mobile-layouts]="view === 'Layout'"
-      [disabled]="!!layoutTrial()"
       [attr.aria-pressed]="tab() === view"
       (click)="selectTool(view, toolNavigation)"
     >
@@ -65,32 +59,30 @@
       {{ clean() ? 'Back to edit' : 'Print preview' }}
     </button>
   </div>
-  @if (!layoutTrial()) {
-    <button
-      type="button"
-      class="rail-toggle"
-      aria-controls="studio-tools"
-      [attr.aria-expanded]="!toolsHidden()"
-      [title]="toolsHidden() ? 'Show structure' : 'Hide structure'"
-      (click)="toolsHidden.set(!toolsHidden())"
-    >
-      <span class="sr">{{ toolsHidden() ? 'Show structure' : 'Hide structure' }}</span>
-      <svg viewBox="0 0 24 24">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M15 4v16" />
-      </svg>
-    </button>
-    <button
-      class="preview-toggle"
-      [attr.aria-label]="mobilePreview() ? 'Back to design tools' : 'Live view'"
-      type="button"
-      [attr.aria-expanded]="mobilePreview()"
-      aria-controls="studio-preview-panel"
-      (click)="togglePreview(toolNavigation)"
-    >
-      {{ mobilePreview() ? 'Back to design tools' : 'Live view' }}
-    </button>
-  }
+  <button
+    type="button"
+    class="rail-toggle"
+    aria-controls="studio-tools"
+    [attr.aria-expanded]="!toolsHidden()"
+    [title]="toolsHidden() ? 'Show structure' : 'Hide structure'"
+    (click)="toolsHidden.set(!toolsHidden())"
+  >
+    <span class="sr">{{ toolsHidden() ? 'Show structure' : 'Hide structure' }}</span>
+    <svg viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16" />
+    </svg>
+  </button>
+  <button
+    class="preview-toggle"
+    [attr.aria-label]="mobilePreview() ? 'Back to design tools' : 'Live view'"
+    type="button"
+    [attr.aria-expanded]="mobilePreview()"
+    aria-controls="studio-preview-panel"
+    (click)="togglePreview(toolNavigation)"
+  >
+    {{ mobilePreview() ? 'Back to design tools' : 'Live view' }}
+  </button>
   @if (writing()) {
     <div class="wording-actions">
       <button type="button" (click)="discardWording.emit()">Discard</button>
@@ -112,14 +104,14 @@
 <div
   class="studio"
   [class.building]="building()"
-  [class.clean]="clean() && !layoutTrial()"
-  [class.no-settings]="settingsHidden() && !layoutTrial()"
+  [class.clean]="clean()"
+  [class.no-settings]="settingsHidden()"
   [class.settings-open]="tab() !== 'Layout'"
   [class.gallery-open]="panel() === 'Layouts'"
   [class.inspecting]="inspecting() && !!selected() && tab() === 'Layout'"
-  [class.wide-canvas]="toolsHidden() && !layoutTrial()"
+  [class.wide-canvas]="toolsHidden()"
 >
-  <div id="studio-tools" class="tools" [inert]="!!layoutTrial() || writing()">
+  <div id="studio-tools" class="tools" [inert]="writing()">
     <h2>Structure</h2>
     <div class="segments" role="group" aria-label="Layout views">
       @for (view of panels; track view) {
@@ -134,26 +126,24 @@
       }
     </div>
     <div #toolPanel class="tool-panel">
-      @if (!layoutTrial()) {
-        <section
-          #placementHeading
-          [hidden]="panel() !== 'Sections'"
-          tabindex="-1"
-          id="studio-unplaced"
-          aria-label="Section placement"
-        >
-          <tf-section-placement
-            [design]="design()"
-            [review]="review()"
-            [itemNames]="itemNames()"
-            [selection]="sectionId()"
-            (inspect)="inspect($event)"
-            (moved)="followMove($event)"
-            [handles]="previewNodes()"
-            (changed)="designChange.emit($event)"
-          />
-        </section>
-      }
+      <section
+        [hidden]="panel() !== 'Sections'"
+        tabindex="-1"
+        id="studio-unplaced"
+        aria-label="Section placement"
+      >
+        <tf-section-placement
+          [design]="design()"
+          [review]="review()"
+          [itemNames]="itemNames()"
+          [selection]="sectionId()"
+          (inspect)="inspect($event)"
+          (moved)="followMove($event)"
+          [handles]="previewNodes()"
+          (changed)="designChange.emit($event)"
+        />
+        <ng-content select="[structure-actions]" />
+      </section>
       @if (panel() === 'Blocks') {
         <section aria-labelledby="studio-tree">
           <h2 id="studio-tree">Layout tree</h2>
@@ -238,29 +228,26 @@
       }
     </div>
   </div>
-  @if (!layoutTrial() && (tab() !== 'Layout' || !selected() || panel() === 'Layouts')) {
+  @if (tab() !== 'Layout' || !selected() || panel() === 'Layouts') {
     <div class="settings" [class.gallery-default]="tab() === 'Layout' && panel() !== 'Layouts'">
       <div class="tool-panel">
         @if (tab() === 'Layout') {
           <section class="gallery" aria-labelledby="studio-layout">
-            <h2 #layoutGallery tabindex="-1" id="studio-layout">Resume layouts</h2>
+            <h2 tabindex="-1" id="studio-layout">Resume layouts</h2>
             <div id="studio-presets">
               @if (currentLayout(); as template) {
                 @if (!isCurrent(template)) {
                   <p>Current layout is {{ template.name }} / v{{ design().template?.version }}.</p>
                 }
               } @else {
-                <p>Choose a layout to preview your resume.</p>
+                <p>Select a layout to update your resume. Undo restores the previous layout.</p>
               }
               @if (hasSamples()) {
                 <p>Thumbnails use sample content.</p>
               }
               <div class="layout-cards" role="group" aria-label="Choose a layout">
                 @for (template of library().templates; track template.id) {
-                  <article
-                    class="layout-card"
-                    [class.selected-layout]="pickedTemplate() === template.id"
-                  >
+                  <article class="layout-card" [class.selected-layout]="isCurrent(template)">
                     @if (template.sample; as sample) {
                       <div class="layout-thumbnail" aria-hidden="true" inert>
                         <tf-document-preview
@@ -272,8 +259,8 @@
                     }
                     <button
                       type="button"
-                      [attr.aria-pressed]="pickedTemplate() === template.id"
-                      (click)="chooseTemplate(template.id)"
+                      [attr.aria-pressed]="isCurrent(template)"
+                      (click)="chooseTemplate(template)"
                     >
                       <strong>{{ template.name }}</strong>
                       <span class="layout-caption">
@@ -292,21 +279,26 @@
                   <p>No layouts in the design library yet.</p>
                 }
               </div>
-              @if (picked()?.hasSuggestedTheme && picked(); as template) {
-                <div class="gallery-actions">
-                  <label class="check">
-                    <input
-                      type="checkbox"
-                      #fromTemplate
-                      [checked]="templateTheme()"
-                      (change)="templateTheme.set(fromTemplate.checked)"
-                    />
-                    Try the template's theme
-                  </label>
-                  <button type="button" class="primary" (click)="tryLayout()">
-                    Try {{ template.name }}
+              @if (currentLayout(); as template) {
+                @if (template.hasSuggestedTheme) {
+                  <button
+                    type="button"
+                    class="gallery-actions"
+                    (click)="chooseTemplate(template, true)"
+                  >
+                    Use layout theme
                   </button>
-                </div>
+                }
+              }
+              @if (design().unplaced.length) {
+                <button type="button" class="gallery-actions" (click)="switchPanel('Sections')">
+                  {{ design().unplaced.length }} need placement
+                </button>
+              }
+              @for (item of review(); track $index) {
+                @if (item.reason.endsWith('StyleChanged')) {
+                  <p>{{ styleChange(item) }}</p>
+                }
               }
               <details>
                 <summary>Save a reusable template</summary>
@@ -502,7 +494,7 @@
     </div>
   }
   @if (tab() === 'Layout' && panel() !== 'Layouts' && selected(); as node) {
-    <section class="properties" [hidden]="!!layoutTrial()" aria-labelledby="studio-properties">
+    <section class="properties" aria-labelledby="studio-properties">
       <header class="inspector-head" [inert]="writing()">
         <button
           type="button"
@@ -760,115 +752,37 @@
     #previewPanel
     id="studio-preview-panel"
     class="preview"
-    [class.trial-preview]="!!layoutTrial()"
     tabindex="0"
     aria-labelledby="studio-preview"
   >
-    @if (layoutTrial(); as trial) {
-      <div class="trial-controls">
-        <h2 id="studio-preview">{{ trial.name }}</h2>
-        <p role="status" [class.preview-busy]="previewPending()">
-          {{ previewMessage() }}
-        </p>
-        @if (!currentTrialSaved()) {
-          <div class="compare" role="group" aria-label="Compare layouts">
-            @for (template of library().templates; track template.id) {
-              @if (!template.saved && !template.hasSuggestedTheme) {
-                <button
-                  type="button"
-                  [attr.aria-pressed]="trial.design.template?.id === template.id"
-                  (click)="compareLayout(template)"
-                >
-                  <span class="diagram" [attr.data-layout]="template.id" aria-hidden="true"></span>
-                  {{ template.name }}
-                </button>
-              }
-            }
-          </div>
-        }
-        <div class="actions trial-actions">
-          <button type="button" (click)="finishTrial(false)">Cancel trial</button>
-          <button
-            type="button"
-            class="primary"
-            [disabled]="
-              previewPending() ||
-              !preview() ||
-              (!trialPaper()?.measuredPages() && !needsInitialPlacement())
-            "
-            (click)="finishTrial(true)"
-          >
-            Apply layout
-          </button>
-        </div>
+    <h2 id="studio-preview" class="sr">Design preview</h2>
+    <div class="crumbs" [hidden]="clean()">
+      @for (part of trail(); track part.id) {
         <button
           type="button"
-          class="arrange-toggle"
-          aria-controls="trial-arrange"
-          [attr.aria-expanded]="!collapsed()"
-          (click)="collapsed.set(!collapsed())"
+          (click)="inspect(part.id)"
+          [attr.aria-label]="'Select ' + blockType(part) + ' in path'"
+          [title]="nodeTitle(part)"
         >
-          {{ collapsed() ? 'Show section controls' : 'Hide section controls' }}
-          @if (trialUnplaced().length) {
-            ({{ trialUnplaced().length }} not included)
-          }
+          {{ blockType(part) }}
         </button>
-        <tf-section-placement
-          id="trial-arrange"
-          [class.collapsed]="collapsed()"
-          [design]="trial.design"
-          [review]="trial.review"
-          [itemNames]="itemNames()"
-          (changed)="trialChange.emit($event)"
-        />
-        @if (trialStyles().length) {
-          <div class="trial-notes">
-            <h3>Style changes</h3>
-            <ul>
-              @for (review of trialStyles(); track review.node) {
-                <li>{{ styleChange(review) }}</li>
-              }
-            </ul>
-          </div>
+        @if (!$last) {
+          <span>&#8250;</span>
         }
-      </div>
-    } @else {
-      <h2 id="studio-preview" class="sr">Design preview</h2>
-      <div class="crumbs" [hidden]="clean()">
-        @for (part of trail(); track part.id) {
-          <button
-            type="button"
-            (click)="inspect(part.id)"
-            [attr.aria-label]="'Select ' + blockType(part) + ' in path'"
-            [title]="nodeTitle(part)"
-          >
-            {{ blockType(part) }}
-          </button>
-          @if (!$last) {
-            <span>&#8250;</span>
-          }
-        } @empty {
-          <strong>Design preview</strong>
-        }
-      </div>
-      <p role="status" [class.preview-busy]="previewPending()">
-        {{ writing() ? 'Unsaved wording preview' : previewMessage() }}
-      </p>
-      @if (currentStyleLabel()) {
-        <p>Previewing {{ currentStyleLabel() }}</p>
+      } @empty {
+        <strong>Design preview</strong>
       }
+    </div>
+    <p role="status" [class.preview-busy]="previewPending()">
+      {{ writing() ? 'Unsaved wording preview' : previewMessage() }}
+    </p>
+    @if (currentStyleLabel()) {
+      <p>Previewing {{ currentStyleLabel() }}</p>
     }
     @if (livePreview(); as current) {
-      @if (layoutTrial()) {
+      @if (clean()) {
         <tf-document-preview
-          #trialPaper
-          [document]="current.owner"
-          [paperLayout]="true"
-          [paginate]="true"
-          [fitPaper]="true"
-        />
-      } @else if (clean()) {
-        <tf-document-preview
+          [printable]="true"
           [document]="current.owner"
           [paperLayout]="true"
           [paginate]="true"

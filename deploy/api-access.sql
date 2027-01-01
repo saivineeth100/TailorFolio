@@ -90,7 +90,7 @@ BEGIN
             FROM public."ResumeRevisions" r
             JOIN public."Workspaces" w ON w."Id" = r."WorkspaceId"
             JOIN public."AspNetUsers" u ON u."Id" = actor
-            WHERE w."Id" = workspace_id
+            WHERE w."Id" = workspace_id AND w."DeletedAt" IS NULL
                 AND actor <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981'
                 AND u."EmailConfirmed" AND (u."LockoutEnd" IS NULL OR u."LockoutEnd" <= now())
                 AND EXISTS (SELECT FROM public."AspNetUserRoles" WHERE "UserId" = actor AND "RoleId" = 'User')
@@ -121,6 +121,9 @@ BEGIN
         DROP POLICY IF EXISTS manage_members ON "WorkspaceMembers";
         CREATE POLICY manage_members ON "WorkspaceMembers" TO tailorfolio_api
             USING ("SpaceId"::text = current_setting('app.manage_space', true));
+        DROP POLICY IF EXISTS manage_workspace ON "Workspaces";
+        CREATE POLICY manage_workspace ON "Workspaces" FOR UPDATE TO tailorfolio_api
+            USING ("Id"::text = current_setting('app.manage_space', true));
         DROP POLICY IF EXISTS team_directory ON "Workspaces";
         CREATE POLICY team_directory ON "Workspaces" FOR SELECT TO tailorfolio_api USING (
             "Id"::text = current_setting('app.member_space', true) OR
@@ -192,7 +195,7 @@ BEGIN
         ('Sessions', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
         ('RoleChanges', 'INSERT', NULL, false),
         ('WorkspaceMembers', 'SELECT, INSERT, DELETE', ARRAY['Role'], true),
-        ('Workspaces', 'SELECT, INSERT', NULL, true),
+        ('Workspaces', 'SELECT, INSERT', ARRAY['Name','DeletedAt'], true),
         ('Defaults', 'SELECT, INSERT, UPDATE', NULL, true),
         ('Receipts', 'SELECT, INSERT', NULL, true),
         ('Events', 'INSERT', NULL, true),

@@ -5,7 +5,7 @@
 .heading,
 .back,
 li,
-form,
+.manage,
 nav,
 .directory a {
   display: flex;
@@ -75,8 +75,7 @@ nav button[aria-current] {
   margin: 2rem 0;
 }
 .directory a,
-ul,
-form {
+ul {
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
   border-radius: var(--workspace-panel-radius);
@@ -109,23 +108,31 @@ li > strong:first-child {
 li strong {
   font-size: 1.05rem;
 }
-form {
-  padding: 1rem;
-  align-items: end;
-  max-width: 46rem;
+.manage {
+  gap: 0.4rem;
+  margin-right: auto;
 }
-label {
-  flex: 1 1 12rem;
+.manage button {
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-surface);
+}
+button.danger {
+  color: #ab2136;
+}
+app-workspace-dialog label {
+  display: block;
   margin: 0;
 }
-input,
-select {
-  margin: 0.4rem 0 0;
+app-workspace-dialog label + label {
+  margin-top: 1rem;
+}
+app-workspace-dialog input,
+app-workspace-dialog select {
   width: 100%;
+  margin: 0.4rem 0 0;
 }
-li > select {
-  width: auto;
-  margin: 0;
+app-workspace-dialog p:last-child {
+  margin: 0.8rem 0 0;
 }
 ul {
   padding: 0;
@@ -140,11 +147,6 @@ li {
 }
 li + li {
   border-top: 1px solid var(--workspace-border);
-}
-li form {
-  border: none;
-  padding: 0;
-  flex: 1;
 }
 li button,
 .back button {
@@ -167,7 +169,7 @@ li .open {
   .heading,
   .back,
   li,
-  form {
+  .manage {
     gap: 0.65rem;
   }
   nav {

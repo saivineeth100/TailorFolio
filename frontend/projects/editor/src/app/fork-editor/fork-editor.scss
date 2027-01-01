@@ -2,7 +2,7 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.views,
+.document-actions,
 .actions,
 .field-title {
   display: flex;
@@ -52,11 +52,6 @@ button {
   max-width: 106rem;
   margin: auto;
 }
-.preview-active {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 61rem;
-}
-.preview-active :is(.content-list, .inspector),
 [hidden],
 .mobile-tools,
 .field-picker {
@@ -218,7 +213,7 @@ fieldset label {
     display: block;
   }
   .workspace:not(.tools-open) :is(.content-list, .inspector),
-  .tools-open:not(.preview-active) .preview {
+  .tools-open .preview {
     display: none;
   }
   .inspector {
@@ -243,7 +238,7 @@ fieldset label {
 }
 
 @media (width > 58rem) and (min-height: 36rem) {
-  :host:has(.design-mode):not(:has(.trial-preview)) {
+  :host:has(.design-mode) {
     display: flex;
     flex-direction: column;
     height: 100dvh;

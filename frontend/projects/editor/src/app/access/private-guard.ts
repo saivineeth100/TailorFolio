@@ -12,6 +12,9 @@ export const privateGuard: CanActivateChildFn = (route, state) => {
     .pipe(
       map(
         (ok) =>
+          // Access already handles signed-out editor sessions. Keep the editor URL
+          // active so report navigation preserves the signed-in editor instance.
+          path === 'editor' ||
           ok ||
           new RedirectCommand(router.parseUrl('/admin/access'), {
             browserUrl: state.url,

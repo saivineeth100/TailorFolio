@@ -81,6 +81,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
 public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion)
 {
     public string? Name { get; init; }
+    public DateTimeOffset? DeletedAt { get; init; }
 }
 public sealed record WorkspaceMember(Guid SpaceId, string UserId, string Role);
 public sealed record WebSession(Guid Id, string UserId, DateTimeOffset Expires);

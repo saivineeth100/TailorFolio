@@ -6,7 +6,7 @@ using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Persistence.Operations;
 
-public sealed record Space(Guid Id, string Name, string Role, bool Owned, int PolicyVersion);
+public sealed record Space(Guid Id, string Name, string Role, bool Owned, int PolicyVersion, bool CanDelete = false);
 public sealed record Member(string Email, string Role, bool Fixed);
 public sealed record SavedVersion(Guid Id, Guid Draft, string Title, int Number, string? Name, int DraftVersion,
     int DesignVersion, DateTimeOffset Created, int ActiveLinks, int Links, bool Published);
@@ -23,25 +23,69 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
         var ids = memberships.Keys.ToArray();
         if (ids.Length > 0)
             await db.SetScopeAsync("app.member_ids", string.Join(",", ids), token);
-        var rows = await db.Workspaces.AsNoTracking().Where(w => w.OwnerId == actor || ids.Contains(w.Id))
+        var rows = await db.Workspaces.AsNoTracking().Where(w => w.DeletedAt == null && (w.OwnerId == actor || ids.Contains(w.Id)))
             .OrderBy(w => w.Name != null).ThenBy(w => w.Id != DemoUserSeed.Team).ThenBy(w => w.Name).ThenBy(w => w.Id).ToArrayAsync(token);
-        return rows.Select(w => new Space(w.Id, w.Name ?? "Personal workspace",
-            w.OwnerId == actor ? "Admin" : memberships[w.Id], w.OwnerId == actor, w.PolicyVersion)).ToArray();
+        var ownsSeveral = rows.Count(w => w.OwnerId == actor) > 1;
+        return rows.Select(w => new Space(w.Id, DisplayName(w),
+            w.OwnerId == actor ? "Admin" : memberships[w.Id], w.OwnerId == actor, w.PolicyVersion,
+            w.OwnerId == actor && CanDelete(actor, w.Id, ownsSeveral))).ToArray();
+    }
+
+    private static bool ValidName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 80 && !name.Any(char.IsControl);
+
+    // Public members always have the fixed studio. Other accounts must keep one owned workspace.
+    private static bool CanDelete(string actor, Guid id, bool ownsSeveral) =>
+        id != DemoUserSeed.Team && (ownsSeveral || actor is DemoUserSeed.Editor or DemoUserSeed.Reviewer or DemoUserSeed.Viewer);
+
+    private static string DisplayName(Workspace space) => space.Name ?? "Personal workspace";
+
+    public async Task<bool> RenameAsync(Owner owner, string name, string expectedName, CancellationToken token)
+    {
+        if (!ValidName(name)) return false;
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var space = await ManageAsync(owner, token);
+        if (space == null || DisplayName(space) != expectedName) return false;
+        var updated = await db.Workspaces.Where(w => w.Id == space.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(w => w.Name, name.Trim()), token);
+        if (updated != 1) return false;
+        await tx.CommitAsync(token);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(Owner owner, string expectedName, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var space = await ManageAsync(owner, token);
+        if (space == null || space.OwnerId != owner.Actor || DisplayName(space) != expectedName) return false;
+        var another = await db.Workspaces.AnyAsync(w => w.OwnerId == owner.Actor && w.Id != space.Id && w.DeletedAt == null, token);
+        if (!CanDelete(owner.Actor, space.Id, another)) return false;
+        // A public homepage may only be replaced through the existing approval flow.
+        if (await db.Set<RevisionRow>().AnyAsync(r => r.WorkspaceId == space.Id &&
+            db.Set<PublishedResume>().Any(p => p.RevisionId == r.Id), token)) return false;
+        var now = clock.GetUtcNow();
+        await db.Set<DistributionRow>().Where(s => s.WorkspaceId == space.Id && s.RevokedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(s => s.RevokedAt, now), token);
+        var updated = await db.Workspaces.Where(w => w.Id == space.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(w => w.DeletedAt, now), token);
+        if (updated != 1) return false;
+        await tx.CommitAsync(token);
+        return true;
     }
 
     public async Task<Space?> CreateAsync(string actor, string name, CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 80 || name.Any(char.IsControl)) return null;
+        if (!ValidName(name)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(actor, token);
         await db.LockOwnerAsync(actor, token);
         if (!await db.UserRoles.AnyAsync(r => r.UserId == actor && r.RoleId == "User", token) ||
-            await db.Workspaces.CountAsync(w => w.OwnerId == actor, token) >= 50) return null;
+            await db.Workspaces.CountAsync(w => w.OwnerId == actor && w.DeletedAt == null, token) >= 50) return null;
         var row = new Workspace(Guid.NewGuid(), actor, 1) { Name = name.Trim() };
         db.Workspaces.Add(row);
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
-        return new(row.Id, row.Name, "Admin", true, 1);
+        return new(row.Id, row.Name, "Admin", true, 1, true);
     }
 
     private async Task<Workspace?> ManageAsync(Owner owner, CancellationToken token)

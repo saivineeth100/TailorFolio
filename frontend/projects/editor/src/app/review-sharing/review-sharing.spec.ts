@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { Account } from 'core';
 import { of, Subject } from 'rxjs';
@@ -7,6 +8,7 @@ it('loads revision history and prevents review while there are unsaved edits', (
   const reviewSharing = vi.fn().mockReturnValue(of([]));
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {
@@ -61,6 +63,7 @@ it('saves only a missing default design and advances the draft before review', (
     );
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {
@@ -120,6 +123,7 @@ it('renews a saved draft review only when active and unblocked, keeping paper bu
     .mockReturnValue(of({ ...result, reference: first }));
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {
@@ -192,6 +196,7 @@ it('requires confirmation and publishes only the selected approved revision with
     );
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {
@@ -289,6 +294,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     .mockReturnValueOnce(of([{ ...link, disabled: true }]));
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {

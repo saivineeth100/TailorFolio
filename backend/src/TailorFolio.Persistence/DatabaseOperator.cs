@@ -49,7 +49,7 @@ public sealed class DatabaseOperator(AccountContext db)
         await db.SetOwnerAsync(owner, token);
         // Enforce ownership explicitly even for a database administrator who bypasses RLS.
         var bundle = await db.Set<RevisionRow>()
-            .Where(row => row.Id == revision && db.Workspaces.Any(w => w.Id == row.WorkspaceId && w.OwnerId == owner))
+            .Where(row => row.Id == revision && db.Workspaces.Any(w => w.Id == row.WorkspaceId && w.OwnerId == owner && w.DeletedAt == null))
             .Select(row => row.Bundle).SingleOrDefaultAsync(token);
         if (bundle is null) return false;
         using var content = JsonDocument.Parse(bundle);

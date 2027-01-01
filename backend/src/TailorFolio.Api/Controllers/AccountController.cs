@@ -136,6 +136,7 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
                 s.Name,
                 s.Role,
                 s.Owned,
+                s.CanDelete,
                 canPublish = s.Role == "Admin" && (User.IsInRole("Admin") || demo.Allows(users.GetUserId(User)!, s.Id))
             })
         });

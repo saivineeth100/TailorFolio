@@ -25,6 +25,7 @@ export interface WorkspaceInfo {
   role: WorkspaceRole;
   owned: boolean;
   canPublish?: boolean;
+  canDelete?: boolean;
 }
 export interface WorkspaceMember {
   email: string;
@@ -54,6 +55,7 @@ function space(value: unknown): value is WorkspaceInfo {
     typeof value['name'] === 'string' &&
     workspaceRole(value['role']) &&
     typeof value['owned'] === 'boolean' &&
+    (value['canDelete'] === undefined || typeof value['canDelete'] === 'boolean') &&
     (value['canPublish'] === undefined || typeof value['canPublish'] === 'boolean')
   );
 }
@@ -333,6 +335,26 @@ export class Account {
         map(({ body }) => {
           if (!space(body)) throw new Error('Invalid workspace');
           return body;
+        }),
+      ),
+    );
+  }
+
+  updateSpace(space: WorkspaceInfo, name: string | null) {
+    return this.protect('editor', () =>
+      this.write(name === null ? 'DELETE' : 'PUT', this.spacePath(space.id), {
+        expectedName: space.name,
+        ...(name === null ? {} : { name }),
+      }).pipe(
+        map(({ status }) => {
+          if (status !== 204) throw new Error('Workspace update not confirmed');
+          if (name !== null) {
+            const updated = { ...space, name };
+            this.spaces.update((items) =>
+              items.map((item) => (item.id === space.id ? updated : item)),
+            );
+            if (this.activeSpace()?.id === space.id) this.activeSpace.set(updated);
+          }
         }),
       ),
     );

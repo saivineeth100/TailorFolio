@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import packagedChromium from '@sparticuz/chromium';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { chromium } from 'playwright-core';
 import { layouts as starters } from './output-corpus.mjs';
 
-test('Design Studio tries, cancels, applies, and reopens a layout across phone and desktop', async () => {
+test('Design Studio switches, undoes, saves and reopens layouts in place across phone and desktop', async () => {
   const browser = await chromium.launch({
     executablePath: await packagedChromium.executablePath(),
   });
@@ -207,7 +208,11 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
           return route.fulfill({ json: frozen });
         }
         if (pathname === revisions + '/homepage')
-          return route.fulfill({ json: { publicationId: null, revisionId: null } });
+          return route.fulfill({
+            json: publicationCount
+              ? { publicationId: '650c63c4-e0f3-46c2-893e-cbcfe374353b', revisionId }
+              : { publicationId: null, revisionId: null },
+          });
         if (pathname === revisions + '/' + revisionId + '/homepage') {
           publicationCount++;
           return route.fulfill({
@@ -311,7 +316,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
       await page.goto('http://localhost/admin/editor/');
       if (needsSamples) await page.getByRole('button', { name: 'Add sample resumes' }).click();
       await page.getByRole('button', { name: /Studio check/ }).click();
-      await page.getByRole('button', { name: 'Design', exact: true }).click();
+      assert.equal(await page.locator('nav.views').count(), 0);
       await page
         .locator('app-draft-design')
         .getByText(design.template ? 'Education included' : 'Selected content', { exact: true })
@@ -332,9 +337,6 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await phone.getByRole('button', { name: 'Themes', exact: true }).tap();
     await phone.getByLabel('Choose a theme').selectOption(theme.id);
     await phone.getByRole('button', { name: 'Apply to this resume' }).tap();
-    await phone.getByRole('button', { name: 'Content', exact: true }).tap();
-    await phone.getByText('Unsaved design changes. Open Design to save or undo them.').waitFor();
-    await phone.getByRole('button', { name: 'Design', exact: true }).tap();
     await phone.getByRole('heading', { name: 'Company themes' }).waitFor();
     const showPreview = phone.getByRole('button', { name: 'Live view', exact: true });
     assert.equal(await phone.getByRole('heading', { name: 'Selected content' }).count(), 0);
@@ -357,30 +359,36 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await reviewTab.tap();
     await phone.getByRole('button', { name: 'Review saved draft' }).tap();
     await reviewed.getByRole('heading', { name: 'Selected content' }).waitFor();
+    // The native dialog must not center the document above the first printed page.
+    await reviewed.locator('[data-print-surface]').first().waitFor();
+    const pdf = await phone.pdf({ preferCSSPageSize: true });
+    const load = getDocument({ data: Uint8Array.from(pdf), verbosity: 0 });
+    try {
+      const firstPage = await (await load.promise).getPage(1);
+      const text = (await firstPage.getTextContent()).items.map((item) => item.str).join(' ');
+      assert.match(text, /Selected content/);
+      assert.doesNotMatch(text, /My resumes|Review and sharing|Print resume/);
+    } finally {
+      await load.destroy();
+    }
     await phone.getByRole('button', { name: 'Approve and save revision' }).tap();
     await phone.getByRole('button', { name: 'Set as default resume' }).tap();
     await phone.getByRole('button', { name: 'Publish revision 1' }).tap();
     await phone.getByText('Revision 1 is now public on the homepage.').waitFor();
-    await phone.getByRole('button', { name: 'Design', exact: true }).tap();
+    await phone.getByRole('button', { name: 'Close dialog' }).tap();
 
-    // Check trial controls against the full gallery and the sticky editor header.
+    // The gallery and editor remain visible when the layout changes.
     const wide = await open(
       { viewport: { width: 1280, height: 850 } },
       starters.map(({ id, name, version }) => ({ ...layout, id, name, version, sample: null })),
     );
     await layoutsButton(wide).click();
     await wide.getByRole('button', { name: /^Fixture sidebar/ }).click();
-    await wide
-      .getByRole('region', { name: layout.name })
-      .getByText('1 page', { exact: true })
-      .waitFor();
-    const controls = wide.locator('.trial-controls');
-    assert.equal(await controls.locator('.compare button').count(), starters.length + 2);
-    await wide.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const header = await wide.locator('header.toolbar:visible').first().boundingBox();
-    const panel = await controls.boundingBox();
-    const paper = await wide.locator('.trial-preview tf-document-preview').boundingBox();
-    assert.ok(panel.y >= header.y + header.height && panel.x + panel.width <= paper.x);
+    await wide.getByText('Layout updated.', { exact: false }).waitFor();
+    await wide.locator('.layout-cards').waitFor();
+    await wide.locator('#studio-preview-panel').waitFor();
+    assert.equal(await wide.locator('.trial-preview').count(), 0);
+    assert.equal(reference.version, 1);
     await wide.close();
 
     const control = (name) => phone.getByRole('button', { name, exact: true });
@@ -389,52 +397,27 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     const sample = phone.locator('.layout-thumbnail').getByText('Sample document', { exact: true });
     await sample.waitFor({ state: 'visible' });
     assert.equal(await sample.count(), 1);
-    const saved = phone.getByRole('button', { name: /Saved project template/ });
-    await saved.tap();
-    await phone.getByLabel("Try the template's theme").waitFor();
-    const trial = phone.getByRole('region', { name: layout.name });
-    const apply = control('Apply layout');
-    await card.press('Enter');
-    await trial.getByText('1 page', { exact: true }).waitFor();
-    await trial.getByRole('heading', { name: 'Needs placement' }).waitFor();
-    await trial.getByText('This layout changes custom page settings.').waitFor();
-    assert.equal(await control('Save design to resume').isVisible(), false);
-    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await trial.locator('.unplaced select').selectOption('body');
-    await trial.getByRole('heading', { name: 'Arrange sections' }).waitFor();
-    await control(alternative.name).tap();
-    await phone
-      .getByRole('region', { name: alternative.name })
-      .locator('.unplaced select')
-      .waitFor();
-    await control(layout.name).tap();
-    await trial.getByRole('heading', { name: 'Arrange sections' }).waitFor();
-    assert.equal(await trial.getByLabel('Place Section', { exact: true }).inputValue(), 'body');
-    await control('Cancel trial').tap();
-    await phone.getByText('Layout trial canceled.', { exact: true }).waitFor();
-    assert.equal(reference.version, 1);
-
-    // The group fits a fresh page, but the first record should use the space below the intro.
     longPreview = true;
-    await card.tap();
-    await trial.getByText('2 pages', { exact: true }).waitFor();
-    const first = trial.locator('.print-pages > .paper').first();
+    await card.press('Enter');
+    await phone.getByText('This layout changes custom page settings.').waitFor();
+    await card.getByText('Current layout').waitFor();
+    await showPreview.tap();
+    await control('Print preview').tap();
+    const paperView = phone.locator('#studio-preview-panel');
+    await paperView.getByText('2 pages', { exact: true }).waitFor();
+    const first = paperView.locator('.print-pages > .paper').first();
     assert.match(await first.innerText(), /Operations Analyst/);
     assert.doesNotMatch(await first.innerText(), /Process mapping/);
+    await control('Back to edit').tap();
+    await control('Back to design tools').tap();
     longPreview = false;
-    await apply.tap();
-    await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
     await control('Undo design change').tap();
     await phone.getByText('Design change undone.', { exact: true }).waitFor();
-    await phone.getByRole('heading', { name: 'Needs placement' }).waitFor({ state: 'hidden' });
     assert.equal(await card.getByText('Current layout').count(), 0);
     assert.equal(reference.version, 1);
-
-    await layoutsButton(phone).tap();
     await card.tap();
-    await trial.getByText('1 page', { exact: true }).waitFor();
-    await apply.tap();
-    await phone.getByText('Layout applied. Save the design to keep it.', { exact: true }).waitFor();
+    await card.getByText('Current layout').waitFor();
+    await control('Sections').tap();
     const placement = phone.getByRole('region', { name: 'Section placement' });
     await placement.locator('.unplaced select').selectOption('body');
     await placement.getByRole('heading', { name: 'Arrange sections' }).waitFor();
@@ -443,11 +426,10 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await control('Back to design tools').tap();
     await control('Save design to resume').tap();
     await phone.getByText('Design saved to this resume.', { exact: true }).waitFor();
-    assert.equal(layoutRequests, 5);
+    assert.equal(layoutRequests, 3);
     assert.equal(reference.version, 2);
-    await phone.getByRole('button', { name: 'Preview', exact: true }).tap();
-    await phone.getByRole('heading', { name: 'Education included' }).waitFor();
     await reviewTab.tap();
+    await phone.getByRole('button', { name: 'Review saved draft' }).tap();
     await reviewed.getByRole('heading', { name: 'Education included' }).waitFor();
     await reviewed.getByRole('heading', { name: 'Saved draft' }).waitFor();
     await reviewed.locator('.print-pages .columns').first().waitFor();
@@ -467,11 +449,7 @@ test('Design Studio tries, cancels, applies, and reopens a layout across phone a
     await reopenedPhone.getByRole('button', { name: /^Projectx{70}/ }).waitFor();
     await layoutsButton(reopenedPhone).tap();
     await reopenedPhone.getByRole('button', { name: /Fixture sidebar.*Current layout/ }).waitFor();
-    await reopenedPhone.getByRole('button', { name: /Saved project template/ }).tap();
-    const tryButton = await reopenedPhone
-      .getByRole('button', { name: 'Try Saved project template' })
-      .boundingBox();
-    assert.ok(tryButton && tryButton.y >= 0 && tryButton.y + tryButton.height <= 800);
+    await reopenedPhone.getByRole('button', { name: /Saved project template/ }).waitFor();
     assert.ok(
       await reopenedPhone.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

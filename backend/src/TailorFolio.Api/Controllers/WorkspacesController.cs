@@ -15,6 +15,8 @@ public sealed class WorkspacesController(WorkspaceDirectory directory) : Control
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private Owner Current(Guid id) => new(Actor, id, "web");
     public sealed record CreateSpace([Required, MaxLength(80)] string Name);
+    public sealed record RenameSpace([Required, MaxLength(80)] string Name, [Required, MaxLength(80)] string ExpectedName);
+    public sealed record DeleteSpace([Required, MaxLength(80)] string ExpectedName);
     public sealed record Membership([Required, EmailAddress] string Email, string? Role, string? ExpectedRole);
 
     [HttpGet]
@@ -23,6 +25,14 @@ public sealed class WorkspacesController(WorkspaceDirectory directory) : Control
     [HttpPost]
     public async Task<IActionResult> Create(CreateSpace request, CancellationToken token) =>
         await directory.CreateAsync(Actor, request.Name, token) is { } space ? Ok(space) : BadRequest();
+
+    [HttpPut("{workspace:guid}")]
+    public async Task<IActionResult> Rename(Guid workspace, RenameSpace request, CancellationToken token) =>
+        await directory.RenameAsync(Current(workspace), request.Name, request.ExpectedName, token) ? NoContent() : Conflict();
+
+    [HttpDelete("{workspace:guid}")]
+    public async Task<IActionResult> Delete(Guid workspace, [FromBody] DeleteSpace request, CancellationToken token) =>
+        await directory.DeleteAsync(Current(workspace), request.ExpectedName, token) ? NoContent() : Conflict();
 
     [HttpGet("{workspace:guid}/members")]
     public async Task<IActionResult> Members(Guid workspace, CancellationToken token) =>

@@ -147,10 +147,8 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   });
   reloaded.detectChanges();
   const designEndpoint = studio + '/drafts/' + id;
-  http.expectOne(designEndpoint).flush(null, { status: 503, statusText: 'Offline' });
-  reloaded.detectChanges();
-  editor.querySelector<HTMLButtonElement>('[data-open-design]')?.click();
-  reloaded.detectChanges();
+  expect(editor.querySelector('nav.views')).toBeNull();
+  expect(editor.querySelector('app-draft-design')).not.toBeNull();
   const design = { schema: 1, root: 'root', nodes: [], unplaced: [] };
   http
     .expectOne(designEndpoint)
@@ -251,13 +249,15 @@ it('creates from incomplete data without exposing notes or job instructions', as
   await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
-  const design = root.querySelector<HTMLButtonElement>('[data-open-design]');
-  expect(design?.textContent?.trim()).toBe('Design');
-  expect(design?.disabled).toBe(false);
+  view.detectChanges();
+  expect(root.querySelector('app-draft-design')).not.toBeNull();
   const page = root.querySelector('.preview tf-resume-page');
   expect(page?.querySelector('h1')?.textContent).toBe('Student');
   expect(page?.querySelector('h2')).toBeNull();
@@ -411,10 +411,14 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
+  view.detectChanges();
   expect(root.querySelector('.preview tf-resume-page')?.textContent).toContain('Selected');
   expect(root.querySelector('.preview tf-resume-page')?.textContent).not.toContain('Private');
   view.destroy();
@@ -442,10 +446,14 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   await renderEditor(reopened);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   reopened.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
+  reopened.detectChanges();
   expect((reopened.nativeElement as HTMLElement).querySelector('.preview')?.textContent).toContain(
     'Selected',
   );
