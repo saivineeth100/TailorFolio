@@ -81,8 +81,10 @@ public sealed class DraftTests(IntegrationHost host)
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
     }
 
-    [Fact]
-    public async Task CreatesOnePrivateDraftAndRecoversAnOpaqueReceiptWithoutDraftReadConsent()
+    [Theory]
+    [InlineData("2026-07-28")]
+    [InlineData("2025-11-25")]
+    public async Task CreatesOnePrivateDraftAndRecoversAnOpaqueReceiptWithoutDraftReadConsent(string protocol)
     {
         var owner = fixture.Owner;
         using var scope = host.Services.CreateScope();
@@ -91,7 +93,7 @@ public sealed class DraftTests(IntegrationHost host)
             new("search_evidence", setup.Source, "overview", Application: setup.Job),
             new(Recover, setup.Job, Application: setup.Job)]);
         using var first = fixture.CreateClient("drafts.create drafts.read evidence.search operations.read", grant: grant);
-        await using var client = await McpFixture.ConnectAsync(first);
+        await using var client = await McpFixture.ConnectAsync(first, protocol);
         var connection = scope.ServiceProvider.GetRequiredService<AccountContext>().Database.GetConnectionString();
         var unpooled = new NpgsqlConnectionStringBuilder(connection) { Pooling = false };
         await using var retryContext = new AccountContext(new DbContextOptionsBuilder<AccountContext>()

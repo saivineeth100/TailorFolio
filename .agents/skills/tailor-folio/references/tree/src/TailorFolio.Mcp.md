@@ -2,7 +2,7 @@
 
 Start here for the `/mcp` transport, bearer authentication and the `list_components` tool.
 
-- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Mcp/Registration.cs) - Pins stateless Streamable HTTP to `2026-07-28`, publishes OAuth protected-resource metadata, validates bearer tokens and requires an effective live grant on `/mcp`.
+- [`Registration.cs`](../../../../../../backend/src/TailorFolio.Mcp/Registration.cs) - Uses SDK version negotiation for stateless Streamable HTTP, publishes OAuth protected-resource metadata, validates bearer tokens and requires an effective live grant on `/mcp`.
 - [`Discovery.cs`](../../../../../../backend/src/TailorFolio.Mcp/Discovery.cs) - Filters SDK tool discovery by the live action set and protects a prompt for reviewing evidence gaps.
 - [`TailorFolio.Mcp.csproj`](../../../../../../backend/src/TailorFolio.Mcp/TailorFolio.Mcp.csproj) - References JWT validation and the patched cryptography dependency alongside the official ASP.NET Core MCP SDK and builds a library that depends on Application and Contracts.
 - `Tools/`
