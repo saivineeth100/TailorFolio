@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using TailorFolio.Persistence.Operations;
 
 namespace TailorFolio.Api.Controllers;
 
@@ -14,6 +16,8 @@ public sealed class PageAccessController : ControllerBase
     public IActionResult Editor() => NoContent();
 
     [HttpGet("admin")]
-    [Authorize(Roles = "Admin")]
-    public IActionResult Admin() => NoContent();
+    [Authorize(Roles = "Admin,User")]
+    public async Task<IActionResult> Admin([FromServices] WorkspaceDirectory directory, CancellationToken token) =>
+        User.IsInRole("Admin") || (await directory.SiteRightsAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, token)).Length > 0
+            ? NoContent() : Forbid();
 }

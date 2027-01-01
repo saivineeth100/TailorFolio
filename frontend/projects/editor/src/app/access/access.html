@@ -13,7 +13,7 @@
           >Print settings
         </button>
       }
-      @if (state.roles.includes('Admin')) {
+      @if (account.hasSite()) {
         <button (click)="openAdministration()">Administration</button>
       }
     } @else if (

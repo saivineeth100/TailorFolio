@@ -14,6 +14,7 @@ it('loads revision history and prevents review while there are unsaved edits', (
         useValue: {
           activeSpace: () => undefined,
           canEdit: () => true,
+          canShare: () => true,
           canApprove: () => true,
           reviewSharing,
           session: () => ({ page: 'editor', roles: ['User'] }),
@@ -69,6 +70,7 @@ it('saves only a missing default design and advances the draft before review', (
         useValue: {
           activeSpace: () => undefined,
           canEdit: () => true,
+          canShare: () => true,
           canApprove: () => true,
           studio,
           reviewSharing,
@@ -129,6 +131,7 @@ it('renews a saved draft review only when active and unblocked, keeping paper bu
         useValue: {
           activeSpace: () => undefined,
           canEdit: () => true,
+          canShare: () => true,
           canApprove: () => true,
           studio,
           reviewSharing,
@@ -202,6 +205,7 @@ it('requires confirmation and publishes only the selected approved revision with
         useValue: {
           activeSpace: () => undefined,
           canEdit: () => true,
+          canShare: () => true,
           canApprove: () => true,
           reviewSharing,
           session: () => ({ page: 'editor', roles: ['Admin', 'User'] }),
@@ -300,6 +304,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
         useValue: {
           activeSpace: () => undefined,
           canEdit: () => true,
+          canShare: () => true,
           canApprove: () => true,
           reviewSharing,
           deliveryControls,

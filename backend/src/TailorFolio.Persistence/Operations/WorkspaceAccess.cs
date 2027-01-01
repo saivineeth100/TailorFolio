@@ -4,18 +4,39 @@ using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Persistence.Operations;
 
-internal enum Capability { Read, Edit, Approve, Manage, Owner }
+internal enum Capability { Read, Edit, Share, Approve, Manage, Owner }
 
 internal static class WorkspaceAccess
 {
-    internal static bool Allows(string? role, Capability capability) => role switch
+    internal static string[]? BuiltIn(string? role) => role switch
     {
-        "Admin" => capability != Capability.Owner,
-        "Editor" => capability is Capability.Read or Capability.Edit,
-        "Reviewer" => capability is Capability.Read or Capability.Approve,
-        "Viewer" => capability == Capability.Read,
-        _ => false
+        "Admin" => ["Edit", "Share", "Approve", "Manage"],
+        "Editor" => ["Edit", "Share"],
+        "Reviewer" => ["Approve"],
+        "Viewer" => [],
+        _ => null
     };
+
+    internal static async Task<string[]?> RightsAsync(AccountContext db, Guid scope, string? role, CancellationToken token)
+    {
+        if (role == null) return null;
+        return BuiltIn(role) ?? await db.Set<PermissionRole>().Where(r => r.Scope == scope && r.Name == role)
+            .Select(r => r.Rights).SingleOrDefaultAsync(token);
+    }
+
+    internal static async Task<AccessMap> MapAsync(AccountContext db, Owner owner, CancellationToken token)
+    {
+        // Only called after ResolveAsync verified ownership or membership under the owner lock.
+        var role = await MembershipAsync(db, owner, token) ?? "Admin";
+        var rights = await RightsAsync(db, owner.Workspace, role, token) ?? [];
+        if (role == "Admin") return new(rights, []);
+        var overrides = await db.Set<PermissionAssignment>().Where(a => a.Scope == owner.Workspace && a.UserId == owner.Actor)
+            .ToArrayAsync(token);
+        var custom = overrides.Any(a => BuiltIn(a.Role) == null)
+            ? await db.Set<PermissionRole>().Where(r => r.Scope == owner.Workspace).ToDictionaryAsync(r => r.Name, r => r.Rights, token)
+            : [];
+        return new(rights, overrides.ToDictionary(a => a.Draft, a => BuiltIn(a.Role) ?? custom.GetValueOrDefault(a.Role) ?? []));
+    }
 
     internal static Task<bool> SiteAdminAsync(AccountContext db, string actor, CancellationToken token) =>
         db.UserRoles.AnyAsync(r => r.UserId == actor && r.RoleId == "Admin", token);
@@ -28,7 +49,7 @@ internal static class WorkspaceAccess
     }
 
     internal static async Task<Workspace?> ResolveAsync(AccountContext db, Owner owner, TimeProvider clock,
-        Capability capability, CancellationToken token)
+        Capability capability, CancellationToken token, Guid? draft = null)
     {
         var role = capability == Capability.Owner ? null : await MembershipAsync(db, owner, token);
         if (role != null)
@@ -51,9 +72,20 @@ internal static class WorkspaceAccess
         if (workspace.OwnerId == owner.Actor) return workspace;
         if (capability == Capability.Owner) return null;
         role = await MembershipAsync(db, owner, token);
-        if (!Allows(role, capability)) return null;
+        if (role == null) return null;
+        if (draft.HasValue && role != "Admin")
+            role = await db.Set<PermissionAssignment>().Where(a => a.Scope == owner.Workspace &&
+                a.UserId == owner.Actor && a.Draft == draft).Select(a => a.Role).SingleOrDefaultAsync(token) ?? role;
+        var rights = await RightsAsync(db, owner.Workspace, role, token);
+        if (rights == null || capability != Capability.Read && !rights.Contains(capability.ToString())) return null;
         if (capability != Capability.Read)
             await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
         return workspace;
     }
+}
+
+public sealed record AccessMap(string[] Rights, Dictionary<Guid, string[]> Overrides)
+{
+    internal bool Allows(Capability capability, Guid? draft = null) =>
+        (draft is Guid id && Overrides.TryGetValue(id, out var rights) ? rights : Rights).Contains(capability.ToString());
 }

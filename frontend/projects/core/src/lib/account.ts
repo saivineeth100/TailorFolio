@@ -18,12 +18,56 @@ const requestTimeoutMs = 20_000;
 // The PDF broker allows 75 seconds for staging. Leave time for transport and activation.
 const renderTimeoutMs = 90_000;
 
-export type WorkspaceRole = 'Admin' | 'Editor' | 'Reviewer' | 'Viewer';
+export type WorkspaceRole = string;
+export interface CustomRole {
+  name: string;
+  rights: string[];
+  version: string;
+}
+export interface Assignment {
+  email: string;
+  draft: string;
+  role: string;
+}
+export interface PermissionPanel {
+  roles: CustomRole[];
+  assignments: Assignment[];
+  history: {
+    actor: string;
+    subject: string;
+    action: string;
+    before: string | null;
+    after: string | null;
+    at: string;
+  }[];
+}
+interface AccessMap {
+  rights: string[];
+  overrides: Record<string, string[]>;
+}
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+function accessMap(value: unknown): value is AccessMap {
+  return (
+    object(value) &&
+    strings(value['rights']) &&
+    object(value['overrides']) &&
+    Object.values(value['overrides']).every(strings)
+  );
+}
+function siteRights(value: unknown) {
+  return strings(value)
+    ? value.filter((r) => ['Directory', 'Audit', 'ManageUsers'].includes(r))
+    : [];
+}
+
 export interface WorkspaceInfo {
   id: string;
   name: string;
   role: WorkspaceRole;
   owned: boolean;
+  access?: AccessMap;
   canPublish?: boolean;
   canDelete?: boolean;
 }
@@ -46,7 +90,7 @@ export interface SavedVersion {
   links: number;
 }
 function workspaceRole(value: unknown): value is WorkspaceRole {
-  return value === 'Admin' || value === 'Editor' || value === 'Reviewer' || value === 'Viewer';
+  return typeof value === 'string' && !!value.trim() && value.length <= 48;
 }
 function space(value: unknown): value is WorkspaceInfo {
   return (
@@ -54,6 +98,7 @@ function space(value: unknown): value is WorkspaceInfo {
     id(value['id']) &&
     typeof value['name'] === 'string' &&
     workspaceRole(value['role']) &&
+    (value['access'] === undefined || accessMap(value['access'])) &&
     typeof value['owned'] === 'boolean' &&
     (value['canDelete'] === undefined || typeof value['canDelete'] === 'boolean') &&
     (value['canPublish'] === undefined || typeof value['canPublish'] === 'boolean')
@@ -85,6 +130,7 @@ export interface Member {
   roles: Role[];
   emailConfirmed: boolean;
   locked: boolean;
+  demo?: boolean;
 }
 export interface Defaults {
   paper: 'a4' | 'letter';
@@ -116,6 +162,7 @@ function member(value: unknown): value is Member {
     (value['email'] == null || typeof value['email'] === 'string') &&
     roles(value['roles']) &&
     typeof value['emailConfirmed'] === 'boolean' &&
+    (value['demo'] === undefined || typeof value['demo'] === 'boolean') &&
     typeof value['locked'] === 'boolean'
   );
 }
@@ -136,11 +183,22 @@ export class Account {
   private readonly http = inject(HttpClient);
   private readonly state = signal<State>({ page: 'checking' });
   readonly session = this.state.asReadonly();
+  private readonly delegated = signal<string[]>([]);
+  readonly siteAdmin = computed(() => {
+    const state = this.session();
+    return 'roles' in state && state.roles.includes('Admin');
+  });
+  hasSite(right?: string) {
+    return (
+      this.siteAdmin() || (right ? this.delegated().includes(right) : this.delegated().length > 0)
+    );
+  }
   private readonly stop = new Subject<void>();
   private readonly superseded = new Subject<void>();
   private destination: Destination = 'editor';
 
   private lock(page: 'checking' | 'login' | 'forbidden' | 'denied') {
+    this.delegated.set([]);
     this.state.set({ page });
     this.stop.next();
   }
@@ -162,9 +220,15 @@ export class Account {
           !object(data) ||
           !id(data['userId']) ||
           !roles(data['roles']) ||
-          !data['roles'].includes(scope === 'editor' ? 'User' : 'Admin')
+          (!data['roles'].includes(scope === 'editor' ? 'User' : 'Admin') &&
+            !(
+              scope === 'admin' &&
+              data['roles'].includes('User') &&
+              siteRights(data['siteRights']).length
+            ))
         )
           throw new Error('Invalid session');
+        this.delegated.set(siteRights(data['siteRights']));
         this.state.set({ page: target, id: data['userId'], roles: data['roles'] });
         return true;
       }),
@@ -203,7 +267,11 @@ export class Account {
               !object(data) ||
               !Array.isArray(data['spaces']) ||
               !data['spaces'].some(
-                (item) => space(item) && item.id === active.id && item.role === active.role,
+                (item) =>
+                  space(item) &&
+                  item.id === active.id &&
+                  item.role === active.role &&
+                  JSON.stringify(item.access) === JSON.stringify(active.access),
               )
             )
               return null;
@@ -218,7 +286,13 @@ export class Account {
           !object(data) ||
           data['userId'] !== current.id ||
           !roles(data['roles']) ||
-          !data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin') ||
+          JSON.stringify(siteRights(data['siteRights'])) !== JSON.stringify(this.delegated()) ||
+          (!data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin') &&
+            !(
+              current.page !== 'editor' &&
+              data['roles'].includes('User') &&
+              this.delegated().length
+            )) ||
           (verifyAccess && current.roles.includes('Admin') && !data['roles'].includes('Admin'))
         )
           this.lock('forbidden');
@@ -302,12 +376,72 @@ export class Account {
   readonly directoryOpen = signal(false);
   readonly missingSpace = signal(false);
   readonly activeSpace = signal<WorkspaceInfo | undefined>(undefined);
-  readonly canEdit = computed(() =>
-    ['Editor', 'Admin'].includes(this.activeSpace()?.role ?? 'Admin'),
+  private allows(right: string, draft?: string) {
+    const space = this.activeSpace();
+    const access = space?.access;
+    if (access) return ((draft && access.overrides[draft]) || access.rights).includes(right);
+    return (
+      !space ||
+      space.role === 'Admin' ||
+      (right === 'Approve' ? space.role === 'Reviewer' : space.role === 'Editor')
+    );
+  }
+  canEdit(draft?: string) {
+    return this.allows('Edit', draft);
+  }
+  canApprove(draft?: string) {
+    return this.allows('Approve', draft);
+  }
+  canShare(draft?: string) {
+    return this.allows('Share', draft);
+  }
+  readonly hasSharing = computed(
+    () =>
+      this.canShare() ||
+      Object.values(this.activeSpace()?.access?.overrides ?? {}).some((r) => r.includes('Share')),
   );
-  readonly canApprove = computed(() =>
-    ['Reviewer', 'Admin'].includes(this.activeSpace()?.role ?? 'Admin'),
-  );
+
+  private permissionPath(workspace?: string) {
+    return (workspace ? this.spacePath(workspace) : '/v1/admin') + '/permissions';
+  }
+
+  permissions(workspace?: string) {
+    return this.protect(workspace ? 'editor' : 'users', () =>
+      this.http.get<PermissionPanel>(this.permissionPath(workspace)).pipe(
+        map((panel) => {
+          if (
+            !Array.isArray(panel?.roles) ||
+            !panel.roles.every(
+              (r) => workspaceRole(r?.name) && strings(r.rights) && id(r.version),
+            ) ||
+            !Array.isArray(panel.assignments) ||
+            !panel.assignments.every(
+              (a) => typeof a?.email === 'string' && id(a.draft) && workspaceRole(a.role),
+            ) ||
+            !Array.isArray(panel.history) ||
+            !panel.history.every(
+              (h) =>
+                typeof h?.actor === 'string' &&
+                typeof h.subject === 'string' &&
+                typeof h.action === 'string' &&
+                Number.isFinite(Date.parse(h.at)),
+            )
+          )
+            throw new Error('Invalid permissions');
+          return panel;
+        }),
+      ),
+    );
+  }
+  savePermissions(workspace: string | undefined, section: 'roles' | 'assignments', body: object) {
+    return this.protect(workspace ? 'editor' : 'users', () =>
+      this.write('PUT', this.permissionPath(workspace) + '/' + section, body).pipe(
+        map((response) => {
+          if (response.status !== 204) throw new Error('Unconfirmed permission change');
+        }),
+      ),
+    );
+  }
 
   workspace() {
     return this.protect('editor', () =>

@@ -37,7 +37,7 @@ public sealed partial class DraftStore : IDraftRevisions
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
         // Corrections and draft/design edits hold the same owner lock through commit.
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve, id)) return new(null, "NOT_FOUND");
         var fingerprint = OperationReceipt.FingerprintFor(new { id, request });
         var revisions = Revisions(owner);
         var prior = await revisions.Where(row => row.RequestId == request.RequestId)
@@ -157,7 +157,7 @@ public sealed partial class DraftStore : IDraftRevisions
             return new(null, "INVALID_REVISION_NAME");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve, draft)) return new(null, "NOT_FOUND");
 
         var target = Revisions(owner).Where(row => row.DraftId == draft && row.Id == revision);
         var name = NormalizeName(request.Name);

@@ -1,58 +1,84 @@
 <main>
   <a routerLink="/admin">Back to administration</a>
   <h1 tabindex="-1">Users &amp; roles</h1>
-  <p>Users can edit their workspace. Administrators manage account access.</p>
-  <div class="bar">
-    <span role="status">{{ status() }}</span><button
-      (click)="confirm.set(null); load()"
-      [disabled]="pending()"
-    >
-      Refresh
-    </button>
-  </div>
-  @for (user of members(); track user.id) {
-    <section [attr.aria-label]="'Account ' + user.id">
-      <div>
-        <strong>{{ user.email || user.id }}</strong>
-        @if (self(user)) {
-          (You)
-        }
-        @if (user.email) {
-          <p>Account ID: {{ user.id }}</p>
-        }
-        <p>
-          {{ user.locked ? 'Locked' : user.emailConfirmed ? 'Verified' : 'Awaiting verification' }}
-          &middot; {{ user.roles.join(', ') || 'No roles' }}
-        </p>
-      </div>
-      @if (!self(user) && user.emailConfirmed) {
+  <p>Manage site access here. Each workspace has its own members and resume permissions.</p>
+  @if (account.hasSite('Audit') && account.hasSite('Directory')) {
+    <nav aria-label="Site administration">
+      <button [attr.aria-pressed]="!showPermissions()" (click)="showPermissions.set(false); load()">
+        Accounts
+      </button>
+      <button [attr.aria-pressed]="showPermissions()" (click)="showPermissions.set(true)">
+        {{ account.siteAdmin() ? 'Roles & permissions' : 'Permission history' }}
+      </button>
+    </nav>
+  }
+  @if (showPermissions()) {
+    <app-permissions />
+  } @else {
+    <div class="bar">
+      <span role="status">{{ status() }}</span><button
+        (click)="confirm.set(null); load()"
+        [disabled]="pending()"
+      >
+        Refresh
+      </button>
+    </div>
+    @for (user of members(); track user.id) {
+      <section [attr.aria-label]="'Account ' + user.id">
         <div>
-          @for (role of roles; track role) {
-            <button
-              [disabled]="pending() || failed()"
-              [attr.aria-pressed]="user.roles.includes(role)"
-              (click)="confirm.set({ user, role })"
-            >
-              {{ user.roles.includes(role) ? 'Remove' : 'Grant' }} {{ role }}
-            </button>
+          <strong>{{ user.email || user.id }}</strong>
+          @if (self(user)) {
+            (You)
           }
-        </div>
-      }
-      @if (confirm(); as change) {
-        @if (change.user.id === user.id) {
-          <div class="confirm" role="group" aria-label="Confirm role change">
-            <p role="status">
-              {{ user.roles.includes(change.role) ? 'Remove' : 'Grant' }} {{ change.role }} for
-              <strong>{{ user.email || user.id }}</strong>?
-            </p>
-            @if (user.email) {
-              <p>Account ID: {{ user.id }}</p>
+          @if (user.email) {
+            <p>Account ID: {{ user.id }}</p>
+          }
+          <p>
+            {{
+              user.locked ? 'Locked' : user.emailConfirmed ? 'Verified' : 'Awaiting verification'
+            }}
+            &middot; {{ user.roles.join(', ') || 'No roles' }}
+            @if (user.demo) {
+              &middot; Public demo
             }
-            <button class="primary" (click)="load()">Confirm</button
-            ><button (click)="confirm.set(null)">Cancel</button>
+          </p>
+        </div>
+        @if (
+          !self(user) &&
+          user.emailConfirmed &&
+          account.hasSite('ManageUsers') &&
+          (account.siteAdmin() || (!user.demo && !user.roles.includes('Admin')))
+        ) {
+          <div>
+            @for (role of roles; track role) {
+              @if ((account.siteAdmin() && !user.demo) || role === 'User') {
+                <button
+                  [disabled]="pending() || failed()"
+                  [attr.aria-pressed]="user.roles.includes(role)"
+                  (click)="confirm.set({ user, role })"
+                >
+                  {{ user.roles.includes(role) ? 'Remove' : 'Grant' }} {{ role }}
+                </button>
+              }
+            }
           </div>
         }
-      }
-    </section>
+        @if (confirm(); as change) {
+          @if (change.user.id === user.id) {
+            <div class="confirm" role="group" aria-label="Confirm role change">
+              <p role="status">
+                {{ user.roles.includes(change.role) ? 'Remove' : 'Grant' }} {{ change.role }} for
+                <strong>{{ user.email || user.id }}</strong>?
+              </p>
+              @if (user.email) {
+                <p>Account ID: {{ user.id }}</p>
+              }
+              <button class="primary" (click)="load()">Confirm</button
+              ><button (click)="confirm.set(null)">Cancel</button>
+            </div>
+          }
+        }
+      </section>
+    }
   }
 </main>

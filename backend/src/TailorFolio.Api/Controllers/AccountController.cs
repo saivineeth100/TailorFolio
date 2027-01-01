@@ -112,9 +112,10 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     }
 
     [HttpGet("session")]
-    public IActionResult Session() => Ok(new
+    public async Task<IActionResult> Session([FromServices] WorkspaceDirectory directory, CancellationToken token) => Ok(new
     {
         userId = users.GetUserId(User),
+        siteRights = await directory.SiteRightsAsync(users.GetUserId(User)!, token),
         roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value)
     });
 
@@ -137,6 +138,7 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
                 s.Role,
                 s.Owned,
                 s.CanDelete,
+                s.Access,
                 canPublish = s.Role == "Admin" && (User.IsInRole("Admin") || demo.Allows(users.GetUserId(User)!, s.Id))
             })
         });

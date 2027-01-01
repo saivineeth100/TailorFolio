@@ -1,0 +1,263 @@
+<div class="bar">
+  <div>
+    <h2>{{ workspace() ? 'Workspace permissions' : 'Site permissions' }}</h2>
+    <p>
+      {{
+        workspace()
+          ? 'All members can read every resume. Only admins can manage members and roles.'
+          : 'Site roles control account administration. Private workspace access still requires membership.'
+      }}
+    </p>
+  </div>
+  <button [disabled]="busy()" (click)="load()">Refresh</button>
+</div>
+@if (canManage()) {
+  <nav aria-label="Permission settings">
+    @for (page of ['Roles', workspace() ? 'Resume access' : 'Assignments', 'History']; track page) {
+      <button [attr.aria-pressed]="tab() === page" (click)="tab.set(page); message.set('')">
+        {{ page }}
+      </button>
+    }
+  </nav>
+}
+<p role="status">{{ busy() ? 'Updating permissions...' : message() }}</p>
+@if (error() && !action()) {
+  <p role="alert">{{ error() }}</p>
+}
+@if (data(); as panel) {
+  @if (tab() === 'Roles') {
+    <div class="bar">
+      <h3>Role permissions</h3>
+      <button class="primary" [disabled]="busy()" (click)="open({ kind: 'New role' })">
+        New role
+      </button>
+    </div>
+    <div class="matrix">
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            @for (right of rights(); track right[0]) {
+              <th>{{ right[1] }}</th>
+            }
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (role of builtins(); track role.name) {
+            <tr>
+              <th scope="row">{{ role.name }}</th>
+              @for (right of rights(); track right[0]) {
+                <td [attr.data-label]="right[1]" [class.yes]="role.rights.includes(right[0])">
+                  {{ role.rights.includes(right[0]) ? 'Yes' : 'No' }}
+                </td>
+              }
+              <td>Built in</td>
+            </tr>
+          }
+          @for (role of panel.roles; track role.name) {
+            <tr>
+              <th scope="row">{{ role.name }}</th>
+              @for (right of rights(); track right[0]) {
+                <td [attr.data-label]="right[1]" [class.yes]="role.rights.includes(right[0])">
+                  {{ role.rights.includes(right[0]) ? 'Yes' : 'No' }}
+                </td>
+              }
+              <td>
+                <div class="actions">
+                  <button [disabled]="busy()" (click)="open({ kind: 'Edit permissions', role })">
+                    Edit permissions
+                  </button>
+                  <button
+                    class="remove"
+                    [disabled]="busy()"
+                    (click)="open({ kind: 'Delete role', role })"
+                  >
+                    Delete role
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>
+      {{
+        workspace()
+          ? 'Assign workspace roles in Members. Use Resume access to set a different role for one draft and its revisions.'
+          : 'User enables workspace access. Only site admins can manage site roles. Use Assignments to give an existing user additional permissions.'
+      }}
+    </p>
+  } @else if (tab() === 'History') {
+    <h3>Permission history</h3>
+    <p>Most recent 100 changes, newest first.</p>
+    @for (event of panel.history; track $index) {
+      <article>
+        <div>
+          <strong>{{ event.action }}</strong> &middot; {{ event.subject }}
+          @if (event.before || event.after) {
+            <p>{{ event.before || 'None' }} &rarr; {{ event.after || 'None' }}</p>
+          }
+          <small>By {{ event.actor }}</small>
+        </div>
+        <time [attr.datetime]="event.at">{{ event.at | date: 'medium' }}</time>
+      </article>
+    } @empty {
+      <p>No permission changes recorded yet.</p>
+    }
+  } @else {
+    <div class="bar">
+      <h3>{{ workspace() ? 'Resume roles' : 'Site role assignments' }}</h3>
+      <button
+        class="primary"
+        [disabled]="
+          busy() || !options().length || (!!workspace() && (!eligible().length || !drafts().length))
+        "
+        (click)="open({ kind: 'Assign role' })"
+      >
+        Assign role
+      </button>
+    </div>
+    @if (workspace()) {
+      <p>
+        One role replaces the member's editing, approval and sharing permissions for this resume.
+        Changing their workspace role clears all overrides.
+      </p>
+      @if (!eligible().length || !drafts().length) {
+        <p>Add a draft and a member with a changeable, non-admin role to get started.</p>
+      }
+    } @else if (!options().length) {
+      <p>Create a custom role first.</p>
+    }
+    @for (entry of panel.assignments; track entry.email + entry.draft) {
+      <article>
+        <div>
+          <strong>{{ entry.email }}</strong>
+          <p>{{ workspace() ? title(entry.draft) + ' / ' : '' }}{{ entry.role }}</p>
+        </div>
+        <div class="actions">
+          <button [disabled]="busy()" (click)="open({ kind: 'Change role', assignment: entry })">
+            Change role
+          </button>
+          <button
+            class="remove"
+            [disabled]="busy()"
+            (click)="open({ kind: 'Remove assignment', assignment: entry })"
+          >
+            Remove assignment
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p>
+        {{
+          workspace() ? 'Everyone follows their workspace role.' : 'No custom site roles assigned.'
+        }}
+      </p>
+    }
+  }
+}
+@if (action(); as edit) {
+  <app-workspace-dialog
+    [heading]="edit.kind"
+    [action]="
+      edit.kind === 'Edit permissions' || edit.kind === 'Change role'
+        ? 'Save changes'
+        : edit.kind === 'New role'
+          ? 'Create role'
+          : edit.kind
+    "
+    [busy]="busy()"
+    [error]="error()"
+    [destructive]="edit.kind === 'Delete role' || edit.kind === 'Remove assignment'"
+    (cancelled)="action.set(null); error.set('')"
+    (submitted)="save(edit, $event)"
+  >
+    @if (
+      edit.kind === 'New role' || edit.kind === 'Edit permissions' || edit.kind === 'Delete role'
+    ) {
+      @if (edit.kind === 'Delete role') {
+        <p>
+          Delete <strong>{{ edit.role?.name }}</strong>? Only unused roles can be deleted.
+        </p>
+      } @else {
+        @if (edit.role) {
+          <p>
+            Changes apply to everyone assigned <strong>{{ edit.role.name }}</strong>.
+          </p>
+        } @else {
+          <label
+            >Role name<input name="name" maxlength="48" required placeholder="e.g. Copy editor"
+          /></label>
+        }
+        @for (right of rights(); track right[0]) {
+          <label class="choice"
+            ><input
+              type="checkbox"
+              #check
+              [checked]="selected().includes(right[0])"
+              (change)="toggle(right[0], check.checked)"
+            />
+            <span
+              ><strong>{{ right[1] }}</strong
+              ><small>{{ right[2] }}</small></span
+            ></label
+          >
+        }
+      }
+    } @else {
+      @if (edit.kind === 'Assign role') {
+        @if (workspace()) {
+          <label
+            >Member<select name="email" required>
+              <option value="">Select member</option>
+              @for (member of eligible(); track member.email) {
+                <option>{{ member.email }}</option>
+              }
+            </select></label
+          >
+          <label
+            >Resume<select name="draft" required>
+              <option value="">Select resume</option>
+              @for (draft of drafts(); track draft.id) {
+                <option [value]="draft.id">{{ draft.title }}</option>
+              }
+            </select></label
+          >
+        } @else {
+          <label>Account email<input type="email" name="email" required /></label>
+          <p>
+            Choose a verified User account. Demo accounts and site admins cannot receive custom
+            roles.
+          </p>
+        }
+      } @else {
+        @if ('assignment' in edit && edit.assignment; as entry) {
+          <p>{{ entry.email }} &middot; {{ entry.role }}</p>
+          @if (workspace()) {
+            <p>{{ title(entry.draft) }}</p>
+          }
+        }
+      }
+      @if (edit.kind === 'Remove assignment') {
+        <p>
+          {{
+            workspace()
+              ? 'Restore the workspace role for this resume?'
+              : 'Remove the additional site permissions?'
+          }}
+        </p>
+      } @else {
+        <label
+          >Role<select name="role" required>
+            <option value="">Select role</option>
+            @for (role of options(); track role) {
+              <option>{{ role }}</option>
+            }
+          </select></label
+        >
+      }
+    }
+  </app-workspace-dialog>
+}

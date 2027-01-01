@@ -27,7 +27,7 @@ public sealed partial class GrantStore : IProposalStore
     public async Task<ProposalResult?> RetryAsync(ProposalCaller caller, Guid draft, RequestProposal request, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        var access = await AuthorizeProposalCallerAsync(caller, token);
+        var access = await AuthorizeProposalCallerAsync(caller, draft, token);
         return access is null ? new(null, "NOT_FOUND") : await ReplayAsync(caller, access, draft, request, token);
     }
 
@@ -51,7 +51,7 @@ public sealed partial class GrantStore : IProposalStore
         GeneratedProposal candidate, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        var access = await AuthorizeProposalCallerAsync(caller, token);
+        var access = await AuthorizeProposalCallerAsync(caller, draft, token);
         if (access is null) return new(null, "NOT_FOUND");
         var prior = await ReplayAsync(caller, access, draft, request, token);
         if (prior is not null) return prior;
@@ -79,7 +79,7 @@ public sealed partial class GrantStore : IProposalStore
     public async Task<ProposalResult> ReviewAsync(Owner owner, Guid draft, Guid proposal, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, draft: draft)) return new(null, "NOT_FOUND");
         var rows = Proposals(owner).Where(p => p.DraftId == draft && p.Id == proposal);
         var header = await HeaderAsync(rows, token);
         if (header is null) return new(null, "NOT_FOUND");
@@ -134,7 +134,7 @@ public sealed partial class GrantStore : IProposalStore
             return new(null, "INVALID_PROPOSAL");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, draft: draft)) return new(null, "NOT_FOUND");
         var rows = Proposals(owner).Where(p => p.DraftId == draft && p.Id == proposal);
         var header = await HeaderAsync(rows, token);
         if (header is null) return new(null, "NOT_FOUND");

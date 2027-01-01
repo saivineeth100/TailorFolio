@@ -16,7 +16,7 @@ internal sealed partial class DistributionStore
 
         // Rendering runs outside the owner transaction. Recheck access before activating the staged bytes.
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await CanShareAsync(owner, token, distribution: id)) return new(null, "NOT_FOUND");
         var current = await ActiveOwned(owner, id).SingleOrDefaultAsync(token);
         if (current is null || current.PdfJob != job) return new(null, "NOT_FOUND");
         if (!current.PdfReady)
@@ -28,7 +28,7 @@ internal sealed partial class DistributionStore
     private async Task<DistributionRow?> PreparePdfAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var share = await ActiveOwned(owner, id).SingleOrDefaultAsync(token);
         if (share is null || share.PdfJob.HasValue) return share;
 
@@ -41,7 +41,7 @@ internal sealed partial class DistributionStore
     public async Task<Stream?> ReadOwnerPdfAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var job = await ActiveOwned(owner, id).Where(share => share.PdfReady)
             .Select(share => share.PdfJob).SingleOrDefaultAsync(token);
         return job is { } assigned ? pdfFiles.Open(assigned) : null;

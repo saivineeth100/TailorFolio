@@ -71,6 +71,9 @@
             @case ('Viewer') {
               Read and print resumes
             }
+            @default {
+              Read and print / {{ current.access?.rights?.join(', ') }}
+            }
           }
         </small>
       </div>
@@ -78,8 +81,8 @@
     <nav aria-label="Workspace sections">
       @for (tab of tabs; track tab) {
         @if (
-          (tab !== 'Sharing' || account.canEdit()) &&
-          (tab !== 'Members' || current.role === 'Admin')
+          (tab !== 'Sharing' || account.hasSharing()) &&
+          ((tab !== 'Members' && tab !== 'Roles & permissions') || current.role === 'Admin')
         ) {
           <button
             [attr.aria-current]="page() === tab ? 'page' : null"
@@ -92,7 +95,9 @@
       }
     </nav>
   }
-  @if (page() === 'Members') {
+  @if (page() === 'Roles & permissions') {
+    <app-permissions [workspace]="space()!.id" [drafts]="drafts()" [members]="members()" />
+  } @else if (page() === 'Members') {
     <div class="heading">
       <div>
         <h2>Workspace members</h2>
@@ -146,13 +151,13 @@
           @if (item.published) {
             <b>Homepage</b>
           }
-          @if (account.canEdit()) {
+          @if (account.canShare(item.draft)) {
             <span
               >{{ item.activeLinks }} active {{ item.activeLinks === 1 ? 'link' : 'links' }}</span
             >
-            @if (!sharing) {
-              <button (click)="beginRestore(item)">Restore as copy</button>
-            }
+          }
+          @if (!sharing && account.canEdit()) {
+            <button (click)="beginRestore(item)">Restore as copy</button>
           }
           <button class="open" (click)="openVersion(item)">
             {{ sharing ? 'Manage links' : 'Open revision' }} &rarr;
@@ -252,10 +257,11 @@
           /></label>
         } @else if (dialog.kind === 'Edit member') {
           <p>{{ dialog.member.email }}</p>
+          <p>Changing this role also clears individual resume roles.</p>
         }
         <label
           >Workspace role<select name="role" #access (change)="roleHint.set(access.value)">
-            @for (role of roles; track role) {
+            @for (role of roles(); track role) {
               <option [selected]="dialog.kind === 'Edit member' && role === dialog.member.role">
                 {{ role }}
               </option>
@@ -264,13 +270,14 @@
         >
         <p>
           {{
-            roleHint() === 'Admin'
-              ? 'Manage members, edit resumes, approve revisions and share links.'
-              : roleHint() === 'Editor'
-                ? 'Edit drafts and designs and manage sharing.'
-                : roleHint() === 'Reviewer'
-                  ? 'Review drafts and approve or rename revisions.'
-                  : 'Read and print drafts and saved revisions.'
+            descriptions()[roleHint()] ||
+              (roleHint() === 'Admin'
+                ? 'Manage members, edit resumes, approve revisions and share links.'
+                : roleHint() === 'Editor'
+                  ? 'Edit drafts and designs and manage sharing.'
+                  : roleHint() === 'Reviewer'
+                    ? 'Review drafts and approve or rename revisions.'
+                    : 'Read and print drafts and saved revisions.')
           }}
         </p>
       }

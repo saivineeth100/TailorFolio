@@ -64,6 +64,13 @@ public sealed class DraftTests(IntegrationHost host)
         Assert.True((await client.CallToolAsync("edit_resume", Args("draft", Guid.NewGuid(), request), cancellationToken: Token)).IsError);
         Content(await client.CallToolAsync("edit_resume", Args("draft", draft.Id, request), cancellationToken: Token));
         Assert.Equal(2, (await drafts.ReadAsync(owner, draft.Id, Token))!.Draft.Version);
+        Assert.True(await directory.AssignAsync(owner, new(email, draft.Id, "Viewer", null), Token));
+        Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: Token), t => t.Name == "edit_resume");
+        Assert.True((await client.CallToolAsync("edit_resume", Args("draft", draft.Id,
+            new ArrangeDelegatedDraft(Guid.NewGuid(), 2, order.Reverse().ToArray())), cancellationToken: Token)).IsError);
+        Assert.True(await directory.EditRoleAsync(owner, new("Writer", ["Edit"], null), Token));
+        Assert.True(await directory.AssignAsync(owner, new(email, draft.Id, "Writer", "Viewer"), Token));
+        Assert.Contains(await client.ListToolsAsync(cancellationToken: Token), t => t.Name == "edit_resume");
         Assert.True(await directory.ChangeAsync(owner, email, "Viewer", "Editor", Token));
         Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: Token), t => t.Name == "edit_resume");
         Assert.True((await client.CallToolAsync("edit_resume", Args("draft", draft.Id,

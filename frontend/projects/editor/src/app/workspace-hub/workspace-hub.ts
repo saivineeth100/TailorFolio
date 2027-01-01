@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, output, signal, type OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Account, type SavedVersion, type WorkspaceInfo, type WorkspaceMember } from 'core';
-import { finalize, type Observable } from 'rxjs';
+import { Permissions } from '../permissions/permissions';
+import { forkJoin, finalize, type Observable } from 'rxjs';
 import { WorkspaceDialog } from '../workspace-dialog/workspace-dialog';
 import { guid } from '../profile-forms/storage';
 import { reviewApi, type Revision } from '../review-sharing/review-api';
@@ -15,10 +16,11 @@ type Action =
   | { kind: 'Edit member' | 'Remove member'; member: WorkspaceMember }
   | { kind: 'Restore as copy'; item: SavedVersion; request: string };
 
-type Page = 'Workspaces' | 'Drafts' | 'Saved resumes' | 'Sharing' | 'Members';
+type Page =
+  'Workspaces' | 'Drafts' | 'Saved resumes' | 'Sharing' | 'Members' | 'Roles & permissions';
 
 @Component({
-  imports: [DatePipe, ReviewSharing, WorkspaceDialog],
+  imports: [DatePipe, ReviewSharing, WorkspaceDialog, Permissions],
   selector: 'app-workspace-hub',
   styleUrl: './workspace-hub.scss',
   templateUrl: './workspace-hub.html',
@@ -28,8 +30,15 @@ export class WorkspaceHub implements OnInit {
   readonly restored = output<string>();
   protected readonly account = inject(Account);
   protected readonly space = this.account.activeSpace;
-  protected readonly tabs: Page[] = ['Drafts', 'Saved resumes', 'Sharing', 'Members'];
-  protected readonly roles = ['Viewer', 'Reviewer', 'Editor', 'Admin'];
+  protected readonly tabs: Page[] = [
+    'Drafts',
+    'Saved resumes',
+    'Sharing',
+    'Members',
+    'Roles & permissions',
+  ];
+  protected readonly roles = signal(['Viewer', 'Reviewer', 'Editor', 'Admin']);
+  protected readonly descriptions = signal<Record<string, string>>({});
   protected readonly roleHint = signal<string>('Viewer');
   protected readonly page = signal<Page>('Drafts');
   protected readonly library = signal<readonly SavedVersion[]>([]);
@@ -49,7 +58,12 @@ export class WorkspaceHub implements OnInit {
     const draft = query.get('draft');
     const number = Number(query.get('number'));
     const unavailable = 'This engagement report is unavailable. Check your access and revision.';
-    if (!this.account.canEdit() || !guid(draft) || !Number.isSafeInteger(number) || number < 1) {
+    if (
+      !guid(draft) ||
+      !this.account.canShare(draft) ||
+      !Number.isSafeInteger(number) ||
+      number < 1
+    ) {
       this.message.set(unavailable);
       return;
     }
@@ -83,6 +97,15 @@ export class WorkspaceHub implements OnInit {
     this.message.set('');
     this.page.set(page);
     if (page === 'Members') this.loadMembers();
+    const space = this.space();
+    if (page === 'Roles & permissions' && space) {
+      this.members.set([]);
+      this.run(
+        this.account.members(space.id),
+        (rows) => this.members.set(rows),
+        'Could not load members. Reopen this tab to retry.',
+      );
+    }
     if (page === 'Sharing' || page === 'Saved resumes') {
       this.library.set([]);
       this.more.set(false);
@@ -122,8 +145,23 @@ export class WorkspaceHub implements OnInit {
     const space = this.space();
     if (space)
       this.run(
-        this.account.members(space.id),
-        (rows) => this.members.set(rows),
+        forkJoin({
+          members: this.account.members(space.id),
+          roles: this.account.permissions(space.id),
+        }),
+        ({ members, roles }) => {
+          this.members.set(members);
+          this.roles.set([
+            'Viewer',
+            'Reviewer',
+            'Editor',
+            'Admin',
+            ...roles.roles.map((r) => r.name),
+          ]);
+          this.descriptions.set(
+            Object.fromEntries(roles.roles.map((r) => [r.name, r.rights.join(', ')])),
+          );
+        },
         'Could not load members.',
       );
   }

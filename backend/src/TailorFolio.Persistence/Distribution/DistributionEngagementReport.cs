@@ -17,7 +17,7 @@ internal sealed partial class DistributionStore
     public async Task<EngagementReportResult> ReadAsync(Owner owner, EngagementQuery query, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null);
+        if (!await CanShareAsync(owner, token, revision: query.Revision)) return new(null);
         var bundle = await db.Set<RevisionRow>().AsNoTracking()
             .Where(row => row.WorkspaceId == owner.Workspace && row.Id == query.Revision)
             .Select(row => row.Bundle).SingleOrDefaultAsync(token);

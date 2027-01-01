@@ -31,7 +31,7 @@
           View print preview
         </button>
       }
-      @if (selected() && canEdit()) {
+      @if (selected() && canShare()) {
         <button type="button" class="report-link" (click)="openReport()">
           View engagement report
         </button>
@@ -224,7 +224,7 @@
         }
       }
 
-      @if (canEdit() && selected(); as revision) {
+      @if (canShare() && selected(); as revision) {
         <fieldset [disabled]="busy()">
           <legend>Deliver revision {{ revision.number }}</legend>
           @if (pendingShare(); as pending) {

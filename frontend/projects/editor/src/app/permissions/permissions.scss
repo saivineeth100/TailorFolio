@@ -1,0 +1,159 @@
+:host {
+  display: block;
+  min-width: 0;
+  margin-block: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.bar,
+article,
+nav,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.bar,
+article {
+  justify-content: space-between;
+}
+.bar > div {
+  flex: 1 1 18rem;
+}
+h2,
+h3,
+p {
+  margin: 0.45rem 0;
+}
+p,
+small,
+time,
+td {
+  color: var(--workspace-muted);
+  line-height: 1.5;
+}
+small {
+  display: block;
+  margin-top: 0.2rem;
+}
+nav {
+  margin: 1rem 0 0.6rem;
+  border-bottom: 1px solid var(--workspace-border);
+  gap: 0.4rem;
+}
+nav button {
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+nav button[aria-pressed='true'] {
+  color: var(--workspace-action);
+  border-color: currentColor;
+}
+button:not(.primary) {
+  color: var(--workspace-action);
+}
+button.remove,
+[role='alert'] {
+  color: #a6273c;
+}
+.matrix,
+article {
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-surface);
+}
+.matrix {
+  border-radius: 0.8rem;
+  overflow: auto;
+  margin: 1rem 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+th,
+td {
+  padding: 1rem;
+}
+thead {
+  background: var(--workspace-canvas);
+  font-size: var(--text-small);
+}
+tr + tr {
+  border-top: 1px solid var(--workspace-border);
+}
+th[scope='row'] {
+  min-width: 7rem;
+  max-width: 15rem;
+}
+.yes {
+  color: #136346;
+  font-weight: 650;
+}
+article {
+  padding: 1rem;
+}
+article + article {
+  border-top: 0;
+}
+article > div:first-child {
+  flex: 1 1 14rem;
+}
+label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+label.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  border-top: 1px solid var(--workspace-border);
+  padding-top: 0.85rem;
+  cursor: pointer;
+}
+.choice input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin-top: 0.12rem;
+  accent-color: var(--workspace-action);
+}
+.choice small {
+  font-weight: 400;
+}
+@media (max-width: 42rem) {
+  nav {
+    gap: 0;
+  }
+  nav button,
+  td,
+  th {
+    padding: 0.6rem 0.45rem;
+    font-size: var(--text-small);
+  }
+  table {
+    display: block;
+  }
+  thead {
+    display: none;
+  }
+  tbody,
+  tr {
+    display: grid;
+  }
+  tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0.35rem;
+  }
+  th[scope='row'],
+  td:last-child {
+    grid-column: 1/-1;
+  }
+  td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--workspace-muted);
+    font-weight: 400;
+  }
+}

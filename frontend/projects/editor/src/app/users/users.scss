@@ -82,3 +82,14 @@ section p {
   background: white;
   border: 1px solid var(--workspace-border);
 }
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 1.25rem 0;
+  button[aria-pressed='true'] {
+    background: var(--workspace-selected);
+    color: var(--workspace-action);
+    border-color: var(--workspace-action);
+  }
+}

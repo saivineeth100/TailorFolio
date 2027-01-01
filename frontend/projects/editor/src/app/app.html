@@ -145,9 +145,9 @@
                       type="button"
                       class="open-draft"
                       [attr.aria-label]="item.title"
-                      (click)="account.canEdit() ? openSaved(item.id) : hub.open(item)"
+                      (click)="account.canEdit(item.id) ? openSaved(item.id) : hub.open(item)"
                     >
-                      {{ account.canEdit() ? 'Open draft' : 'View draft' }}
+                      {{ account.canEdit(item.id) ? 'Open draft' : 'View draft' }}
                     </button>
                   </div>
                 </li>

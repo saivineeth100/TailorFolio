@@ -29,7 +29,7 @@ public sealed partial class DraftStore : IDraftDesigns
             return new(null, "INVALID_DESIGN");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, draft: id)) return new(null, "NOT_FOUND");
 
         var fingerprint = DesignFingerprint.Create(new { id, request });
         var prior = await db.FindReceiptAsync(owner, SaveDesignOperation, request.RequestId, token);

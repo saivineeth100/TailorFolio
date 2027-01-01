@@ -25,6 +25,38 @@ public sealed class SampleResumes(IntegrationHost host)
     };
 
     [Fact]
+    public async Task DraftOverridesReplaceEditApprovalAndSharingForOnlyOneResume()
+    {
+        using var owner = Accounts.Client(host);
+        using var guest = Accounts.Client(host);
+        var accounts = new Accounts(host);
+        await accounts.Register(owner);
+        var email = await accounts.Register(guest);
+        var root = "/v1/workspaces/" + await Accounts.Read(owner, "/v1/workspaces/current", "id");
+        (await owner.PostAsJsonAsync(root + "/members", new { email, role = "Editor" }, Token)).EnsureSuccessStatusCode();
+        var samples = await PostAsync<DraftsController.Page>(owner, root + "/resumes/sample", new { });
+        var draft = samples.Drafts[0];
+        var path = $"{root}/resumes/{draft.Id}";
+        var studio = await GetAsync<StudioDraft>(owner, $"{root}/design-studio/drafts/{draft.Id}");
+        var save = new SaveDraftDesign(Guid.NewGuid(), draft.Version, studio.Design);
+        var assignment = root + "/permissions/assignments";
+        (await owner.PutAsJsonAsync(assignment, new { email, draft = draft.Id, role = "Reviewer" }, Token)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.PostAsJsonAsync(path + "/design", save, Web, Token)).StatusCode);
+        var sibling = samples.Drafts[1];
+        var other = await GetAsync<StudioDraft>(guest, $"{root}/design-studio/drafts/{sibling.Id}");
+        await PostAsync<DraftDesignVersion>(guest, $"{root}/resumes/{sibling.Id}/design",
+            new SaveDraftDesign(Guid.NewGuid(), sibling.Version, other.Design));
+        var design = await PostAsync<DraftDesignVersion>(owner, path + "/design", save);
+        var review = await PostAsync<RevisionReview>(guest, path + "/revisions/review", new ReviewRevision());
+        var freeze = new FreezeRevision(Guid.NewGuid(), design.DraftVersion, design.Version, Assert.IsType<string>(review.Approval));
+        var revision = await PostAsync<RevisionSummary>(guest, path + "/revisions", freeze);
+        var request = new CreateDistribution(Guid.NewGuid(), revision.Id, DateTimeOffset.UtcNow.AddDays(1));
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.PostAsJsonAsync(root + "/distributions", request, Web, Token)).StatusCode);
+        (await owner.PutAsJsonAsync(assignment, new { email, draft = draft.Id, expectedRole = "Reviewer" }, Token)).EnsureSuccessStatusCode();
+        await PostAsync<DistributionReference>(guest, root + "/distributions", request);
+    }
+
+    [Fact]
     public async Task StudioRolesSeparateEditingApprovalAndDelivery()
     {
         async Task<HttpClient> SignIn(string name)

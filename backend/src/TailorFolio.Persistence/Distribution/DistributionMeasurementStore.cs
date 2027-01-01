@@ -9,7 +9,7 @@ internal sealed partial class DistributionStore
     public async Task<MeasurementState?> ReadMeasurementAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var state = await ReadMeasurementAsync(Owned(owner, id), token);
         return state is null ? null : State(state, clock.GetUtcNow());
     }
@@ -17,7 +17,7 @@ internal sealed partial class DistributionStore
     public async Task<MeasurementState?> DisableMeasurementAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var shares = Owned(owner, id);
         var row = await ReadMeasurementAsync(shares, token);
         if (row is null) return null;

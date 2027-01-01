@@ -31,8 +31,8 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
             return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
-        var role = await DelegatedRoleAsync(owner, token);
-        if (!permissions.All(p => CanDelegate(role, p))) return null;
+        var access = await WorkspaceAccess.MapAsync(db, owner, token);
+        if (!permissions.All(p => CanDelegate(access, p))) return null;
         await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
         // The owner's operation key is also the grant ID. Never reactivate a revoked retry.
         var prior = await Rows(owner).SingleOrDefaultAsync(g => g.Id == consent.RequestId, token);
@@ -77,15 +77,15 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         return found;
     }
 
-    private async Task<string> DelegatedRoleAsync(Owner owner, CancellationToken token) =>
-        await WorkspaceAccess.MembershipAsync(db, owner, token) ?? "Admin";
-
-    private static bool CanDelegate(string role, Permission permission) => permission.Action switch
+    private static bool CanDelegate(AccessMap access, Permission permission) => permission.Action switch
     {
         "list_components" or "list_templates" or "list_themes" or "get_application" or "search_evidence" or
             "get_resume" or "get_resume_design" or "validate_resume" or "get_operation" => true,
-        "save_revision" => WorkspaceAccess.Allows(role, Capability.Approve),
-        _ => WorkspaceAccess.Allows(role, Capability.Edit)
+        "edit_resume" or "tailor_resume" or "save_design_version" => access.Allows(Capability.Edit, permission.Resource),
+        "save_revision" => access.Allows(Capability.Approve, permission.Resource),
+        "publish_resume" or "export_pdf" or "revoke_share" or "disable_tracking" or "get_analytics" =>
+            access.Allows(Capability.Share, permission.Resource),
+        _ => access.Allows(Capability.Edit)
     };
 
     private async Task<ClientGrant?> LiveAsync(Delegation caller, CancellationToken token)
@@ -100,10 +100,10 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         if (row == null || row.Expires <= now || caller.Expires <= now) return null;
         // Re-evaluate the live membership for discovery and direct calls, including
         // outstanding grants issued before a role change. Keep every resource constraint.
-        var role = await DelegatedRoleAsync(owner, token);
-        if (WorkspaceAccess.Allows(role, Capability.Edit))
+        var access = await WorkspaceAccess.MapAsync(db, owner, token);
+        if (access.Rights.Length > 0 || access.Overrides.Count > 0)
             await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
-        var allowed = Describe(row).Consent.Permissions.Where(p => CanDelegate(role, p)).ToArray();
+        var allowed = Describe(row).Consent.Permissions.Where(p => CanDelegate(access, p)).ToArray();
         return row with { Permissions = JsonSerializer.Serialize(allowed) };
     }
 

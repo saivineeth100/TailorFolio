@@ -6,12 +6,12 @@ using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Persistence.Operations;
 
-public sealed record Space(Guid Id, string Name, string Role, bool Owned, int PolicyVersion, bool CanDelete = false);
+public sealed record Space(Guid Id, string Name, string Role, bool Owned, int PolicyVersion, bool CanDelete, AccessMap Access);
 public sealed record Member(string Email, string Role, bool Fixed);
 public sealed record SavedVersion(Guid Id, Guid Draft, string Title, int Number, string? Name, int DraftVersion,
     int DesignVersion, DateTimeOffset Created, int ActiveLinks, int Links, bool Published);
 
-public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
+public sealed partial class WorkspaceDirectory(AccountContext db, TimeProvider clock)
 {
     public async Task<Space[]> ListAsync(string actor, CancellationToken token)
     {
@@ -26,9 +26,18 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
         var rows = await db.Workspaces.AsNoTracking().Where(w => w.DeletedAt == null && (w.OwnerId == actor || ids.Contains(w.Id)))
             .OrderBy(w => w.Name != null).ThenBy(w => w.Id != DemoUserSeed.Team).ThenBy(w => w.Name).ThenBy(w => w.Id).ToArrayAsync(token);
         var ownsSeveral = rows.Count(w => w.OwnerId == actor) > 1;
-        return rows.Select(w => new Space(w.Id, DisplayName(w),
-            w.OwnerId == actor ? "Admin" : memberships[w.Id], w.OwnerId == actor, w.PolicyVersion,
-            w.OwnerId == actor && CanDelete(actor, w.Id, ownsSeveral))).ToArray();
+        var roles = await db.Set<PermissionRole>().Where(r => ids.Contains(r.Scope)).ToArrayAsync(token);
+        var overrides = await db.Set<PermissionAssignment>().Where(a => a.UserId == actor && ids.Contains(a.Scope)).ToArrayAsync(token);
+        return rows.Select(w =>
+        {
+            var role = w.OwnerId == actor ? "Admin" : memberships[w.Id];
+            string[] Rights(string name) => WorkspaceAccess.BuiltIn(name) ??
+                roles.FirstOrDefault(r => r.Scope == w.Id && r.Name == name)?.Rights ?? [];
+            var access = new AccessMap(Rights(role), role == "Admin" ? [] : overrides.Where(a => a.Scope == w.Id)
+                .ToDictionary(a => a.Draft, a => Rights(a.Role)));
+            return new Space(w.Id, DisplayName(w), role, w.OwnerId == actor, w.PolicyVersion,
+                w.OwnerId == actor && CanDelete(actor, w.Id, ownsSeveral), access);
+        }).ToArray();
     }
 
     private static bool ValidName(string name) =>
@@ -85,7 +94,7 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
         db.Workspaces.Add(row);
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
-        return new(row.Id, row.Name, "Admin", true, 1, true);
+        return new(row.Id, row.Name, "Admin", true, 1, true, new(WorkspaceAccess.BuiltIn("Admin")!, []));
     }
 
     private async Task<Workspace?> ManageAsync(Owner owner, CancellationToken token)
@@ -113,16 +122,20 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
 
     public async Task<bool> ChangeAsync(Owner owner, string email, string? role, string? expectedRole, CancellationToken token)
     {
-        if (role != null && !WorkspaceAccess.Allows(role, Capability.Read)) return false;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         var space = await ManageAsync(owner, token);
         if (space is null) return false;
+        if (role != null && await WorkspaceAccess.RightsAsync(db, owner.Workspace, role, token) == null) return false;
         var normalized = email.Trim().ToUpperInvariant();
         var id = await db.Users.Where(u => u.NormalizedEmail == normalized && u.EmailConfirmed &&
             db.UserRoles.Any(r => r.UserId == u.Id && r.RoleId == "User")).Select(u => u.Id).SingleOrDefaultAsync(token);
         if (id is null || id == space.OwnerId || id == owner.Actor || space.Id == DemoUserSeed.Team && DemoUserSeed.PublicAccount(id)) return false;
         var current = await db.Memberships.SingleOrDefaultAsync(m => m.SpaceId == owner.Workspace && m.UserId == id, token);
-        if (current?.Role != expectedRole) return false;
+        if (current?.Role != expectedRole || role == expectedRole) return false;
+        // A demotion or removal must never leave a draft grant behind.
+        var cleared = await db.Set<PermissionAssignment>().Where(a => a.Scope == owner.Workspace && a.UserId == id)
+            .ExecuteDeleteAsync(token);
+        Record(owner, id, cleared == 0 ? "Workspace role" : $"Workspace role (cleared {cleared} overrides)", expectedRole, role);
         if (current == null)
         {
             if (role == null) return false;
@@ -138,7 +151,11 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
     public async Task<SavedVersion[]?> LibraryAsync(Owner owner, bool sharing, Guid? after, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, sharing ? Capability.Edit : Capability.Read)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
+        var access = await WorkspaceAccess.MapAsync(db, owner, token);
+        var defaultShare = access.Allows(Capability.Share);
+        var exceptions = access.Overrides.Keys.Where(id => access.Allows(Capability.Share, id) != defaultShare).ToArray();
+        if (sharing && !defaultShare && exceptions.Length == 0) return null;
         var rows = db.Set<RevisionRow>().AsNoTracking().Where(r => r.WorkspaceId == owner.Workspace);
         if (after is { } id)
         {
@@ -148,13 +165,14 @@ public sealed class WorkspaceDirectory(AccountContext db, TimeProvider clock)
         }
         var links = db.Set<DistributionRow>().Where(s => s.WorkspaceId == owner.Workspace && !s.PrivateExport);
         var now = clock.GetUtcNow();
-        if (sharing) rows = rows.Where(r => links.Any(s => s.Revision == r.Id));
+        if (sharing) rows = rows.Where(r => defaultShare != exceptions.Contains(r.DraftId) && links.Any(s => s.Revision == r.Id));
         return await (from r in rows
                       join d in db.Set<DraftRow>() on new { r.WorkspaceId, r.DraftId } equals new { d.WorkspaceId, DraftId = d.Id }
                       orderby r.Created descending, r.Id
                       select new SavedVersion(r.Id, r.DraftId, d.Title, r.Number, r.Name, r.DraftVersion, r.DesignVersion,
-                          r.Created, links.Count(s => s.Revision == r.Id && s.RevokedAt == null && s.ExpiresAt > now),
-                          links.Count(s => s.Revision == r.Id), db.Set<PublishedResume>().Any(p => p.RevisionId == r.Id)))
+                          r.Created,
+                          defaultShare != exceptions.Contains(r.DraftId) ? links.Count(s => s.Revision == r.Id && s.RevokedAt == null && s.ExpiresAt > now) : 0,
+                          defaultShare != exceptions.Contains(r.DraftId) ? links.Count(s => s.Revision == r.Id) : 0, db.Set<PublishedResume>().Any(p => p.RevisionId == r.Id)))
             .Take(50).ToArrayAsync(token);
     }
 }

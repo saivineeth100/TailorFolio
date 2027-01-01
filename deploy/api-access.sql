@@ -193,7 +193,10 @@ BEGIN
         ('AspNetUsers', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
         ('AspNetUserRoles', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
         ('Sessions', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
-        ('RoleChanges', 'INSERT', NULL, false),
+        ('RoleChanges', 'SELECT, INSERT', NULL, false),
+        ('PermissionChanges', 'SELECT, INSERT', NULL, true),
+        ('PermissionRoles', 'SELECT, INSERT, DELETE', ARRAY['Rights','Version'], true),
+        ('PermissionAssignments', 'SELECT, INSERT, DELETE', ARRAY['Role'], true),
         ('WorkspaceMembers', 'SELECT, INSERT, DELETE', ARRAY['Role'], true),
         ('Workspaces', 'SELECT, INSERT', ARRAY['Name','DeletedAt'], true),
         ('Defaults', 'SELECT, INSERT, UPDATE', NULL, true),
@@ -243,7 +246,23 @@ BEGIN
         IF repair THEN
             -- Scope every member operation to a single verified workspace. Keep delegated
             -- grants and proposal rows tied to their original actor even within a team.
-            IF rule.scoped AND rule.relation NOT IN ('WorkspaceMembers', 'Workspaces', 'Events') THEN
+            IF rule.relation IN ('PermissionRoles', 'PermissionAssignments', 'PermissionChanges') THEN
+                EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', target);
+                EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', target);
+                EXECUTE format('DROP POLICY IF EXISTS permission_manager ON %s', target);
+                EXECUTE format('CREATE POLICY permission_manager ON %s TO tailorfolio_api USING
+                    ("Scope"::text = current_setting(''app.manage_space'', true))', target);
+                IF rule.relation <> 'PermissionChanges' THEN
+                    access_check := CASE WHEN rule.relation = 'PermissionAssignments'
+                        THEN '"UserId" = current_setting(''app.owner_id'', true)'
+                        ELSE '"Scope" = ''00000000-0000-0000-0000-000000000000''::uuid OR
+                            "Scope"::text = current_setting(''app.member_space'', true) OR
+                            "Scope"::text = ANY(string_to_array(current_setting(''app.member_ids'', true), '',''))'
+                        END;
+                    EXECUTE format('DROP POLICY IF EXISTS permission_read ON %s', target);
+                    EXECUTE format('CREATE POLICY permission_read ON %s FOR SELECT TO tailorfolio_api USING (%s)', target, access_check);
+                END IF;
+            ELSIF rule.scoped AND rule.relation NOT IN ('WorkspaceMembers', 'Workspaces', 'Events') THEN
                 access_check := '"WorkspaceId"::text = current_setting(''app.member_space'', true)';
                 IF rule.relation IN ('ClientGrants', 'DraftProposals', 'Receipts') THEN
                     access_check := access_check || ' AND "Actor" = current_setting(''app.owner_id'', true)';

@@ -19,18 +19,18 @@ public sealed partial class GrantStore : IProposalFields
             !Guid.TryParseExact(target.Item.Value, "D", out var itemId)) return null;
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        var access = await AuthorizeProposalCallerAsync(caller, token);
+        var access = await AuthorizeProposalCallerAsync(caller, draftId, token);
         return access is null ? null : await ReadProposalFieldAsync(access, draftId, itemId, target.Key.Value, token);
     }
 
     private sealed record ProposalAccess(Owner Owner, Access? Consent = null, DateTimeOffset? Expires = null);
 
     // Hold the owner lock only while resolving or writing local state.
-    private async Task<ProposalAccess?> AuthorizeProposalCallerAsync(ProposalCaller caller, CancellationToken token)
+    private async Task<ProposalAccess?> AuthorizeProposalCallerAsync(ProposalCaller caller, Guid draft, CancellationToken token)
     {
         var owner = caller.Owner;
         if (caller.Delegation is not { } delegation)
-            return await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ? new(owner) : null;
+            return await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, draft: draft) ? new(owner) : null;
 
         if (delegation.Owner != owner || !delegation.Scopes.Contains("proposals.create")) return null;
         var live = await LiveAsync(delegation, token);

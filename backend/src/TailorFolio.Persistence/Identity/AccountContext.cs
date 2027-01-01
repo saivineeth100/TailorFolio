@@ -58,7 +58,12 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         members.HasKey(m => new { m.SpaceId, m.UserId });
         members.HasOne<Workspace>().WithMany().HasForeignKey(m => m.SpaceId);
         members.HasOne<IdentityUser>().WithMany().HasForeignKey(m => m.UserId);
-        members.Property(m => m.Role).HasMaxLength(12);
+        members.Property(m => m.Role).HasMaxLength(48);
+        builder.Entity<PermissionRole>().ToTable("PermissionRoles").HasKey(r => new { r.Scope, r.Name });
+        builder.Entity<PermissionRole>().Property(r => r.Name).HasMaxLength(48);
+        builder.Entity<PermissionAssignment>().ToTable("PermissionAssignments").HasKey(a => new { a.Scope, a.UserId, a.Draft });
+        builder.Entity<PermissionAssignment>().HasOne<IdentityUser>().WithMany().HasForeignKey(a => a.UserId);
+        builder.Entity<PermissionChange>().ToTable("PermissionChanges").HasIndex(e => new { e.Scope, e.At });
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
         RoleSeed.Configure(builder);
         DemoUserSeed.Configure(builder);
@@ -86,3 +91,9 @@ public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion)
 public sealed record WorkspaceMember(Guid SpaceId, string UserId, string Role);
 public sealed record WebSession(Guid Id, string UserId, DateTimeOffset Expires);
 public sealed record RoleChange(Guid Id, string Actor, string Target, string Role, bool Assign, bool Allowed, DateTimeOffset At);
+
+// Empty scope denotes the site. Workspace assignments always target a specific draft.
+public sealed record PermissionRole(Guid Scope, string Name, string[] Rights, Guid Version);
+public sealed record PermissionAssignment(Guid Scope, string UserId, Guid Draft, string Role);
+public sealed record PermissionChange(Guid Id, Guid Scope, string Actor, string Subject, string Action,
+    string? Before, string? After, DateTimeOffset At);

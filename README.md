@@ -31,9 +31,16 @@ The original `demo@user.com` / `Demo@123456` login retains its old workspace and
 4. As an editor or admin, open a saved revision and create a web link. Use **Sharing** to open the revision and copy or withdraw its links. **View engagement report** opens a separate page. **Back to sharing** returns to the revision.
 5. Choose **Workspaces** to create another space. Workspace admins can rename the space and use **Members** to add a confirmed account by email, edit its role or remove it. Members can read the entire workspace. Owners can delete eligible workspaces by typing the current name. Deletion withdraws shared links and hides the workspace from all members.
 
+### Manage roles and permissions
+
+- **Workspace**. Open **Roles & permissions** in a workspace you administer. Choose **New role**, give it a name and select Edit, Approve or Share in any combination. Assign it under **Members**. For example, a writer with only Edit can change drafts and designs and cannot issue links or approve revisions.
+- **Resume**. Under **Roles & permissions > Resume access**, assign a different role to one member and one draft. The role replaces the three permissions for that draft and its revisions. Removing the assignment restores the workspace role. Changing the member's workspace role clears their overrides. Membership still gives read access to the full workspace, including its profile.
+- **Site**. A private site admin can open [Users & roles](https://tailorfolio.saivineeth.com/admin/users/) and choose **Roles & permissions**. Define a role with **View users**, **Manage users** or **View history**. Assign it to an existing verified User under **Assignments**. Managing users requires directory access and only covers ordinary User access. Only site admins can grant Admin or configure site roles. Public demo accounts cannot receive site roles beyond User.
+- **History**. Each permissions screen shows the last 100 access changes for that scope. Editing a custom role updates everyone using it. Remove all assignments before deleting a role. Built-in roles stay fixed.
+
 ### MCP access
 
-A signed-in user can grant an MCP client access within a workspace. Use the workspace ID from the workspace URL and the [MCP consent and token instructions](docs/DEVELOPMENT.md). The token must identify the member, workspace, client and live grant. For example, an editor with the required draft, field, evidence and `drafts.arrange` permissions can use `edit_resume` to reorder allowed items or change their components. Membership alone grants no MCP tool access. The server checks the current role and the specific grant on every call. A downgrade to Viewer removes editing from discovery and blocks calls with the old token.
+A signed-in user can grant an MCP client access within a workspace. Use the workspace ID from the workspace URL and the [MCP consent and token instructions](docs/DEVELOPMENT.md). The token must identify the member, workspace, client and live grant. For example, an editor with the required draft, field, evidence and `drafts.arrange` permissions can use `edit_resume` to reorder allowed items or change their components. Membership alone grants no MCP tool access. The server checks the current role and the specific grant on every call. A downgrade to Viewer removes editing from discovery and blocks calls with the old token, unless another draft still grants the action. A resume role never adds resources or fields to the MCP grant.
 
 ## Open Design Studio
 

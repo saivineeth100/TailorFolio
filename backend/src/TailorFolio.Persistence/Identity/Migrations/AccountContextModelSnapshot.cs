@@ -16,7 +16,7 @@ partial class AccountContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231104047_WorkspaceDeletion";
+    public override string LastMigrationId => "20270101030708_PermissionRoles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1203,6 +1203,86 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.ToTable("ClientGrants");
             });
 
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.PermissionAssignment", b =>
+            {
+                b.Property<Guid>("Scope")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("UserId")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Draft")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Scope", "UserId", "Draft");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PermissionAssignments");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.PermissionChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Actor")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("After")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Before")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("Scope")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Scope", "At");
+
+                b.ToTable("PermissionChanges");
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.PermissionRole", b =>
+            {
+                b.Property<Guid>("Scope")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(48)
+                    .HasColumnType("character varying(48)");
+
+                b.PrimitiveCollection<string[]>("Rights")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<Guid>("Version")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Scope", "Name");
+
+                b.ToTable("PermissionRoles");
+            });
+
         modelBuilder.Entity("TailorFolio.Persistence.Identity.ProposalRow", b =>
             {
                 b.Property<Guid>("WorkspaceId")
@@ -1408,8 +1488,8 @@ partial class AccountContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Role")
                     .IsRequired()
-                    .HasMaxLength(12)
-                    .HasColumnType("character varying(12)");
+                    .HasMaxLength(48)
+                    .HasColumnType("character varying(48)");
 
                 b.HasKey("SpaceId", "UserId");
 
@@ -2153,6 +2233,15 @@ partial class AccountContextModelSnapshot : ModelSnapshot
                 b.HasOne("TailorFolio.Persistence.Identity.Workspace", null)
                     .WithMany()
                     .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("TailorFolio.Persistence.Identity.PermissionAssignment", b =>
+            {
+                b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

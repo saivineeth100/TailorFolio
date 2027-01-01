@@ -82,7 +82,18 @@ The following routes require the editor session. Include the antiforgery token o
 - `GET /v1/workspaces/{id}/members` lists confirmed members for workspace admins. POST `email`, `role` and `expectedRole` to the same path. Use a null expected role to add a member or a null role to remove one. A conflict requires refreshing the list.
 - `GET /v1/workspaces/{id}/library` returns up to 50 saved revisions ordered by creation time and ID. Pass the last ID in `after` for the next page. Editors and admins can filter to versions with link history using `sharing=true`.
 
-A member can read all drafts and versions in that workspace. Editors and admins edit and share. Reviewers and admins approve and rename revisions. Only the owner changes print defaults. Site administrators also administer the demo studio. Other workspaces require explicit access. Workspace membership never replaces a separate MCP grant for the resource, action and fields. The server rechecks both on every delegated call.
+A member can read all drafts and versions in that workspace. The built-in Editor and Admin roles edit and share. Reviewer and Admin approve and rename revisions. Custom roles independently select Edit, Share and Approve. Only the owner changes print defaults. Site administrators also administer the demo studio. Other workspaces require explicit access. Workspace membership never replaces a separate MCP grant for the resource, action and fields. The server rechecks both on every delegated call.
+
+#### Role configuration and verification
+
+Use `/v1/workspaces/{id}/permissions` as a workspace admin or `/v1/admin/permissions` as a site admin. Both use the cookie session and require the existing antiforgery header on writes. The server checks the live actor under the scope lock. A successful change returns 204. A conflict requires refreshing current assignments and role versions.
+
+- GET returns custom roles, assignment rows and the latest 100 history entries. The site history includes prior Identity role decisions. Workspace history starts with this migration.
+- PUT to the `/roles` suffix with `name`, `rights` and a null `version` to create a role. Supply its current version to edit, or its current version and null rights to delete an unused role. Each scope allows 50 custom roles. Names are immutable.
+- PUT to the `/assignments` suffix with `email`, `draft`, `role` and `expectedRole`. Omit draft for site assignments. Use a null expected role for a new assignment or a null role to remove one. The normal members endpoint assigns workspace-wide roles.
+- Site rights are `Directory`, `ManageUsers` (requires Directory) and `Audit`. A custom site assignment supplements the User role. Promotion to Admin or removal of User clears it. Verify an audit-only login can open history and cannot list accounts.
+- Workspace Edit includes workspace creation of drafts, profile edits and library changes. A resume override can grant only editing of that resume, approval and sharing. It does not grant access to workspace administration, homepage publication or print defaults. Test a Reviewer override for one of an Editor's drafts. Check the sibling remains editable, sharing the first draft fails, and removing the override restores editing. Check existing MCP grants again after changing the assignment.
+
 
 ## Run the backend
 

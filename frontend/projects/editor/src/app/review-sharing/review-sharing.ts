@@ -77,7 +77,7 @@ export class ReviewSharing implements OnInit {
     const revision = this.selected() ?? this.initialRevision();
     const query = this.params();
     return this.activeView() &&
-      this.canEdit() &&
+      this.canShare() &&
       revision &&
       query.get('view') === 'engagement' &&
       query.get('workspace') === this.workspace() &&
@@ -89,7 +89,7 @@ export class ReviewSharing implements OnInit {
 
   protected openReport() {
     const revision = this.selected();
-    if (!revision || !this.canEdit()) return;
+    if (!revision || !this.canShare()) return;
     this.openedHere = true;
     void this.router.navigate(['/admin/editor'], {
       queryParams: {
@@ -119,8 +119,9 @@ export class ReviewSharing implements OnInit {
 
   private readonly rendered = viewChild(DocumentPreview);
   private readonly account = inject(Account);
-  protected readonly canEdit = this.account.canEdit;
-  protected readonly canApprove = this.account.canApprove;
+  protected readonly canEdit = computed(() => this.account.canEdit(this.draft()));
+  protected readonly canShare = computed(() => this.account.canShare(this.draft()));
+  protected readonly canApprove = computed(() => this.account.canApprove(this.draft()));
   private readonly destroy = inject(DestroyRef);
   private readonly api = computed(() => reviewApi(this.account, this.workspace(), this.draft()));
   protected readonly busy = signal(false);
@@ -453,7 +454,7 @@ export class ReviewSharing implements OnInit {
     this.run(
       forkJoin({
         document: api.revision(revision.id),
-        shares: this.canEdit() ? api.shares(revision.id) : of([] as Share[]),
+        shares: this.canShare() ? api.shares(revision.id) : of([] as Share[]),
       }),
       (value) => this.selectRevision(revision, value.document, value.shares),
       'Could not open this saved revision.',

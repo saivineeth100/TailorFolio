@@ -1,3 +1,4 @@
+import { Permissions } from '../permissions/permissions';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -5,13 +6,14 @@ import { Account, type Member, type Role } from 'core';
 import { finalize, switchMap } from 'rxjs';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, Permissions],
   selector: 'app-users',
   styleUrl: './users.scss',
   templateUrl: './users.html',
 })
 export class Users {
-  private readonly account = inject(Account);
+  protected readonly account = inject(Account);
+  protected readonly showPermissions = signal(!this.account.hasSite('Directory'));
   private readonly destroyRef = inject(DestroyRef);
   protected readonly members = signal<Member[]>([]);
   protected readonly pending = signal(false);
@@ -20,7 +22,7 @@ export class Users {
   protected readonly roles = ['User', 'Admin'] as const;
   protected readonly confirm = signal<{ user: Member; role: Role } | null>(null);
   constructor() {
-    this.load();
+    if (this.account.hasSite('Directory')) this.load();
   }
   protected self(user: Member) {
     const session = this.account.session();
