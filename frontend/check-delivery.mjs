@@ -268,7 +268,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await page.setViewportSize({ width: 1440, height: 900 });
     await field('Revision name (optional)').fill(originalName);
     await click('Approve and save revision');
-    await button('Create web link').waitFor();
+    await button('Manage sharing').waitFor();
     const history = page.locator('.history');
     await history.getByText(originalName, { exact: true }).waitFor();
     await click('Rename revision 1');
@@ -276,6 +276,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await click('Save name');
     await history.getByText(renamed, { exact: true }).waitFor();
     await printed();
+    await click('Manage sharing');
     await click('Prepare clean PDF');
     await page.getByText('Preparing clean PDF...', { exact: true }).waitFor();
     assert.equal(await button('Retry preparing PDF').count(), 0);
@@ -296,7 +297,9 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     assert.equal(await guest.getByText(renamed).count(), 0);
     assert.equal(await guest.getByText(note).count(), 0);
     assert.equal(await guest.locator('app-editor, app-access').count(), 0);
+    await click('More');
     await click('Withdraw link');
+    await click('Confirm withdrawal');
     await page.getByText('Web link withdrawn.', { exact: true }).waitFor();
     await guest.reload();
     await guest.getByText('This share is unavailable.').waitFor();
@@ -556,6 +559,7 @@ test('tracks a consenting visit, direct link and hosted PDF before the worker ru
     }
     await button('Create web link').click();
     const web = await page.getByRole('link', { name: 'Open web link' }).getAttribute('href');
+    await button('More').click();
     await button('Delivery settings').click();
     await page.getByText('Measurement requested', { exact: true }).waitFor();
     await button('Prepare hosted PDF').click();

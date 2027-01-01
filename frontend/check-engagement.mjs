@@ -117,7 +117,7 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
       await checkFilters(page, report);
       await button('Hide breakdown').click();
       await button('Back to sharing').click();
-      await page.locator('#review-heading:focus').waitFor();
+      await page.locator('#sharing-title:focus').waitFor();
     }
     const report = await loadReport(page, 'View engagement report');
     await button('Filters').click();
@@ -136,6 +136,7 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
     await button('Show breakdown').click();
     await expectMetrics(report, totals);
     await button('Back to sharing').click();
+    await button('More').click();
     await button('Delivery settings').click();
     await button('Turn off measurement').click();
     await page.getByText('Measurement turned off', { exact: true }).waitFor();

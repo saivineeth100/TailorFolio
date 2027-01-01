@@ -600,6 +600,9 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .click({ timeout: 20000 });
     await review.getByRole('button', { name: 'Retry saving revision' }).click();
     await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await button('Manage sharing').tap();
+    await review.locator('.sharing').waitFor();
+    assert.equal(await review.locator('.review-preview').count(), 0);
     await review
       .getByRole('checkbox', { name: 'Allow recipient PDF downloads on this link' })
       .check();
@@ -615,6 +618,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     );
     await review.getByText('Measurement and destinations', { exact: true }).click();
     assert.equal(await webMeasurement.isChecked(), false);
+    assert.equal(await button('Withdraw link').count(), 0);
+    await button('More').press('Enter');
     await review.getByRole('button', { name: 'Delivery settings', exact: true }).press('Enter');
     await review.getByText('Measurement requested', { exact: true }).waitFor();
     await review.getByRole('button', { name: 'Turn off measurement' }).press('Enter');
@@ -644,11 +649,16 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Review and sharing').tap();
     await review.getByRole('button', { name: /Revision 1/ }).click();
     await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await button('Manage sharing').tap();
+    await review.locator('.sharing').waitFor();
+    assert.equal(await review.locator('.review-preview').count(), 0);
     assert.equal(
       await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
       webPath,
     );
     await clean.waitFor();
+    await button('Back to review').tap();
+    await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
 
     await button('Close dialog').tap();
     await toolbar.getByRole('button', { name: 'Save design to resume' }).waitFor();

@@ -28,7 +28,7 @@ The original `demo@user.com` / `Demo@123456` login retains its old workspace and
 1. Sign in as the editor. If the studio is empty, choose **Add sample resumes**. Open a draft, save a design or choose **Review and sharing** then **Review saved draft** to save its default layout.
 2. Sign in as the reviewer. Open the same draft, choose **Review saved draft**, give the revision a name and approve it.
 3. Choose **Saved resumes** to open or print any approved version. Editors and admins can use **Restore as copy** to start a new draft without changing the original.
-4. As an editor or admin, open a saved revision and create a web link. Use **Sharing** to open the revision and copy or withdraw its links. **View engagement report** opens a separate page. **Back to sharing** returns to the revision.
+4. As an editor or admin, open a saved revision and choose **Manage sharing**. The workspace **Sharing** list takes you straight there. Copy or open a link from its row. Choose **More** for the hosted PDF, delivery settings or link withdrawal. **View engagement report** opens a separate page. **Back to sharing** returns to the same links. Choose **Back to review** for the resume preview.
 5. Choose **Workspaces** to create another space. Workspace admins can rename the space and use **Members** to add a confirmed account by email, edit its role or remove it. Members can read the entire workspace. Owners can delete eligible workspaces by typing the current name. Deletion withdraws shared links and hides the workspace from all members.
 
 ### Manage roles and permissions

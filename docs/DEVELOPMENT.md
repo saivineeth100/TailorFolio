@@ -709,13 +709,13 @@ Before approval, optionally enter a private **Revision name** of up to 100 chara
 
 The RevisionNames migration adds a nullable column. Apply the matching API grants so only that column can be updated on ResumeRevisions. Rolling back the migration drops names and preserves frozen content.
 
-Open a numbered revision to see its exact recipient content and delivery links. **Create web link** issues an expiring link for that revision. Copy it, use device sharing where available, or withdraw it. An issued link identifies the original revision after the current draft changes. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
+Open a numbered revision to see its exact recipient content. Choose **Manage sharing** to see links and files for that revision. The workspace **Sharing** list opens these controls directly. Use **Back to review** for the print preview. **Create web link** issues an expiring link for that revision. Choose **Copy link** or **Open** on a row. Under **More**, use device sharing where available, or choose **Withdraw link** and **Confirm withdrawal**. An issued link identifies the original revision after the current draft changes. **Prepare clean PDF** uses an owner-only distribution and its authenticated download endpoint. The PDF worker and private staging configuration are the same as for B11.
 
 The deployment migration adds an owner-only flag and excludes those exports from recipient row access. Revoking them before removing the flag preserves privacy on schema downgrade. Integration tests exercise the selected paper, private export and revision history, and the Chromium fork check exercises the approval and delivery UI at a phone viewport.
 
 ### Hosted viewer (W11)
 
-Open the issued `/r/{reference}` link to read the approved resume in a browser. In **Review and sharing**, use **Prepare hosted PDF** on the same share, then open or copy its `/viewer/{reference}` link. Choose **Allow recipient PDF downloads on this link** when issuing the share if the PDF page should offer a **Download PDF** action.
+Open the issued `/r/{reference}` link to read the approved resume in a browser. In **Manage sharing**, choose **More** on the same share and use **Prepare hosted PDF**, then open or copy its `/viewer/{reference}` link. Choose **Allow recipient PDF downloads on this link** when issuing the share if the PDF page should offer a **Download PDF** action.
 
 The web page requests the approved bundle at `/v1/public/shares/{reference}`. The PDF page checks `/v1/public/shares/{reference}/pdf` before loading the first page, changing pages and returning to the tab. The web page also checks access when returning to the tab. The PDF viewer uses a local PDF.js worker, displays page text for screen readers, and retrieves PDF bytes through the inline endpoint. The attachment endpoint is used only when a recipient chooses to download. Withdrawal and expiry deny subsequent requests. A recipient may keep a previously saved copy.
 
@@ -763,7 +763,7 @@ removes measurement settings while preserving delivery records.
 
 ### Measurement controls (W12)
 
-In Review and Sharing, save or open a revision and expand **Measurement and
+Save or open a revision, choose **Manage sharing** and expand **Measurement and
 destinations**. New links start with measurement requests off. The owner can
 request web or hosted PDF activity, direct web link activations and, when PDF
 downloads are allowed, download requests. Each new link has its own expiry and selection. A retry
@@ -772,7 +772,7 @@ resumes the original request. **Copy link** reuses the existing share.
 
 Inspect the approved destinations before issuing a link. Web destinations can
 be direct, unmeasured redirects or disabled. Email and telephone stay direct.
-Unmeasured redirects require the configured public link origin. Open a share's
+Unmeasured redirects require the configured public link origin. Choose **More** on a share and open
 **Delivery settings** to inspect its issued destinations and measurement state.
 **Turn off measurement** preserves recipient access. **Disable link** stops
 one existing redirect on that copy.
@@ -1107,8 +1107,8 @@ dotnet test tests/TailorFolio.Api.IntegrationTests --filter 'FullyQualifiedName~
 
 ### Owner engagement dashboard (W13)
 
-Open a saved revision in **Review and sharing** and choose **View engagement report**.
-The report opens on a separate page and loads the last seven days in UTC. **Back to sharing** returns to the revision controls.
+Open a saved revision in **Review and sharing**, choose **Manage sharing** and then **View engagement report**.
+The report opens on a separate page and loads the last seven days in UTC. **Back to sharing** returns to that revision's links and files.
 The 7, 30 and 90 day shortcuts include today in the selected time zone.
 **Refresh** updates the report without losing the selected filters or breakdown.
 
@@ -1160,7 +1160,7 @@ In **Design**, select a mapped line on the canvas or a block in the layout tree.
 
 Select a field under **Content** in properties to edit its wording. Save or undo design edits first because both operations advance the same draft version. **Save wording** updates only this resume and refreshes the design. Source facts remain managed in Master profile.
 
-Select a starter in **Layouts** (**Layout** on phones) to update the canvas in place. Under **Sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. Use **Undo** to restore the previous layout or save the design to keep it. Open **Review and sharing** to review the saved draft, name a revision and approve it with a reviewer or admin account. From a saved revision, **View engagement report** opens a separate page. Test refresh and browser Back with the same revision selected.
+Select a starter in **Layouts** (**Layout** on phones) to update the canvas in place. Under **Sections**, choose a destination or use the arrows to reorder a section. **Not included** sets the item aside. Use **Undo** to restore the previous layout or save the design to keep it. Open **Review and sharing** to review the saved draft, name a revision and approve it with a reviewer or admin account. From **Manage sharing** on a saved revision, **View engagement report** opens a separate page. Test refresh and browser Back with the same revision selected.
 
 All nine current starters include active manual text and achievements. Version 2 of the three general layouts includes all standard record types. Version 3 of each specialized layout keeps its curated sections and flags unmatched records for placement. An empty sidebar stays available as a destination in Studio and takes no space on the printed page.
 

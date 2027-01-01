@@ -291,7 +291,7 @@ it('requires confirmation and publishes only the selected approved revision with
   fixture.componentRef.setInput('draft', draft);
   fixture.componentRef.setInput('draftVersion', 4);
   fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('Select an approved revision');
+  expect(fixture.nativeElement.querySelector('.publication')).toBeNull();
   fixture.componentInstance['selectRevision'](revision, null, []);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
@@ -407,10 +407,8 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   fixture.detectChanges();
 
   const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelector('.publication')?.textContent).toContain('This role cannot publish');
-  const publish = root.querySelector<HTMLButtonElement>('.publication button');
-  expect(publish?.textContent?.trim()).toBe('Set as default resume');
-  expect(publish?.disabled).toBe(true);
+  expect(root.querySelector('.publication')).toBeNull();
+  expect(root.querySelector('.sharing')).toBeNull();
   expect(reviewSharing).toHaveBeenCalledTimes(1);
   const click = (scope: ParentNode, label: string) => {
     const button = Array.from(scope.querySelectorAll('button')).find(
@@ -420,6 +418,9 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     button?.click();
     fixture.detectChanges();
   };
+  click(root, 'Manage sharing');
+  expect(root.querySelector('.review-preview')).toBeNull();
+  expect(root.querySelector('.sharing')).not.toBeNull();
   const checkbox = () =>
     Array.from(root.querySelectorAll<HTMLLabelElement>('label'))
       .find((label) => label.textContent.includes('Web page activity'))
@@ -454,6 +455,15 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   const [second, first] = Array.from(root.querySelectorAll('.delivery'));
   const staging = new Subject<void>();
   reviewSharing.mockReturnValueOnce(staging);
+  expect(first.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(true);
+  click(first, 'More');
+  expect(first.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(false);
+  expect(second.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(true);
+  click(first, 'Withdraw link');
+  expect(first.textContent).toContain('Confirm withdrawal');
+  expect(second.textContent).not.toContain('Confirm withdrawal');
+  click(first, 'Cancel');
+  expect(first.textContent).not.toContain('Confirm withdrawal');
   click(first, 'Prepare hosted PDF');
   expect(first.textContent).toContain('Preparing hosted PDF...');
   expect(second.textContent).toContain('Prepare hosted PDF');

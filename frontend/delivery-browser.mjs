@@ -43,6 +43,7 @@ export async function openTrackedRevision(page, origin) {
   await page.getByRole('button', { name: 'Review and sharing' }).click();
   await page.getByRole('button', { name: /^Revision 1/ }).click();
   await page.getByRole('button', { name: 'Print resume' }).waitFor();
+  await page.getByRole('button', { name: 'Manage sharing' }).click();
 }
 
 export async function loadReport(page, action = /^(Load report|Refresh)$/) {

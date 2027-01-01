@@ -49,7 +49,7 @@ const dayMilliseconds = 24 * 60 * 60 * 1000;
   selector: 'app-review-sharing',
   imports: [DatePipe, DocumentPreview, EngagementDashboard],
   templateUrl: './review-sharing.html',
-  styleUrl: './review-sharing.scss',
+  styleUrls: ['./review-sharing.scss', './sharing.scss'],
 })
 export class ReviewSharing implements OnInit {
   readonly workspace = input.required<string>();
@@ -57,6 +57,25 @@ export class ReviewSharing implements OnInit {
   readonly draftVersion = input.required<number>();
   readonly savedReference = input<Review['reference']>();
   readonly initialRevision = input<Revision>();
+  readonly startSharing = input(false);
+  protected readonly managing = signal(false);
+  protected readonly expanded = signal<string | null>(null);
+  protected readonly confirmWithdraw = signal<string | null>(null);
+  private readonly sharingHeading = viewChild<ElementRef<HTMLElement>>('sharingHeading');
+  private focusPage = false;
+
+  protected showSharing(open: boolean) {
+    this.focusPage = true;
+    this.message.set('');
+    this.confirmWithdraw.set(null);
+    this.managing.set(open);
+  }
+
+  protected toggleActions(id: string) {
+    this.expanded.update((current) => (current === id ? null : id));
+    this.confirmWithdraw.set(null);
+  }
+
   readonly inspectDraft = input(false);
   protected readonly draftCover = signal<ResumeDocument | null>(null);
   readonly blocked = input(false);
@@ -275,9 +294,16 @@ export class ReviewSharing implements OnInit {
         if (dialog) dialog.scrollTo(0, 0);
         else window.scrollTo(0, 0);
         untracked(() => dashboard.refresh());
-      } else if (this.returningFromReport && this.heading()) {
+      } else {
+        const target = this.sharingHeading() ?? this.heading();
+        if (!target || !(this.returningFromReport || this.focusPage)) return;
         this.returningFromReport = false;
-        this.heading()?.nativeElement.focus();
+        this.focusPage = false;
+        const heading = target.nativeElement;
+        heading.focus({ preventScroll: true });
+        const dialog = heading.closest('dialog');
+        if (dialog) dialog.scrollTo(0, 0);
+        else heading.closest('app-review-sharing')?.scrollIntoView?.({ block: 'start' });
       }
     });
     effect(() => {
@@ -296,6 +322,7 @@ export class ReviewSharing implements OnInit {
     this.refreshHomepage();
     const revision = this.initialRevision();
     if (revision) {
+      this.managing.set(this.startSharing());
       this.history.set([revision]);
       this.openRevision(revision);
       return;
@@ -379,6 +406,7 @@ export class ReviewSharing implements OnInit {
       this.manualFields.set([]);
       this.approvedManual.set([]);
     }
+    this.managing.set(false);
     this.confirming.set(null);
     this.draftCover.set(null);
     this.renaming.set(false);
@@ -496,6 +524,8 @@ export class ReviewSharing implements OnInit {
     shares: readonly Share[],
   ) {
     this.renaming.set(false);
+    this.expanded.set(null);
+    this.confirmWithdraw.set(null);
     this.draftCover.set(null);
     this.selection.set({ revision, document, draftVersionAtSelection: this.draftVersion() });
     this.review.set(null);
@@ -697,9 +727,12 @@ export class ReviewSharing implements OnInit {
   }
 
   protected withdraw(share: Share) {
+    if (this.confirmWithdraw() !== share.id || this.pendingShare()) return;
     this.run(
       this.api().withdraw(share),
       (withdrawn) => {
+        this.expanded.set(null);
+        this.confirmWithdraw.set(null);
         this.remember(withdrawn);
         if (this.delivery()?.share === withdrawn.id) this.delivery.set(null);
         this.message.set('Web link withdrawn.');

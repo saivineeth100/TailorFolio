@@ -8,6 +8,7 @@
     [draft]="current.draft.id"
     [draftVersion]="current.draft.version"
     [initialRevision]="current.revision"
+    [startSharing]="page() === 'Sharing'"
     [inspectDraft]="!current.revision"
   />
 } @else if (page() === 'Workspaces') {
