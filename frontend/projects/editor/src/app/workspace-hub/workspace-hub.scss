@@ -173,7 +173,8 @@ li .open {
     gap: 0.65rem;
   }
   nav {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   nav button {
     padding: 0.65rem 0.2rem;
@@ -191,5 +192,56 @@ li .open {
   .back,
   :host > p {
     display: none;
+  }
+}
+
+.versions-heading {
+  margin-bottom: 0;
+  h2 {
+    margin: 0;
+  }
+}
+.shared-filter,
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.shared-filter {
+  margin: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.versions {
+  margin-top: 0.75rem;
+  b {
+    display: inline-block;
+    font-size: var(--text-small);
+    margin-left: 0.5rem;
+    padding: 0.15rem 0.4rem;
+    background: var(--workspace-selected);
+    border-radius: 0.35rem;
+  }
+}
+.version-actions {
+  flex-wrap: wrap;
+  .restore {
+    border-color: transparent;
+  }
+}
+@media (max-width: 48rem) {
+  .versions li > span:first-child {
+    flex-basis: 100%;
+  }
+  .version-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    button {
+      padding-inline: 0.35rem;
+    }
+    .restore {
+      grid-column: 1/-1;
+    }
   }
 }

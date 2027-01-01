@@ -16,8 +16,7 @@ type Action =
   | { kind: 'Edit member' | 'Remove member'; member: WorkspaceMember }
   | { kind: 'Restore as copy'; item: SavedVersion; request: string };
 
-type Page =
-  'Workspaces' | 'Drafts' | 'Saved resumes' | 'Sharing' | 'Members' | 'Roles & permissions';
+type Page = 'Workspaces' | 'Drafts' | 'Saved resumes' | 'Members' | 'Roles & permissions';
 
 @Component({
   imports: [DatePipe, ReviewSharing, WorkspaceDialog, Permissions],
@@ -30,23 +29,22 @@ export class WorkspaceHub implements OnInit {
   readonly restored = output<string>();
   protected readonly account = inject(Account);
   protected readonly space = this.account.activeSpace;
-  protected readonly tabs: Page[] = [
-    'Drafts',
-    'Saved resumes',
-    'Sharing',
-    'Members',
-    'Roles & permissions',
-  ];
+  protected readonly tabs: Page[] = ['Drafts', 'Saved resumes', 'Members', 'Roles & permissions'];
   protected readonly roles = signal(['Viewer', 'Reviewer', 'Editor', 'Admin']);
   protected readonly descriptions = signal<Record<string, string>>({});
   protected readonly roleHint = signal<string>('Viewer');
   protected readonly page = signal<Page>('Drafts');
+  protected readonly sharedOnly = signal(false);
   protected readonly library = signal<readonly SavedVersion[]>([]);
   protected readonly members = signal<readonly WorkspaceMember[]>([]);
   protected readonly more = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
-  protected readonly detail = signal<{ draft: DraftSummary; revision?: Revision } | null>(null);
+  protected readonly detail = signal<{
+    draft: DraftSummary;
+    revision?: Revision;
+    startSharing: boolean;
+  } | null>(null);
   protected readonly action = signal<Action | null>(null);
   private readonly destroy = inject(DestroyRef);
 
@@ -68,7 +66,7 @@ export class WorkspaceHub implements OnInit {
       return;
     }
     // A refreshed report can point beyond the first page of revision history.
-    this.page.set('Sharing');
+    this.page.set('Saved resumes');
     this.run(
       reviewApi(this.account, space.id, draft).history(number + 1),
       ([revision]) => {
@@ -76,15 +74,7 @@ export class WorkspaceHub implements OnInit {
           this.message.set(unavailable);
           return;
         }
-        this.open(
-          this.drafts().find((row) => row.id === draft) ?? {
-            id: draft,
-            title: revision.name || 'Revision ' + number,
-            version: revision.draftVersion,
-            created: revision.created,
-          },
-          revision,
-        );
+        this.openVersion(revision, true);
       },
       unavailable,
     );
@@ -106,11 +96,15 @@ export class WorkspaceHub implements OnInit {
         'Could not load members. Reopen this tab to retry.',
       );
     }
-    if (page === 'Sharing' || page === 'Saved resumes') {
-      this.library.set([]);
-      this.more.set(false);
-      this.loadVersions();
-    }
+    if (page === 'Saved resumes') this.filterVersions(this.sharedOnly());
+  }
+
+  protected filterVersions(sharedOnly: boolean) {
+    if (this.busy()) return;
+    this.sharedOnly.set(sharedOnly && this.account.hasSharing());
+    this.library.set([]);
+    this.more.set(false);
+    this.loadVersions();
   }
 
   private run<T>(operation: Observable<T>, done: (result: T) => void, error: string) {
@@ -132,7 +126,7 @@ export class WorkspaceHub implements OnInit {
     const space = this.space();
     if (!space) return;
     this.run(
-      this.account.versions(space.id, this.page() === 'Sharing', after),
+      this.account.versions(space.id, this.sharedOnly(), after),
       (items) => {
         this.library.update((previous) => (after ? [...previous, ...items] : items));
         this.more.set(items.length === 50);
@@ -233,16 +227,22 @@ export class WorkspaceHub implements OnInit {
     }
   }
 
-  open(draft: DraftSummary, revision?: Revision) {
+  open(draft: DraftSummary, revision?: Revision, startSharing = false) {
     this.message.set('');
-    this.detail.set({ draft, revision });
+    this.detail.set({ draft, revision, startSharing });
     window.scrollTo(0, 0);
   }
 
-  protected openVersion(item: SavedVersion) {
-    const draft = this.drafts().find((row) => row.id === item.draft);
-    if (draft) this.open(draft, item);
-    else this.message.set('Refresh the workspace to load this draft.');
+  protected openVersion(item: Revision & { title?: string }, startSharing = false) {
+    if (startSharing && !this.account.canShare(item.draft)) return;
+    // The saved library and drafts have independent pagination.
+    const draft = this.drafts().find((row) => row.id === item.draft) ?? {
+      id: item.draft,
+      title: item.title || item.name || 'Revision ' + item.number,
+      version: item.draftVersion,
+      created: item.created,
+    };
+    this.open(draft, item, startSharing);
   }
 
   protected beginRestore(item: SavedVersion) {

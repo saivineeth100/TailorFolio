@@ -8,7 +8,7 @@
     [draft]="current.draft.id"
     [draftVersion]="current.draft.version"
     [initialRevision]="current.revision"
-    [startSharing]="page() === 'Sharing'"
+    [startSharing]="current.startSharing"
     [inspectDraft]="!current.revision"
   />
 } @else if (page() === 'Workspaces') {
@@ -81,10 +81,7 @@
     </div>
     <nav aria-label="Workspace sections">
       @for (tab of tabs; track tab) {
-        @if (
-          (tab !== 'Sharing' || account.hasSharing()) &&
-          ((tab !== 'Members' && tab !== 'Roles & permissions') || current.role === 'Admin')
-        ) {
+        @if ((tab !== 'Members' && tab !== 'Roles & permissions') || current.role === 'Admin') {
           <button
             [attr.aria-current]="page() === tab ? 'page' : null"
             [disabled]="busy()"
@@ -129,52 +126,70 @@
     </ul>
     <p>Owner and demo roles are fixed. Another admin can change your own assigned role.</p>
     <button (click)="loadMembers()" [disabled]="busy()">Refresh members</button>
-  } @else if (page() !== 'Drafts') {
-    @let sharing = page() === 'Sharing';
-    <h2>{{ sharing ? 'Shared links' : 'Saved revisions' }}</h2>
-    <p>
-      {{
-        sharing
-          ? 'Open a revision to copy or withdraw links and review engagement.'
-          : 'Open a saved version to preview or print it. Changes to a draft leave approved versions intact.'
-      }}
-    </p>
-    <ul>
+  } @else if (page() === 'Saved resumes') {
+    <div class="heading versions-heading">
+      <h2>Saved revisions</h2>
+      @if (account.hasSharing()) {
+        <label class="shared-filter">
+          <input
+            #shared
+            type="checkbox"
+            [checked]="sharedOnly()"
+            [disabled]="busy()"
+            (change)="filterVersions(shared.checked)"
+          />
+          Shared only
+        </label>
+      }
+    </div>
+    <ul class="versions">
       @for (item of library(); track item.id) {
         <li>
-          <span
-            ><strong>{{ item.name || item.title }}</strong
-            ><small
-              >{{ item.name ? item.title + ' / ' : '' }}Revision {{ item.number }} &middot;
-              {{ item.created | date: 'mediumDate' }}</small
-            ></span
-          >
-          @if (item.published) {
-            <b>Homepage</b>
-          }
-          @if (account.canShare(item.draft)) {
-            <span
-              >{{ item.activeLinks }} active {{ item.activeLinks === 1 ? 'link' : 'links' }}</span
-            >
-          }
-          @if (!sharing && account.canEdit()) {
-            <button (click)="beginRestore(item)">Restore as copy</button>
-          }
-          <button class="open" (click)="openVersion(item)">
-            {{ sharing ? 'Manage links' : 'Open revision' }} &rarr;
-          </button>
+          <span>
+            <strong>{{ item.name || item.title }}</strong>
+            @if (item.published) {
+              <b>Homepage</b>
+            }
+            <small>
+              {{ item.name ? item.title + ' / ' : '' }}Revision {{ item.number }} &middot;
+              {{ item.created | date: 'mediumDate' }}
+              @if (account.canShare(item.draft)) {
+                &middot;
+                @if (item.links) {
+                  {{ item.activeLinks }} active {{ item.activeLinks === 1 ? 'link' : 'links' }}
+                } @else {
+                  Not shared
+                }
+              }
+            </small>
+          </span>
+          <div class="version-actions">
+            <button class="open" (click)="openVersion(item)">Open revision</button>
+            @if (account.canShare(item.draft)) {
+              <button (click)="openVersion(item, true)">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+                  />
+                </svg>
+                Manage sharing
+              </button>
+            }
+            @if (account.canEdit()) {
+              <button class="restore" (click)="beginRestore(item)">Restore as copy</button>
+            }
+          </div>
         </li>
       } @empty {
         @if (!busy() && !message()) {
           <li>
-            {{
-              sharing
-                ? 'No links yet. Open a saved resume to create one.'
-                : 'No approved revisions yet. Start with a draft.'
-            }}
-            <button (click)="show(sharing ? 'Saved resumes' : 'Drafts')">
-              {{ sharing ? 'Saved resumes' : 'View drafts' }}
-            </button>
+            @if (sharedOnly()) {
+              No shared revisions yet.
+              <button (click)="filterVersions(false)">Show all revisions</button>
+            } @else {
+              No approved revisions yet. Start with a draft.
+              <button (click)="show('Drafts')">View drafts</button>
+            }
           </li>
         }
       }
