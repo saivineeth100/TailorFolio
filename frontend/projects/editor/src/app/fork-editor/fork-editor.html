@@ -131,6 +131,7 @@
       (cancelled)="closeReview()"
     >
       <app-review-sharing
+        [savedReference]="designEditor()?.savedReference()"
         [onePageGoal]="onePageGoal()"
         [workspace]="workspace()"
         [draft]="id()"

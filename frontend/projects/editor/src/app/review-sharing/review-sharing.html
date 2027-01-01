@@ -38,11 +38,11 @@
       }
       @if (!initialRevision() && (canEdit() || canApprove())) {
         <fieldset [disabled]="busy()">
-          <legend>Review saved draft</legend>
-          @if (canEdit()) {
-            <p>First review saves the default layout if you have not chosen one.</p>
-          } @else {
-            <p>Review the saved layout before approving this draft.</p>
+          <legend>Draft review</legend>
+          @if (
+            !blocked() && !currentReview() && !selected() && canEdit() && !savedReference()?.version
+          ) {
+            <p>Reviewing this draft will save the default layout.</p>
           }
           @if (blocked()) {
             <p>Save or resolve your draft edits before reviewing a new revision.</p>
@@ -62,10 +62,10 @@
           <button
             type="button"
             [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
-            class="primary"
+            [class.primary]="!currentReview()"
             (click)="reviewDraft()"
           >
-            Review saved draft
+            {{ currentReview() ? 'Refresh preview' : 'Review saved draft' }}
           </button>
           @if (currentReview(); as current) {
             @if (current.diagnostics.length) {
@@ -119,10 +119,16 @@
         </fieldset>
       }
       @if (!inspectDraft() || selected()) {
-        <fieldset [disabled]="busy() || !!pendingFreeze() || !!pendingShare()">
+        <fieldset [disabled]="busy() || loadingHistory() || !!pendingFreeze() || !!pendingShare()">
           <legend>{{ initialRevision() ? 'Version' : 'Revision history' }}</legend>
-          @if (!history().length) {
+          @if (loadingHistory()) {
+            <p>Loading revisions...</p>
+          } @else if (historyError()) {
+            <p>Could not load revision history.</p>
+          } @else if (!history().length) {
             <p>No saved revisions yet.</p>
+          }
+          @if (!history().length && !loadingHistory()) {
             <button type="button" (click)="loadHistory()">Refresh history</button>
           }
           <ul class="history">
@@ -462,6 +468,9 @@
         </p>
       } @else if (draftCover()) {
         <h3>Draft version {{ draftVersion() }}</h3>
+        @if (!inspectDraft()) {
+          <p>Saved content only. This draft preview may include private fields.</p>
+        }
       } @else {
         <h3>Recipient print preview</h3>
       }
@@ -475,8 +484,10 @@
           [fitPaper]="true"
           [onePageGoal]="onePageGoal()"
         />
+      } @else if (busy()) {
+        <p role="status">Loading preview...</p>
       } @else {
-        <p>Review the saved draft or open a revision to see its printed pages.</p>
+        <p>{{ message() || 'Check the draft review for details before printing.' }}</p>
       }
     </section>
   </section>

@@ -55,6 +55,7 @@ export class ReviewSharing implements OnInit {
   readonly workspace = input.required<string>();
   readonly draft = input.required<string>();
   readonly draftVersion = input.required<number>();
+  readonly savedReference = input<Review['reference']>();
   readonly initialRevision = input<Revision>();
   readonly inspectDraft = input(false);
   protected readonly draftCover = signal<ResumeDocument | null>(null);
@@ -129,6 +130,8 @@ export class ReviewSharing implements OnInit {
   protected readonly paper = signal<Paper>(0);
   private readonly review = signal<Review | null>(null);
   protected readonly history = signal<readonly Revision[]>([]);
+  protected readonly loadingHistory = signal(false);
+  protected readonly historyError = signal(false);
   protected readonly moreHistory = signal(false);
   private readonly selection = signal<{
     readonly revision: Revision;
@@ -204,6 +207,7 @@ export class ReviewSharing implements OnInit {
   protected readonly canFreeze = computed(() => {
     return (
       !!this.currentReview()?.approval &&
+      !this.loadingHistory() &&
       !this.blocked() &&
       (this.rendered()?.measuredPages() ?? 0) > 0
     );
@@ -294,28 +298,53 @@ export class ReviewSharing implements OnInit {
     if (revision) {
       this.history.set([revision]);
       this.openRevision(revision);
-    } else if (this.inspectDraft()) {
-      this.run(
-        this.account.studio(this.workspace(), 'cover', { draft: this.draft() }),
-        (data) => {
-          if (object(data) && isResumeDocument(data['document']))
-            this.draftCover.set(data['document']);
-          else this.message.set('No draft preview available.');
-        },
-        'Could not open this draft.',
-      );
-    } else this.loadHistory();
+      return;
+    }
+
+    if (!this.inspectDraft()) this.loadHistory();
+    if (!this.activeView()) return;
+    const reference = this.savedReference();
+    if (
+      !this.inspectDraft() &&
+      !this.blocked() &&
+      reference &&
+      reference.draft === this.draft() &&
+      reference.draftVersion === this.draftVersion() &&
+      reference.version > 0
+    ) {
+      this.reviewDraft(reference);
+      return;
+    }
+
+    // Opening the dialog must never persist a default layout or discard local edits.
+    this.run(
+      this.account.studio(this.workspace(), 'cover', { draft: this.draft() }),
+      (data) => {
+        if (object(data) && isResumeDocument(data['document']))
+          this.draftCover.set(data['document']);
+        else this.message.set('No draft preview available.');
+      },
+      'Could not open this draft.',
+    );
   }
 
   protected loadHistory(before?: number) {
-    this.run(
-      this.api().history(before),
-      (history) => {
-        this.history.set(before ? [...this.history(), ...history] : history);
-        this.moreHistory.set(history.length === 50);
-      },
-      'Could not load revision history.',
-    );
+    if (this.loadingHistory()) return;
+    this.loadingHistory.set(true);
+    this.historyError.set(false);
+    this.api()
+      .history(before)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.loadingHistory.set(false)),
+      )
+      .subscribe({
+        next: (history) => {
+          this.history.set(before ? [...this.history(), ...history] : history);
+          this.moreHistory.set(history.length === 50);
+        },
+        error: () => this.historyError.set(true),
+      });
   }
 
   private prepareLayout() {
@@ -343,7 +372,7 @@ export class ReviewSharing implements OnInit {
     );
   }
 
-  protected reviewDraft() {
+  protected reviewDraft(saved?: Review['reference']) {
     if (this.busy() || this.blocked() || this.pendingFreeze() || this.pendingShare()) return;
     if (this.manualDraftVersion !== this.draftVersion()) {
       this.manualDraftVersion = this.draftVersion();
@@ -359,7 +388,7 @@ export class ReviewSharing implements OnInit {
     this.resetDeliveryChoices();
     this.review.set(null);
     this.run(
-      this.prepareLayout().pipe(
+      (saved ? of(saved) : this.prepareLayout()).pipe(
         switchMap((reference) => this.api().review(reference, this.paper(), this.approvedManual())),
       ),
       (review) => {
@@ -467,6 +496,7 @@ export class ReviewSharing implements OnInit {
     shares: readonly Share[],
   ) {
     this.renaming.set(false);
+    this.draftCover.set(null);
     this.selection.set({ revision, document, draftVersionAtSelection: this.draftVersion() });
     this.review.set(null);
     this.resetDeliveryChoices();

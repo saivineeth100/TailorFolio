@@ -56,7 +56,7 @@ let browser;
 let editor;
 let recipient;
 let stage;
-let bundle;
+let bundle = approvedBundle(boundaryCases[0]);
 
 async function mount(page) {
   page.setDefaultTimeout(18000);
@@ -111,6 +111,7 @@ before(async () => {
   await editor.goto(origin + '/admin/editor/');
   await editor.getByRole('button', { name: new RegExp(draft.title) }).click();
   await editor.getByRole('button', { name: 'Review and sharing' }).click();
+  await editor.getByRole('button', { name: 'Refresh preview' }).waitFor();
 });
 
 after(async () => {
@@ -276,7 +277,7 @@ for (const item of [...boundaryCases, ...baseCases]) {
     const paperValue = String(bundle.document.page.Paper.size);
     const response = editor.waitForResponse((item) => new URL(item.url()).pathname === reviewPath);
     if ((await paper.inputValue()) === paperValue)
-      await review.getByRole('button', { name: 'Review saved draft' }).click();
+      await review.getByRole('button', { name: 'Refresh preview' }).click();
     else await paper.selectOption(paperValue);
     const reviewResponse = await response;
     assert.ok(reviewResponse.ok());

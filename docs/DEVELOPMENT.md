@@ -703,7 +703,7 @@ The migration adds optional job and activation state. Existing web shares remain
 
 ### Review and share a saved revision (W10)
 
-Open **Review and sharing** inside a resume with its layout saved. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
+Open **Review and sharing** inside a resume with its layout saved. Check that the current recipient preview loads without a second click, even with a different revision published. History loads separately. With unsaved edits or no saved layout, the dialog shows a private draft preview instead. Saving the default layout requires choosing **Review saved draft**. Choose A4 or US Letter and inspect the paginated recipient preview. Manual-only fields start excluded and can be explicitly included before measuring and approving the preview. Changes to the saved draft or reviewed selection require a fresh approval. The chosen paper size is frozen with the revision and used when restoring it to a private draft.
 
 Before approval, optionally enter a private **Revision name** of up to 100 characters. In **Revision history**, select a revision and choose **Rename revision** to change its name. Save a blank name to remove it. Only workspace members see these names. Renaming leaves the revision number, recipient content, links and homepage publication unchanged.
 

@@ -357,7 +357,6 @@ test('Design Studio switches, undoes, saves and reopens layouts in place across 
     const reviewTab = phone.getByRole('button', { name: 'Review and sharing' });
     const reviewed = phone.getByRole('region', { name: 'Reviewed paper preview' });
     await reviewTab.tap();
-    await phone.getByRole('button', { name: 'Review saved draft' }).tap();
     await reviewed.getByRole('heading', { name: 'Selected content' }).waitFor();
     // The native dialog must not center the document above the first printed page.
     await reviewed.locator('[data-print-surface]').first().waitFor();
@@ -429,7 +428,6 @@ test('Design Studio switches, undoes, saves and reopens layouts in place across 
     assert.equal(layoutRequests, 3);
     assert.equal(reference.version, 2);
     await reviewTab.tap();
-    await phone.getByRole('button', { name: 'Review saved draft' }).tap();
     await reviewed.getByRole('heading', { name: 'Education included' }).waitFor();
     await reviewed.getByRole('heading', { name: 'Saved draft' }).waitFor();
     await reviewed.locator('.print-pages .columns').first().waitFor();

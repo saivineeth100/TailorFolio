@@ -4,6 +4,15 @@ import { Account } from 'core';
 import { of, Subject } from 'rxjs';
 import { ReviewSharing } from './review-sharing';
 
+const cover = {
+  formatVersion: 1,
+  document: {
+    root: { handle: 'root', role: 'Document', children: [], style: {} },
+    page: {},
+    destinations: [],
+  },
+};
+
 it('loads revision history and prevents review while there are unsaved edits', () => {
   const reviewSharing = vi.fn().mockReturnValue(of([]));
   TestBed.configureTestingModule({
@@ -16,6 +25,7 @@ it('loads revision history and prevents review while there are unsaved edits', (
           canEdit: () => true,
           canShare: () => true,
           canApprove: () => true,
+          studio: () => of(cover),
           reviewSharing,
           session: () => ({ page: 'editor', roles: ['User'] }),
         },
@@ -51,6 +61,7 @@ it('saves only a missing default design and advances the draft before review', (
   const reference = { draft, draftVersion: 2, version: 1 };
   const studio = vi
     .fn()
+    .mockReturnValueOnce(of(cover))
     .mockReturnValueOnce(
       of({ reference: { draft, draftVersion: 1, version: 0 }, design, items: [] }),
     )
@@ -91,10 +102,13 @@ it('saves only a missing default design and advances the draft before review', (
     Array.from(root.querySelectorAll('button')).find(
       (b) => b.textContent.trim() === 'Review saved draft',
     );
+  expect(studio).toHaveBeenCalledExactlyOnceWith('workspace', 'cover', { draft });
+  expect(fixture.componentInstance['preview']()).toEqual(cover.document);
+  expect(saved).not.toHaveBeenCalled();
   button()?.click();
   expect(saved).toHaveBeenCalledWith(2);
   expect(studio).toHaveBeenNthCalledWith(
-    2,
+    3,
     'workspace',
     'design',
     { draft },
@@ -102,9 +116,64 @@ it('saves only a missing default design and advances the draft before review', (
   );
   fixture.componentRef.setInput('draftVersion', 2);
   fixture.detectChanges();
-  button()?.click();
-  expect(studio).toHaveBeenCalledTimes(3);
+  fixture.componentInstance['reviewDraft']();
+  expect(studio).toHaveBeenCalledTimes(4);
   expect(reviewSharing).toHaveBeenCalledTimes(3);
+});
+
+it('opens the recipient preview while history is pending and keeps it if history fails', () => {
+  const reference = { draft: '08360b71-32f6-4eb1-9f85-a95813a46fbb', draftVersion: 4, version: 2 };
+  const history = new Subject<unknown>();
+  const reviewSharing = vi
+    .fn()
+    .mockReturnValueOnce(history)
+    .mockReturnValueOnce(
+      of({
+        reference,
+        recipient: cover,
+        approval: null,
+        error: null,
+        diagnostics: [],
+      }),
+    );
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: Account,
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          canShare: () => true,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReviewSharing);
+  fixture.componentRef.setInput('workspace', 'workspace');
+  fixture.componentRef.setInput('draft', reference.draft);
+  fixture.componentRef.setInput('draftVersion', 4);
+  fixture.componentRef.setInput('savedReference', reference);
+  fixture.detectChanges();
+  expect(reviewSharing).toHaveBeenLastCalledWith(
+    'workspace',
+    reference.draft,
+    'review',
+    undefined,
+    {
+      paper: 0,
+      approvedManual: [],
+    },
+  );
+  expect(fixture.componentInstance['currentReview']()?.reference).toEqual(reference);
+  history.error(new Error('offline'));
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Could not load revision history');
+  expect(fixture.componentInstance['preview']()).toEqual(cover.document);
+  expect(reviewSharing).toHaveBeenCalledTimes(2);
 });
 
 it('renews a saved draft review only when active and unblocked, keeping paper but clearing approvals', () => {
@@ -120,6 +189,7 @@ it('renews a saved draft review only when active and unblocked, keeping paper bu
   const reviewSharing = vi
     .fn()
     .mockReturnValueOnce(of([]))
+    .mockReturnValueOnce(of({ ...result, reference: first }))
     .mockReturnValueOnce(of({ ...result, reference: first }))
     .mockReturnValueOnce(of({ ...result, reference: next }))
     .mockReturnValue(of({ ...result, reference: first }));
@@ -145,7 +215,9 @@ it('renews a saved draft review only when active and unblocked, keeping paper bu
   fixture.componentRef.setInput('workspace', 'workspace');
   fixture.componentRef.setInput('draft', draft);
   fixture.componentRef.setInput('draftVersion', 1);
+  fixture.componentRef.setInput('savedReference', first);
   fixture.detectChanges();
+  expect(component['currentReview']()?.reference).toEqual(first);
   component['setPaper']('1');
   component['approvedManual'].set([{ item: 'entry', field: 'text' }]);
   fixture.componentRef.setInput('activeView', false);
@@ -207,6 +279,7 @@ it('requires confirmation and publishes only the selected approved revision with
           canEdit: () => true,
           canShare: () => true,
           canApprove: () => true,
+          studio: () => of(cover),
           reviewSharing,
           session: () => ({ page: 'editor', roles: ['Admin', 'User'] }),
         },

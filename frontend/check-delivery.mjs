@@ -260,7 +260,6 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await printed();
     await page.setViewportSize({ width: 1280, height: 900 });
     await click('Review and sharing');
-    await click('Review saved draft');
     await page.setViewportSize(mobile);
     await click('View print preview');
     assert.ok(await page.locator('.review-preview:focus').isVisible());

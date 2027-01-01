@@ -66,6 +66,7 @@ export class DraftDesignEditor implements OnInit {
   private readonly api = computed(() => studioApi(this.account, this.workspace(), this.id()));
 
   protected readonly snapshot = signal<DesignSnapshot | null>(null);
+  readonly savedReference = computed(() => this.snapshot()?.reference);
   protected readonly design = signal<DraftDesign | null>(null);
   protected readonly library = signal<StudioLibrary | null>(null);
   protected readonly savedComponent = signal<StudioLibrary['components'][number] | null>(null);

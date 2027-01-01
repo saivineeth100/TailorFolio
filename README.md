@@ -48,7 +48,7 @@ Open a draft to start in Design Studio. Choose **Layouts** (**Layout** on phones
 
 In an empty workspace, choose **Add sample resumes** to save two drafts and a sample master profile. Open either draft to try Design Studio. Reviewers and admins can approve either sample. The samples and your edits remain available after a reload.
 
-In **Design**, choose **Components** to build a reusable block. Save the component, apply it to a record and save the design. Open the **Review and sharing** dialog and choose **Review saved draft**. A reviewer or admin can give the revision a name and approve it before an editor creates a link. Withdrawing a link stops future access through that link.
+In **Design**, choose **Components** to build a reusable block. Save the component, apply it to a record and save the design. Open **Review and sharing** to see the saved layout immediately. Opening the dialog leaves unsaved edits and published revisions unchanged. A reviewer or admin can give the revision a name and approve it before an editor creates a link. Withdrawing a link stops future access through that link.
 
 ## For developers
 
