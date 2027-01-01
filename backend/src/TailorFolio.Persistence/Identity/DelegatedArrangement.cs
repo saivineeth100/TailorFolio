@@ -58,6 +58,9 @@ public sealed partial class GrantStore
         if (live is null) return new(null, "NOT_FOUND");
         var permissions = Describe(live).Consent.Permissions;
         var access = new Access(permissions, caller.Scopes);
+        // Application-level grants must also satisfy the resolved draft's current role.
+        if (!(await WorkspaceAccess.MapAsync(db, caller.Owner, token)).Allows(Capability.Edit, draft))
+            return new(null, "NOT_FOUND");
         var snapshot = await FindDraftAsync(caller, draft, token);
         if (snapshot is null || !await CanReadAsync(caller, access, snapshot, token)) return new(null, "NOT_FOUND");
         var fields = await CompleteFieldsAsync(caller, access, permissions, snapshot, token);

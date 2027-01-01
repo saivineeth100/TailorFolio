@@ -19,6 +19,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     internal static Guid? PublishHomepage(Guid workspace, Guid draft, Guid revision, Guid? expected) =>
         throw new NotSupportedException();
 
+    public DbSet<WorkspaceMember> Memberships => Set<WorkspaceMember>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WebSession> Sessions => Set<WebSession>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();
@@ -51,7 +52,18 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         // The published login must never acquire management permissions, even through operator bootstrap.
         builder.Entity<IdentityUserRole<string>>().ToTable(table => table.HasCheckConstraint(
             "shared_editor_user_only", $"\"UserId\" <> '{SharedEditorId}' OR \"RoleId\" = 'User'"));
-        builder.Entity<Workspace>().HasOne<IdentityUser>().WithOne().HasForeignKey<Workspace>(x => x.OwnerId);
+        builder.Entity<Workspace>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.OwnerId);
+        builder.Entity<Workspace>().Property(w => w.Name).HasMaxLength(80);
+        var members = builder.Entity<WorkspaceMember>().ToTable("WorkspaceMembers");
+        members.HasKey(m => new { m.SpaceId, m.UserId });
+        members.HasOne<Workspace>().WithMany().HasForeignKey(m => m.SpaceId);
+        members.HasOne<IdentityUser>().WithMany().HasForeignKey(m => m.UserId);
+        members.Property(m => m.Role).HasMaxLength(48);
+        builder.Entity<PermissionRole>().ToTable("PermissionRoles").HasKey(r => new { r.Scope, r.Name });
+        builder.Entity<PermissionRole>().Property(r => r.Name).HasMaxLength(48);
+        builder.Entity<PermissionAssignment>().ToTable("PermissionAssignments").HasKey(a => new { a.Scope, a.UserId, a.Draft });
+        builder.Entity<PermissionAssignment>().HasOne<IdentityUser>().WithMany().HasForeignKey(a => a.UserId);
+        builder.Entity<PermissionChange>().ToTable("PermissionChanges").HasIndex(e => new { e.Scope, e.At });
         builder.Entity<WebSession>().HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
         RoleSeed.Configure(builder);
         DemoUserSeed.Configure(builder);
@@ -71,6 +83,17 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
         this.SetScopeAsync("app.owner_id", ownerId, token);
 }
 
-public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion);
+public sealed record Workspace(Guid Id, string OwnerId, int PolicyVersion)
+{
+    public string? Name { get; init; }
+    public DateTimeOffset? DeletedAt { get; init; }
+}
+public sealed record WorkspaceMember(Guid SpaceId, string UserId, string Role);
 public sealed record WebSession(Guid Id, string UserId, DateTimeOffset Expires);
 public sealed record RoleChange(Guid Id, string Actor, string Target, string Role, bool Assign, bool Allowed, DateTimeOffset At);
+
+// Empty scope denotes the site. Workspace assignments always target a specific draft.
+public sealed record PermissionRole(Guid Scope, string Name, string[] Rights, Guid Version);
+public sealed record PermissionAssignment(Guid Scope, string UserId, Guid Draft, string Role);
+public sealed record PermissionChange(Guid Id, Guid Scope, string Actor, string Subject, string Action,
+    string? Before, string? After, DateTimeOffset At);

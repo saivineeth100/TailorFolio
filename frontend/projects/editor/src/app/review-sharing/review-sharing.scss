@@ -10,7 +10,7 @@
   display: grid;
   grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1.25rem;
+  gap: 0.5rem;
   max-inline-size: 82rem;
   margin-inline: auto;
   padding: 1rem;
@@ -47,6 +47,10 @@ legend {
   font-weight: 700;
 }
 
+.revision-name {
+  overflow-wrap: anywhere;
+}
+
 .history {
   margin: 0;
   padding: 0;
@@ -54,26 +58,18 @@ legend {
 }
 
 .history button {
+  border: 1px solid var(--workspace-border);
+  margin: 0 0 0.45rem;
   display: block;
   inline-size: 100%;
   text-align: start;
 }
 
 .history span {
+  font-size: var(--text-small);
+  color: var(--workspace-muted);
   display: block;
   font-weight: 400;
-}
-
-.delivery {
-  margin-block-start: 1rem;
-}
-
-.delivery a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  color: var(--workspace-action);
-  overflow-wrap: anywhere;
 }
 
 h2,
@@ -83,7 +79,7 @@ p {
   overflow-wrap: anywhere;
 }
 p {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 .review-preview {
@@ -95,7 +91,7 @@ fieldset button {
   border: 1px solid var(--workspace-border);
   border-radius: 0.55rem;
   margin: 0.2rem 0.3rem 0.2rem 0;
-  font-size: 0.88rem;
+  font-size: var(--text-body);
 }
 @media (max-width: 55rem) {
   .review {
@@ -115,62 +111,10 @@ fieldset button {
 .history strong {
   display: inline-block;
   margin-left: 0.45rem;
-  font-size: 0.78rem;
+  font-size: var(--text-small);
   background: var(--workspace-selected);
   padding: 0.2rem 0.45rem;
   border-radius: 0.4rem;
-}
-
-.delivery-options {
-  margin-block: 0.65rem;
-  padding: 0.65rem;
-}
-
-details > summary {
-  cursor: pointer;
-  padding-block: 0.45rem;
-  min-block-size: 44px;
-}
-
-.destination {
-  display: block;
-  overflow-wrap: anywhere;
-  margin-block: 0.35rem;
-}
-
-.destination select {
-  display: block;
-  max-inline-size: 100%;
-}
-
-.delivery-destinations {
-  padding-inline-start: 1.15rem;
-}
-
-.delivery-destinations li {
-  margin-block: 0.65rem;
-}
-
-.delivery-placement {
-  display: block;
-  font-size: 0.85rem;
-}
-.history li + li,
-.delivery {
-  border-top: 1px solid var(--workspace-border);
-  padding-top: 0.5rem;
-}
-.history button {
-  border: 0;
-  margin: 0;
-}
-.history span {
-  font-size: 0.8rem;
-  color: var(--workspace-muted);
-}
-.delivery > strong {
-  display: block;
-  margin-block: 0.45rem;
 }
 
 .jump {
@@ -186,21 +130,6 @@ details > summary {
   }
 }
 
-.delivery {
-  overflow-wrap: anywhere;
-}
-.delivery a {
-  margin-right: 0.85rem;
-}
-@media screen and (min-width: 66rem) and (min-height: 42rem) {
-  .review-preview {
-    position: sticky;
-    top: 4rem;
-    max-height: calc(100dvh - 5rem);
-    overflow: auto;
-  }
-}
-
 @media (min-width: 55.01rem) {
   .review {
     padding: 0;
@@ -209,12 +138,11 @@ details > summary {
   }
   .review-controls {
     background: white;
-    min-height: calc(100dvh - 3.5rem);
     padding: 1rem;
     border-right: 1px solid var(--workspace-border);
   }
   .review-preview {
-    max-width: 48rem;
+    max-width: 50rem;
     width: 100%;
     margin-inline: auto;
   }
@@ -234,38 +162,49 @@ details > summary {
 
 .report-link {
   color: var(--workspace-action);
-  background: var(--workspace-selected);
-  margin-block: 0.5rem;
 }
-
+.notice:empty {
+  display: none;
+}
+.notice {
+  color: var(--workspace-muted);
+}
+.share-action {
+  margin-top: 0.65rem;
+}
+.back-draft {
+  width: 100%;
+  margin-top: 0.3rem;
+}
+@media screen and (min-width: 55.01rem) {
+  :host-context(dialog) .review {
+    height: calc(94dvh - 3.75rem);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  :host-context(dialog) .review-controls,
+  :host-context(dialog) .review-preview {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  :host-context(dialog) .review-controls {
+    padding: 1.25rem;
+  }
+}
 .report-panel {
   max-inline-size: 82rem;
   margin-inline: auto;
   padding: 1rem clamp(0.875rem, 3vw, 2.5rem) 2rem;
-  min-block-size: calc(100dvh - var(--report-offset, 0px));
-  background: var(--workspace-canvas);
-  border-top: 1px solid var(--workspace-border);
-  scroll-margin-top: var(--report-offset, 0px);
-}
-
-// Only the wide editor pins its toolbar above the report.
-@media (width > 64rem) and (min-height: 38rem) {
-  .report-panel {
-    --report-offset: 3rem;
-  }
-}
-
-@media print {
-  .report-panel {
-    display: none;
-  }
+  overflow-wrap: anywhere;
+  outline: none;
 }
 
 .report-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.8rem;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   color: var(--workspace-muted);
   margin-bottom: 0.65rem;
 }
@@ -277,4 +216,23 @@ details > summary {
 .report-nav span {
   border-left: 1px solid #c3cad7;
   padding-left: 0.85rem;
+}
+
+.delivery-destinations {
+  padding: 0;
+  font-size: var(--text-body);
+}
+.delivery-destinations li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--workspace-border);
+}
+.delivery-destinations .destination {
+  flex: 1 1 12rem;
+}
+.delivery-placement {
+  color: var(--workspace-muted);
 }

@@ -67,14 +67,17 @@
     .workspace:not([hidden]) .preview tf-document-preview,
     .review-preview tf-document-preview
   ) {
-    > :not(app-fork-editor),
-    app-fork-editor > :not(main, app-review-sharing),
+    > :not(app-fork-editor, main),
+    > main:not(:has(app-workspace-hub .review-preview tf-document-preview)),
+    app-workspace-hub > :not(app-review-sharing),
+    app-fork-editor > :not(main, app-workspace-dialog),
     .workspace > :not(.preview),
     .preview > :not(tf-document-preview),
     .review > :not(.review-preview),
     .review-preview > :not(tf-document-preview) {
       display: none !important;
     }
+    > main:has(app-workspace-hub),
     .workspace:not([hidden]),
     .preview,
     .review,
@@ -98,6 +101,50 @@
       background: none !important;
       box-shadow: none !important;
       text-decoration: none;
+    }
+  }
+}
+
+// Report navigation keeps the enclosing editor alive, including unsaved form state.
+app-editor:has(.report-panel) {
+  > .workspace-bar,
+  > [workspace-settings],
+  app-fork-editor > .toolbar,
+  app-workspace-hub > .back {
+    display: none;
+  }
+}
+
+@media print {
+  app-editor:has(app-draft-design:not([hidden]) .studio.clean):not(:has(dialog[open])) {
+    > :not(app-fork-editor),
+    app-fork-editor > :not(app-draft-design),
+    app-draft-design > :not(main),
+    fieldset > :not(tf-studio),
+    tf-studio > :not(.studio),
+    .studio > :not(.preview),
+    .preview > :not(tf-document-preview) {
+      display: none !important;
+    }
+    app-fork-editor,
+    app-draft-design,
+    main,
+    fieldset,
+    tf-studio,
+    .studio,
+    .preview,
+    tf-document-preview {
+      display: block !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: auto !important;
+      max-height: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border: 0 !important;
+      overflow: visible !important;
+      zoom: 1 !important;
+      box-shadow: none !important;
     }
   }
 }

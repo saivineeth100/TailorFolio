@@ -46,6 +46,24 @@ it('rejects a profile page from a changed session and an unrelated save receipt'
   await expect(save).rejects.toThrow('Unconfirmed save');
 });
 
+it('protects a revision rename and scopes it to the selected draft', async () => {
+  const account = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  account.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+  const body = { expectedName: null, name: 'Interview' };
+  const saved = firstValueFrom(
+    account.reviewSharing('w', 'draft', 'rename-revision', 'frozen', body),
+  );
+  http.expectOne('/v1/auth/csrf').flush({ token: 'fixture' });
+  const request = http.expectOne('/v1/workspaces/w/resumes/draft/revisions/frozen/name');
+  expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('fixture');
+  expect(request.request.body).toEqual(body);
+  request.flush({ name: 'Interview' });
+  expect(await saved).toEqual({ name: 'Interview' });
+});
+
 it('keeps the revision when requesting another page of shares', async () => {
   const account = TestBed.inject(Account);
   const http = TestBed.inject(HttpTestingController);
@@ -149,4 +167,80 @@ it('waits for PDF staging without extending other requests or surviving session 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('selects a workspace membership without inheriting the personal owner role', async () => {
+  const api = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  const path = location.href;
+  try {
+    history.replaceState(null, '', '?workspace=team');
+    api.check('editor').subscribe();
+    http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+    http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+    const loading = firstValueFrom(api.workspace());
+    http.expectOne('/v1/workspaces/current').flush({
+      id: 'personal',
+      spaces: [
+        { id: 'personal', name: 'My space', role: 'Admin', owned: true },
+        { id: 'team', name: 'Studio', role: 'Reviewer', owned: false },
+      ],
+    });
+    expect(await loading).toBe('team');
+    expect(api.canEdit()).toBe(false);
+    expect(api.canApprove()).toBe(true);
+    const listing = firstValueFrom(api.versions('team', false));
+    http.expectOne('/v1/workspaces/team/library?sharing=false').flush([{ id: 'bad' }]);
+    await expect(listing).rejects.toThrow('Invalid revision list');
+    api.heartbeat().subscribe();
+    http.expectOne('/v1/auth/session').flush({ userId: 'first', roles: ['User'] });
+    http.expectOne('/v1/workspaces/current').flush({ id: 'personal', spaces: [] });
+    expect(api.session().page).toBe('forbidden');
+  } finally {
+    history.replaceState(null, '', path);
+  }
+});
+
+it('replaces the base rights for one draft and rejects changed overrides on heartbeat', async () => {
+  const api = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  api.check('editor').subscribe();
+  http.expectOne('/v1/access/editor').flush(null, { status: 204, statusText: 'OK' });
+  const session = { userId: 'first', roles: ['User'] };
+  http.expectOne('/v1/auth/session').flush(session);
+  const space = {
+    id: 'team',
+    name: 'Studio',
+    owned: false,
+    role: 'Writer',
+    access: { rights: ['Edit'], overrides: { target: ['Share', 'Approve'] } },
+  };
+  const loading = firstValueFrom(api.workspace());
+  http.expectOne('/v1/workspaces/current').flush({ id: 'team', spaces: [space] });
+  expect(await loading).toBe('team');
+  expect(api.canEdit('target')).toBe(false);
+  expect(api.canShare('target')).toBe(true);
+  expect(api.canApprove('target')).toBe(true);
+  expect(api.canEdit('other')).toBe(true);
+  expect(api.canShare('other')).toBe(false);
+  api.heartbeat().subscribe();
+  http.expectOne('/v1/auth/session').flush(session);
+  http
+    .expectOne('/v1/workspaces/current')
+    .flush({ id: 'team', spaces: [{ ...space, access: { rights: ['Edit'], overrides: {} } }] });
+  expect(api.session().page).toBe('forbidden');
+});
+
+it('accepts delegated audit access without granting account management', () => {
+  const api = TestBed.inject(Account);
+  const http = TestBed.inject(HttpTestingController);
+  api.check('users').subscribe();
+  http.expectOne('/v1/access/admin').flush(null, { status: 204, statusText: 'OK' });
+  http
+    .expectOne('/v1/auth/session')
+    .flush({ userId: 'first', roles: ['User'], siteRights: ['Audit'] });
+  expect(api.session().page).toBe('users');
+  expect(api.hasSite('Audit')).toBe(true);
+  expect(api.hasSite('ManageUsers')).toBe(false);
+  expect(api.siteAdmin()).toBe(false);
 });

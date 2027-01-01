@@ -105,7 +105,7 @@ export class HostedPdf {
     intent.value = proof.value ? (globalThis.crypto?.randomUUID?.() ?? '') : '';
   }
 
-  protected startViewerMeasurement(consent: MeasurementConsent) {
+  protected startViewerMeasurement(consent: MeasurementConsent | null) {
     this.viewerConsent.set(consent);
   }
 
@@ -202,6 +202,12 @@ export class HostedPdf {
     } finally {
       if (this.generation === generation) this.busy.set(false);
     }
+  }
+
+  protected linkLabel(link: string) {
+    const url = new URL(link);
+    const match = /^\/l\/pdf\/([^/]+)\/[^/]+$/.exec(url.pathname);
+    return match && url.origin === this.document.location.origin ? match[1] : link;
   }
 
   private reset() {

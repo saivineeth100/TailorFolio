@@ -9,7 +9,7 @@ internal sealed partial class DistributionStore
     public async Task<MeasurementState?> ReadMeasurementAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var state = await ReadMeasurementAsync(Owned(owner, id), token);
         return state is null ? null : State(state, clock.GetUtcNow());
     }
@@ -17,7 +17,7 @@ internal sealed partial class DistributionStore
     public async Task<MeasurementState?> DisableMeasurementAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var shares = Owned(owner, id);
         var row = await ReadMeasurementAsync(shares, token);
         if (row is null) return null;
@@ -44,7 +44,7 @@ internal sealed partial class DistributionStore
         if (row is null) return null;
         var now = clock.GetUtcNow();
         // Link intake validates the approved occurrence together with the recipient proof.
-        if (context.Signal == MeasurementSignals.LinkRequests) return null;
+        if (context.Signal is MeasurementSignals.LinkRequests or MeasurementSignals.PdfLinkRequests) return null;
         return MeasurementRules.Evaluate(measurementPolicy, State(row, now), row.ExpiresAt, context, now);
     }
 
@@ -81,6 +81,7 @@ internal sealed partial class DistributionStore
             row.RevokedAt.HasValue || row.ExpiresAt <= now ? MeasurementStatus.Inactive :
             !measurementPolicy.Available || row.PolicyVersion != measurementPolicy.Version ? MeasurementStatus.PolicyUnavailable :
             MeasurementStatus.Requested;
-        return new(row.Requested, row.PolicyVersion, row.CollectionVersion, status, row.DisabledAt);
+        return new(row.Requested, row.PolicyVersion, row.CollectionVersion, status, row.DisabledAt,
+            status == MeasurementStatus.Requested && measurementPolicy.Automatic);
     }
 }

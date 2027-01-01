@@ -56,7 +56,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const revisionId = '48887ab9-a490-449a-a940-29dd07eaac35';
     const webPath = '/r/' + 'a'.repeat(64);
     const viewerPath = '/viewer/' + 'a'.repeat(64);
-    const portfolio = 'https://example.invalid/portfolio';
+    const portfolio = 'https://example.invalid/portfolio/' + 'long-destination'.repeat(7);
     const occurrence = '3feb26de-3eb3-4f37-84e8-e6d0abb2e324';
     const measurement = {
       requested: 'WebActivity',
@@ -349,6 +349,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       }
       if (pathname === revisions + '/' + revisionId + '/recipient')
         return route.fulfill({ json: approvedDocument() });
+      if (pathname === '/v1/measurement-policy')
+        return route.fulfill({ json: { available: true, automatic: false } });
       if (pathname === distributions && request.method() === 'GET')
         return route.fulfill({ json: exports });
       if (pathname === distributions) {
@@ -435,11 +437,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       await page.setViewportSize({ width, height: viewport.height });
       assert.ok((await toolbar.boundingBox()).height < (width < 900 ? 105 : 65));
       assert.ok(await toolbar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
-      const tabs = await toolbar
-        .locator('.views button')
-        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
-      assert.equal(tabs.length, 5);
-      assert.equal(new Set(tabs).size, 1);
+      assert.equal(await toolbar.locator('.views').count(), 0);
     }
     await page.setViewportSize(viewport);
     await button('Tailoring').press('Enter');
@@ -454,7 +452,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await page.setViewportSize({ width: 320, height: viewport.height });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize(viewport);
-    await button('Content').tap();
+    await button('Back to design').tap();
+    await button('Edit fields').tap();
     await button('Edit content').tap();
     await moveDown.press('Enter');
     await page
@@ -481,7 +480,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .getByRole('status')
       .getByText(/moved to position 2/)
       .waitFor();
-    await button('Preview').tap();
+    await button('Back to page').tap();
     const paragraphs = page.locator('tf-resume-page p');
     assert.deepEqual(await paragraphs.allTextContents(), ['Closing text', 'Opening text']);
     await page.getByText(/Provisional content preview. Save/).waitFor();
@@ -491,15 +490,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
 
     await page.reload();
     await page.getByRole('button', { name: /Test resume/ }).tap();
-    await button('Preview').tap();
-    const canvas = page.locator('tf-document-preview');
+    await button('Edit fields').tap();
+    const canvas = page.locator('.workspace tf-document-preview');
     await canvas.waitFor();
     assert.deepEqual(
       (await canvas.getByRole('button').allTextContents()).map((text) => text.trim()),
       ['Closing text', 'Opening text'],
     );
     assert.equal(draft.version, 2);
-    await page.getByText('Selected content is unplaced. Review it in the design studio.').waitFor();
+    await page
+      .locator('.workspace')
+      .getByText('Selected content is unplaced. Review it in the design studio.')
+      .waitFor();
 
     const columnPositions = (container) =>
       container.locator('.columns > div').evaluateAll((nodes) =>
@@ -519,7 +521,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     // Measurement can load print fonts before pagination. Surface layout errors in the test.
     await page.waitForFunction(
       () => {
-        const preview = document.querySelector('tf-document-preview');
+        const preview = document.querySelector('.workspace tf-document-preview');
         return preview?.querySelector('.print-pages:not(.planning), [data-print-issue]');
       },
       undefined,
@@ -562,6 +564,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-inspector]').waitFor({ state: 'hidden' });
     await button('Opening text / Inspect Resume-only text').press('Enter');
+    await button('More field options').press('Enter');
     // Angular transfers focus after rendering the content view.
     await page.locator('[data-inspector]:focus').waitFor();
     const wording = page.getByLabel('Edit wording in this resume');
@@ -579,15 +582,16 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     assert.equal(await wording.inputValue(), 'Opening text!');
     assert.equal(await wording.evaluate((node) => document.activeElement === node), true);
     assert.deepEqual(await position(), beforeTyping);
-    await button('Design').tap();
+    await button('Back to design').tap();
     await page.getByText('Save or undo the content changes before editing the design.').waitFor();
     assert.equal(await button('Save design to resume').isDisabled(), true);
     await button('Save content and continue').waitFor();
-    await button('Content').tap();
+    await button('Review content changes').tap();
     assert.equal(await wording.inputValue(), 'Opening text!');
     await button('Undo').tap();
     await page.getByRole('status').getByText('Change undone.', { exact: true }).waitFor();
     assert.equal(await wording.inputValue(), 'Opening text');
+    await button('Back to design').tap();
     await button('Review and sharing').tap();
     const review = page.locator('app-review-sharing');
     await review.getByLabel('Paper size').selectOption('1');
@@ -598,10 +602,26 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
       .click({ timeout: 20000 });
     await review.getByRole('button', { name: 'Retry saving revision' }).click();
     await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await button('Manage sharing').tap();
+    await review.locator('.sharing').waitFor();
+    assert.equal(await review.locator('.review-preview').count(), 0);
     await review
       .getByRole('checkbox', { name: 'Allow recipient PDF downloads on this link' })
       .check();
     await review.getByText('Measurement and destinations', { exact: true }).click();
+    for (const width of [966, 1440, 320]) {
+      await page.setViewportSize({ width, height: 650 });
+      const options = review.locator('.link-form details[open]');
+      const bounds = await options.boundingBox();
+      const grid = await review.locator('.share-grid').boundingBox();
+      assert.ok(bounds.width >= grid.width * 0.8, 'Expanded settings use the sharing width');
+      assert.ok(await options.evaluate((element) => element.scrollWidth <= element.clientWidth));
+      const address = await options.locator('.destination span').first().boundingBox();
+      const mode = await review.getByLabel(portfolio).boundingBox();
+      if (width >= 966) assert.ok(address.x + address.width <= mode.x);
+      else assert.ok(address.y + address.height <= mode.y);
+    }
+    await page.setViewportSize(viewport);
     const webMeasurement = review.getByRole('checkbox', { name: 'Web page activity' });
     assert.equal(await webMeasurement.isChecked(), false);
     await webMeasurement.press('Space');
@@ -613,6 +633,8 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     );
     await review.getByText('Measurement and destinations', { exact: true }).click();
     assert.equal(await webMeasurement.isChecked(), false);
+    assert.equal(await button('Withdraw link').count(), 0);
+    await button('More').press('Enter');
     await review.getByRole('button', { name: 'Delivery settings', exact: true }).press('Enter');
     await review.getByText('Measurement requested', { exact: true }).waitFor();
     await review.getByRole('button', { name: 'Turn off measurement' }).press('Enter');
@@ -642,13 +664,18 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     await button('Review and sharing').tap();
     await review.getByRole('button', { name: /Revision 1/ }).click();
     await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
+    await button('Manage sharing').tap();
+    await review.locator('.sharing').waitFor();
+    assert.equal(await review.locator('.review-preview').count(), 0);
     assert.equal(
       await review.getByRole('link', { name: 'Open web link' }).getAttribute('href'),
       webPath,
     );
     await clean.waitFor();
+    await button('Back to review').tap();
+    await review.getByRole('heading', { name: 'Revision 1' }).waitFor();
 
-    await button('Design').tap();
+    await button('Close dialog').tap();
     await toolbar.getByRole('button', { name: 'Save design to resume' }).waitFor();
     const studioPanel = page.locator('tf-studio');
     await button('Sections').waitFor();
@@ -753,7 +780,7 @@ test('mobile fork previews the saved order and connects keyboard inspection to t
     const builder = studioPanel.locator('.builder');
     const action = (name) => builder.getByRole('button', { name, exact: true });
     await builder.getByLabel('Component name').fill('Project intro');
-    const resumeNav = page.getByRole('navigation', { name: 'Resume views' });
+    const resumeNav = toolbar;
     assert.equal(await resumeNav.isVisible(), false);
     assert.ok((await builder.locator('header').boundingBox()).height < 75);
     await action('Preview data and zoom').click();

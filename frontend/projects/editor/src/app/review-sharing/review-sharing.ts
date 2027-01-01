@@ -1,9 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { DatePipe, Location } from '@angular/common';
 import {
+  afterRenderEffect,
+  type ElementRef,
+  untracked,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   type OnInit,
@@ -11,17 +16,20 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EngagementDashboard } from './engagement-dashboard/engagement-dashboard';
 import { studioApi } from '../draft-design/studio-api';
 import { Account } from 'core';
 import { nameFor, previewDiagnostic } from 'design-studio';
-import { DocumentPreview, type ResumeDocument } from 'resume-components';
+import { object } from '../profile-forms/storage';
+import { DocumentPreview, isResumeDocument, type ResumeDocument } from 'resume-components';
 import { defer, finalize, forkJoin, of, switchMap, tap, type Observable } from 'rxjs';
 import {
   linkMode,
+  measurementGuidance,
   measurementOptions,
   reviewApi,
+  revisionNameLimit,
   type DeliveryLink,
   type LinkMode,
   type MeasurementSignal,
@@ -42,12 +50,35 @@ const dayMilliseconds = 24 * 60 * 60 * 1000;
   selector: 'app-review-sharing',
   imports: [DatePipe, DocumentPreview, EngagementDashboard],
   templateUrl: './review-sharing.html',
-  styleUrl: './review-sharing.scss',
+  styleUrls: ['./review-sharing.scss', './sharing.scss', './link-options.scss'],
 })
 export class ReviewSharing implements OnInit {
   readonly workspace = input.required<string>();
   readonly draft = input.required<string>();
   readonly draftVersion = input.required<number>();
+  readonly savedReference = input<Review['reference']>();
+  readonly initialRevision = input<Revision>();
+  readonly startSharing = input(false);
+  protected readonly managing = signal(false);
+  protected readonly expanded = signal<string | null>(null);
+  protected readonly confirmWithdraw = signal<string | null>(null);
+  private readonly sharingHeading = viewChild<ElementRef<HTMLElement>>('sharingHeading');
+  private focusPage = false;
+
+  protected showSharing(open: boolean) {
+    this.focusPage = true;
+    this.message.set('');
+    this.confirmWithdraw.set(null);
+    this.managing.set(open);
+  }
+
+  protected toggleActions(id: string) {
+    this.expanded.update((current) => (current === id ? null : id));
+    this.confirmWithdraw.set(null);
+  }
+
+  readonly inspectDraft = input(false);
+  protected readonly draftCover = signal<ResumeDocument | null>(null);
   readonly blocked = input(false);
   readonly activeView = input(true);
   readonly onePageGoal = input(false);
@@ -55,24 +86,93 @@ export class ReviewSharing implements OnInit {
   readonly layoutSaved = output<number>();
   readonly busyChange = output<boolean>();
 
-  protected readonly dashboard = viewChild(EngagementDashboard);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('reportPanel');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('reviewHeading');
+  private readonly dashboard = viewChild(EngagementDashboard);
+  private returningFromReport = false;
+  private openedHere = false;
+  protected readonly report = computed(() => {
+    const revision = this.selected() ?? this.initialRevision();
+    const query = this.params();
+    return this.activeView() &&
+      this.canShare() &&
+      revision &&
+      query.get('view') === 'engagement' &&
+      query.get('workspace') === this.workspace() &&
+      query.get('draft') === this.draft() &&
+      query.get('revision') === revision.id
+      ? revision
+      : null;
+  });
+
+  protected openReport() {
+    const revision = this.selected();
+    if (!revision || !this.canShare()) return;
+    this.openedHere = true;
+    void this.router.navigate(['/admin/editor'], {
+      queryParams: {
+        view: 'engagement',
+        workspace: this.workspace(),
+        draft: this.draft(),
+        revision: revision.id,
+        number: revision.number,
+      },
+    });
+  }
+
+  closeReport() {
+    if (!this.report()) return false;
+    this.backToSharing();
+    return true;
+  }
+
+  protected backToSharing() {
+    if (this.openedHere) this.location.back();
+    else
+      void this.router.navigate(['/admin/editor'], {
+        queryParams: { workspace: this.workspace() },
+        replaceUrl: true,
+      });
+  }
+
   private readonly rendered = viewChild(DocumentPreview);
   private readonly account = inject(Account);
+  protected readonly canEdit = computed(() => this.account.canEdit(this.draft()));
+  protected readonly canShare = computed(() => this.account.canShare(this.draft()));
+  protected readonly canApprove = computed(() => this.account.canApprove(this.draft()));
   private readonly destroy = inject(DestroyRef);
   private readonly api = computed(() => reviewApi(this.account, this.workspace(), this.draft()));
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly paper = signal<Paper>(0);
-  protected readonly review = signal<Review | null>(null);
+  private readonly review = signal<Review | null>(null);
   protected readonly history = signal<readonly Revision[]>([]);
+  protected readonly loadingHistory = signal(false);
+  protected readonly historyError = signal(false);
   protected readonly moreHistory = signal(false);
-  protected readonly selected = signal<Revision | null>(null);
-  protected readonly frozen = signal<ResumeDocument | null>(null);
+  private readonly selection = signal<{
+    readonly revision: Revision;
+    readonly document: ResumeDocument | null;
+    readonly draftVersionAtSelection: number;
+  } | null>(null);
+  protected readonly selected = computed(() => this.selection()?.revision ?? null);
+  protected readonly frozen = computed(() => this.selection()?.document ?? null);
   protected readonly nextShare = signal<string | undefined>(undefined);
   protected readonly shares = signal<readonly Share[]>([]);
   protected readonly hasWebLink = (share: Share) => share.sharePath !== '';
   protected readonly days = signal(7);
   protected readonly allowPdfDownload = signal(false);
+  protected readonly policy = signal<'loading' | 'unavailable' | 'error' | 'automatic' | 'opt-in'>(
+    'loading',
+  );
+  protected readonly pdfLinksAvailable = signal(false);
+  protected readonly policyAvailable = computed(
+    () => this.policy() === 'automatic' || this.policy() === 'opt-in',
+  );
+  protected readonly measurementGuidance = measurementGuidance;
   protected readonly measurementOptions = measurementOptions;
   protected readonly measurement = signal<readonly MeasurementSignal[]>([]);
   protected readonly linkChoices = signal<ReadonlyMap<string, LinkMode>>(new Map());
@@ -83,7 +183,7 @@ export class ReviewSharing implements OnInit {
   } | null>(null);
   protected readonly measurementLabel: Readonly<Record<MeasurementState['status'], string>> = {
     Off: 'Measurement off',
-    PolicyUnavailable: 'Measurement unavailable under the current policy',
+    PolicyUnavailable: 'Measurement unavailable for this link',
     Disabled: 'Measurement turned off',
     Inactive: 'Measurement closed',
     Requested: 'Measurement requested',
@@ -109,6 +209,9 @@ export class ReviewSharing implements OnInit {
     }
     return labels;
   });
+  protected readonly revisionNameLimit = revisionNameLimit;
+  protected readonly newRevisionName = signal('');
+  protected readonly renaming = signal(false);
   protected readonly pendingFreeze = signal<FreezeRequest | null>(null);
   protected readonly preparingPdf = signal<string | null>(null);
   protected readonly pendingShare = signal<ShareRequest | null>(null);
@@ -122,12 +225,17 @@ export class ReviewSharing implements OnInit {
     const paper = this.frozen()?.page['Paper'];
     return paper?.$type === 'paper' && paper.size === 1 ? 'US Letter' : 'A4';
   });
-  protected readonly preview = computed(() => this.frozen() ?? this.review()?.recipient?.document);
-  protected readonly canFreeze = computed(() => {
+  protected readonly currentReview = computed(() => {
     const review = this.review();
+    return review?.reference.draftVersion === this.draftVersion() ? review : null;
+  });
+  protected readonly preview = computed(
+    () => this.frozen() ?? this.currentReview()?.recipient?.document ?? this.draftCover(),
+  );
+  protected readonly canFreeze = computed(() => {
     return (
-      !!review?.approval &&
-      review.reference.draftVersion === this.draftVersion() &&
+      !!this.currentReview()?.approval &&
+      !this.loadingHistory() &&
       !this.blocked() &&
       (this.rendered()?.measuredPages() ?? 0) > 0
     );
@@ -135,7 +243,10 @@ export class ReviewSharing implements OnInit {
 
   protected readonly admin = computed(() => {
     const session = this.account.session();
-    return session.page === 'editor' && session.roles.includes('Admin');
+    return (
+      this.account.activeSpace()?.canPublish ??
+      (session.page === 'editor' && session.roles.includes('Admin'))
+    );
   });
   protected readonly checkingHomepage = signal(false);
   protected readonly homepage = signal<Homepage | null>(null);
@@ -182,20 +293,121 @@ export class ReviewSharing implements OnInit {
     );
   }
 
+  constructor() {
+    effect((cleanup) => {
+      if (!this.managing() || !this.canShare()) return;
+      this.policy.set('loading');
+      this.pdfLinksAvailable.set(false);
+      const subscription = untracked(() =>
+        this.account.measurementPolicy().subscribe({
+          next: (value) => {
+            if (
+              !object(value) ||
+              typeof value['available'] !== 'boolean' ||
+              typeof value['automatic'] !== 'boolean'
+            ) {
+              this.policy.set('error');
+              return;
+            }
+            this.pdfLinksAvailable.set(
+              value['available'] && value['automatic'] && value['pdfLinks'] === true,
+            );
+            this.policy.set(
+              !value['available'] ? 'unavailable' : value['automatic'] ? 'automatic' : 'opt-in',
+            );
+          },
+          error: () => this.policy.set('error'),
+        }),
+      );
+      cleanup(() => subscription.unsubscribe());
+    });
+    afterRenderEffect(() => {
+      const dashboard = this.dashboard();
+      if (dashboard) {
+        this.returningFromReport = true;
+        this.panel()?.nativeElement.focus({ preventScroll: true });
+        const dialog = this.panel()?.nativeElement.closest('dialog');
+        if (dialog) dialog.scrollTo(0, 0);
+        else window.scrollTo(0, 0);
+        untracked(() => dashboard.refresh());
+      } else {
+        const target = this.sharingHeading() ?? this.heading();
+        if (!target || !(this.returningFromReport || this.focusPage)) return;
+        this.returningFromReport = false;
+        this.focusPage = false;
+        const heading = target.nativeElement;
+        heading.focus({ preventScroll: true });
+        const dialog = heading.closest('dialog');
+        if (dialog) dialog.scrollTo(0, 0);
+        else heading.closest('app-review-sharing')?.scrollIntoView?.({ block: 'start' });
+      }
+    });
+    effect(() => {
+      if (!this.activeView()) return;
+      // An older revision can be opened deliberately. Only a save after that
+      // selection should switch the preview back to the draft.
+      const previousVersion =
+        this.selection()?.draftVersionAtSelection ?? this.review()?.reference.draftVersion;
+      if (previousVersion !== undefined && previousVersion < this.draftVersion()) {
+        this.reviewDraft();
+      }
+    });
+  }
+
   ngOnInit() {
     this.refreshHomepage();
-    this.loadHistory();
+    const revision = this.initialRevision();
+    if (revision) {
+      this.managing.set(this.startSharing());
+      this.history.set([revision]);
+      this.openRevision(revision);
+      return;
+    }
+
+    if (!this.inspectDraft()) this.loadHistory();
+    if (!this.activeView()) return;
+    const reference = this.savedReference();
+    if (
+      !this.inspectDraft() &&
+      !this.blocked() &&
+      reference &&
+      reference.draft === this.draft() &&
+      reference.draftVersion === this.draftVersion() &&
+      reference.version > 0
+    ) {
+      this.reviewDraft(reference);
+      return;
+    }
+
+    // Opening the dialog must never persist a default layout or discard local edits.
+    this.run(
+      this.account.studio(this.workspace(), 'cover', { draft: this.draft() }),
+      (data) => {
+        if (object(data) && isResumeDocument(data['document']))
+          this.draftCover.set(data['document']);
+        else this.message.set('No draft preview available.');
+      },
+      'Could not open this draft.',
+    );
   }
 
   protected loadHistory(before?: number) {
-    this.run(
-      this.api().history(before),
-      (history) => {
-        this.history.set(before ? [...this.history(), ...history] : history);
-        this.moreHistory.set(history.length === 50);
-      },
-      'Could not load revision history.',
-    );
+    if (this.loadingHistory()) return;
+    this.loadingHistory.set(true);
+    this.historyError.set(false);
+    this.api()
+      .history(before)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.loadingHistory.set(false)),
+      )
+      .subscribe({
+        next: (history) => {
+          this.history.set(before ? [...this.history(), ...history] : history);
+          this.moreHistory.set(history.length === 50);
+        },
+        error: () => this.historyError.set(true),
+      });
   }
 
   private prepareLayout() {
@@ -205,6 +417,7 @@ export class ReviewSharing implements OnInit {
       switchMap(({ reference, design }) => {
         if (reference.draftVersion !== expectedVersion) throw new Error('Draft changed');
         if (reference.version > 0) return of(reference);
+        if (!this.canEdit()) throw new Error('Editor layout required');
         if (design.unplaced.length) throw new Error('Placement required');
         return studio.writeDesign({ design, expectedVersion, requestId: crypto.randomUUID() }).pipe(
           tap((saved) => {
@@ -222,23 +435,25 @@ export class ReviewSharing implements OnInit {
     );
   }
 
-  protected reviewDraft() {
+  protected reviewDraft(saved?: Review['reference']) {
     if (this.busy() || this.blocked() || this.pendingFreeze() || this.pendingShare()) return;
     if (this.manualDraftVersion !== this.draftVersion()) {
       this.manualDraftVersion = this.draftVersion();
       this.manualFields.set([]);
       this.approvedManual.set([]);
     }
+    this.managing.set(false);
     this.confirming.set(null);
-    this.selected.set(null);
-    this.frozen.set(null);
+    this.draftCover.set(null);
+    this.renaming.set(false);
+    this.selection.set(null);
     this.nextShare.set(undefined);
     this.shares.set([]);
     this.resetDeliveryChoices();
     this.review.set(null);
     this.run(
-      this.prepareLayout().pipe(
-        switchMap(() => this.api().review(this.paper(), this.approvedManual())),
+      (saved ? of(saved) : this.prepareLayout()).pipe(
+        switchMap((reference) => this.api().review(reference, this.paper(), this.approvedManual())),
       ),
       (review) => {
         this.review.set(review);
@@ -251,7 +466,9 @@ export class ReviewSharing implements OnInit {
         this.manualFields.set([...fields.values()]);
         if (review.error) this.message.set(previewDiagnostic(review.error));
       },
-      'Could not review this draft. Save its layout in Design, then try again.',
+      this.canEdit()
+        ? 'Could not review this draft. Save its layout in Design, then try again.'
+        : 'An editor must save the layout before approval. Reopen the draft after it is saved.',
     );
   }
 
@@ -287,6 +504,7 @@ export class ReviewSharing implements OnInit {
       if (!review?.approval || !this.canFreeze()) return;
       request = {
         requestId: crypto.randomUUID(),
+        name: this.newRevisionName().trim() || undefined,
         expectedDraftVersion: review.reference.draftVersion,
         expectedDesignVersion: review.reference.version,
         approval: review.approval,
@@ -301,16 +519,12 @@ export class ReviewSharing implements OnInit {
         .pipe(
           tap((revision) => {
             this.pendingFreeze.set(null);
+            this.newRevisionName.set('');
             this.history.update((items) => [
               revision,
               ...items.filter((item) => item.id !== revision.id),
             ]);
-            this.selected.set(revision);
-            this.frozen.set(review?.recipient?.document ?? null);
-            this.review.set(null);
-            this.nextShare.set(undefined);
-            this.shares.set([]);
-            this.resetDeliveryChoices();
+            this.selectRevision(revision, review?.recipient?.document ?? null, []);
             this.message.set('Revision ' + revision.number + ' saved.');
           }),
         ),
@@ -331,15 +545,51 @@ export class ReviewSharing implements OnInit {
     this.confirming.set(null);
     const api = this.api();
     this.run(
-      forkJoin({ document: api.revision(revision.id), shares: api.shares(revision.id) }),
-      (value) => {
-        this.selected.set(revision);
-        this.review.set(null);
-        this.frozen.set(value.document);
-        this.resetDeliveryChoices();
-        this.setSharePage(value.shares, false);
-      },
+      forkJoin({
+        document: api.revision(revision.id),
+        shares: this.canShare() ? api.shares(revision.id) : of([] as Share[]),
+      }),
+      (value) => this.selectRevision(revision, value.document, value.shares),
       'Could not open this saved revision.',
+    );
+  }
+
+  private selectRevision(
+    revision: Revision,
+    document: ResumeDocument | null,
+    shares: readonly Share[],
+  ) {
+    this.renaming.set(false);
+    this.expanded.set(null);
+    this.confirmWithdraw.set(null);
+    this.draftCover.set(null);
+    this.selection.set({ revision, document, draftVersionAtSelection: this.draftVersion() });
+    this.review.set(null);
+    this.resetDeliveryChoices();
+    this.setSharePage(shares, false);
+  }
+
+  protected renameRevision(value: string) {
+    const selection = this.selection();
+    if (!selection || !this.renaming() || this.busy() || this.pendingShare()) return;
+    const name = value.trim() || null;
+    this.run(
+      this.api().rename(selection.revision, name),
+      (revision) => {
+        this.selection.set({ ...selection, revision });
+        this.history.update((items) =>
+          items.map((item) => (item.id === revision.id ? revision : item)),
+        );
+        this.renaming.set(false);
+        this.message.set(name ? 'Revision name saved.' : 'Revision name removed.');
+      },
+      'Could not save the revision name. Try again.',
+      (error) => {
+        if (error instanceof HttpErrorResponse && error.status === 412)
+          this.message.set(
+            'Another tab changed the name. Reopen this resume to see the latest name.',
+          );
+      },
     );
   }
 
@@ -448,8 +698,10 @@ export class ReviewSharing implements OnInit {
   protected createShare(privateExport: boolean) {
     const revision = this.selected();
     if (!revision || this.busy()) return;
-    const measurement = this.measurement().filter(
-      (signal) => signal !== 'DownloadRequests' || this.allowPdfDownload(),
+    const measurement = (this.policyAvailable() ? this.measurement() : []).filter(
+      (signal) =>
+        (signal !== 'DownloadRequests' || this.allowPdfDownload()) &&
+        (signal !== 'PdfLinkRequests' || this.pdfLinksAvailable()),
     );
     const links = [...this.linkChoices()].map(([slot, mode]) => ({ slot, mode }));
     const request: ShareRequest = this.pendingShare() ?? {
@@ -513,9 +765,12 @@ export class ReviewSharing implements OnInit {
   }
 
   protected withdraw(share: Share) {
+    if (this.confirmWithdraw() !== share.id || this.pendingShare()) return;
     this.run(
       this.api().withdraw(share),
       (withdrawn) => {
+        this.expanded.set(null);
+        this.confirmWithdraw.set(null);
         this.remember(withdrawn);
         if (this.delivery()?.share === withdrawn.id) this.delivery.set(null);
         this.message.set('Web link withdrawn.');

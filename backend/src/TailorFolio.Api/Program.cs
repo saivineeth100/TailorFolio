@@ -35,6 +35,8 @@ var connection = builder.Configuration.GetConnectionString("TailorFolio")
 builder.Services.AddCatalog(connection);
 builder.Services.AddAccountStore(builder.Configuration.GetConnectionString("Accounts") ?? connection).AddDefaultTokenProviders();
 builder.Services.AddScoped<OwnerSessions>();
+builder.Services.AddSingleton(new TailorFolio.Persistence.Distribution.DemoPublication(
+    builder.Configuration.GetValue<bool>("Demo:PublishHomepage")));
 builder.Services.AddSingleton(new DistributionLinkOrigin(builder.Configuration["DistributionLinks:Origin"]));
 builder.Services.AddSingleton(ReadMeasurementPolicy(builder.Configuration));
 var pdf = builder.Configuration.GetSection("SharePdf");
@@ -48,6 +50,7 @@ builder.Services.AddSingleton<IRewriteEvidence>(services => services.GetRequired
 builder.Services.AddScoped<GenerateProposal>();
 builder.Services.AddScoped<ProposalWorkflow>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IPdfLinkTokens, PdfLinkTokens>();
 builder.Services.AddScoped<WebMeasurementContexts>();
 builder.Services.AddScoped<ViewerMeasurementContexts>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
@@ -141,7 +144,8 @@ static MeasurementPolicy ReadMeasurementPolicy(IConfiguration configuration)
     _ = int.TryParse(measurement["AggregateDays"], out var aggregateDays);
     _ = bool.TryParse(measurement["RetentionAvailable"], out var retentionAvailable);
     _ = bool.TryParse(measurement["WebPixelEnabled"], out var webPixelEnabled);
-    return new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled);
+    _ = int.TryParse(measurement["AutomaticPolicyVersion"], out var automaticPolicyVersion);
+    return new MeasurementPolicy(policyVersion, detailDays, aggregateDays, retentionAvailable, webPixelEnabled, automaticPolicyVersion);
 }
 
 public partial class Program;

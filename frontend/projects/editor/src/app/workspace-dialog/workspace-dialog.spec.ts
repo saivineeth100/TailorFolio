@@ -1,0 +1,31 @@
+import { TestBed } from '@angular/core/testing';
+import { WorkspaceDialog } from './workspace-dialog';
+
+it('opens a modal and prevents dismissal or repeated submission while saving', () => {
+  const fixture = TestBed.createComponent(WorkspaceDialog);
+  fixture.componentRef.setInput('heading', 'Rename workspace');
+  fixture.componentRef.setInput('action', 'Save changes');
+  const cancelled = vi.fn();
+  const submitted = vi.fn();
+  fixture.componentInstance.cancelled.subscribe(cancelled);
+  fixture.componentInstance.submitted.subscribe(submitted);
+  const root: HTMLElement = fixture.nativeElement;
+  const dialog = root.querySelector('dialog')!;
+  dialog.showModal = () => (dialog.open = true);
+  dialog.close = () => (dialog.open = false);
+  fixture.detectChanges();
+  expect(dialog.open).toBe(true);
+  const form = root.querySelector('form')!;
+  form.requestSubmit();
+  expect(submitted).toHaveBeenCalledOnce();
+  fixture.componentRef.setInput('busy', true);
+  fixture.detectChanges();
+  dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+  form.requestSubmit();
+  expect(cancelled).not.toHaveBeenCalled();
+  expect(submitted).toHaveBeenCalledOnce();
+  fixture.componentRef.setInput('busy', false);
+  fixture.detectChanges();
+  root.querySelector<HTMLButtonElement>('.cancel')!.click();
+  expect(cancelled).toHaveBeenCalledOnce();
+});

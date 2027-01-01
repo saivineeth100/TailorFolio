@@ -3,6 +3,7 @@
   @for (reference of measurementReferences(); track reference) {
     <app-measurement-choice
       [reference]="reference"
+      (stopped)="linkConsent.set(null)"
       [resumeAvailable]="!!resume()"
       [hidden]="!resume()"
       (linkConsent)="linkConsent.set($event)"

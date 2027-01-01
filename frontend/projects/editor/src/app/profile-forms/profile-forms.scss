@@ -32,7 +32,7 @@ nav button {
 nav span {
   font-variant-numeric: tabular-nums;
   color: var(--workspace-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 nav [aria-current] {
   background: var(--workspace-selected);
@@ -49,13 +49,13 @@ p {
   margin: 0.3rem 0;
 }
 h2 {
-  font-size: 1.2rem;
+  font-size: var(--text-heading);
   font-weight: 660;
 }
 .hint {
   color: var(--workspace-muted);
   margin-bottom: 0.75rem;
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 .panel,
 aside {
@@ -103,7 +103,7 @@ input[aria-invalid='true'] {
   display: block;
   color: #932719;
   margin: 0.4rem 0;
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 .warning {
   padding: 1rem;
@@ -134,7 +134,7 @@ aside {
   }
   b {
     display: block;
-    font-size: 0.83rem;
+    font-size: var(--text-small);
     color: var(--workspace-muted);
   }
 }
@@ -182,7 +182,7 @@ aside {
   padding-top: 1rem;
   p {
     color: var(--workspace-muted);
-    font-size: 0.9rem;
+    font-size: var(--text-body);
     line-height: 1.5;
   }
   input {
@@ -228,7 +228,7 @@ fieldset {
   .section-picker {
     label {
       margin: 0;
-      font-size: 0.9rem;
+      font-size: var(--text-body);
     }
   }
   h1 {
@@ -256,7 +256,7 @@ fieldset {
     border: 1px solid var(--workspace-border);
     border-radius: 0.45rem;
     padding: 0.8rem;
-    font-size: 0.82rem;
+    font-size: var(--text-small);
   }
 }
 @media (min-width: 70.01rem) {

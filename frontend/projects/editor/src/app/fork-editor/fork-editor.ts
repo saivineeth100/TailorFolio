@@ -29,6 +29,7 @@ import { DocumentPreview, ResumePage } from 'resume-components';
 import { finalize, switchMap, tap, throwError } from 'rxjs';
 import { DraftDesignEditor } from '../draft-design/draft-design';
 import { studioApi } from '../draft-design/studio-api';
+import { WorkspaceDialog } from '../workspace-dialog/workspace-dialog';
 import { ReviewSharing } from '../review-sharing/review-sharing';
 import { TailoringReview } from '../tailoring-review/tailoring-review';
 import { caption, catalog, type Entry } from '../profile-forms/records';
@@ -56,7 +57,7 @@ import {
   type Conflict,
 } from './draft-content';
 
-type EditorView = 'Content' | 'Design' | 'Preview' | 'Review' | 'Tailoring';
+type EditorView = 'Content' | 'Design' | 'Tailoring';
 
 const maxCommands = 100;
 const historyLimit = 100;
@@ -73,6 +74,7 @@ type PreviewState =
     DocumentPreview,
     DraftDesignEditor,
     ReviewSharing,
+    WorkspaceDialog,
     TailoringReview,
   ],
   templateUrl: './fork-editor.html',
@@ -94,16 +96,19 @@ export class ForkEditor implements OnInit {
   protected readonly content = signal<DraftContent | null>(null);
   protected readonly busy = signal(false);
   protected readonly feedback = signal('');
-  protected readonly mode = signal<EditorView>('Content');
-  protected readonly reviewOpen = computed(() => this.mode() === 'Review');
-  protected readonly reviewVisited = signal(false);
+  protected readonly mode = signal<EditorView>('Design');
+  private readonly reviewDialog = viewChild(ReviewSharing);
+
+  protected closeReview() {
+    if (!this.reviewDialog()?.closeReport()) this.reviewOpen.set(false);
+  }
+
+  protected readonly reviewOpen = signal(false);
   protected readonly reviewBusy = signal(false);
   protected readonly tailoringOpen = computed(() => this.mode() === 'Tailoring');
   protected readonly tailoringVisited = signal(false);
   protected readonly tailoringBusy = signal(false);
-  protected readonly panelOpen = computed(
-    () => this.designOpen() || this.reviewOpen() || this.tailoringOpen(),
-  );
+  protected readonly panelOpen = computed(() => this.designOpen() || this.tailoringOpen());
   protected readonly panelBusy = computed(() => this.reviewBusy() || this.tailoringBusy());
   protected readonly reviewBlocked = computed(
     () => this.unsaved() || this.contentUnavailable() || this.designBusy(),
@@ -288,6 +293,11 @@ export class ForkEditor implements OnInit {
     if (draft) this.saved.emit(draft);
   }
 
+  protected reviewedLayout(version: number) {
+    this.designSaved(version);
+    this.designEditor()?.refreshAfterContentSave();
+  }
+
   protected leaveEditor() {
     if (
       !this.busy() &&
@@ -338,6 +348,7 @@ export class ForkEditor implements OnInit {
       this.designVisited.set(false);
     this.inlineEditing.set(false);
     this.snapshot.set(snapshot);
+    if (this.designOpen()) this.designVisited.set(true);
     this.retryPreview();
     this.content.set(content);
     if (!this.selected()) {
@@ -702,7 +713,6 @@ export class ForkEditor implements OnInit {
   protected open(mode: EditorView) {
     if (this.panelBusy()) return;
     if (mode === 'Tailoring') this.tailoringVisited.set(true);
-    if (mode === 'Review') this.reviewVisited.set(true);
     if (mode === 'Design') {
       if (this.busy()) return;
       this.designVisited.set(true);
@@ -711,7 +721,6 @@ export class ForkEditor implements OnInit {
     const scroll = this.changeView(mode);
     if (scroll === undefined) return;
     afterNextRender(() => this.restoreScroll(scroll), { injector: this.injector });
-    if (mode === 'Review') this.focus('#review-heading');
     if (mode === 'Tailoring') this.focus('#tailoring-heading');
   }
 

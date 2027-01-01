@@ -10,7 +10,7 @@ internal static class DistributionRows
         {
             table.HasCheckConstraint("distribution_pdf_ready_requires_job", """NOT "PdfReady" OR "PdfJob" IS NOT NULL""");
             table.HasCheckConstraint("distribution_measurement_versions", """
-                "MeasurementRequested" BETWEEN 0 AND 15
+                "MeasurementRequested" BETWEEN 0 AND 31
                 AND ("MeasurementPolicyVersion" IS NULL OR ("MeasurementPolicyVersion" > 0 AND "MeasurementRequested" <> 0))
                 AND (NOT "PrivateExport" OR "MeasurementRequested" = 0)
                 AND (("MeasurementDisabledAt" IS NULL AND "CollectionVersion" = 1)
@@ -66,6 +66,8 @@ internal static class DistributionRows
         linkRequests.HasIndex(row => row.DetailUntil);
         linkRequests.HasIndex(row => row.ObservedAt).HasFilter(""" "Pending" """);
         linkRequests.Property(row => row.Pending).HasDefaultValue(false);
+        // Send false explicitly. RETURNING a generated value would require recipient read access to events.
+        linkRequests.Property(row => row.FromPdf).HasDefaultValue(false).ValueGeneratedNever();
         builder.Entity<CurrentWebLink>().HasNoKey().ToView("worker_measurement_links", "public");
         linkRequests.HasOne<DistributionLinkRow>().WithMany()
             .HasForeignKey(row => new { row.WorkspaceId, row.Distribution, row.Occurrence }).OnDelete(DeleteBehavior.Cascade);

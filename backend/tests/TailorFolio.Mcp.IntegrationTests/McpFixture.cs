@@ -44,7 +44,7 @@ internal sealed class McpFixture(IntegrationHost host)
 
     internal HttpClient CreateClient(string? scope, DateTimeOffset? expiresUtc = null, Grant? grant = null,
         string clientId = "reader", string audience = IntegrationHost.Resource, int version = 1,
-        WebApplicationFactory<Api.Controllers.DesignsController>? app = null)
+        WebApplicationFactory<Api.Controllers.DesignsController>? app = null, Owner? caller = null)
     {
         var client = (app ?? host).CreateClient();
         if (scope is null) return client;
@@ -61,9 +61,9 @@ internal sealed class McpFixture(IntegrationHost host)
             Claims = new Dictionary<string, object>
             {
                 ["scope"] = scope,
-                ["sub"] = Owner.Actor,
+                ["sub"] = (caller ?? Owner).Actor,
                 ["client_id"] = clientId,
-                ["workspace_id"] = Owner.Workspace.ToString(),
+                ["workspace_id"] = (caller ?? Owner).Workspace.ToString(),
                 ["grant_id"] = (grant?.Id ?? Guid.NewGuid()).ToString(),
                 ["grant_version"] = version
             }

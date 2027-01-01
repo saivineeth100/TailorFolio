@@ -53,13 +53,15 @@ it.each([
     const actions = Array.from(header.querySelectorAll('button'), (button) =>
       button.textContent.trim(),
     );
-    expect(actions).toContain('My resumes');
+    expect(
+      header.querySelector('a[href="/admin/editor?view=workspaces"]')?.textContent.trim(),
+    ).toBe('Workspaces');
     expect(actions).toContain('Print settings');
     expect(actions).toContain('Sign out');
     expect(actions).not.toContain('Administration');
   } else {
     expect(root.querySelector('app-editor')).toBeNull();
-    expect(root.querySelector('a')?.getAttribute('href')).toBe('/');
+    expect(root.querySelector('a[href="/"]')?.textContent).toContain('View public resume');
     expect(root.textContent).not.toContain('Print settings');
   }
 });

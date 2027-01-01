@@ -17,7 +17,7 @@ function openResume() {
   };
 }
 
-it('renders the published recipient bundle without owner controls', async () => {
+it('opens in reading view and prints from the header without a view switch', () => {
   const { view, page, request } = openResume();
   request.flush({
     formatVersion: 1,
@@ -50,19 +50,18 @@ it('renders the published recipient bundle without owner controls', async () => 
     },
   });
   view.detectChanges();
-  expect(
-    page.querySelector('tf-document-preview.paper-layout.fit-paper .print-pages'),
-  ).toBeTruthy();
-  expect(page.querySelector('[aria-level="1"]')?.textContent?.trim()).toBe('Published name');
-  // The test DOM cannot measure pages. Visitors must still get a visible, usable document.
-  await vi.waitFor(() => {
-    view.detectChanges();
-    expect(page.querySelector('.static-paper:not([inert]) [aria-level="1"]')).toBeTruthy();
-  });
-  expect(page.querySelector('a[href="https://example.com/"]')).toBeTruthy();
-  expect(page.querySelector('main input,main button,main textarea,main select')).toBeNull();
+  expect(page.querySelector('.print-source.paper-layout .print-pages')).toBeTruthy();
+  expect(page.querySelector('.reading [aria-level="1"]')?.textContent?.trim()).toBe(
+    'Published name',
+  );
+  expect(page.querySelector('.reading a[href="https://example.com/"]')).toBeTruthy();
   expect(page.querySelector('header a')?.getAttribute('href')).toBe('/admin/editor');
-  expect(page.querySelector('header button')?.textContent?.trim()).toBe('Reading view');
+  const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+  const button = page.querySelector('header button');
+  expect(button?.textContent?.trim()).toBe('Print resume');
+  if (button instanceof HTMLButtonElement) button.click();
+  expect(print).toHaveBeenCalledOnce();
+  print.mockRestore();
 });
 
 it('shows no publication after withdrawal', () => {

@@ -64,6 +64,124 @@ public sealed class Accounts(IntegrationHost host)
     }
 
     [Fact]
+    public async Task NamedRolesAndOverridesAreScopedVersionedAndAudited()
+    {
+        using var owner = Client(host);
+        using var member = Client(host);
+        await Register(owner);
+        var email = await Register(member);
+        var root = "/v1/workspaces/" + await Read(owner, "/v1/workspaces/current", "id");
+        var panel = root + "/permissions";
+        var role = new { name = "Copy editor", rights = new[] { "Edit" } };
+        async Task<HttpStatusCode> Put(HttpClient client, string path, object body) =>
+            (await client.PutAsJsonAsync(panel + path, body, Token)).StatusCode;
+        Assert.Equal(HttpStatusCode.Conflict, await Put(member, "/roles", role));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/roles", new { name = "Admin", rights = new[] { "Edit" } }));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/roles", new { name = "Writer", rights = new[] { "Manage" } }));
+        Assert.Equal(HttpStatusCode.NoContent, await Put(owner, "/roles", role));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/roles", role));
+        (await owner.PostAsJsonAsync(root + "/members", new { email, role = role.name }, Token)).EnsureSuccessStatusCode();
+        (await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token)).EnsureSuccessStatusCode();
+        var drafts = (await member.GetFromJsonAsync<JsonElement>(root + "/resumes", Token)).GetProperty("drafts");
+        var draft = drafts[0].GetProperty("id").GetGuid();
+        var assignment = new { email, draft, role = "Reviewer" };
+        Assert.Equal(HttpStatusCode.NoContent, await Put(owner, "/assignments", assignment));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/assignments", assignment));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(panel, Token)).StatusCode);
+        var data = await owner.GetFromJsonAsync<JsonElement>(panel, Token);
+        Assert.Equal(3, data.GetProperty("history").GetArrayLength());
+        var version = data.GetProperty("roles")[0].GetProperty("version").GetGuid();
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/roles", new { role.name, version }));
+        var update = new { role.name, version, rights = new[] { "Approve" } };
+        Assert.Equal(HttpStatusCode.NoContent, await Put(owner, "/roles", update));
+        Assert.Equal(HttpStatusCode.Conflict, await Put(owner, "/roles", update));
+        Assert.False((await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token)).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task SiteDelegationCannotGrantIdentityAdminOrReadUnassignedData()
+    {
+        using var admin = Client(host);
+        using var member = Client(host);
+        var adminEmail = await Register(admin);
+        var email = await Register(member);
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByEmailAsync(adminEmail))!, "Admin")).Succeeded);
+        const string root = "/v1/admin/permissions";
+        (await admin.PutAsJsonAsync(root + "/roles", new { name = "Auditor", rights = new[] { "Audit" } }, Token)).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync(root + "/assignments", new { email, role = "Auditor" }, Token)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync(root, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/v1/admin/users", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await member.PutAsJsonAsync(root + "/roles",
+            new { name = "Escalation", rights = new[] { "Directory" } }, Token)).StatusCode);
+        (await admin.PutAsJsonAsync(root + "/assignments", new { email, expectedRole = "Auditor" }, Token)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root, Token)).StatusCode);
+        (await admin.PutAsJsonAsync(root + "/roles", new { name = "Support", rights = new[] { "Directory", "ManageUsers" } }, Token)).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync(root + "/assignments", new { email, role = "Support" }, Token)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/v1/admin/users", Token)).StatusCode);
+        using var other = Client(host);
+        await Register(other);
+        var path = "/v1/admin/users/" + await Read(other, "/v1/auth/session", "userId") + "/roles/";
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsync(path + "Admin", null, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync(path + "User", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await member.PutAsync(path + "User", null, Token)).StatusCode);
+        var userPath = "/v1/admin/users/" + await Read(member, "/v1/auth/session", "userId") + "/roles/User";
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(userPath, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsync(userPath, null, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/v1/admin/users", Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedWorkspacesKeepPersonalDraftsSeparateAndEnforceMembershipChanges()
+    {
+        using var admin = Client(host);
+        using var member = Client(host);
+        await Register(admin);
+        var email = await Register(member);
+        var original = await Read(member, "/v1/workspaces/current", "id");
+        var created = await admin.PostAsJsonAsync("/v1/workspaces", new { name = "Engineering" }, Token);
+        created.EnsureSuccessStatusCode();
+        var createdSpace = await created.Content.ReadFromJsonAsync<JsonElement>(Token);
+        Assert.Contains(createdSpace.GetProperty("access").GetProperty("rights").EnumerateArray(), right => right.GetString() == "Manage");
+        var id = createdSpace.GetProperty("id").GetGuid();
+        var root = $"/v1/workspaces/{id}";
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root, Token)).StatusCode);
+        async Task Change(string? role, string? expectedRole) =>
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(root + "/members",
+                new { email, role, expectedRole }, Token)).StatusCode);
+        await Change("Editor", null);
+        Assert.Equal(2, (await member.GetFromJsonAsync<JsonElement>(root, Token)).GetProperty("spaces").GetArrayLength());
+        Assert.Equal(original, await Read(member, "/v1/workspaces/current", "id"));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/members", Token)).StatusCode);
+        var samples = await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token);
+        samples.EnsureSuccessStatusCode();
+        Assert.Equal(2, (await admin.GetFromJsonAsync<JsonElement>(root + "/resumes", Token)).GetProperty("drafts").GetArrayLength());
+        async Task<HttpStatusCode> Delete(HttpClient client, string expectedName)
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Delete, root) { Content = JsonContent.Create(new { expectedName }) };
+            return (await client.SendAsync(message, Token)).StatusCode;
+        }
+        var rename = new { name = "Product", expectedName = "Engineering" };
+        Assert.Equal(HttpStatusCode.Conflict, (await member.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(root, rename, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(admin, "Engineering"));
+        await Change("Viewer", "Editor");
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync(root + "/resumes/sample", new { }, Token)).StatusCode);
+        await Change(null, "Viewer");
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(original, await Read(member, "/v1/workspaces/current", "id"));
+        await Change("Admin", null);
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(member, "Product"));
+        Assert.Equal(HttpStatusCode.NoContent, await Delete(admin, "Product"));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(root + "/resumes", Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(root, Token)).StatusCode);
+        Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/v1/workspaces", Token)).EnumerateArray());
+    }
+
+    [Fact]
     public async Task SharedEditorUsesOrdinaryIdentityAndHasNoAdminAccess()
     {
         using var client = Client(host);

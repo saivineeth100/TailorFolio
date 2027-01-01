@@ -23,12 +23,12 @@
   p {
     margin: 0;
     color: var(--workspace-muted);
-    font-size: 0.9rem;
+    font-size: var(--text-body);
     overflow-wrap: anywhere;
   }
   button {
     padding: 0.4rem 0.8rem;
-    font-size: 0.875rem;
+    font-size: var(--text-body);
     border-radius: 0.5rem;
   }
 }
@@ -61,7 +61,7 @@ legend {
       flex-basis: 100%;
     }
     p {
-      font-size: 0.8rem;
+      font-size: var(--text-small);
     }
     .actions {
       width: 100%;
@@ -69,7 +69,7 @@ legend {
     }
     button {
       padding: 0.35rem 0.65rem;
-      font-size: 0.83rem;
+      font-size: var(--text-small);
     }
   }
 }
@@ -80,9 +80,9 @@ legend {
 }
 
 @media (width > 58rem) and (min-height: 36rem) {
-  :host(:not([hidden])):not(:has(.trial-preview)),
-  main:not(:has(.trial-preview)),
-  fieldset:not(:has(.trial-preview)) {
+  :host(:not([hidden])),
+  main,
+  fieldset {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -100,12 +100,12 @@ legend {
   }
 }
 @media (width>58rem) {
-  main:not(:has(.trial-preview)) {
+  main {
     max-width: none;
     padding-inline: 0;
   }
   .actions button {
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     min-height: 2.15rem;
     padding: 0.4rem 0.6rem;
   }
@@ -116,7 +116,7 @@ legend {
     justify-content: space-between;
   }
   .actions button {
-    font-size: 0.8rem;
+    font-size: var(--text-small);
     padding: 0.35rem;
   }
 }

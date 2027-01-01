@@ -1,8 +1,18 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using TailorFolio.Application.Distribution;
 
 namespace TailorFolio.Public.Measurement;
+
+public sealed class PdfLinkTokens(IDataProtectionProvider protection) : IPdfLinkTokens
+{
+    private readonly IDataProtector protector = protection.CreateProtector("TailorFolio.PdfLink.v1");
+
+    public string Protect(PdfLinkTicket ticket) => protector.Protect(JsonSerializer.Serialize(ticket));
+
+    public PdfLinkTicket? Read(string token) => MeasurementTickets.Read<PdfLinkTicket>(token, protector);
+}
 
 internal static class MeasurementTickets
 {

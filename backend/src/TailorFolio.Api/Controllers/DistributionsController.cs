@@ -12,6 +12,10 @@ namespace TailorFolio.Api.Controllers;
 [Route("/v1/workspaces/{workspace:guid}/distributions")]
 public sealed class DistributionsController(IDistributions distributions) : ControllerBase
 {
+    [HttpGet("/v1/measurement-policy")]
+    public IActionResult Policy([FromServices] MeasurementPolicy policy, [FromServices] DistributionLinkOrigin origin) =>
+        Ok(new { policy.Available, policy.Automatic, PdfLinks = policy.Automatic && origin.Value is not null });
+
     [HttpPost]
     public async Task<ActionResult<DistributionReference>> Create(Guid workspace, CreateDistribution request, CancellationToken token)
     {

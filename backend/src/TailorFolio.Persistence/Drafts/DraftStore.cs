@@ -165,7 +165,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     public async Task<IReadOnlyList<DraftSummary>?> ListAsync(Owner owner, Guid? after, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var drafts = Drafts(owner);
         if (after is { } cursor) drafts = drafts.Where(d => d.Id.CompareTo(cursor) > 0);
         return await drafts.OrderBy(d => d.Id).Take(IDrafts.PageSize)
@@ -216,7 +216,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     public async Task<DraftSnapshot?> ReadAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var draft = await Drafts(owner).SingleOrDefaultAsync(d => d.Id == id, token);
         if (draft is null) return null;
         var fields = await ReadFieldsAsync(owner, id, token);
@@ -228,7 +228,7 @@ public sealed partial class DraftStore(AccountContext db, TimeProvider clock) : 
     public async Task<DraftComparison?> CompareAsync(Owner owner, Guid left, Guid right, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var drafts = await Drafts(owner).Where(d => d.Id == left || d.Id == right).ToDictionaryAsync(d => d.Id, token);
         if (!drafts.TryGetValue(left, out var first) || !drafts.TryGetValue(right, out var second)) return null;
         if (left == right) return new(Summary(first), Summary(second), [], Preferences(first), Preferences(second));

@@ -81,7 +81,7 @@ internal sealed partial class DistributionStore
     public async Task<IReadOnlyList<DistributionLink>?> ReadLinksAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ||
+        if (!await CanShareAsync(owner, token, distribution: id) ||
             !await Owned(owner, id).AnyAsync(token)) return null;
         var rows = await OwnedLinks(owner, id).OrderBy(row => row.Slot).ToArrayAsync(token);
         return rows.Select(row => new DistributionLink(row.Occurrence, row.Slot, row.Destination,
@@ -92,7 +92,7 @@ internal sealed partial class DistributionStore
     public async Task<bool> DisableLinkAsync(Owner owner, Guid id, Guid occurrence, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return false;
+        if (!await CanShareAsync(owner, token, distribution: id)) return false;
         var updated = await OwnedLinks(owner, id)
             .Where(row => row.Occurrence == occurrence && row.Mode == LinkDelivery.Unmeasured)
             .ExecuteUpdateAsync(update => update.SetProperty(row => row.Disabled, true), token);

@@ -9,6 +9,7 @@ DECLARE
     field text;
     expected boolean;
     readable text[];
+    access_check text;
     web_request_share constant text := $share$
         EXISTS (SELECT FROM "ResumeDistributions" share
         WHERE share."Reference" = current_setting('app.share_ref', true)
@@ -29,7 +30,10 @@ DECLARE
     $navigation$;
     web_link_share constant text := $link_share$
         share."Reference" = current_setting('app.share_ref', true)
-        AND (share."MeasurementRequested" & 8) = 8
+        AND CASE WHEN nullif(current_setting('app.pdf_link_job', true), '') IS NULL
+            THEN (share."MeasurementRequested" & 8) = 8
+            ELSE (share."MeasurementRequested" & 16) = 16 AND share."PdfReady"
+                AND share."PdfJob"::text = current_setting('app.pdf_link_job', true) END
         AND share."MeasurementPolicyVersion" IS NOT NULL
         AND share."MeasurementDisabledAt" IS NULL
         AND NOT share."PrivateExport" AND share."RevokedAt" IS NULL
@@ -76,8 +80,57 @@ BEGIN
         EXECUTE format('GRANT CONNECT ON DATABASE %I TO tailorfolio_api', current_database());
         REVOKE CREATE ON SCHEMA public FROM PUBLIC;
         GRANT USAGE ON SCHEMA public TO tailorfolio_api;
+        -- Publishing remains a single compare-and-swap of an approved bundle. A
+        -- workspace admin cannot act on another team or manage site accounts.
+        CREATE OR REPLACE FUNCTION public.publish_homepage(workspace_id uuid, draft_id uuid, revision_id uuid, expected uuid)
+        RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $publish$
+        DECLARE
+            actor text := current_setting('app.owner_id', true);
+            publication uuid;
+        BEGIN
+            INSERT INTO public."PublishedResume" AS homepage ("Id", "Bundle", "RevisionId", "PublicationId")
+            SELECT 1, r."Bundle", r."Id", gen_random_uuid()
+            FROM public."ResumeRevisions" r
+            JOIN public."Workspaces" w ON w."Id" = r."WorkspaceId"
+            JOIN public."AspNetUsers" u ON u."Id" = actor
+            WHERE w."Id" = workspace_id AND w."DeletedAt" IS NULL
+                AND actor <> 'e7c502a9-33d0-4c7d-b738-bfae18fd9981'
+                AND u."EmailConfirmed" AND (u."LockoutEnd" IS NULL OR u."LockoutEnd" <= now())
+                AND EXISTS (SELECT FROM public."AspNetUserRoles" WHERE "UserId" = actor AND "RoleId" = 'User')
+                AND ((EXISTS (SELECT FROM public."AspNetUserRoles" WHERE "UserId" = actor AND "RoleId" = 'Admin')
+                       AND (w."OwnerId" = actor OR w."Id" = '86b7e456-4932-47ef-ac2e-02f4bf654941'
+                            OR EXISTS (SELECT FROM public."WorkspaceMembers" m WHERE m."UserId" = actor
+                               AND m."SpaceId" = w."Id" AND m."Role" = 'Admin')))
+                    OR (actor = 'fe41944b-47b9-430f-ad9a-285fc872ea41' AND actor = w."OwnerId"
+                        AND w."Id" = '86b7e456-4932-47ef-ac2e-02f4bf654941'
+                        AND current_setting('app.demo_publication', true) = 'enabled'))
+                AND r."DraftId" = draft_id AND r."Id" = revision_id AND r."Bundle"->>'formatVersion' = '1'
+                AND (expected IS NULL OR EXISTS (SELECT FROM public."PublishedResume" WHERE "PublicationId" = expected))
+            ON CONFLICT ("Id") DO UPDATE
+                SET "Bundle" = EXCLUDED."Bundle", "RevisionId" = EXCLUDED."RevisionId",
+                    "PublicationId" = EXCLUDED."PublicationId"
+                WHERE homepage."PublicationId" IS NOT DISTINCT FROM expected
+            RETURNING "PublicationId" INTO publication;
+            RETURN publication;
+        END;
+        $publish$;
         REVOKE ALL ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION public.publish_homepage(uuid, uuid, uuid, uuid) TO tailorfolio_api;
+        ALTER TABLE "WorkspaceMembers" ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE "WorkspaceMembers" FORCE ROW LEVEL SECURITY;
+        DROP POLICY IF EXISTS own_membership ON "WorkspaceMembers";
+        CREATE POLICY own_membership ON "WorkspaceMembers" FOR SELECT TO tailorfolio_api
+            USING ("UserId" = current_setting('app.owner_id', true));
+        DROP POLICY IF EXISTS manage_members ON "WorkspaceMembers";
+        CREATE POLICY manage_members ON "WorkspaceMembers" TO tailorfolio_api
+            USING ("SpaceId"::text = current_setting('app.manage_space', true));
+        DROP POLICY IF EXISTS manage_workspace ON "Workspaces";
+        CREATE POLICY manage_workspace ON "Workspaces" FOR UPDATE TO tailorfolio_api
+            USING ("Id"::text = current_setting('app.manage_space', true));
+        DROP POLICY IF EXISTS team_directory ON "Workspaces";
+        CREATE POLICY team_directory ON "Workspaces" FOR SELECT TO tailorfolio_api USING (
+            "Id"::text = current_setting('app.member_space', true) OR
+            "Id"::text = ANY(string_to_array(current_setting('app.member_ids', true), ',')));
         DROP POLICY IF EXISTS recipient_measurement_slot ON "DistributionLinks";
         EXECUTE format('CREATE POLICY recipient_measurement_slot ON "DistributionLinks" FOR SELECT TO tailorfolio_api
             USING ("Slot" = current_setting(''app.link_slot'', true) AND "Mode" = ''Direct''
@@ -143,8 +196,12 @@ BEGIN
         ('AspNetUsers', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
         ('AspNetUserRoles', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
         ('Sessions', 'SELECT, INSERT, UPDATE, DELETE', NULL, false),
-        ('RoleChanges', 'INSERT', NULL, false),
-        ('Workspaces', 'SELECT, INSERT', NULL, true),
+        ('RoleChanges', 'SELECT, INSERT', NULL, false),
+        ('PermissionChanges', 'SELECT, INSERT', NULL, true),
+        ('PermissionRoles', 'SELECT, INSERT, DELETE', ARRAY['Rights','Version'], true),
+        ('PermissionAssignments', 'SELECT, INSERT, DELETE', ARRAY['Role'], true),
+        ('WorkspaceMembers', 'SELECT, INSERT, DELETE', ARRAY['Role'], true),
+        ('Workspaces', 'SELECT, INSERT', ARRAY['Name','DeletedAt'], true),
         ('Defaults', 'SELECT, INSERT, UPDATE', NULL, true),
         ('Receipts', 'SELECT, INSERT', NULL, true),
         ('Events', 'INSERT', NULL, true),
@@ -162,7 +219,7 @@ BEGIN
         ('DraftDesignVersions', 'SELECT, INSERT', NULL, true),
         ('DraftPlacements', 'SELECT, INSERT', NULL, true),
         ('DesignLibraryVersions', 'SELECT, INSERT', NULL, true),
-        ('ResumeRevisions', 'SELECT, INSERT', NULL, true),
+        ('ResumeRevisions', 'SELECT, INSERT', ARRAY['Name'], true),
         ('RevisionSources', 'SELECT, INSERT', NULL, true),
         ('ClientGrants', 'SELECT, INSERT', ARRAY['Revoked','Version'], true),
         ('Drafts', 'SELECT, INSERT', ARRAY['Version','Pinned','Preferred','Excluded','DesignVersion'], true),
@@ -182,7 +239,7 @@ BEGIN
         readable := CASE rule.relation
             WHEN 'WebPageRequests' THEN ARRAY['WorkspaceId','Distribution','Navigation','Revision',
                 'PolicyVersion','CollectionVersion','ObservedAt','DetailUntil','VisibleAt','Session','PixelAt']
-            WHEN 'WebLinkRequests' THEN ARRAY['WorkspaceId','Distribution','Occurrence','Intent','ObservedAt','DetailUntil','Pending']
+            WHEN 'WebLinkRequests' THEN ARRAY['WorkspaceId','Distribution','Occurrence','Intent','ObservedAt','DetailUntil','Pending','FromPdf']
             WHEN 'PdfViewerRequests' THEN ARRAY['WorkspaceId','Distribution','Session','ObservedAt','DetailUntil']
             WHEN 'PdfViewerPages' THEN ARRAY['WorkspaceId','Distribution','Session','Page','ObservedAt']
             WHEN 'PdfDownloadRequests' THEN ARRAY['WorkspaceId','Distribution','Intent','ObservedAt','DetailUntil']
@@ -190,6 +247,37 @@ BEGIN
                 'Classification','DecidedAt']
             ELSE ARRAY[]::text[] END;
         IF repair THEN
+            -- Scope every member operation to a single verified workspace. Keep delegated
+            -- grants and proposal rows tied to their original actor even within a team.
+            IF rule.relation IN ('PermissionRoles', 'PermissionAssignments', 'PermissionChanges') THEN
+                EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', target);
+                EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', target);
+                EXECUTE format('DROP POLICY IF EXISTS permission_manager ON %s', target);
+                EXECUTE format('CREATE POLICY permission_manager ON %s TO tailorfolio_api USING
+                    ("Scope"::text = current_setting(''app.manage_space'', true))', target);
+                IF rule.relation <> 'PermissionChanges' THEN
+                    access_check := CASE WHEN rule.relation = 'PermissionAssignments'
+                        THEN '"UserId" = current_setting(''app.owner_id'', true)'
+                        ELSE '"Scope" = ''00000000-0000-0000-0000-000000000000''::uuid OR
+                            "Scope"::text = current_setting(''app.member_space'', true) OR
+                            "Scope"::text = ANY(string_to_array(current_setting(''app.member_ids'', true), '',''))'
+                        END;
+                    EXECUTE format('DROP POLICY IF EXISTS permission_read ON %s', target);
+                    EXECUTE format('CREATE POLICY permission_read ON %s FOR SELECT TO tailorfolio_api USING (%s)', target, access_check);
+                END IF;
+            ELSIF rule.scoped AND rule.relation NOT IN ('WorkspaceMembers', 'Workspaces', 'Events') THEN
+                access_check := '"WorkspaceId"::text = current_setting(''app.member_space'', true)';
+                IF rule.relation IN ('ClientGrants', 'DraftProposals', 'Receipts') THEN
+                    access_check := access_check || ' AND "Actor" = current_setting(''app.owner_id'', true)';
+                END IF;
+                EXECUTE format('DROP POLICY IF EXISTS team_read ON %s', target);
+                EXECUTE format('DROP POLICY IF EXISTS team_write ON %s', target);
+                EXECUTE format('CREATE POLICY team_read ON %s FOR SELECT TO tailorfolio_api USING (%s)', target, access_check);
+                IF rule.relation <> 'Defaults' THEN
+                    EXECUTE format('CREATE POLICY team_write ON %s TO tailorfolio_api USING
+                        (%s AND "WorkspaceId"::text = current_setting(''app.member_write'', true))', target, access_check);
+                END IF;
+            END IF;
             EXECUTE format('REVOKE ALL ON TABLE %s FROM tailorfolio_api', target);
             IF rule.permissions IS NOT NULL THEN
                 EXECUTE format('GRANT %s ON TABLE %s TO tailorfolio_api', rule.permissions, target);

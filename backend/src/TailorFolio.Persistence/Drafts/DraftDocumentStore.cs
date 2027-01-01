@@ -14,7 +14,7 @@ public sealed partial class DraftStore : IDraftDocuments
     public async Task<DraftCover?> CoverAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
         if (draft is null) return null;
         var draftId = new DraftId(owner.Workspace.ToString(), id.ToString());
@@ -46,7 +46,7 @@ public sealed partial class DraftStore : IDraftDocuments
     public async Task<DraftDocumentPreview?> PreviewAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
         if (draft?.DesignVersion is not { } version) return null;
 

@@ -9,7 +9,7 @@
       }}
     </p>
   </div>
-  @if (layoutTrial() && previewError() && !stale()) {
+  @if (previewError() && !stale()) {
     <button type="button" (click)="showPreview()">Retry preview</button>
   }
   @if (retry(); as retrySave) {
@@ -17,6 +17,9 @@
   }
   @if (stale() || (!snapshot() && !busy())) {
     <button type="button" [disabled]="busy()" (click)="load()">Reload saved design</button>
+    @if (!snapshot() && sharedToolbar()) {
+      <button type="button" (click)="editFields.emit()">Edit fields</button>
+    }
   }
 </header>
 @if (design(); as current) {
@@ -28,12 +31,7 @@
           <div class="actions"><ng-content /></div>
         }
         <fieldset
-          [disabled]="
-            (readOnly() && !wording()?.pending) ||
-            busy() ||
-            !!retry() ||
-            (stale() && !layoutTrial())
-          "
+          [disabled]="(readOnly() && !wording()?.pending) || busy() || !!retry() || stale()"
         >
           <legend>Private resume design</legend>
           <tf-studio
@@ -49,7 +47,6 @@
             [styleTarget]="styleTarget()"
             [library]="resources"
             [review]="review()"
-            [layoutTrial]="layoutTrial()"
             [previewPending]="previewPending()"
             [preview]="stale() ? null : preview()"
             [previewMessage]="previewMessage()"
@@ -57,16 +54,23 @@
             [comparison]="comparison()"
             (readComponent)="compareComponent($event)"
             (designChange)="change($event)"
-            (trialChange)="arrangeTrial($event)"
-            (tryTemplate)="tryLayout($event)"
-            (applyTemplate)="applyLayout()"
-            (cancelTemplate)="cancelLayout()"
+            (selectTemplate)="chooseLayout($event)"
             (saveTemplate)="storeTemplate($event)"
             (saveTheme)="storeTheme($event)"
             (saveComponent)="storeComponent($event)"
           >
+            <div structure-actions>
+              <button type="button" [disabled]="edited() || busy()" (click)="editFields.emit()">
+                Edit fields
+              </button>
+              @if (allowTailoring()) {
+                <button type="button" [disabled]="edited() || busy()" (click)="tailor.emit()">
+                  Tailoring
+                </button>
+              }
+            </div>
             <ng-template #designToolbar>
-              @if (design() && !layoutTrial() && !wording()?.pending) {
+              @if (design() && !wording()?.pending) {
                 <div class="actions design-actions">
                   <button
                     title="Undo design change"

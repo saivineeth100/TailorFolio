@@ -147,10 +147,8 @@ it('adds saved sample resumes and can open their Design Studio after reloading',
   });
   reloaded.detectChanges();
   const designEndpoint = studio + '/drafts/' + id;
-  http.expectOne(designEndpoint).flush(null, { status: 503, statusText: 'Offline' });
-  reloaded.detectChanges();
-  editor.querySelector<HTMLButtonElement>('[data-open-design]')?.click();
-  reloaded.detectChanges();
+  expect(editor.querySelector('nav.views')).toBeNull();
+  expect(editor.querySelector('app-draft-design')).not.toBeNull();
   const design = { schema: 1, root: 'root', nodes: [], unplaced: [] };
   http
     .expectOne(designEndpoint)
@@ -251,13 +249,15 @@ it('creates from incomplete data without exposing notes or job instructions', as
   await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
-  const design = root.querySelector<HTMLButtonElement>('[data-open-design]');
-  expect(design?.textContent?.trim()).toBe('Design');
-  expect(design?.disabled).toBe(false);
+  view.detectChanges();
+  expect(root.querySelector('app-draft-design')).not.toBeNull();
   const page = root.querySelector('.preview tf-resume-page');
   expect(page?.querySelector('h1')?.textContent).toBe('Student');
   expect(page?.querySelector('h2')).toBeNull();
@@ -411,10 +411,14 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   await renderEditor(view);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   view.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
+  view.detectChanges();
   expect(root.querySelector('.preview tf-resume-page')?.textContent).toContain('Selected');
   expect(root.querySelector('.preview tf-resume-page')?.textContent).not.toContain('Private');
   view.destroy();
@@ -442,10 +446,14 @@ it('keeps private fields out of drafts, retries the same revision and reopens ma
   await renderEditor(reopened);
   http.expectOne('/v1/workspaces/w/resumes/' + id).flush(snapshot);
   reopened.detectChanges();
+  http
+    .expectOne('/v1/workspaces/w/design-studio/library')
+    .flush({ templates: [], themes: [], fonts: [], components: [], records: [] });
   http.expectOne('/v1/workspaces/w/design-studio/drafts/' + id).flush(null, {
     status: 503,
     statusText: 'Offline',
   });
+  reopened.detectChanges();
   expect((reopened.nativeElement as HTMLElement).querySelector('.preview')?.textContent).toContain(
     'Selected',
   );
@@ -512,4 +520,123 @@ it('commits the parent first and preserves unsaved children on a version conflic
   retry.flush({ id: child.request.body.id, version: 1 });
   view.detectChanges();
   expect(root.querySelector('[name=parentId]')?.matches(':disabled')).toBe(true);
+});
+
+it('lists memberships without loading drafts and keeps the viewer library read-only', () => {
+  const { view, http } = demo();
+  view.destroy();
+  const path = location.href;
+  const directory = {
+    id: 'w',
+    spaces: [
+      { id: 'w', name: 'Personal workspace', role: 'Admin', owned: true },
+      { id: 'team', name: 'Studio', role: 'Viewer', owned: false },
+    ],
+  };
+  try {
+    history.replaceState(null, '', '?view=workspaces');
+    const listing = TestBed.createComponent(App);
+    http.expectOne('/v1/workspaces/current').flush(directory);
+    listing.detectChanges();
+    const list: HTMLElement = listing.nativeElement;
+    expect(list.querySelectorAll('.directory a')).toHaveLength(2);
+    const team = list.querySelector<HTMLAnchorElement>('a[href*="workspace=team"]')!;
+    expect(team.textContent).toContain('Viewer');
+    http.verify();
+    history.replaceState(null, '', team.href);
+    listing.destroy();
+
+    const detail = TestBed.createComponent(App);
+    http.expectOne('/v1/workspaces/current').flush(directory);
+    http
+      .expectOne('/v1/workspaces/team/profile')
+      .flush({ ownerId: 'owner', entries: [], next: null });
+    http.expectOne('/v1/workspaces/team/resumes').flush({ drafts: [], next: null });
+    detail.detectChanges();
+    const root: HTMLElement = detail.nativeElement;
+    const tabs = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('nav[aria-label="Workspace sections"] button'),
+    );
+    expect(tabs.map((button) => button.textContent.trim())).toEqual(['Drafts', 'Saved resumes']);
+    tabs[1].click();
+    http.expectOne('/v1/workspaces/team/library?sharing=false').flush([
+      {
+        id: 'revision',
+        draft: 'draft',
+        name: 'Application',
+        title: 'Resume',
+        number: 1,
+        created: '2026-12-01T00:00:00Z',
+        draftVersion: 2,
+        designVersion: 1,
+        published: false,
+        activeLinks: 0,
+        links: 0,
+      },
+    ]);
+    detail.detectChanges();
+    expect(root.textContent).toContain('Application');
+    expect(root.querySelector('button.open')).not.toBeNull();
+    expect(root.textContent).not.toContain('Manage sharing');
+    expect(root.textContent).not.toContain('Shared only');
+    expect(root.textContent).not.toContain('Restore as copy');
+    expect(root.textContent).not.toContain('Master profile');
+  } finally {
+    history.replaceState(null, '', path);
+  }
+});
+
+it('combines saved revisions and sharing while respecting each resume role', () => {
+  const { view, http } = demo();
+  view.destroy();
+  const workspace = TestBed.createComponent(App);
+  http.expectOne('/v1/workspaces/current').flush({
+    id: 'team',
+    spaces: [
+      {
+        id: 'team',
+        name: 'Studio',
+        role: 'Editor',
+        owned: false,
+        access: { rights: ['Edit', 'Share'], overrides: { restricted: [] } },
+      },
+    ],
+  });
+  http
+    .expectOne('/v1/workspaces/team/profile')
+    .flush({ ownerId: 'owner', entries: [], next: null });
+  http.expectOne('/v1/workspaces/team/resumes').flush({ drafts: [], next: null });
+  workspace.detectChanges();
+  const root: HTMLElement = workspace.nativeElement;
+  const tabs = Array.from(
+    root.querySelectorAll<HTMLButtonElement>('nav[aria-label="Workspace sections"] button'),
+  );
+  expect(tabs.map((tab) => tab.textContent.trim())).toEqual(['Drafts', 'Saved resumes']);
+  tabs[1].click();
+  const revision = {
+    id: 'first',
+    draft: 'draft',
+    title: 'Resume',
+    number: 1,
+    created: '2026-12-01T00:00:00Z',
+    draftVersion: 2,
+    designVersion: 1,
+    published: false,
+    activeLinks: 1,
+    links: 1,
+  };
+  http
+    .expectOne('/v1/workspaces/team/library?sharing=false')
+    .flush([revision, { ...revision, id: 'other', draft: 'restricted', activeLinks: 0, links: 0 }]);
+  workspace.detectChanges();
+  const rows = root.querySelectorAll('.versions li');
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain('Open revision');
+  expect(rows[0].textContent).toContain('Manage sharing');
+  expect(rows[0].textContent).toContain('1 active link');
+  expect(rows[1].textContent).not.toContain('Manage sharing');
+  root.querySelector<HTMLInputElement>('.shared-filter input')!.click();
+  http.expectOne('/v1/workspaces/team/library?sharing=true').flush([revision]);
+  workspace.detectChanges();
+  expect(root.querySelectorAll('.versions li')).toHaveLength(1);
 });

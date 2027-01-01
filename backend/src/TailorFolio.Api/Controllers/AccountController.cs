@@ -7,7 +7,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TailorFolio.Application;
+using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Operations;
+using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Api.Controllers;
 
@@ -80,7 +83,7 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     public async Task<IActionResult> Forgot(Address input, CancellationToken token)
     {
         // The public demo address is a login identifier, not a recovery mailbox.
-        if (await users.FindByEmailAsync(input.Email) is { Id: not AccountContext.SharedEditorId } account)
+        if (await users.FindByEmailAsync(input.Email) is { } account && !DemoUserSeed.PublicAccount(account.Id))
             await DeliverAsync(account, account.EmailConfirmed, token);
         return Accepted();
     }
@@ -103,29 +106,41 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     public async Task<IActionResult> ResetPassword(Reset input)
     {
         var account = await users.FindByEmailAsync(input.Email);
-        return account is { EmailConfirmed: true, Id: not AccountContext.SharedEditorId }
+        return account is { EmailConfirmed: true } && !DemoUserSeed.PublicAccount(account.Id)
             && (await users.ResetPasswordAsync(account, input.Code, input.Password)).Succeeded
             ? NoContent() : BadRequest();
     }
 
     [HttpGet("session")]
-    public IActionResult Session() => Ok(new
+    public async Task<IActionResult> Session([FromServices] WorkspaceDirectory directory, CancellationToken token) => Ok(new
     {
         userId = users.GetUserId(User),
+        siteRights = await directory.SiteRightsAsync(users.GetUserId(User)!, token),
         roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value)
     });
 
     [Authorize(Roles = "User")]
     [HttpGet("/v1/workspaces/{id:guid}")]
     [HttpGet("/v1/workspaces/current")]
-    public async Task<IActionResult> WorkspaceInfo([FromRoute] Guid? id, CancellationToken token)
+    public async Task<IActionResult> WorkspaceInfo([FromRoute] Guid? id, [FromServices] WorkspaceDirectory directory,
+        [FromServices] DemoPublication demo, CancellationToken token)
     {
-        var owner = users.GetUserId(User)!;
-        await using var transaction = await db.Database.BeginTransactionAsync(token);
-        await db.SetOwnerAsync(owner, token);
-        var workspace = await db.Workspaces.AsNoTracking()
-            .SingleOrDefaultAsync(w => w.OwnerId == owner && (id == null || w.Id == id), token);
-        await transaction.CommitAsync(token);
-        return workspace is null ? NotFound() : Ok(new { workspace.Id, workspace.PolicyVersion });
+        var spaces = await directory.ListAsync(users.GetUserId(User)!, token);
+        var workspace = spaces.FirstOrDefault(w => id == null || w.Id == id);
+        return workspace is null ? NotFound() : Ok(new
+        {
+            workspace.Id,
+            workspace.PolicyVersion,
+            spaces = spaces.Select(s => new
+            {
+                s.Id,
+                s.Name,
+                s.Role,
+                s.Owned,
+                s.CanDelete,
+                s.Access,
+                canPublish = s.Role == "Admin" && (User.IsInRole("Admin") || demo.Allows(users.GetUserId(User)!, s.Id))
+            })
+        });
     }
 }

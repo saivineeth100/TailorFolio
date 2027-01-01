@@ -13,6 +13,9 @@ public sealed record FreezeRevision(Guid RequestId, int ExpectedDraftVersion, in
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PaperSize? Paper { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
 }
 public sealed record RestoreRevision(Guid RequestId, string Title)
 {
@@ -26,7 +29,9 @@ public sealed record PreviewRevisionRestore(bool UpgradeComponents = true, Revis
 public sealed record RevisionComponentRepair(string Node, int Version);
 public sealed record RevisionRestoreIssue(string Code, string Message, string? Node = null, ComponentKey? Component = null);
 public sealed record RevisionRestorePreview(ComponentUpgrade[] Changes, RevisionRestoreIssue? Issue);
-public sealed record RevisionSummary(Guid Id, Guid Draft, int Number, int DraftVersion, int DesignVersion, DateTimeOffset Created);
+public sealed record RevisionSummary(Guid Id, Guid Draft, int Number, int DraftVersion, int DesignVersion, DateTimeOffset Created,
+    string? Name = null);
+public sealed record RenameRevision(string? ExpectedName, string? Name);
 public sealed record RevisionResult(RevisionSummary? Saved, string? Error);
 
 /// <summary>Versioned input to controlled rendering. Logical link handles are scoped to this document.</summary>
@@ -43,9 +48,11 @@ public sealed record RevisionImpact(RevisionSummary Revision, RevisionSource[] S
 public interface IDraftRevisions
 {
     const int PageSize = 50;
+    const int MaxNameLength = 100;
 
     Task<RevisionReview?> ReviewAsync(Owner owner, Guid draft, ReviewRevision request, CancellationToken token);
     Task<RevisionResult> FreezeAsync(Owner owner, Guid draft, FreezeRevision request, CancellationToken token);
+    Task<RevisionResult> RenameAsync(Owner owner, Guid draft, Guid revision, RenameRevision request, CancellationToken token);
     Task<IReadOnlyList<RevisionSummary>?> ListRevisionsAsync(Owner owner, Guid draft, int? before, CancellationToken token);
     Task<RevisionBundle?> ReadBundleAsync(Owner owner, Guid draft, Guid revision, CancellationToken token);
     Task<RevisionRestorePreview?> PreviewRestoreAsync(Owner owner, Guid draft, Guid revision, PreviewRevisionRestore request,

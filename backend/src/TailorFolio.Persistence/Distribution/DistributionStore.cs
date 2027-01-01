@@ -19,11 +19,24 @@ internal sealed record DistributionRow(Guid WorkspaceId, Guid Id, Guid Revision,
 }
 
 internal sealed partial class DistributionStore(AccountContext db, TimeProvider clock, ISharePdfFiles pdfFiles, DistributionLinkOrigin linkOrigin,
-    MeasurementPolicy measurementPolicy) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes,
+    MeasurementPolicy measurementPolicy, IPdfLinkTokens pdfLinks) : IDistributions, IRecipientDistributions, IMeasurementEligibility, IWebMeasurementScopes,
     IWebMeasurementRequests, IViewerMeasurement, IEngagementReports
 {
     private const int PageSize = 50;
     private const int SecretBytes = 32;
+
+    private async Task<bool> CanShareAsync(Owner owner, CancellationToken token, Guid? revision = null, Guid? distribution = null)
+    {
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return false;
+        if (distribution is Guid id)
+            revision = await Owned(owner, id).Select(s => (Guid?)s.Revision).SingleOrDefaultAsync(token);
+        if (!revision.HasValue) return false;
+        var draft = await db.Set<RevisionRow>().Where(r => r.WorkspaceId == owner.Workspace && r.Id == revision)
+            .Select(r => (Guid?)r.DraftId).SingleOrDefaultAsync(token);
+        if (draft == null || !(await WorkspaceAccess.MapAsync(db, owner, token)).Allows(Capability.Share, draft)) return false;
+        await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
+        return true;
+    }
 
     public async Task<DistributionResult> CreateAsync(Owner owner, CreateDistribution request, CancellationToken token)
     {
@@ -33,7 +46,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
             return new(null, "INVALID_DISTRIBUTION");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await CanShareAsync(owner, token, revision: request.Revision)) return new(null, "NOT_FOUND");
 
         var expires = DatabaseTime(request.ExpiresAt);
         var prior = await Owned(owner, request.RequestId).SingleOrDefaultAsync(token);
@@ -54,6 +67,10 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
         if (PlanLinks(owner, request.RequestId, bundle, expires, choices) is not { } plan)
             return new(null, "INVALID_LINK_PLAN");
 
+        if (request.Measurement.HasFlag(MeasurementSignals.PdfLinkRequests) &&
+            (!measurementPolicy.Automatic || linkOrigin.Value is null))
+            return new(null, "PDF_LINKS_UNAVAILABLE");
+
         var measured = request.Measurement != MeasurementSignals.None && measurementPolicy.Available;
         var share = new DistributionRow(owner.Workspace, request.RequestId, request.Revision,
             Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SecretBytes)), plan.Bundle, expires, AllowPdfDownload: request.AllowPdfDownload, PrivateExport: request.PrivateExport)
@@ -72,7 +89,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     public async Task<IReadOnlyList<DistributionReference>?> ListAsync(Owner owner, Guid revision, CancellationToken token, Guid? after = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ||
+        if (!await CanShareAsync(owner, token, revision: revision) ||
             !await db.Set<RevisionRow>().AnyAsync(row => row.WorkspaceId == owner.Workspace && row.Id == revision, token))
             return null;
         var shares = db.Set<DistributionRow>().AsNoTracking()
@@ -95,7 +112,7 @@ internal sealed partial class DistributionStore(AccountContext db, TimeProvider 
     public async Task<DistributionReference?> RevokeAsync(Owner owner, Guid id, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await CanShareAsync(owner, token, distribution: id)) return null;
         var row = await Owned(owner, id).SingleOrDefaultAsync(token);
         if (row is null) return null;
         if (row.RevokedAt is not null) return Result(row);

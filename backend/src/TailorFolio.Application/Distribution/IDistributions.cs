@@ -30,6 +30,7 @@ public sealed record RecipientPdfAccess(bool AllowDownload);
 
 public interface IRecipientDistributions
 {
+    Task<PdfLinkTarget?> ResolvePdfLinkAsync(PdfLinkTicket ticket, CancellationToken token);
     Task<string?> ResolveLinkAsync(string reference, CancellationToken token);
     Task<string?> ReadAsync(string reference, CancellationToken token);
     Task<RecipientPdfAccess?> ReadPdfAccessAsync(string reference, CancellationToken token);

@@ -83,7 +83,7 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
     {
         if (!Enum.IsDefined(view)) return null;
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var versions = Versions(owner);
         // Pick the latest first so hiding a value cannot expose an earlier eligible version.
         var latest = versions.Where(v => !versions.Any(n => n.Id == v.Id && n.Version > v.Version));
@@ -106,7 +106,7 @@ public sealed class ProfileStore(AccountContext db, TimeProvider clock) : IProfi
     public async Task<ProfileEntry?> RevisionAsync(Owner owner, Guid id, int version, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var entry = await Project(Records(owner).Where(r => r.Id == id),
             Versions(owner).Where(v => v.Version == version), Fields(owner, ProfileView.Editor)).SingleOrDefaultAsync(token);
         await tx.CommitAsync(token);

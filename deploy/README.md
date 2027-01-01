@@ -38,6 +38,7 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | [Administration](https://tailorfolio.saivineeth.com/admin/) | Workspace checks for the `Admin` role |
 | [Users](https://tailorfolio.saivineeth.com/admin/users/) | Admin-only account status and role changes |
 | `GET /v1/access/editor` and `GET /v1/access/admin` | 401 without an owner session, 403 without the role, 204 with the role |
+| `GET /l/pdf/{host}/{ticket}` | Resolves a protected PDF annotation and counts eligible online requests |
 | `GET /l/{reference}` | Temporary redirect for an active approved link occurrence |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
@@ -49,7 +50,7 @@ Each deployment installs the hosted page routes, PDF worker MIME type and redire
 
 The browser and Nginx allow 90 seconds for PDF preparation, including the 75-second broker window. Ordinary workspace requests still time out in the client after 20 seconds.
 
-The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname stable for existing PDF links.
+The service unit sets `DistributionLinks__Origin=https://tailorfolio.saivineeth.com`. Keep this hostname and the ASP.NET Data Protection key ring stable for existing PDF links. PDF link measurement requires a matching automatic policy version, the PdfLinkRequests migration and refreshed API and worker permissions. Expiry and withdrawal disable the corresponding PDF redirects. See the [measurement guide](../docs/DEVELOPMENT.md#pdf-link-requests) for opt-out behavior and rollback limits.
 
 ## Updates and recovery
 
@@ -81,7 +82,15 @@ Before activating the account API, configure a root-only `/etc/tailorfolio-mail.
 
 The [C# Identity seed](../backend/src/TailorFolio.Persistence/Seeding/DemoUserSeed.cs) installs the [shared User account](../README.md#sign-in-to-the-editor) and one workspace with InitialAccount. The database restricts its role. Never grant this identity administrator access.
 
-Keep recovery disabled for this public login. Revoke its sessions before retiring it. Never reuse the public password for a private account.
+Back up PostgreSQL before applying PermissionRoles. Deploy the matching API, editor and `api-access.sql` together. The migration widens member role names and adds scoped definitions, assignments and history. A downgrade loses that history, narrows role names to 12 characters and removes per-resume restrictions. Stop writes and restore a matching database and application backup for rollback. Do not run old binaries against active overrides.
+
+Back up the database before applying WorkspaceDeletion. Apply the matching `api-access.sql` after the migration. Deletion records `DeletedAt` and revokes links while retaining the underlying records. Older binaries and removing the column can make deleted workspaces visible again. For rollback, stop writes and restore a consistent backup with its matching access policies and binaries.
+
+The WorkspaceMembership migration preserves personal spaces and adds a separate TailorFolio Studio with [four public demo roles](../README.md#try-the-public-demo). Apply the accompanying `api-access.sql` grants before starting the restricted API. A studio admin has no site-wide role. Set `Demo__PublishHomepage=true` for the API only on a demo installation where anyone may replace its homepage with an approved studio revision. This is disabled by default. Site admins can also publish from workspaces they administer.
+
+Back up the database before migrating. To roll back after use, restore the backup. A schema downgrade drops memberships and studio data and cannot restore the old unique owner index while a user owns multiple workspaces.
+
+Keep recovery disabled for all public logins. Revoke its sessions before retiring it. Never reuse the public password for a private account.
 
 ### Seed private accounts
 

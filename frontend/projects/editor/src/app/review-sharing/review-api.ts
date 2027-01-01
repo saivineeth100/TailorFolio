@@ -5,7 +5,10 @@ import { guid, object } from '../profile-forms/storage';
 
 export type Paper = 0 | 1;
 
+export const revisionNameLimit = 100;
+
 export interface Revision {
+  readonly name?: string | null;
   readonly id: string;
   readonly draft: string;
   readonly number: number;
@@ -49,6 +52,7 @@ export const measurementOptions = [
   { value: 'ViewerActivity', label: 'Hosted PDF activity' },
   { value: 'DownloadRequests', label: 'PDF download requests' },
   { value: 'LinkRequests', label: 'Direct links opened on the web resume' },
+  { value: 'PdfLinkRequests', label: 'Links in hosted and downloaded PDFs' },
 ] as const;
 
 export type MeasurementSignal = (typeof measurementOptions)[number]['value'];
@@ -61,11 +65,23 @@ const measurementStatuses = [
 ] as const;
 
 export interface MeasurementState {
+  readonly automatic?: boolean;
   readonly requested: string;
   readonly policyVersion: number | null;
   readonly collectionVersion: number;
   readonly status: (typeof measurementStatuses)[number];
   readonly disabledAt: string | null;
+}
+
+export function measurementGuidance(state: MeasurementState): string {
+  if (state.status === 'Off')
+    return 'This link was created without measurement. Select activity on a new link to start measuring.';
+  if (state.status === 'Disabled')
+    return 'Measurement disabled for this link. To measure future activity, create a new link.';
+  if (state.status !== 'PolicyUnavailable') return '';
+  return state.policyVersion === null
+    ? 'This link was created before measurement was enabled. It cannot record visits. Use a new link with measurement selected.'
+    : 'The policy for this link is no longer active. Check the current policy before creating a new link.';
 }
 
 export type LinkMode = 'Direct' | 'Unmeasured' | 'Disabled';
@@ -93,6 +109,7 @@ export interface ShareRequest {
 }
 
 export interface FreezeRequest {
+  readonly name?: string;
   readonly requestId: string;
   readonly expectedDraftVersion: number;
   readonly expectedDesignVersion: number;
@@ -147,6 +164,8 @@ function revision(value: unknown): value is Revision {
     object(value) &&
     guid(value['id']) &&
     guid(value['draft']) &&
+    (value['name'] == null ||
+      (typeof value['name'] === 'string' && value['name'].length <= revisionNameLimit)) &&
     version(value['number']) &&
     version(value['draftVersion']) &&
     version(value['designVersion']) &&
@@ -200,6 +219,7 @@ export function measurementState(value: unknown): value is MeasurementState {
         signals.every((signal) => measurementOptions.some(({ value }) => value === signal)))) &&
     (value['policyVersion'] === null || version(value['policyVersion'])) &&
     version(value['collectionVersion']) &&
+    (value['automatic'] === undefined || typeof value['automatic'] === 'boolean') &&
     measurementStatuses.some((status) => status === value['status']) &&
     (value['disabledAt'] === null || date(value['disabledAt']))
   );
@@ -247,14 +267,38 @@ export function reviewApi(account: Account, workspace: string, draft: string) {
               homepage(value) && value.revisionId === id && !!value.publicationId,
           ),
         ),
-    review: (paper: Paper, approvedManual: readonly ManualApproval[]) =>
+    review: (
+      expected: Review['reference'],
+      paper: Paper,
+      approvedManual: readonly ManualApproval[],
+    ) =>
       account
         .reviewSharing(workspace, draft, 'review', undefined, { paper, approvedManual })
-        .pipe(read((value): value is Review => review(value) && value.reference.draft === draft)),
+        .pipe(
+          read(
+            (value): value is Review =>
+              review(value) &&
+              value.reference.draft === draft &&
+              value.reference.draftVersion === expected.draftVersion &&
+              value.reference.version === expected.version,
+          ),
+        ),
     freeze: (request: FreezeRequest) =>
       account
         .reviewSharing(workspace, draft, 'freeze', undefined, request)
         .pipe(read(draftRevision)),
+    rename: (revision: Revision, name: string | null) =>
+      account
+        .reviewSharing(workspace, draft, 'rename-revision', revision.id, {
+          expectedName: revision.name ?? null,
+          name,
+        })
+        .pipe(
+          read(
+            (value): value is Revision =>
+              draftRevision(value) && value.id === revision.id && (value.name ?? null) === name,
+          ),
+        ),
     history: (before?: number) =>
       account
         .reviewSharing(workspace, draft, 'history', undefined, undefined, before)

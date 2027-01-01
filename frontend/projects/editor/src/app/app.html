@@ -4,10 +4,14 @@
 >
   <span class="brand">TailorFolio</span>
   @if (ready() && !picking() && !savedDraft() && screen() === 'home') {
-    <nav aria-label="Workspace" [inert]="sampleBusy()">
-      <button aria-current="page" (click)="navigate('home')">My resumes</button>
-      <button (click)="navigate('profile')">Master profile</button>
-    </nav>
+    @if (!account.directoryOpen()) {
+      <nav aria-label="Workspace" [inert]="sampleBusy()">
+        <a href="/admin/editor?view=workspaces">Workspaces</a>
+        @if (account.canEdit()) {
+          <button (click)="navigate('profile')">Master profile</button>
+        }
+      </nav>
+    }
   }
   <ng-content select="[workspace-account]" />
 </header>
@@ -58,106 +62,126 @@
   <main>
     @switch (screen()) {
       @case ('home') {
-        @if (changes().length) {
-          <div class="warning" role="status">
-            <span
-              >{{ changes().length }} unsaved in Master profile. Existing drafts keep their saved
-              copies until you update them.</span
-            ><button (click)="navigate('profile')">Review profile</button>
-          </div>
-        }
-        <div class="intro">
-          <div>
-            <h1>My resumes</h1>
-            @if (!listBusy() && !listError()) {
+        <app-workspace-hub
+          #hub
+          [drafts]="savedDrafts()"
+          (restored)="loadDrafts(); openSaved($event)"
+        >
+          @if (changes().length) {
+            <div class="warning" role="status">
               <span
-                >{{ savedDrafts().length }} private
-                {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}</span
-              >
-            }
-          </div>
-          @if (savedDrafts().length) {
-            <button (click)="beginCopy()">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
-              >Copy a draft
-            </button>
+                >{{ changes().length }} unsaved in Master profile. Existing drafts keep their saved
+                copies until you update them.</span
+              ><button (click)="navigate('profile')">Review profile</button>
+            </div>
           }
-          <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M12 4v16M4 12h16" />
-            </svg>
-            Create a resume
-          </button>
-        </div>
-        @if (sampleMessage()) {
-          <p role="status">{{ sampleMessage() }}</p>
-        }
-        @if (listBusy()) {
-          <p role="status">Loading saved resumes...</p>
-        }
-        @if (listError()) {
-          <p role="status">
-            Could not load saved resumes. <button (click)="loadDrafts()">Retry</button>
-          </p>
-        }
-        @if (savedDrafts().length) {
-          <ul class="cards" aria-label="Private resumes">
-            @for (item of savedDrafts(); track item.id) {
-              <li class="card">
-                @defer (on viewport) {
-                  <app-draft-cover [workspace]="workspace" [draft]="item" />
-                } @placeholder {
-                  <div class="cover-placeholder" aria-hidden="true"></div>
-                }
-                <div class="caption">
-                  <div>
-                    <strong>{{ item.title }}</strong><time [dateTime]="item.created"
-                      >Created {{ item.created | date: 'mediumDate' }}</time
-                    >
-                  </div>
-                  <button
-                    class="card-copy"
-                    type="button"
-                    [attr.aria-label]="'Copy draft ' + ($index + 1)"
-                    (click)="beginCopy(item.id)"
-                  >
-                    Copy
-                  </button>
-                  <button
-                    type="button"
-                    class="open-draft primary"
-                    [attr.aria-label]="item.title"
-                    (click)="openSaved(item.id)"
-                  >
-                    Open draft
-                  </button>
-                </div>
-              </li>
-            }
-          </ul>
-        } @else if (!listBusy() && !listError()) {
-          <section class="empty-library" aria-labelledby="empty-library">
-            <h2 id="empty-library">Create your first resume</h2>
-            @if (profile().entries.length) {
-              <p>Choose saved profile entries or add text for this resume.</p>
-            } @else {
-              <p>Start with your profile or write content directly in a private resume.</p>
-            }
-            <div class="empty-actions">
-              <button class="primary" [disabled]="sampleBusy()" (click)="navigate('profile')">
-                Build my profile
-              </button>
-              @if (!profile().entries.length) {
-                <button [disabled]="sampleBusy()" (click)="addSamples()">Add sample resumes</button>
+          <div class="intro">
+            <div>
+              @if (account.activeSpace()) {
+                <h2>Resume drafts</h2>
+              } @else {
+                <h1>My resumes</h1>
+              }
+              @if (!listBusy() && !listError()) {
+                <span
+                  >{{ savedDrafts().length }}
+                  {{ savedDrafts().length === 1 ? 'resume' : 'resumes' }}</span
+                >
               }
             </div>
-          </section>
-        }
+            @if (account.canEdit()) {
+              @if (savedDrafts().length) {
+                <button (click)="beginCopy()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 8h12v13H8z M4 16H3V3h12v1" /></svg
+                  >Copy a draft
+                </button>
+              }
+              <button class="primary" [disabled]="sampleBusy()" (click)="picking.set(true)">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 4v16M4 12h16" />
+                </svg>
+                Create a resume
+              </button>
+            }
+          </div>
+          @if (sampleMessage()) {
+            <p role="status">{{ sampleMessage() }}</p>
+          }
+          @if (listBusy()) {
+            <p role="status">Loading saved resumes...</p>
+          }
+          @if (listError()) {
+            <p role="status">
+              Could not load saved resumes. <button (click)="loadDrafts()">Retry</button>
+            </p>
+          }
+          @if (savedDrafts().length) {
+            <ul class="cards" aria-label="Resume drafts">
+              @for (item of savedDrafts(); track item.id) {
+                <li class="card">
+                  @defer (on viewport) {
+                    <app-draft-cover [workspace]="workspace" [draft]="item" />
+                  } @placeholder {
+                    <div class="cover-placeholder" aria-hidden="true"></div>
+                  }
+                  <div class="caption">
+                    <div>
+                      <strong>{{ item.title }}</strong><time [dateTime]="item.created"
+                        >Created {{ item.created | date: 'mediumDate' }}</time
+                      >
+                    </div>
+                    @if (account.canEdit()) {
+                      <button
+                        class="card-copy"
+                        type="button"
+                        [attr.aria-label]="'Copy draft ' + ($index + 1)"
+                        (click)="beginCopy(item.id)"
+                      >
+                        Copy
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="open-draft"
+                      [attr.aria-label]="item.title"
+                      (click)="account.canEdit(item.id) ? openSaved(item.id) : hub.open(item)"
+                    >
+                      {{ account.canEdit(item.id) ? 'Open draft' : 'View draft' }}
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else if (!listBusy() && !listError()) {
+            <section class="empty-library" aria-labelledby="empty-library">
+              @if (!account.canEdit()) {
+                <h2 id="empty-library">No drafts yet</h2>
+                <p>An editor can add a draft to this workspace.</p>
+              } @else {
+                <h2 id="empty-library">Create your first resume</h2>
+                @if (profile().entries.length) {
+                  <p>Choose saved profile entries or add text for this resume.</p>
+                } @else {
+                  <p>Start with your profile or write content directly in a new draft.</p>
+                }
+                <div class="empty-actions">
+                  <button [disabled]="sampleBusy()" (click)="navigate('profile')">
+                    Build my profile
+                  </button>
+                  @if (!profile().entries.length) {
+                    <button [disabled]="sampleBusy()" (click)="addSamples()">
+                      Add sample resumes
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+          }
+        </app-workspace-hub>
       }
       @case ('fork') {
         <form class="sheet" (submit)="$event.preventDefault(); copyDraft()">
-          <small class="destination">New private resume</small>
           <h1>Copy a draft</h1>
           <p>
             Edit the new resume independently. Your original draft and master profile stay

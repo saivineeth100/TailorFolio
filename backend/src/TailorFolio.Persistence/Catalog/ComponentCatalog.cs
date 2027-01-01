@@ -19,8 +19,8 @@ internal sealed class ComponentCatalog(CatalogContext database, AccountContext a
     {
         await using var tx = await accounts.Database.BeginTransactionAsync(token);
         await accounts.SetOwnerAsync(actor, token);
-        var id = workspace ?? await accounts.Workspaces.AsNoTracking().Where(row => row.OwnerId == actor)
-            .Select(row => (Guid?)row.Id).SingleOrDefaultAsync(token);
+        var id = workspace ?? await accounts.Workspaces.AsNoTracking().Where(row => row.OwnerId == actor && row.DeletedAt == null)
+            .OrderBy(row => row.Name != null).ThenBy(row => row.Id).Select(row => (Guid?)row.Id).FirstOrDefaultAsync(token);
         if (id is not { } owned || await OperationsStore.AuthorizeAsync(accounts, new(actor, owned, "catalog"), clock, token) is null)
             return [];
 

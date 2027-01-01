@@ -2,27 +2,23 @@
   <span class="brand">TailorFolio</span>
   <nav aria-label="Resume actions">
     @if (resume()) {
-      <button type="button" (click)="reading.set(!reading())">
-        {{ reading() ? 'Page view' : 'Reading view' }}
-      </button>
+      <button type="button" (click)="printResume()">Print resume</button>
     }
     <a routerLink="/admin/editor">My resumes</a>
   </nav>
 </header>
 <main>
   @if (resume(); as document) {
-    @if (reading()) {
-      <tf-document-preview class="reading" [document]="document" />
-    }
     <tf-document-preview
-      [class.paper-hidden]="reading()"
+      #paper
+      class="print-source"
+      [class.ready]="paper.measuredPages() > 0"
       [printable]="true"
       [document]="document"
       [paperLayout]="true"
       [paginate]="true"
-      [fitPaper]="true"
-      [fallbackToPaper]="true"
     />
+    <tf-document-preview class="reading" [document]="document" />
   } @else {
     <p role="status">{{ status() }}</p>
     @if (status() === 'Could not load the published resume.') {

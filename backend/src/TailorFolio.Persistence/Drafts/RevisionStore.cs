@@ -20,7 +20,7 @@ public sealed partial class DraftStore : IDraftRevisions
     public async Task<RevisionReview?> ReviewAsync(Owner owner, Guid id, ReviewRevision request, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
         if (draft?.DesignVersion is not { } version) return null;
 
@@ -30,21 +30,21 @@ public sealed partial class DraftStore : IDraftRevisions
 
     public async Task<RevisionResult> FreezeAsync(Owner owner, Guid id, FreezeRevision request, CancellationToken token)
     {
-        if (id == Guid.Empty || request.RequestId == Guid.Empty || request.ExpectedDraftVersion <= 0 ||
+        if (!ValidRevisionName(request.Name) || id == Guid.Empty || request.RequestId == Guid.Empty || request.ExpectedDraftVersion <= 0 ||
             request.ExpectedDesignVersion <= 0 || request.Approval is not { Length: ApprovalLength } ||
             !request.Approval.All(char.IsAsciiHexDigitUpper))
             return new(null, "INVALID_REVISION");
 
         await using var tx = await db.Database.BeginTransactionAsync(token);
         // Corrections and draft/design edits hold the same owner lock through commit.
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve, id)) return new(null, "NOT_FOUND");
         var fingerprint = OperationReceipt.FingerprintFor(new { id, request });
         var revisions = Revisions(owner);
         var prior = await revisions.Where(row => row.RequestId == request.RequestId)
             .Select(row => new
             {
                 row.RequestFingerprint,
-                Summary = new RevisionSummary(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created)
+                Summary = new RevisionSummary(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created, row.Name)
             }).SingleOrDefaultAsync(token);
         if (prior != null) return prior.RequestFingerprint == fingerprint ? new(prior.Summary, null) : new(null, "KEY_REUSED");
 
@@ -70,7 +70,8 @@ public sealed partial class DraftStore : IDraftRevisions
         created = created.AddTicks(-(created.Ticks % TimeSpan.TicksPerMicrosecond));
         var revision = new RevisionRow(owner.Workspace, Guid.NewGuid(), id, checked(number + 1), draft.Version, version,
             created, request.RequestId, fingerprint, JsonSerializer.Serialize(restoration, RevisionJson),
-            JsonSerializer.Serialize(bundle, RevisionJson));
+            JsonSerializer.Serialize(bundle, RevisionJson))
+        { Name = NormalizeName(request.Name) };
 
         db.Add(revision);
         db.AddRange(IndexSources(revision, fields, prepared.RecipientFields));
@@ -145,23 +146,50 @@ public sealed partial class DraftStore : IDraftRevisions
                 group.Any(row => recipient.Contains(new(new(draft, row.Item.ToString()), new(row.Key))))));
     }
 
+    private static bool ValidRevisionName(string? name) =>
+        name is null || (name.Length <= IDraftRevisions.MaxNameLength && !name.Any(char.IsControl));
+
+    private static string? NormalizeName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+    public async Task<RevisionResult> RenameAsync(Owner owner, Guid draft, Guid revision, RenameRevision request, CancellationToken token)
+    {
+        if (!ValidRevisionName(request.Name) || !ValidRevisionName(request.ExpectedName))
+            return new(null, "INVALID_REVISION_NAME");
+
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Approve, draft)) return new(null, "NOT_FOUND");
+
+        var target = Revisions(owner).Where(row => row.DraftId == draft && row.Id == revision);
+        var name = NormalizeName(request.Name);
+        // Match the previous name so a stale tab cannot overwrite another edit.
+        var changed = await target.Where(row => row.Name == request.ExpectedName)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Name, name), token);
+        var summary = await target.Select(row =>
+            new RevisionSummary(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created, row.Name))
+            .SingleOrDefaultAsync(token);
+        if (summary is null) return new(null, "NOT_FOUND");
+        if (changed == 0 && summary.Name != name) return new(null, "VERSION_MISMATCH");
+        await tx.CommitAsync(token);
+        return new(summary, null);
+    }
+
     public async Task<IReadOnlyList<RevisionSummary>?> ListRevisionsAsync(Owner owner, Guid id, int? before, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token) ||
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read) ||
             !await Drafts(owner).AnyAsync(row => row.Id == id, token)) return null;
 
         var revisions = Revisions(owner).Where(row => row.DraftId == id);
         if (before is { } cursor) revisions = revisions.Where(row => row.Number < cursor);
         return await revisions.OrderByDescending(row => row.Number).Take(IDraftRevisions.PageSize)
-            .Select(row => new RevisionSummary(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created))
+            .Select(row => new RevisionSummary(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created, row.Name))
             .ToArrayAsync(token);
     }
 
     public async Task<RevisionBundle?> ReadBundleAsync(Owner owner, Guid id, Guid revision, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
         var bundle = await Revisions(owner).Where(row => row.DraftId == id && row.Id == revision)
             .Select(row => row.Bundle).SingleOrDefaultAsync(token);
         return bundle is null ? null : JsonSerializer.Deserialize<RevisionBundle>(bundle, RevisionJson);
@@ -170,14 +198,14 @@ public sealed partial class DraftStore : IDraftRevisions
     public async Task<IReadOnlyList<RevisionImpact>?> ImpactAsync(Owner owner, Guid record, Guid? after, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return null;
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return null;
 
         var sources = db.Set<RevisionSourceRow>().AsNoTracking().Where(row => row.WorkspaceId == owner.Workspace && row.Record == record);
         var revisions = Revisions(owner).Where(row => sources.Any(source => source.RevisionId == row.Id));
         if (after is { } cursor) revisions = revisions.Where(row => row.Id.CompareTo(cursor) > 0);
         return await revisions.OrderBy(row => row.Id).Take(IDraftRevisions.PageSize)
             .Select(row => new RevisionImpact(
-                new(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created),
+                new(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created, row.Name),
                 sources.Where(source => source.RevisionId == row.Id).OrderBy(source => source.Field).ThenBy(source => source.SourceVersion)
                     .Select(source => new RevisionSource(source.Field, source.SourceVersion, source.Recipient)).ToArray()))
             .ToArrayAsync(token);
@@ -187,5 +215,5 @@ public sealed partial class DraftStore : IDraftRevisions
         db.Set<RevisionRow>().AsNoTracking().Where(row => row.WorkspaceId == owner.Workspace);
 
     private static RevisionSummary RevisionReference(RevisionRow row) =>
-        new(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created);
+        new(row.Id, row.DraftId, row.Number, row.DraftVersion, row.DesignVersion, row.Created, row.Name);
 }

@@ -6,6 +6,7 @@ using TailorFolio.Persistence.Distribution;
 using TailorFolio.Persistence.Drafts;
 using TailorFolio.Persistence.Identity;
 using TailorFolio.Persistence.Operations;
+using TailorFolio.Persistence.Seeding;
 
 namespace TailorFolio.Persistence;
 
@@ -26,7 +27,7 @@ public sealed class DatabaseOperator(AccountContext db)
     internal async Task<bool> AssignFirstAdminAsync(string target, CancellationToken token)
     {
         var now = DateTimeOffset.UtcNow;
-        var allowed = target != AccountContext.SharedEditorId &&
+        var allowed = !DemoUserSeed.PublicAccount(target) &&
             !await db.UserRoles.AnyAsync(row => row.RoleId == "Admin", token) &&
             await db.Users.AnyAsync(user => user.Id == target && user.EmailConfirmed &&
                 (user.LockoutEnd == null || user.LockoutEnd <= now), token);
@@ -48,7 +49,7 @@ public sealed class DatabaseOperator(AccountContext db)
         await db.SetOwnerAsync(owner, token);
         // Enforce ownership explicitly even for a database administrator who bypasses RLS.
         var bundle = await db.Set<RevisionRow>()
-            .Where(row => row.Id == revision && db.Workspaces.Any(w => w.Id == row.WorkspaceId && w.OwnerId == owner))
+            .Where(row => row.Id == revision && db.Workspaces.Any(w => w.Id == row.WorkspaceId && w.OwnerId == owner && w.DeletedAt == null))
             .Select(row => row.Bundle).SingleOrDefaultAsync(token);
         if (bundle is null) return false;
         using var content = JsonDocument.Parse(bundle);

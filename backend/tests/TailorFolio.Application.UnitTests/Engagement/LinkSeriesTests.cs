@@ -10,6 +10,17 @@ public sealed class LinkSeriesTests
     private static readonly LinkOccurrence SecondCopy = new(Guid.NewGuid(), Guid.NewGuid());
 
     [Fact]
+    public void SplitsWebAndPdfRequestsAfterDeduplication()
+    {
+        var web = Observation(Demo, 1);
+        var pdf = Observation(Demo, 2) with { FromPdf = true };
+        var counted = LinkSeries.Count(LinkSeries.Recompute([web, pdf, pdf], Start, Start.AddMinutes(3)));
+        Assert.Equal(2, counted.Requests);
+        Assert.Equal(1, counted.WebRequests);
+        Assert.Equal(1, counted.PdfRequests);
+    }
+
+    [Fact]
     public void ReplaysSixRequestsAndRevisesFirstAcrossWindow()
     {
         var e1 = Observation(Demo, 1, EngagementClass.SuspectedAutomation);

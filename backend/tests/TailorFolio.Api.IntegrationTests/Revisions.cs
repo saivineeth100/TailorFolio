@@ -42,6 +42,37 @@ public sealed class Revisions(IntegrationHost host)
     private readonly Operations accounts = new(host);
 
     [Fact]
+    public async Task RevisionNamesArePrivateAndCannotOverwriteAnotherOwnersOrStaleChanges()
+    {
+        using var client = Accounts.Client(host);
+        var fixture = await PrepareAsync(client);
+        var review = await PostAsync<RevisionReview>(client, $"{fixture.Revisions}/review", new ReviewRevision());
+        var request = new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, review.Approval!)
+        {
+            Name = "  Private application  "
+        };
+        var revision = await PostAsync<RevisionSummary>(client, fixture.Revisions, request);
+        Assert.Equal("Private application", revision.Name);
+        var path = $"{fixture.Revisions}/{revision.Id}";
+        var before = await client.GetStringAsync($"{path}/recipient", Token);
+        Assert.DoesNotContain("Private application", before);
+        var rename = new RenameRevision(revision.Name, "Interview copy");
+        var updated = await PostAsync<RevisionSummary>(client, $"{path}/name", rename);
+        Assert.Equal(revision with { Name = rename.Name }, updated);
+        Assert.Equal(updated, await PostAsync<RevisionSummary>(client, $"{path}/name", rename));
+        Assert.Equal(updated, Assert.Single(await GetAsync<RevisionSummary[]>(client, fixture.Revisions)));
+        await ExpectAsync(client, $"{path}/name", rename with { Name = "Stale" }, HttpStatusCode.PreconditionFailed);
+        await ExpectAsync(client, $"{path}/name", new RenameRevision(updated.Name, new string('x', IDraftRevisions.MaxNameLength + 1)),
+            HttpStatusCode.UnprocessableEntity);
+        using var other = Accounts.Client(host);
+        var foreign = await PrepareAsync(other);
+        var clear = new RenameRevision(updated.Name, null);
+        await ExpectAsync(other, $"{foreign.Revisions}/{revision.Id}/name", clear, HttpStatusCode.NotFound);
+        Assert.Null((await PostAsync<RevisionSummary>(client, $"{path}/name", clear)).Name);
+        Assert.Equal(before, await client.GetStringAsync($"{path}/recipient", Token));
+    }
+
+    [Fact]
     public async Task HomepageRequiresAdminOwnershipAndPublishesOnlyFrozenRecipientContent()
     {
         using var client = Accounts.Client(host);
@@ -214,9 +245,11 @@ public sealed class Revisions(IntegrationHost host)
             """).SingleAsync(Token));
         await using var tx = await db.Database.BeginTransactionAsync(Token);
         await db.SetOwnerAsync(fixture.Owner.Actor, Token);
-        Assert.False(await db.Database.SqlQuery<bool>($"""
-            SELECT has_any_column_privilege('public."ResumeRevisions"', 'UPDATE') OR
-                has_table_privilege('public."ResumeRevisions"', 'DELETE') AS "Value"
+        Assert.True(await db.Database.SqlQuery<bool>($"""
+            SELECT NOT has_table_privilege('public."ResumeRevisions"', 'DELETE')
+                AND bool_and(has_column_privilege(attrelid, attnum, 'UPDATE') = (attname = 'Name')) AS "Value"
+            FROM pg_attribute
+            WHERE attrelid = 'public."ResumeRevisions"'::regclass AND attnum > 0 AND NOT attisdropped
             """).SingleAsync(Token));
     }
 
@@ -1352,7 +1385,7 @@ public sealed class Revisions(IntegrationHost host)
             new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
         var shares = $"{fixture.Workspace}/distributions";
         var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, wallTime.AddHours(2),
-            AllowPdfDownload: true, Measurement: MeasurementSignals.All);
+            AllowPdfDownload: true, Measurement: MeasurementSignals.All & ~MeasurementSignals.PdfLinkRequests);
         var firstCopy = await PostAsync<DistributionReference>(editor, shares, request);
         var secondCopy = await PostAsync<DistributionReference>(editor, shares, request with { RequestId = Guid.NewGuid() });
         var off = await PostAsync<DistributionReference>(editor, shares,
@@ -1689,6 +1722,58 @@ public sealed class Revisions(IntegrationHost host)
         Assert.Equal(HttpStatusCode.NotFound, privateAccess.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, privateViewer.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, privateWeb.StatusCode);
+    }
+
+    [Fact]
+    public async Task PdfLinksKeepApprovedTargetsAndMeasureOnlyTheSelectedArtifact()
+    {
+        var files = new TestSharePdfFiles();
+        var policy = new MeasurementPolicy(3, 30, 90, true, AutomaticPolicyVersion: 3);
+        using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<ISharePdfFiles>(files);
+            services.AddSingleton(policy);
+            services.AddSingleton(new DistributionLinkOrigin("https://share.example.test"));
+        }));
+        using var owner = Accounts.Client(app);
+        using var reader = Accounts.Client(app);
+        var fixture = await PrepareAsync(owner, repeatLinks: true);
+        var review = await PostAsync<RevisionReview>(owner, $"{fixture.Revisions}/review", new ReviewRevision());
+        var frozen = await PostAsync<RevisionSummary>(owner, fixture.Revisions,
+            new FreezeRevision(Guid.NewGuid(), review.Reference.DraftVersion, review.Reference.Version, Assert.IsType<string>(review.Approval)));
+        var endpoint = $"{fixture.Workspace}/distributions";
+        var slots = review.Recipient!.Document.Destinations;
+        var request = new CreateDistribution(Guid.NewGuid(), frozen.Id, DateTimeOffset.UtcNow.AddHours(1),
+            Links: [new(slots[1].Handle, LinkDelivery.Unmeasured)], Measurement: MeasurementSignals.PdfLinkRequests);
+        var share = await PostAsync<DistributionReference>(owner, endpoint, request);
+        await PostAsync<DistributionPdf>(owner, $"{endpoint}/{share.Id}/pdf", new { });
+        var links = Assert.IsType<JsonArray>(JsonNode.Parse(files.LastBundle!)?["document"]?["destinations"]);
+        var tracked = new Uri(links[0]!["destination"]!.GetValue<string>()).AbsolutePath;
+        Assert.StartsWith("/l/pdf/", tracked);
+        Assert.DoesNotContain(share.SharePath[3..], tracked);
+        Assert.DoesNotContain("/l/pdf/", links[1]!["destination"]!.GetValue<string>());
+        Assert.DoesNotContain("/l/pdf/", await reader.GetStringAsync(share.SharePath, Token));
+        using var fake = await reader.GetAsync(tracked + "x", Token);
+        Assert.Equal(HttpStatusCode.NotFound, fake.StatusCode);
+        using var optedOut = new HttpRequestMessage(HttpMethod.Get, tracked);
+        optedOut.Headers.Add("Sec-GPC", "1");
+        using var skipped = await reader.SendAsync(optedOut, Token);
+        Assert.Equal(HttpStatusCode.Found, skipped.StatusCode);
+        using var redirect = await reader.GetAsync(tracked + "?destination=https://other.example.test/", Token);
+        Assert.Equal(HttpStatusCode.Found, redirect.StatusCode);
+        Assert.Equal(slots[0].Destination, redirect.Headers.Location?.AbsoluteUri);
+        await using var worker = new Operations(host).Independent("tailorfolio_worker");
+        var queue = new WebLinkQueue(worker, TimeProvider.System, policy);
+        Assert.Equal(new WebLinkBatch(1, 0), await queue.ProcessAsync(Token));
+        using var off = await owner.DeleteAsync($"{endpoint}/{share.Id}/measurement", Token);
+        off.EnsureSuccessStatusCode();
+        using var unmeasured = await reader.GetAsync(tracked, Token);
+        Assert.Equal(HttpStatusCode.Found, unmeasured.StatusCode);
+        Assert.Equal(new WebLinkBatch(0, 0), await queue.ProcessAsync(Token));
+        using var withdrawn = await owner.DeleteAsync($"{endpoint}/{share.Id}", Token);
+        withdrawn.EnsureSuccessStatusCode();
+        using var expired = await reader.GetAsync(tracked, Token);
+        Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
     }
 
     [Fact]

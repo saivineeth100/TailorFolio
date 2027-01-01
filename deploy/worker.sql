@@ -39,7 +39,7 @@ FROM public."ResumeDistributions" share
 JOIN public."DistributionLinks" link ON link."WorkspaceId" = share."WorkspaceId" AND link."Distribution" = share."Id"
 WHERE NOT share."PrivateExport" AND share."RevokedAt" IS NULL AND share."ExpiresAt" > statement_timestamp()
   AND share."MeasurementDisabledAt" IS NULL AND share."MeasurementPolicyVersion" IS NOT NULL
-  AND (share."MeasurementRequested" & 8) = 8
+  AND ((share."MeasurementRequested" & 8) = 8 OR (share."PdfReady" AND (share."MeasurementRequested" & 16) = 16))
   AND link."Mode" = 'Direct' AND NOT link."Disabled" AND link."ExpiresAt" > statement_timestamp()
   AND (link."Destination" ILIKE 'https://%' OR link."Destination" ILIKE 'http://%');
 REVOKE ALL ON public.worker_measurement_links FROM PUBLIC;
@@ -47,7 +47,7 @@ GRANT SELECT ON public.worker_measurement_links TO tailorfolio_worker;
 
 REVOKE ALL ON "WebLinkRequests" FROM tailorfolio_worker;
 GRANT SELECT ("WorkspaceId", "Distribution", "Occurrence", "Intent", "Revision", "PolicyVersion",
-    "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "Pending"),
+    "CollectionVersion", "ObservedAt", "DetailUntil", "AggregateUntil", "Pending", "FromPdf"),
     UPDATE ("Pending"), DELETE ON "WebLinkRequests" TO tailorfolio_worker;
 DROP POLICY IF EXISTS expire_web_link_requests ON "WebLinkRequests";
 DROP POLICY IF EXISTS read_web_link_queue ON "WebLinkRequests";

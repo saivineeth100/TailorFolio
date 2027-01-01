@@ -43,7 +43,7 @@ type Mode = keyof typeof titles;
   },
 })
 export class Access {
-  private readonly account = inject(Account);
+  protected readonly account = inject(Account);
   private readonly router = inject(Router);
   protected readonly session = this.account.session;
   private readonly destroyRef = inject(DestroyRef);

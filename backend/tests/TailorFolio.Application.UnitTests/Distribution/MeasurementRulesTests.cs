@@ -22,6 +22,20 @@ public sealed class MeasurementRulesTests
     }
 
     [Fact]
+    public void AutomaticMeasurementRequiresAnExplicitMatchingPolicyAndStillChecksNoticeAndSignals()
+    {
+        var expires = Now.AddDays(10);
+        var navigation = Context with { ChoiceSatisfied = false };
+        var policy = Policy with { AutomaticPolicyVersion = 3, WebPixelEnabled = true };
+        Assert.False(policy.PixelAvailable);
+        Assert.NotNull(MeasurementRules.Evaluate(policy, State, expires, navigation, Now));
+        Assert.Null(MeasurementRules.Evaluate(policy with { AutomaticPolicyVersion = 2 }, State, expires, navigation, Now));
+        Assert.Null(MeasurementRules.Evaluate(policy, State, expires, navigation with { NoticeSatisfied = false }, Now));
+        Assert.Null(MeasurementRules.Evaluate(policy, State, expires, navigation with { SignalVerified = false }, Now));
+        Assert.Null(MeasurementRules.Evaluate(policy, State with { Status = MeasurementStatus.Disabled }, expires, navigation, Now));
+    }
+
+    [Fact]
     public void RejectsMissingConsentStaleVersionsAndUnverifiedDelivery()
     {
         var expires = Now.AddDays(10);

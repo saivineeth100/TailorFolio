@@ -2,7 +2,7 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.views,
+.document-actions,
 .actions,
 .field-title {
   display: flex;
@@ -24,7 +24,7 @@
 }
 h1 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-heading);
   line-height: 1.4;
   letter-spacing: normal;
 }
@@ -34,15 +34,15 @@ p {
   margin: 0 0 0.55rem;
 }
 h2 {
-  font-size: 1rem;
+  font-size: var(--text-heading);
 }
 h3,
 textarea {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 button {
   padding: 0.4rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
 .workspace {
@@ -52,11 +52,6 @@ button {
   max-width: 106rem;
   margin: auto;
 }
-.preview-active {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 61rem;
-}
-.preview-active :is(.content-list, .inspector),
 [hidden],
 .mobile-tools,
 .field-picker {
@@ -78,7 +73,7 @@ button {
   border-right: 1px solid var(--workspace-border);
 }
 .inspector {
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   border-left: 1px solid var(--workspace-border);
 }
 .preview {
@@ -87,7 +82,7 @@ button {
   padding: clamp(0.8rem, 1.8vw, 1.8rem);
 }
 .preview > p {
-  font-size: 0.83rem;
+  font-size: var(--text-small);
 }
 .page-goal {
   display: inline-flex;
@@ -147,7 +142,7 @@ ul button[aria-pressed='true'] {
   color: var(--workspace-action);
 }
 .scope {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 600;
   margin: 0.75rem 0 1rem;
 }
@@ -186,7 +181,7 @@ fieldset label {
     padding: 0.25rem 0.55rem;
   }
   li .actions button {
-    font-size: 0.78rem;
+    font-size: var(--text-small);
   }
 }
 @media (width>64rem) and (min-height: 38rem) {
@@ -218,7 +213,7 @@ fieldset label {
     display: block;
   }
   .workspace:not(.tools-open) :is(.content-list, .inspector),
-  .tools-open:not(.preview-active) .preview {
+  .tools-open .preview {
     display: none;
   }
   .inspector {
@@ -243,7 +238,7 @@ fieldset label {
 }
 
 @media (width > 58rem) and (min-height: 36rem) {
-  :host:has(.design-mode):not(:has(.trial-preview)) {
+  :host:has(.design-mode) {
     display: flex;
     flex-direction: column;
     height: 100dvh;

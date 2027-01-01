@@ -1,307 +1,250 @@
-<section class="review" aria-labelledby="review-heading">
-  <div class="review-controls">
-    <h2 #reviewHeading id="review-heading" tabindex="-1">Review and sharing</h2>
-    <p role="status">{{ busy() ? 'Working...' : message() }}</p>
-    @if (preview()) {
-      <button type="button" class="jump" (click)="paperPreview.focus()">View print preview</button>
-    }
-    @if (selected()) {
-      <button
-        type="button"
-        class="report-link"
-        (click)="
-          dashboard()?.refresh();
-          reportPanel.focus({ preventScroll: true });
-          reportPanel.scrollIntoView()
-        "
-      >
+@if (report(); as revision) {
+  <section #reportPanel class="report-panel" tabindex="-1" aria-label="Revision activity">
+    <div class="report-nav">
+      <button type="button" (click)="backToSharing()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+        Back to sharing
+      </button>
+      <span>{{ revision.name ? revision.name + ' / ' : '' }}Revision {{ revision.number }}</span>
+    </div>
+    <app-engagement-dashboard
+      [workspace]="workspace()"
+      [revision]="revision.id"
+      [copies]="shares()"
+    />
+  </section>
+} @else if (managing() && canShare() && selected(); as revision) {
+  <section class="sharing" aria-labelledby="sharing-title">
+    <div class="share-heading">
+      <div>
+        <button type="button" class="back-review" (click)="showSharing(false)" [disabled]="busy()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+          Back to review
+        </button>
+        <h2 #sharingHeading id="sharing-title" tabindex="-1">Sharing</h2>
+        <p>
+          Revision {{ revision.number }}
+          @if (revision.name) {
+            &middot; {{ revision.name }}
+          }
+        </p>
+      </div>
+      <button type="button" class="report-link" (click)="openReport()" [disabled]="busy()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 4v16h16M9 15v-4m5 4V5m5 10V9" />
+        </svg>
         View engagement report
       </button>
-    }
-    <fieldset [disabled]="busy()">
-      <legend>Review saved draft</legend>
-      <p>First review saves the default layout if you have not chosen one.</p>
-      @if (blocked()) {
-        <p>Save or resolve your draft edits before reviewing a new revision.</p>
-      }
-      <label>
-        Paper size
-        <select
-          #size
-          [value]="paper()"
-          [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
-          (change)="setPaper(size.value)"
-        >
-          <option value="0">A4</option>
-          <option value="1">US Letter</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
-        class="primary"
-        (click)="reviewDraft()"
-      >
-        Review saved draft
-      </button>
-      @if (review(); as current) {
-        @if (current.diagnostics.length) {
-          <ul>
-            @for (issue of current.diagnostics; track $index) {
-              <li>{{ diagnostic(issue.code) }}</li>
+    </div>
+    <p class="notice" role="status">{{ busy() && !preparingPdf() ? 'Working...' : message() }}</p>
+    <fieldset class="share-grid" [disabled]="busy()">
+      @if (shares().length) {
+        <section class="copies">
+          <div class="copy-row">
+            <h3>Links and files</h3>
+            @if (shares().length > 1) {
+              <button type="button" (click)="newLink.focus()">New link or PDF &darr;</button>
             }
-          </ul>
-        }
-      }
-      @if (!selected() && manualFields().length) {
-        <p>Choose which manual-only fields to include in this revision.</p>
-        @for (field of manualFields(); track manualKey(field)) {
-          <label class="manual-approval">
-            <input
-              #approved
-              type="checkbox"
-              [checked]="isApproved(field)"
-              [disabled]="blocked() || !!pendingFreeze()"
-              (change)="approveManual(field, approved.checked)"
-            />
-            {{ itemNames()[field.item] || 'Resume field' }} / {{ fieldName(field.field) }}
-          </label>
-        }
-      }
-      @if (canFreeze() || pendingFreeze()) {
-        <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
-          {{
-            pendingFreeze()
-              ? busy()
-                ? 'Saving revision...'
-                : 'Retry saving revision'
-              : 'Approve and save revision'
-          }}
-        </button>
-      }
-    </fieldset>
-
-    <fieldset [disabled]="busy() || !!pendingFreeze() || !!pendingShare()">
-      <legend>Revision history</legend>
-      @if (!history().length) {
-        <p>No saved revisions yet.</p>
-        <button type="button" (click)="loadHistory()">Refresh history</button>
-      }
-      <ul class="history">
-        @for (revision of history(); track revision.id) {
-          <li>
-            <button
-              type="button"
-              [attr.aria-pressed]="selected()?.id === revision.id"
-              (click)="openRevision(revision)"
-            >
-              Revision {{ revision.number }}
-              @if (homepage()?.revisionId === revision.id) {
-                <strong>Homepage default</strong>
-              }
-              <span>{{ revision.created | date: 'medium' }}</span>
-            </button>
-          </li>
-        }
-      </ul>
-      @if (moreHistory()) {
-        <button type="button" (click)="loadHistory(history().at(-1)?.number)">
-          Older revisions
-        </button>
-      }
-    </fieldset>
-
-    <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
-      <legend>Public homepage</legend>
-      @if (!admin()) {
-        <p>
-          Only an administrator who owns this resume can publish it. If you just received the Admin
-          role, sign out and back in.
-        </p>
-        <button type="button" disabled>Set as default resume</button>
-      } @else if (!selected()) {
-        <p>Select an approved revision from history or review and approve the saved draft first.</p>
-        <button type="button" disabled>Set as default resume</button>
-      } @else if (selected(); as revision) {
-        @if (checkingHomepage()) {
-          <p role="status">Checking homepage status...</p>
-        } @else if (!homepage()) {
-          <p>Could not verify publication access. The shared demo account cannot publish.</p>
-          <button type="button" (click)="refreshHomepage()">Check homepage status</button>
-        } @else if (homepage()?.revisionId === revision.id) {
-          <p>Revision {{ revision.number }} is the default resume. Further edits stay private.</p>
-        } @else if (confirming() === revision.id) {
-          <p>
-            Replace the public homepage with revision {{ revision.number }}? Anyone can view this
-            version, including its contact details. It will remain public until replaced or
-            withdrawn.
-          </p>
-          <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
-            Publish revision {{ revision.number }}
-          </button>
-          <button type="button" (click)="confirming.set(null)">Cancel</button>
-        } @else {
-          <p>Use this approved version as the resume visitors see on the homepage.</p>
-          <button
-            type="button"
-            class="primary"
-            [disabled]="blocked()"
-            (click)="confirming.set(revision.id)"
-          >
-            Set as default resume
-          </button>
-        }
-      }
-      <a href="/" target="_blank" rel="noopener noreferrer">View homepage (opens in a new tab)</a>
-    </fieldset>
-
-    @if (selected(); as revision) {
-      <fieldset [disabled]="busy()">
-        <legend>Deliver revision {{ revision.number }}</legend>
-        @if (pendingShare(); as pending) {
-          <button type="button" class="primary" (click)="createShare(pending.privateExport)">
-            {{
-              busy()
-                ? pending.privateExport
-                  ? 'Preparing PDF...'
-                  : 'Creating web link...'
-                : pending.privateExport
-                  ? 'Retry clean export'
-                  : 'Retry creating web link'
-            }}
-          </button>
-        } @else {
-          <label
-            >Link expiry
-            <select #expiry [value]="days()" (change)="days.set(+expiry.value)">
-              <option value="1">1 day</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-            </select>
-          </label>
-          <label class="manual-approval">
-            <input
-              #download
-              type="checkbox"
-              [checked]="allowPdfDownload()"
-              (change)="allowPdfDownload.set(download.checked)"
-            />
-            Allow recipient PDF downloads on this link
-          </label>
-          <details>
-            <summary>Measurement and destinations</summary>
-            <fieldset class="delivery-options">
-              <legend>Request measurement</legend>
-              <p>Off by default. Collection requires an approved policy and recipient choice.</p>
-              @for (option of measurementOptions; track option.value) {
-                <label class="manual-approval">
-                  <input
-                    #requested
-                    type="checkbox"
-                    [checked]="
-                      measurement().includes(option.value) &&
-                      (option.value !== 'DownloadRequests' || allowPdfDownload())
-                    "
-                    [disabled]="option.value === 'DownloadRequests' && !allowPdfDownload()"
-                    (change)="setMeasurement(option.value, requested.checked)"
-                  />
-                  {{ option.label }}
-                </label>
-              }
-            </fieldset>
-            @if (frozen()?.destinations?.length) {
-              <fieldset class="delivery-options">
-                <legend>Approved destinations</legend>
-                <p>
-                  Unmeasured redirects depend on TailorFolio. Clean PDFs always use direct links.
-                </p>
-                @for (link of frozen()?.destinations; track link.handle) {
-                  @if (webDestination(link.destination)) {
-                    <label class="destination">
-                      <span>{{ link.destination }}</span>
-                      @if (duplicatePlacements().get(link.handle); as placement) {
-                        <span class="delivery-placement">{{ placement }}</span>
+          </div>
+          @for (share of shares(); track share.id) {
+            <article class="delivery" [attr.aria-label]="'Copy ' + share.id.slice(0, 8)">
+              <div class="copy-row">
+                <div class="copy-info">
+                  <span class="copy-icon" [class.file]="!share.sharePath">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      @if (share.sharePath) {
+                        <path
+                          d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+                        />
+                      } @else {
+                        <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4" />
                       }
-                      <select
-                        #mode
-                        [value]="linkChoices().get(link.handle) ?? 'Direct'"
-                        (change)="setLinkChoice(link.handle, mode.value)"
+                    </svg>
+                  </span>
+                  <div>
+                    <strong>{{ share.sharePath ? 'Web link' : 'Clean PDF' }}</strong>
+                    <span class="code">{{ share.id.slice(0, 8) }}</span>
+                    @if (active(share)) {
+                      <p>
+                        <span class="live">{{ share.sharePath ? 'Active' : 'Private' }}</span>
+                        &middot; Expires {{ share.expiresAt | date: 'mediumDate' }}
+                      </p>
+                    } @else {
+                      <p>
+                        {{
+                          share.revokedAt
+                            ? 'Web link withdrawn'
+                            : 'Expired ' + (share.expiresAt | date: 'mediumDate')
+                        }}
+                      </p>
+                    }
+                  </div>
+                </div>
+                @if (active(share)) {
+                  <div class="copy-actions">
+                    @if (share.sharePath) {
+                      <button class="copy-link" type="button" (click)="copyLink(share.sharePath)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="8" y="8" width="12" height="13" rx="2" />
+                          <path d="M15 5V3H3v12h2" />
+                        </svg>
+                        Copy link
+                      </button>
+                      <a
+                        [href]="share.sharePath"
+                        aria-label="Open web link"
+                        rel="noreferrer"
+                        target="_blank"
+                        >Open
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M6 18 18 6M7 6h11v11" /></svg
+                      ></a>
+                      <button
+                        type="button"
+                        [attr.aria-expanded]="delivery()?.share === share.id"
+                        [attr.aria-controls]="'delivery-' + share.id"
+                        [disabled]="!!pendingShare()"
+                        (click)="toggleDelivery(share)"
                       >
-                        <option value="Direct">Direct</option>
-                        <option value="Unmeasured">Unmeasured redirect</option>
-                        <option value="Disabled">Disabled</option>
-                      </select>
-                    </label>
-                  } @else {
-                    <p class="destination">{{ link.destination }} (direct contact link)</p>
-                  }
+                        {{
+                          delivery()?.share === share.id
+                            ? 'Hide delivery settings'
+                            : 'Delivery settings'
+                        }}
+                      </button>
+                      <button
+                        type="button"
+                        [attr.aria-expanded]="expanded() === share.id"
+                        [attr.aria-controls]="'actions-' + share.id"
+                        (click)="toggleActions(share.id)"
+                      >
+                        More
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                      </button>
+                    } @else {
+                      @if (preparingPdf() === share.id) {
+                        <span role="status">Preparing clean PDF...</span>
+                      } @else if (share.pdfReady) {
+                        <a [href]="ownerPdf(share)" download="resume.pdf">Download clean PDF</a>
+                      } @else {
+                        <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
+                          Retry preparing PDF
+                        </button>
+                      }
+                    }
+                  </div>
                 }
-              </fieldset>
-            }
-          </details>
-          <button type="button" class="primary" (click)="createShare(false)">
-            {{ shares().some(hasWebLink) ? 'Create another web link' : 'Create web link' }}
-          </button>
-          <button type="button" (click)="createShare(true)">Prepare clean PDF</button>
-        }
-        @for (share of shares(); track share.id) {
-          <article class="delivery">
-            <strong>Copy {{ share.id.slice(0, 8) }}</strong>
-            @if (share.sharePath) {
-              @if (active(share)) {
-                <a [href]="share.sharePath" rel="noreferrer" target="_blank">Open web link</a>
-                <button type="button" (click)="copyLink(share.sharePath)">Copy link</button>
-                @if (canShareWithDevice) {
-                  <button type="button" (click)="shareLink(share.sharePath)">
-                    Share from device
-                  </button>
-                }
-                <button type="button" [disabled]="!!pendingShare()" (click)="withdraw(share)">
-                  Withdraw link
-                </button>
-                @if (preparingPdf() === share.id) {
-                  <span role="status">Preparing hosted PDF...</span>
-                } @else if (share.pdfReady) {
-                  <a [href]="viewerPath(share)" rel="noreferrer" target="_blank">Open hosted PDF</a>
-                  <button type="button" (click)="copyLink(viewerPath(share))">
-                    Copy PDF viewer link
-                  </button>
-                } @else {
-                  <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
-                    Prepare hosted PDF
-                  </button>
-                }
-                <p>Expires {{ share.expiresAt | date: 'medium' }}</p>
-                <button
-                  type="button"
-                  [attr.aria-expanded]="delivery()?.share === share.id"
-                  [attr.aria-controls]="'delivery-' + share.id"
-                  [disabled]="!!pendingShare()"
-                  (click)="toggleDelivery(share)"
+              </div>
+              @if (share.sharePath && active(share)) {
+                <div
+                  [id]="'actions-' + share.id"
+                  class="copy-options"
+                  [hidden]="expanded() !== share.id"
                 >
-                  {{
-                    delivery()?.share === share.id
-                      ? 'Refresh delivery settings'
-                      : 'Delivery settings'
-                  }}
-                </button>
-                <div [id]="'delivery-' + share.id">
+                  <p>Access ends {{ share.expiresAt | date: 'medium' }}</p>
+                  <div class="extra-actions">
+                    @if (canShareWithDevice) {
+                      <button type="button" (click)="shareLink(share.sharePath)">
+                        Share from device
+                      </button>
+                    }
+                    @if (preparingPdf() === share.id) {
+                      <span role="status">Preparing hosted PDF...</span>
+                    } @else if (share.pdfReady) {
+                      <a [href]="ownerPdf(share)" download="resume.pdf">Download PDF</a>
+                      <a [href]="viewerPath(share)" rel="noreferrer" target="_blank"
+                        >Open hosted PDF</a
+                      >
+                      <button type="button" (click)="copyLink(viewerPath(share))">
+                        Copy PDF viewer link
+                      </button>
+                    } @else {
+                      <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
+                        Prepare hosted PDF
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      class="withdraw"
+                      [disabled]="!!pendingShare()"
+                      (click)="confirmWithdraw.set(share.id)"
+                    >
+                      Withdraw link
+                    </button>
+                  </div>
+                  @if (confirmWithdraw() === share.id) {
+                    <div class="confirm">
+                      <p>
+                        Anyone using this link will lose access to the resume and its hosted PDF.
+                      </p>
+                      <button type="button" class="withdraw" (click)="withdraw(share)">
+                        Confirm withdrawal
+                      </button>
+                      <button type="button" (click)="confirmWithdraw.set(null)">Cancel</button>
+                    </div>
+                  }
+                </div>
+                <div
+                  [class.copy-options]="delivery()?.share === share.id"
+                  [id]="'delivery-' + share.id"
+                >
                   @if (delivery(); as details) {
                     @if (details.share === share.id) {
                       <p>{{ measurementLabel[details.measurement.status] }}</p>
+                      @if (measurementGuidance(details.measurement); as guidance) {
+                        <p>{{ guidance }}</p>
+                      }
                       @if (selectedSignals(details.measurement); as signals) {
-                        <p>Requested signals {{ signals }}</p>
+                        <p>
+                          {{
+                            details.measurement.status === 'Requested'
+                              ? 'Selected activity'
+                              : 'Original selection'
+                          }}
+                          &middot; {{ signals }}
+                        </p>
                       }
 
                       @if (details.measurement.status === 'Requested') {
                         <p>
-                          Recipients choose whether to allow measurement. Load the engagement report
-                          below to see recorded activity.
+                          {{
+                            details.measurement.automatic
+                              ? 'Selected activity is measured automatically unless recipients turn it off.'
+                              : 'Recipients choose whether to allow measurement.'
+                          }}
+                          Load the engagement report to see recorded activity.
                         </p>
+                        @if (
+                          details.measurement.requested === 'All' ||
+                          details.measurement.requested.includes('ViewerActivity') ||
+                          details.measurement.requested.includes('DownloadRequests')
+                        ) {
+                          <p>
+                            {{
+                              share.pdfReady
+                                ? 'Share the PDF viewer link from More to measure PDF activity.'
+                                : 'Choose More, then Prepare hosted PDF to measure PDF activity.'
+                            }}
+                            Offline opens cannot be measured.
+                          </p>
+                        }
+                        @if (
+                          details.measurement.requested === 'All' ||
+                          details.measurement.requested.includes('PdfLinkRequests')
+                        ) {
+                          <p>
+                            PDF links work online until this share expires or is withdrawn. Use More
+                            to prepare the PDF, then download it or share the viewer link.
+                          </p>
+                        }
+                      } @else if (details.measurement.disabledAt) {
+                        <p>Turned off {{ details.measurement.disabledAt | date: 'medium' }}</p>
                       }
                       @if (
                         details.measurement.status === 'Requested' ||
-                        details.measurement.status === 'PolicyUnavailable'
+                        (details.measurement.status === 'PolicyUnavailable' &&
+                          details.measurement.policyVersion !== null)
                       ) {
                         <button
                           type="button"
@@ -350,70 +293,455 @@
                     }
                   }
                 </div>
-              } @else {
-                <p>{{ share.revokedAt ? 'Web link withdrawn' : 'Web link expired' }}</p>
               }
-            } @else if (active(share)) {
-              @if (preparingPdf() === share.id) {
-                <span role="status">Preparing clean PDF...</span>
-              } @else if (share.pdfReady) {
-                <a [href]="ownerPdf(share)" download="resume.pdf">Download clean PDF</a>
+            </article>
+          }
+          @if (nextShare()) {
+            <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
+          }
+        </section>
+      }
+      <div class="new-share">
+        <section class="link-form">
+          <h3 #newLink tabindex="-1">New web link</h3>
+          @if (pendingShare(); as pending) {
+            <button type="button" class="primary" (click)="createShare(pending.privateExport)">
+              {{
+                busy()
+                  ? pending.privateExport
+                    ? 'Preparing PDF...'
+                    : 'Creating web link...'
+                  : pending.privateExport
+                    ? 'Retry clean export'
+                    : 'Retry creating web link'
+              }}
+            </button>
+          } @else {
+            <div class="link-basics">
+              <label
+                >Link expiry
+                <select #expiry [value]="days()" (change)="days.set(+expiry.value)">
+                  <option value="1">1 day</option>
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                </select>
+              </label>
+              <label class="manual-approval">
+                <input
+                  #download
+                  type="checkbox"
+                  [checked]="allowPdfDownload()"
+                  (change)="
+                    allowPdfDownload.set(download.checked);
+                    !download.checked && setMeasurement('DownloadRequests', false)
+                  "
+                />
+                Allow recipient PDF downloads on this link
+              </label>
+            </div>
+            <details [open]="policy() === 'unavailable' || policy() === 'error'">
+              <summary>
+                <span>Measurement and destinations</span> &middot;
+                {{
+                  policy() === 'loading'
+                    ? 'Checking...'
+                    : !policyAvailable()
+                      ? 'Unavailable'
+                      : measurement().length
+                        ? 'Selected'
+                        : 'Off'
+                }}
+              </summary>
+              <fieldset class="delivery-options signals" [disabled]="!policyAvailable()">
+                <legend>Activity to measure</legend>
+                @switch (policy()) {
+                  @case ('loading') {
+                    <p>Checking measurement settings...</p>
+                  }
+                  @case ('error') {
+                    <p>
+                      Could not check measurement settings. Reopen sharing to retry. You can still
+                      create an unmeasured link.
+                    </p>
+                  }
+                  @case ('unavailable') {
+                    <p>
+                      Measurement is disabled on this server. An administrator must enable a
+                      measurement policy before you create a measured link.
+                    </p>
+                  }
+                  @case ('automatic') {
+                    <p>Selected activity is measured automatically. Recipients can turn it off.</p>
+                  }
+                  @case ('opt-in') {
+                    <p>Selected activity is measured after recipients opt in.</p>
+                  }
+                }
+                <div class="signal-options">
+                  @for (option of measurementOptions; track option.value) {
+                    <label class="manual-approval">
+                      <input
+                        #requested
+                        type="checkbox"
+                        [checked]="
+                          policyAvailable() &&
+                          measurement().includes(option.value) &&
+                          (option.value !== 'PdfLinkRequests' || pdfLinksAvailable()) &&
+                          (option.value !== 'DownloadRequests' || allowPdfDownload())
+                        "
+                        [disabled]="
+                          (option.value === 'DownloadRequests' && !allowPdfDownload()) ||
+                          (option.value === 'PdfLinkRequests' && !pdfLinksAvailable())
+                        "
+                        (change)="setMeasurement(option.value, requested.checked)"
+                      />
+                      {{ option.label }}
+                    </label>
+                  }
+                </div>
+                @if (policyAvailable() && !pdfLinksAvailable()) {
+                  <p>
+                    PDF link tracking requires automatic measurement and a configured public link
+                    address.
+                  </p>
+                } @else if (measurement().includes('PdfLinkRequests') && pdfLinksAvailable()) {
+                  <p>
+                    Direct website links in this PDF will go through TailorFolio. They require
+                    internet access and stop working when the share expires or is withdrawn. Clean
+                    PDFs keep direct links.
+                  </p>
+                }
+                <p>
+                  Hosted PDFs can report viewer visits and visible pages.
+                  {{
+                    !allowPdfDownload()
+                      ? 'Allow PDF downloads above to count download requests.'
+                      : 'Download requests count when recipients use the viewer download button.'
+                  }}
+                  Offline opens cannot be measured.
+                </p>
+              </fieldset>
+              @if (frozen()?.destinations?.length) {
+                <fieldset class="delivery-options">
+                  <legend>Approved destinations</legend>
+                  <p>
+                    Unmeasured redirects depend on TailorFolio. Clean PDFs always use direct links.
+                  </p>
+                  @for (link of frozen()?.destinations; track link.handle) {
+                    @if (webDestination(link.destination)) {
+                      <label class="destination">
+                        <span
+                          >{{ link.destination }}
+                          @if (duplicatePlacements().get(link.handle); as placement) {
+                            <span class="delivery-placement">{{ placement }}</span>
+                          }
+                        </span>
+                        <select
+                          #mode
+                          [value]="linkChoices().get(link.handle) ?? 'Direct'"
+                          (change)="setLinkChoice(link.handle, mode.value)"
+                        >
+                          <option value="Direct">Direct</option>
+                          <option value="Unmeasured">Unmeasured redirect</option>
+                          <option value="Disabled">Disabled</option>
+                        </select>
+                      </label>
+                    } @else {
+                      <p class="destination">{{ link.destination }} (direct contact link)</p>
+                    }
+                  }
+                </fieldset>
+              }
+            </details>
+            <button type="button" class="primary" (click)="createShare(false)">
+              {{ shares().some(hasWebLink) ? 'Create another web link' : 'Create web link' }}
+            </button>
+          }
+        </section>
+        @if (!pendingShare()) {
+          <section class="export">
+            <div>
+              <h3>Clean PDF</h3>
+              <p>Download a copy with direct links and no tracking.</p>
+            </div>
+            <button type="button" (click)="createShare(true)">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
+              Prepare clean PDF
+            </button>
+          </section>
+        }
+      </div>
+    </fieldset>
+  </section>
+} @else {
+  <section class="review" aria-labelledby="review-heading">
+    <div class="review-controls">
+      <h2 #reviewHeading data-dialog-focus id="review-heading" tabindex="-1">
+        {{
+          initialRevision() || selected()
+            ? 'Saved revision'
+            : inspectDraft()
+              ? 'Draft preview'
+              : 'Review draft'
+        }}
+      </h2>
+      <p class="notice" role="status">{{ busy() ? 'Working...' : message() }}</p>
+      @if (preview()) {
+        <button type="button" class="jump" (click)="paperPreview.focus()">
+          View print preview
+        </button>
+      }
+      @if (selected() && canShare()) {
+        <button
+          type="button"
+          class="primary share-action"
+          [disabled]="busy()"
+          (click)="showSharing(true)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+            />
+          </svg>
+          Manage sharing
+        </button>
+      }
+      @if (selected() && !initialRevision() && !inspectDraft()) {
+        <button
+          type="button"
+          class="back-draft"
+          [disabled]="blocked() || busy() || !!pendingShare()"
+          (click)="reviewDraft()"
+        >
+          &larr; Review saved draft
+        </button>
+      } @else if (!initialRevision() && (canEdit() || canApprove()) && !selected()) {
+        <fieldset [disabled]="busy()">
+          <legend class="sr">Draft settings</legend>
+          @if (
+            !blocked() && !currentReview() && !selected() && canEdit() && !savedReference()?.version
+          ) {
+            <p>Reviewing this draft will save the default layout.</p>
+          }
+          @if (blocked()) {
+            <p>Save or resolve your draft edits before reviewing a new revision.</p>
+          }
+          <label>
+            Paper size
+            <select
+              #size
+              [value]="paper()"
+              [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
+              (change)="setPaper(size.value)"
+            >
+              <option value="0">A4</option>
+              <option value="1">US Letter</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            [disabled]="blocked() || !!pendingFreeze() || !!pendingShare()"
+            [class.primary]="!currentReview()"
+            (click)="reviewDraft()"
+          >
+            {{ currentReview() ? 'Refresh preview' : 'Review saved draft' }}
+          </button>
+          @if (currentReview(); as current) {
+            @if (current.diagnostics.length) {
+              <ul>
+                @for (issue of current.diagnostics; track $index) {
+                  <li>{{ diagnostic(issue.code) }}</li>
+                }
+              </ul>
+            }
+          }
+          @if (currentReview() && manualFields().length) {
+            <p>Choose which manual-only fields to include in this revision.</p>
+            @for (field of manualFields(); track manualKey(field)) {
+              <label class="manual-approval">
+                <input
+                  #approved
+                  type="checkbox"
+                  [checked]="isApproved(field)"
+                  [disabled]="blocked() || !!pendingFreeze()"
+                  (change)="approveManual(field, approved.checked)"
+                />
+                {{ itemNames()[field.item] || 'Resume field' }} / {{ fieldName(field.field) }}
+              </label>
+            }
+          }
+          @if (canApprove() && (canFreeze() || pendingFreeze())) {
+            <label>
+              Revision name (optional)
+              <input
+                #name
+                type="text"
+                [maxLength]="revisionNameLimit"
+                [value]="newRevisionName()"
+                [disabled]="!!pendingFreeze()"
+                (input)="newRevisionName.set(name.value)"
+              />
+            </label>
+            <button type="button" class="primary" (click)="freeze()" [disabled]="blocked()">
+              {{
+                pendingFreeze()
+                  ? busy()
+                    ? 'Saving revision...'
+                    : 'Retry saving revision'
+                  : 'Approve and save revision'
+              }}
+            </button>
+          }
+          @if (!canApprove()) {
+            <p>A reviewer or admin can approve this draft.</p>
+          }
+        </fieldset>
+      }
+      @if (!inspectDraft() || selected()) {
+        <fieldset [disabled]="busy() || loadingHistory() || !!pendingFreeze() || !!pendingShare()">
+          <legend>{{ initialRevision() ? 'Version' : 'Revision history' }}</legend>
+          @if (loadingHistory()) {
+            <p>Loading revisions...</p>
+          } @else if (historyError()) {
+            <p>Could not load revision history.</p>
+          } @else if (!history().length) {
+            <p>No saved revisions yet.</p>
+          }
+          @if (!history().length && !loadingHistory()) {
+            <button type="button" (click)="loadHistory()">Refresh history</button>
+          }
+          <ul class="history">
+            @for (revision of history(); track revision.id) {
+              <li>
+                <button
+                  type="button"
+                  [attr.aria-pressed]="selected()?.id === revision.id"
+                  (click)="openRevision(revision)"
+                >
+                  Revision {{ revision.number }}
+                  @if (revision.name) {
+                    <span class="revision-name">{{ revision.name }}</span>
+                  }
+                  @if (homepage()?.revisionId === revision.id) {
+                    <strong>Homepage default</strong>
+                  }
+                  <span>{{ revision.created | date: 'medium' }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (canApprove() && selected(); as revision) {
+            @if (renaming()) {
+              <form (submit)="$event.preventDefault(); renameRevision(editedName.value)">
+                <label
+                  >Private name for revision {{ revision.number }}
+                  <input
+                    #editedName
+                    type="text"
+                    [maxLength]="revisionNameLimit"
+                    [value]="revision.name ?? ''"
+                  />
+                </label>
+                <button type="submit">Save name</button>
+                <button type="button" (click)="renaming.set(false)">Cancel</button>
+              </form>
+            } @else {
+              <button type="button" (click)="renaming.set(true)">
+                Rename revision {{ revision.number }}
+              </button>
+            }
+          }
+          @if (moreHistory()) {
+            <button type="button" (click)="loadHistory(history().at(-1)?.number)">
+              Older revisions
+            </button>
+          }
+        </fieldset>
+
+        @if (admin() && selected()) {
+          <fieldset class="publication" [disabled]="busy() || !!pendingShare()">
+            <legend>Public homepage</legend>
+            @if (selected(); as revision) {
+              @if (checkingHomepage()) {
+                <p role="status">Checking homepage status...</p>
+              } @else if (!homepage()) {
+                <p>Could not verify publication access. Try again.</p>
+                <button type="button" (click)="refreshHomepage()">Check homepage status</button>
+              } @else if (homepage()?.revisionId === revision.id) {
+                <p>
+                  Revision {{ revision.number }} is the default resume. Further edits stay private.
+                </p>
+              } @else if (confirming() === revision.id) {
+                <p>
+                  Replace the public homepage with revision {{ revision.number }}? Anyone can view
+                  this version, including its contact details. It will remain public until replaced
+                  or withdrawn.
+                </p>
+                <button type="button" class="primary" [disabled]="blocked()" (click)="publish()">
+                  Publish revision {{ revision.number }}
+                </button>
+                <button type="button" (click)="confirming.set(null)">Cancel</button>
               } @else {
-                <button type="button" [disabled]="!!pendingShare()" (click)="render(share)">
-                  Retry preparing PDF
+                <p>Use this approved version as the resume visitors see on the homepage.</p>
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="blocked()"
+                  (click)="confirming.set(revision.id)"
+                >
+                  Set as default resume
                 </button>
               }
             }
-          </article>
+            <a href="/" target="_blank" rel="noopener noreferrer"
+              >View homepage (opens in a new tab)</a
+            >
+          </fieldset>
         }
-        @if (nextShare()) {
-          <button type="button" (click)="loadMoreShares()">Load more deliveries</button>
-        }
-      </fieldset>
-    }
-  </div>
+      }
+    </div>
 
-  <section #paperPreview tabindex="-1" class="review-preview" aria-label="Reviewed paper preview">
-    @if (selected(); as revision) {
-      <h3>Revision {{ revision.number }}</h3>
-      <p>
-        Draft version {{ revision.draftVersion }}, design version {{ revision.designVersion }} /
-        {{ frozenPaper() }}
-      </p>
-    } @else {
-      <h3>Recipient print preview</h3>
-    }
-    @if (activeView() && preview(); as reviewed) {
-      <button type="button" class="jump" (click)="reviewHeading.focus()">Back to review</button>
-      <tf-document-preview
-        [printable]="true"
-        [document]="reviewed"
-        [paperLayout]="true"
-        [paginate]="true"
-        [fitPaper]="true"
-        [onePageGoal]="onePageGoal()"
-      />
-    } @else {
-      <p>Review the saved draft or open a revision to see its printed pages.</p>
-    }
+    <section #paperPreview tabindex="-1" class="review-preview" aria-label="Reviewed paper preview">
+      @if (selected(); as revision) {
+        <h3>Revision {{ revision.number }}</h3>
+        @if (revision.name) {
+          <p class="revision-name">{{ revision.name }}</p>
+        }
+        <p>
+          Draft version {{ revision.draftVersion }}, design version {{ revision.designVersion }} /
+          {{ frozenPaper() }}
+        </p>
+      } @else if (currentReview(); as current) {
+        <h3>Saved draft</h3>
+        <p>
+          Draft version {{ current.reference.draftVersion }}, design version
+          {{ current.reference.version }} / {{ paper() === 1 ? 'US Letter' : 'A4' }}
+        </p>
+      } @else if (draftCover()) {
+        <h3>Draft version {{ draftVersion() }}</h3>
+        @if (!inspectDraft()) {
+          <p>Saved content only. This draft preview may include private fields.</p>
+        }
+      } @else {
+        <h3>Recipient print preview</h3>
+      }
+      @if (activeView() && preview(); as reviewed) {
+        <button type="button" class="jump" (click)="reviewHeading.focus()">Back to review</button>
+        <tf-document-preview
+          [printable]="true"
+          [document]="reviewed"
+          [paperLayout]="true"
+          [paginate]="true"
+          [fitPaper]="true"
+          [onePageGoal]="onePageGoal()"
+        />
+      } @else if (busy()) {
+        <p role="status">Loading preview...</p>
+      } @else {
+        <p>{{ message() || 'Check the draft review for details before printing.' }}</p>
+      }
+    </section>
   </section>
-</section>
-
-<div #reportPanel class="report-panel" tabindex="-1" [hidden]="!activeView() || !selected()">
-  <div class="report-nav">
-    <button type="button" (click)="reviewHeading.focus()">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
-      Back to sharing
-    </button>
-    <span>Revision {{ selected()?.number }}</span>
-  </div>
-  @if (activeView() && selected(); as revision) {
-    @for (item of [revision]; track item.id) {
-      <app-engagement-dashboard
-        [workspace]="workspace()"
-        [revision]="item.id"
-        [copies]="shares()"
-      />
-    }
-  }
-</div>
+}

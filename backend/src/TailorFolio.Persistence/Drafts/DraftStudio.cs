@@ -15,7 +15,7 @@ public sealed partial class DraftStore : IDesignStudio
     public async Task<StudioResult<StudioDraft>> OpenAsync(Owner owner, Guid draft, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return new(null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return new(null, "NOT_FOUND");
         var stored = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == draft, token);
         if (stored is null) return new(null, "NOT_FOUND");
         var designId = new DraftId(owner.Workspace.ToString(), draft.ToString());
@@ -80,7 +80,7 @@ public sealed partial class DraftStore : IDesignStudio
     {
         if (document?.ToTree(new(owner.Workspace.ToString(), id.ToString())) is not { } tree)
             return (null, "INVALID_DESIGN");
-        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token)) return (null, "NOT_FOUND");
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return (null, "NOT_FOUND");
         var draft = await Drafts(owner).SingleOrDefaultAsync(row => row.Id == id, token);
         if (draft is null) return (null, "NOT_FOUND");
         return draft.Version == version ? (tree, null) : (null, "VERSION_MISMATCH");

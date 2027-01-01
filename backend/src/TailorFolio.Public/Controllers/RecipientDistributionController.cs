@@ -17,6 +17,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     ViewerMeasurementContexts viewerMeasurement, IViewerMeasurement viewerRequests,
     ILogger<RecipientDistributionController> logger) : ControllerBase
 {
+    private bool MeasurementDeclined => Request.Headers["Sec-GPC"] == "1" || Request.Headers["DNT"] == "1";
     private const string PixelHeader = "X-TailorFolio-Pixel";
     private static readonly TimeSpan OptionalMeasurementTimeout = TimeSpan.FromSeconds(2);
     private static readonly byte[] TransparentPixel =
@@ -35,6 +36,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     public async Task<ActionResult<WebMeasurementNotice>> ReadMeasurementNotice(string reference, CancellationToken token)
     {
         PreventDisclosure();
+        if (MeasurementDeclined) return NoContent();
         var notice = await measurement.OfferAsync(reference, token);
         return notice is null ? NotFound() : Ok(notice);
     }
@@ -45,7 +47,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     public async Task<ActionResult<WebMeasurementConsent>> ChooseMeasurement(string reference, WebMeasurementChoice choice, CancellationToken token)
     {
         PreventDisclosure();
-        if (!choice.Accepted) return NoContent();
+        if (MeasurementDeclined || !choice.Accepted) return NoContent();
         var consent = await measurement.AcceptAsync(reference, choice.Challenge, choice.Session, token);
         return consent is null ? NotFound() : Ok(consent);
     }
@@ -147,6 +149,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
     public async Task<ActionResult<ViewerMeasurementNotice>> ReadViewerNotice(string reference, CancellationToken token)
     {
         PreventDisclosure();
+        if (MeasurementDeclined) return NoContent();
         var notice = await viewerMeasurement.OfferAsync(reference, token);
         return notice is null ? NotFound() : Ok(notice);
     }
@@ -158,7 +161,7 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
         ViewerMeasurementChoice choice, CancellationToken token)
     {
         PreventDisclosure();
-        if (!choice.Accepted) return NoContent();
+        if (MeasurementDeclined || !choice.Accepted) return NoContent();
         var consent = await viewerMeasurement.AcceptAsync(reference, choice.Challenge, token);
         return consent is null ? NotFound() : Ok(consent);
     }
@@ -234,6 +237,38 @@ public sealed class RecipientDistributionController(IRecipientDistributions dist
             throw;
         }
         return File(pdf, "application/pdf", "resume.pdf");
+    }
+
+    [HttpGet("/l/pdf/{host}/{ticket}")]
+    public async Task<IActionResult> ResolvePdfLink(string host, string ticket, [FromServices] IPdfLinkTokens tokens,
+        CancellationToken token)
+    {
+        PreventDisclosure();
+        if (tokens.Read(ticket) is not { } link ||
+            await distributions.ResolvePdfLinkAsync(link, token) is not { } target ||
+            !string.Equals(new Uri(target.Destination).IdnHost, host, StringComparison.OrdinalIgnoreCase))
+            return NotFound();
+
+        if (target.Measurement is { } scope && !MeasurementDeclined && HttpMethods.IsGet(Request.Method) &&
+            Request.Cookies["tf-measurement-off"] != "1" && !Request.Headers.ContainsKey("Purpose") &&
+            !Request.Headers.ContainsKey("Sec-Purpose"))
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(OptionalMeasurementTimeout);
+            try
+            {
+                await requests.RecordPdfLinkAsync(link, scope, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                // Never block access to the approved site on optional measurement.
+            }
+            catch (DbException)
+            {
+                logger.LogWarning("Optional PDF link measurement could not be recorded.");
+            }
+        }
+        return Redirect(target.Destination);
     }
 
     [HttpGet("/l/{reference}")]

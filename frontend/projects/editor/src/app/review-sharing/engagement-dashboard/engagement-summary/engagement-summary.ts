@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, input, model } from '@angular/core';
+import { measurementGuidance } from '../../review-api';
 import {
   coverageLabels,
   linkMetrics,
@@ -19,6 +20,7 @@ export class EngagementSummary {
   readonly report = input.required<EngagementReport>();
   readonly expanded = model(false);
   protected readonly placementLabel = placementLabel;
+  protected readonly measurementGuidance = measurementGuidance;
   protected readonly coverageLabels = coverageLabels;
   protected readonly linkMetrics = linkMetrics;
   protected readonly measured = computed(() =>
@@ -52,7 +54,7 @@ export class EngagementSummary {
         ],
       },
       {
-        title: 'Direct web links',
+        title: 'Link requests',
         icon: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
         primary: 'Requests',
         count: linkTotals.requests,

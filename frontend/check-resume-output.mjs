@@ -56,7 +56,7 @@ let browser;
 let editor;
 let recipient;
 let stage;
-let bundle;
+let bundle = approvedBundle(boundaryCases[0]);
 
 async function mount(page) {
   page.setDefaultTimeout(18000);
@@ -111,6 +111,7 @@ before(async () => {
   await editor.goto(origin + '/admin/editor/');
   await editor.getByRole('button', { name: new RegExp(draft.title) }).click();
   await editor.getByRole('button', { name: 'Review and sharing' }).click();
+  await editor.getByRole('button', { name: 'Refresh preview' }).waitFor();
 });
 
 after(async () => {
@@ -274,13 +275,18 @@ for (const item of [...boundaryCases, ...baseCases]) {
     const review = editor.locator('app-review-sharing');
     const paper = review.getByLabel('Paper size');
     const paperValue = String(bundle.document.page.Paper.size);
+    const surfaces = review.locator('.print-pages:not(.planning) [data-print-surface]');
+    await surfaces.first().waitFor();
+    const previousPage = await surfaces.first().elementHandle();
     const response = editor.waitForResponse((item) => new URL(item.url()).pathname === reviewPath);
     if ((await paper.inputValue()) === paperValue)
-      await review.getByRole('button', { name: 'Review saved draft' }).click();
+      await review.getByRole('button', { name: 'Refresh preview' }).click();
     else await paper.selectOption(paperValue);
     const reviewResponse = await response;
     assert.ok(reviewResponse.ok());
-    const surfaces = review.locator('.print-pages:not(.planning) [data-print-surface]');
+    // The response can arrive while the previous preview is still visible, even for identical text.
+    await editor.waitForFunction((page) => !page.isConnected, previousPage);
+    await previousPage.dispose();
     await surfaces.first().waitFor();
     assert.equal(await review.locator('[data-print-issue]').count(), 0);
     const editorPages = (await surfaces.allTextContents()).map(normalized);

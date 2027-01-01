@@ -1,15 +1,34 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { Account } from 'core';
 import { of, Subject } from 'rxjs';
 import { ReviewSharing } from './review-sharing';
 
+const cover = {
+  formatVersion: 1,
+  document: {
+    root: { handle: 'root', role: 'Document', children: [], style: {} },
+    page: {},
+    destinations: [],
+  },
+};
+
 it('loads revision history and prevents review while there are unsaved edits', () => {
   const reviewSharing = vi.fn().mockReturnValue(of([]));
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
-        useValue: { reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canShare: () => true,
+          canApprove: () => true,
+          studio: () => of(cover),
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
       },
     ],
   });
@@ -42,6 +61,7 @@ it('saves only a missing default design and advances the draft before review', (
   const reference = { draft, draftVersion: 2, version: 1 };
   const studio = vi
     .fn()
+    .mockReturnValueOnce(of(cover))
     .mockReturnValueOnce(
       of({ reference: { draft, draftVersion: 1, version: 0 }, design, items: [] }),
     )
@@ -55,9 +75,18 @@ it('saves only a missing default design and advances the draft before review', (
     );
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
-        useValue: { studio, reviewSharing, session: () => ({ page: 'editor', roles: ['User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canShare: () => true,
+          canApprove: () => true,
+          studio,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
       },
     ],
   });
@@ -73,10 +102,13 @@ it('saves only a missing default design and advances the draft before review', (
     Array.from(root.querySelectorAll('button')).find(
       (b) => b.textContent.trim() === 'Review saved draft',
     );
+  expect(studio).toHaveBeenCalledExactlyOnceWith('workspace', 'cover', { draft });
+  expect(fixture.componentInstance['preview']()).toEqual(cover.document);
+  expect(saved).not.toHaveBeenCalled();
   button()?.click();
   expect(saved).toHaveBeenCalledWith(2);
   expect(studio).toHaveBeenNthCalledWith(
-    2,
+    3,
     'workspace',
     'design',
     { draft },
@@ -84,9 +116,138 @@ it('saves only a missing default design and advances the draft before review', (
   );
   fixture.componentRef.setInput('draftVersion', 2);
   fixture.detectChanges();
-  button()?.click();
-  expect(studio).toHaveBeenCalledTimes(3);
+  fixture.componentInstance['reviewDraft']();
+  expect(studio).toHaveBeenCalledTimes(4);
   expect(reviewSharing).toHaveBeenCalledTimes(3);
+});
+
+it('opens the recipient preview while history is pending and keeps it if history fails', () => {
+  const reference = { draft: '08360b71-32f6-4eb1-9f85-a95813a46fbb', draftVersion: 4, version: 2 };
+  const history = new Subject<unknown>();
+  const reviewSharing = vi
+    .fn()
+    .mockReturnValueOnce(history)
+    .mockReturnValueOnce(
+      of({
+        reference,
+        recipient: cover,
+        approval: null,
+        error: null,
+        diagnostics: [],
+      }),
+    );
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: Account,
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canApprove: () => true,
+          canShare: () => true,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReviewSharing);
+  fixture.componentRef.setInput('workspace', 'workspace');
+  fixture.componentRef.setInput('draft', reference.draft);
+  fixture.componentRef.setInput('draftVersion', 4);
+  fixture.componentRef.setInput('savedReference', reference);
+  fixture.detectChanges();
+  expect(reviewSharing).toHaveBeenLastCalledWith(
+    'workspace',
+    reference.draft,
+    'review',
+    undefined,
+    {
+      paper: 0,
+      approvedManual: [],
+    },
+  );
+  expect(fixture.componentInstance['currentReview']()?.reference).toEqual(reference);
+  history.error(new Error('offline'));
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Could not load revision history');
+  expect(fixture.componentInstance['preview']()).toEqual(cover.document);
+  expect(reviewSharing).toHaveBeenCalledTimes(2);
+});
+
+it('renews a saved draft review only when active and unblocked, keeping paper but clearing approvals', () => {
+  const draft = '08360b71-32f6-4eb1-9f85-a95813a46fbb';
+  const design = { schema: 1, root: 'root', nodes: [], unplaced: [] };
+  const first = { draft, draftVersion: 1, version: 1 };
+  const next = { draft, draftVersion: 2, version: 2 };
+  const studio = vi
+    .fn()
+    .mockReturnValueOnce(of({ reference: first, design, items: [] }))
+    .mockReturnValue(of({ reference: next, design, items: [] }));
+  const result = { recipient: null, approval: null, error: null, diagnostics: [] };
+  const reviewSharing = vi
+    .fn()
+    .mockReturnValueOnce(of([]))
+    .mockReturnValueOnce(of({ ...result, reference: first }))
+    .mockReturnValueOnce(of({ ...result, reference: first }))
+    .mockReturnValueOnce(of({ ...result, reference: next }))
+    .mockReturnValue(of({ ...result, reference: first }));
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: Account,
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canShare: () => true,
+          canApprove: () => true,
+          studio,
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['User'] }),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReviewSharing);
+  const component = fixture.componentInstance;
+  fixture.componentRef.setInput('workspace', 'workspace');
+  fixture.componentRef.setInput('draft', draft);
+  fixture.componentRef.setInput('draftVersion', 1);
+  fixture.componentRef.setInput('savedReference', first);
+  fixture.detectChanges();
+  expect(component['currentReview']()?.reference).toEqual(first);
+  component['setPaper']('1');
+  component['approvedManual'].set([{ item: 'entry', field: 'text' }]);
+  fixture.componentRef.setInput('activeView', false);
+  fixture.componentRef.setInput('draftVersion', 2);
+  fixture.detectChanges();
+  expect(component['currentReview']()).toBeNull();
+  expect(studio).toHaveBeenCalledTimes(1);
+  fixture.componentRef.setInput('blocked', true);
+  fixture.componentRef.setInput('activeView', true);
+  fixture.detectChanges();
+  expect(studio).toHaveBeenCalledTimes(1);
+  fixture.componentRef.setInput('blocked', false);
+  fixture.detectChanges();
+  expect(component['currentReview']()?.reference).toEqual(next);
+  expect(reviewSharing).toHaveBeenLastCalledWith('workspace', draft, 'review', undefined, {
+    paper: 1,
+    approvedManual: [],
+  });
+  fixture.componentRef.setInput('activeView', false);
+  fixture.detectChanges();
+  fixture.componentRef.setInput('activeView', true);
+  fixture.detectChanges();
+  expect(studio).toHaveBeenCalledTimes(2);
+
+  // An obsolete response must not trigger a review loop.
+  component['reviewDraft']();
+  fixture.detectChanges();
+  expect(component['currentReview']()).toBeNull();
+  expect(component['message']()).toContain('Could not review');
+  expect(studio).toHaveBeenCalledTimes(3);
 });
 
 it('requires confirmation and publishes only the selected approved revision with the current token', () => {
@@ -110,9 +271,18 @@ it('requires confirmation and publishes only the selected approved revision with
     );
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
-        useValue: { reviewSharing, session: () => ({ page: 'editor', roles: ['Admin', 'User'] }) },
+        useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canShare: () => true,
+          canApprove: () => true,
+          studio: () => of(cover),
+          reviewSharing,
+          session: () => ({ page: 'editor', roles: ['Admin', 'User'] }),
+        },
       },
     ],
   });
@@ -121,8 +291,8 @@ it('requires confirmation and publishes only the selected approved revision with
   fixture.componentRef.setInput('draft', draft);
   fixture.componentRef.setInput('draftVersion', 4);
   fixture.detectChanges();
-  expect(fixture.nativeElement.textContent).toContain('Select an approved revision');
-  fixture.componentInstance['selected'].set(revision);
+  expect(fixture.nativeElement.querySelector('.publication')).toBeNull();
+  fixture.componentInstance['selectRevision'](revision, null, []);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
   const click = (label: string) => {
@@ -192,6 +362,9 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
         pdfReady: false,
       });
     });
+  const measurementPolicy = vi
+    .fn()
+    .mockReturnValue(of({ available: true, automatic: true, pdfLinks: true }));
   const deliveryControls = vi
     .fn()
     .mockReturnValueOnce(of(requested))
@@ -201,10 +374,16 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     .mockReturnValueOnce(of([{ ...link, disabled: true }]));
   TestBed.configureTestingModule({
     providers: [
+      provideRouter([]),
       {
         provide: Account,
         useValue: {
+          activeSpace: () => undefined,
+          canEdit: () => true,
+          canShare: () => true,
+          canApprove: () => true,
           reviewSharing,
+          measurementPolicy,
           deliveryControls,
           session: () => ({ page: 'editor', roles: ['User'] }),
         },
@@ -217,22 +396,23 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   fixture.componentRef.setInput('draftVersion', 1);
   fixture.componentRef.setInput('activeView', false);
   fixture.detectChanges();
-  fixture.componentInstance['selected'].set(revision);
-  fixture.componentInstance['frozen'].set({
-    root: { handle: 'root', role: 'Document', children: [], style: {} },
-    page: {},
-    destinations: [
-      { handle: 'portfolio', destination },
-      { handle: 'portfolio-again', destination },
-    ],
-  });
+  fixture.componentInstance['selectRevision'](
+    revision,
+    {
+      root: { handle: 'root', role: 'Document', children: [], style: {} },
+      page: {},
+      destinations: [
+        { handle: 'portfolio', destination },
+        { handle: 'portfolio-again', destination },
+      ],
+    },
+    [],
+  );
   fixture.detectChanges();
 
   const root: HTMLElement = fixture.nativeElement;
-  expect(root.querySelector('.publication')?.textContent).toContain('Only an administrator');
-  const publish = root.querySelector<HTMLButtonElement>('.publication button');
-  expect(publish?.textContent?.trim()).toBe('Set as default resume');
-  expect(publish?.disabled).toBe(true);
+  expect(root.querySelector('.publication')).toBeNull();
+  expect(root.querySelector('.sharing')).toBeNull();
   expect(reviewSharing).toHaveBeenCalledTimes(1);
   const click = (scope: ParentNode, label: string) => {
     const button = Array.from(scope.querySelectorAll('button')).find(
@@ -242,14 +422,23 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     button?.click();
     fixture.detectChanges();
   };
+  click(root, 'Manage sharing');
+  expect(root.querySelector('.review-preview')).toBeNull();
+  expect(root.querySelector('.sharing')).not.toBeNull();
   const checkbox = () =>
     Array.from(root.querySelectorAll<HTMLLabelElement>('label'))
       .find((label) => label.textContent.includes('Web page activity'))
       ?.querySelector('input');
   expect(checkbox()?.checked).toBe(false);
+  expect(root.textContent).toContain('Selected activity is measured automatically');
   expect(root.textContent).toContain('Placement 1 of 2');
   expect(root.textContent).toContain('Placement 2 of 2');
   checkbox()?.click();
+  const pdfLinks = Array.from(root.querySelectorAll('label'))
+    .find((label) => label.textContent.includes('Links in hosted and downloaded PDFs'))
+    ?.querySelector('input');
+  expect(pdfLinks?.matches(':disabled')).toBe(false);
+  pdfLinks?.click();
   const mode = root.querySelector<HTMLSelectElement>('.destination select');
   if (!mode) throw new Error('Missing link choice');
   mode.value = 'Unmeasured';
@@ -262,7 +451,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     'create-share',
     undefined,
     expect.objectContaining({
-      measurement: 'WebActivity',
+      measurement: 'WebActivity, PdfLinkRequests',
       links: [{ slot: 'portfolio', mode: 'Unmeasured' }],
     }),
   );
@@ -276,6 +465,15 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   const [second, first] = Array.from(root.querySelectorAll('.delivery'));
   const staging = new Subject<void>();
   reviewSharing.mockReturnValueOnce(staging);
+  expect(first.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(true);
+  click(first, 'More');
+  expect(first.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(false);
+  expect(second.querySelector<HTMLElement>('.copy-options')?.hidden).toBe(true);
+  click(first, 'Withdraw link');
+  expect(first.textContent).toContain('Confirm withdrawal');
+  expect(second.textContent).not.toContain('Confirm withdrawal');
+  click(first, 'Cancel');
+  expect(first.textContent).not.toContain('Confirm withdrawal');
   click(first, 'Prepare hosted PDF');
   expect(first.textContent).toContain('Preparing hosted PDF...');
   expect(second.textContent).toContain('Prepare hosted PDF');
@@ -289,6 +487,7 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
   expect(first.textContent).toContain(destination);
   click(first, 'Turn off measurement');
   expect(first.textContent).toContain('Measurement turned off');
+  expect(first.textContent).toContain('To measure future activity, create a new link');
   expect(first.querySelector('a[href^="/r/"]')).not.toBeNull();
   click(first, 'Disable link');
   expect(first.textContent).toContain('Disabled');
@@ -306,4 +505,10 @@ it('keeps measurement and destination decisions separate per issued copy', () =>
     'disable-link',
     occurrence,
   );
+  click(root, 'Back to review');
+  measurementPolicy.mockReturnValue(of({ available: false, automatic: false }));
+  click(root, 'Manage sharing');
+  expect(root.querySelector('details')?.open).toBe(true);
+  expect(root.textContent).toContain('Measurement is disabled on this server');
+  expect(checkbox()?.matches(':disabled')).toBe(true);
 });

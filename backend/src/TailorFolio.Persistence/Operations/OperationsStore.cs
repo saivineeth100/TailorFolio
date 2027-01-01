@@ -5,22 +5,17 @@ namespace TailorFolio.Persistence.Operations;
 
 public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOperations
 {
-    internal static async Task<bool> AuthorizeWebAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
+    internal static async Task<bool> AuthorizeWebAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token,
+        Capability capability = Capability.Edit, Guid? draft = null)
     {
         if (owner.Client != "web") return false;
         await db.SetOwnerAsync(owner.Actor, token);
-        return await OperationsStore.AuthorizeAsync(db, owner, clock, token) is not null;
+        return await WorkspaceAccess.ResolveAsync(db, owner, clock, capability, token, draft) is not null;
     }
 
-    internal static async Task<Workspace?> AuthorizeAsync(AccountContext db, Owner owner, TimeProvider clock, CancellationToken token)
-    {
-        await db.LockOwnerAsync(owner.Actor, token);
-        var now = clock.GetUtcNow();
-        return await db.Workspaces.AsNoTracking().SingleOrDefaultAsync(w =>
-            w.Id == owner.Workspace && w.OwnerId == owner.Actor &&
-            db.Users.Any(u => u.Id == owner.Actor && u.EmailConfirmed && (u.LockoutEnd == null || u.LockoutEnd <= now)) &&
-            db.UserRoles.Any(r => r.UserId == owner.Actor && r.RoleId == "User"), token);
-    }
+    internal static Task<Workspace?> AuthorizeAsync(AccountContext db, Owner owner, TimeProvider clock,
+        CancellationToken token, Capability capability = Capability.Read) =>
+        WorkspaceAccess.ResolveAsync(db, owner, clock, capability, token);
 
     private IQueryable<OperationReceipt> Receipts(string actor, string client) =>
         db.Receipts.AsNoTracking().Where(r => r.Actor == actor && r.Client == client && r.Operation == Commands.Operation);
@@ -65,7 +60,7 @@ public sealed class OperationsStore(AccountContext db, TimeProvider clock) : IOp
         if (owner.Client != "web") return new(null, "NOT_FOUND");
         await using var tx = await db.Database.BeginTransactionAsync(token);
         await db.SetOwnerAsync(owner.Actor, token);
-        var workspace = await AuthorizeAsync(db, owner, clock, token);
+        var workspace = await AuthorizeAsync(db, owner, clock, token, Capability.Owner);
         if (workspace is null) return new(null, "NOT_FOUND");
         if (batch.Key == Guid.Empty) return new(null, "INVALID_CHANGE");
         var commands = Commands.Normalize(batch);

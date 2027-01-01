@@ -57,6 +57,8 @@ function editor(initial = version(1), loadPreview = false) {
   view.componentRef.setInput('workspace', workspace);
   view.componentRef.setInput('id', id);
   view.componentRef.setInput('entries', entries);
+  // Exercise the secondary field editor independently of the design library.
+  view.componentInstance['mode'].set('Content');
   const root: HTMLElement = view.nativeElement;
   const update = () => view.detectChanges();
   update();
@@ -85,7 +87,7 @@ function editor(initial = version(1), loadPreview = false) {
     http.expectOne('/v1/auth/csrf').flush({ token: 'fixture-token' });
     return http.expectOne({ method: 'POST', url: path + '/commands' });
   }
-  return { click, write, root, update, http, request, offlinePreview };
+  return { click, write, root, update, http, request, offlinePreview, view };
 }
 
 it('stages per-field edits, reset, hide, lock, preferences and accessible reorder, then retries the same save', () => {
@@ -321,10 +323,7 @@ it('inspects the exact mapped field and labels local wording as provisional', ()
   expect(root.querySelector('[data-inspector]')?.textContent?.trim()).toBe('Description');
   expect(root.querySelector('textarea')?.value).toBe('Credential description');
   expect(root.querySelector('.selected-text')).toBe(fragment);
-  click('Preview');
-  expect(root.querySelector('.selected-text')).toBeNull();
-  click('Content');
-  expect(root.querySelector('.selected-text')).toBe(fragment);
+
   expect(root.querySelector('.diagnostics')?.textContent).toContain('A profile value changed.');
   const control = root.querySelector('textarea');
   control?.focus();
@@ -351,8 +350,9 @@ it('opens tailoring for a job-linked resume and reloads accepted wording through
   const proposal = 'bbbef284-c364-43d1-b36a-3a2a0e5a09a1';
   const initial = version(1);
   const linked = { ...initial, draft: { ...initial.draft, application: job } };
-  const { click, root, http, update, offlinePreview } = editor(linked);
-  click('Tailoring');
+  const { click, root, http, update, offlinePreview, view } = editor(linked);
+  view.componentInstance['open']('Tailoring');
+  update();
   http.expectOne('/v1/workspaces/' + workspace + '/context/jobs/' + job).flush({
     version: 1,
     value: {
@@ -407,7 +407,8 @@ it('opens tailoring for a job-linked resume and reloads accepted wording through
   ]);
   http.expectOne(path).flush({ ...changed, draft: { ...changed.draft, application: job } });
   update();
-  click('Content');
+  view.componentInstance['open']('Content');
+  update();
   offlinePreview();
   update();
   expect(root.querySelector('textarea')?.value).toBe('Built a deployment dashboard');

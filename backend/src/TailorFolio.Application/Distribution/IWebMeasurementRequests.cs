@@ -5,6 +5,7 @@ public interface IWebMeasurementRequests
 {
     Task<WebPageRequestReceipt?> RecordAsync(string reference, WebNavigationConsent consent, CancellationToken token);
     Task<bool> RecordVisibilityAsync(string reference, WebNavigationConsent consent, CancellationToken token);
+    Task<bool> RecordPdfLinkAsync(PdfLinkTicket ticket, WebMeasurementScope scope, CancellationToken token);
     Task<bool> RecordLinkAsync(string reference, WebNavigationConsent consent, string slot, Guid intent, CancellationToken token);
     Task RecordPixelAsync(string reference, WebNavigationConsent consent, CancellationToken token);
 }

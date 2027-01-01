@@ -3,7 +3,7 @@
   @let range = applied();
   <header>
     <div>
-      <h3>Engagement report</h3>
+      <h1>Engagement report</h1>
       <p class="dates">
         {{ range.from | date: 'MMM d, y' }} &ndash; {{ range.through | date: 'MMM d, y' }} &middot;
         {{ range.timeZone }}
@@ -62,7 +62,7 @@
     [hidden]="!editing()"
     [formGroup]="filters"
     (ngSubmit)="apply()"
-    (keydown.escape)="toggleFilters(); toggle.focus()"
+    (keydown.escape)="$event.preventDefault(); toggleFilters(); toggle.focus()"
   >
     <div class="filters">
       <label>From <input type="date" formControlName="from" required /></label>
@@ -106,7 +106,7 @@
       } @else {
         Select a copy to filter its links.
       }
-      Placement and classification apply only to direct link requests.
+      Placement and classification apply to web and PDF link requests.
     </p>
     @if (issue()) {
       <p role="alert">{{ issue() }}</p>

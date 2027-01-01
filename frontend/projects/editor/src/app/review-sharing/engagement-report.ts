@@ -31,6 +31,8 @@ export const pdfMetrics = [
 
 export const linkMetrics = [
   ['requests', 'Requests'],
+  ['webRequests', 'Web link requests'],
+  ['pdfRequests', 'PDF link requests'],
   ['first', 'First clicks'],
   ['repeat', 'Repeat clicks'],
   ['firstObserved', 'First observed clicks'],

@@ -24,6 +24,8 @@ import {
   merge,
   of,
   startWith,
+  Subject,
+  type Observable,
   switchMap,
   take,
   takeUntil,
@@ -37,6 +39,7 @@ type Notice = { text: string; challenge: string; expiresAt: string; sessionScope
 type Choice =
   | { kind: 'hidden' }
   | { kind: 'available'; notice: Notice }
+  | { kind: 'automatic'; text: string }
   | { kind: 'sending' }
   | { kind: 'finished'; message: string };
 
@@ -47,6 +50,7 @@ export const measurementRequestOptions = {
 } as const;
 const unavailable = 'Activity measurement is unavailable.';
 const maxTokenLength = 4096;
+const optOutKey = 'tailorfolio.measurement-off';
 const sessionStorageKey = 'tailorfolio.web-measurement-session';
 const minForegroundMs = 1_000;
 const maxNavigationMs = 30 * 60 * 1_000;
@@ -67,6 +71,7 @@ function isToken(value: unknown): value is string {
 
 @Component({
   selector: 'app-measurement-choice',
+  host: { '(window:storage)': 'preferenceChanged($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './measurement-choice.html',
   styleUrl: './measurement-choice.scss',
@@ -78,6 +83,8 @@ export class MeasurementChoice implements OnInit {
   readonly viewerConsent = output<MeasurementConsent>();
   readonly downloadConsent = output<MeasurementConsent>();
   readonly linkConsent = output<MeasurementConsent>();
+  readonly stopped = output<void>();
+  private readonly stop = new Subject<void>();
   private readonly available = toObservable(this.resumeAvailable);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
@@ -85,7 +92,61 @@ export class MeasurementChoice implements OnInit {
   protected readonly choice = signal<Choice>({ kind: 'hidden' });
 
   ngOnInit() {
+    const browser = this.document.defaultView;
+    const navigator = browser?.navigator;
+    if (
+      navigator?.doNotTrack === '1' ||
+      (navigator && 'globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true)
+    )
+      return;
     this.loadNotice();
+  }
+
+  protected toggleAutomatic() {
+    const current = this.choice();
+    if (current.kind !== 'automatic') return;
+    const turningOff = !!current.text;
+    this.saveRedirectPreference(turningOff);
+    try {
+      const storage = this.document.defaultView?.localStorage;
+      if (turningOff) storage?.setItem(optOutKey, '1');
+      else storage?.removeItem(optOutKey);
+    } catch {
+      // Keep the current page usable with storage blocked.
+    }
+    if (turningOff) this.stopAutomatic();
+    else this.loadNotice();
+  }
+
+  private saveRedirectPreference(off: boolean) {
+    // PDF applications open links in the browser before Angular can read local storage.
+    try {
+      this.document.cookie =
+        'tf-measurement-off=' +
+        (off ? '1; Max-Age=31536000' : '; Max-Age=0') +
+        '; Path=/l/pdf/; SameSite=Lax' +
+        (this.document.location.protocol === 'https:' ? '; Secure' : '');
+    } catch {
+      // Browser privacy controls can restrict cookies.
+    }
+  }
+
+  protected preferenceChanged(event: StorageEvent) {
+    const current = this.choice();
+    if (
+      event.key === optOutKey &&
+      event.newValue === '1' &&
+      current.kind === 'automatic' &&
+      current.text
+    ) {
+      this.stopAutomatic();
+    }
+  }
+
+  private stopAutomatic() {
+    this.stop.next();
+    this.stopped.emit();
+    this.choice.set({ kind: 'automatic', text: '' });
   }
 
   protected decline() {
@@ -106,15 +167,20 @@ export class MeasurementChoice implements OnInit {
 
     this.choice.set({ kind: 'sending' });
     const url = this.measurementPath();
-    const viewer = this.surface() === 'viewer';
     const { challenge, sessionScope } = current.notice;
-    const session = viewer ? null : this.readSession(sessionScope);
-    this.http
-      .post<unknown>(
-        url,
-        { challenge, accepted: true, ...(session ? { session } : {}) },
-        measurementRequestOptions,
-      )
+    const session = this.readSession(sessionScope);
+    const authorization = this.http.post<unknown>(
+      url,
+      { challenge, accepted: true, ...(session ? { session } : {}) },
+      measurementRequestOptions,
+    );
+    this.measure(authorization, sessionScope);
+  }
+
+  private measure(authorization: Observable<unknown>, sessionScope?: string) {
+    const url = this.measurementPath();
+    const viewer = this.surface() === 'viewer';
+    authorization
       .pipe(
         switchMap((response) => {
           if (!hasCurrentExpiry(response) || !('proof' in response) || !isToken(response.proof)) {
@@ -132,6 +198,7 @@ export class MeasurementChoice implements OnInit {
             'viewerActivityAllowed' in response &&
             response.viewerActivityAllowed === false
           ) {
+            if ('pdfLinksAllowed' in response && response.pdfLinksAllowed === true) return EMPTY;
             return of(downloadAllowed ? downloadMessage : unavailable);
           }
           const linkAllowed = !viewer && 'linkAllowed' in response && response.linkAllowed === true;
@@ -211,9 +278,14 @@ export class MeasurementChoice implements OnInit {
             );
         }),
         catchError(() => of(unavailable)),
+        takeUntil(this.stop),
         takeUntilDestroyed(this.destroy),
       )
-      .subscribe((message) => this.choice.set({ kind: 'finished', message }));
+      .subscribe((message) => {
+        if (this.choice().kind !== 'automatic' || message === unavailable) {
+          this.choice.set({ kind: 'finished', message });
+        }
+      });
   }
 
   private waitForForeground(expiresAt: number) {
@@ -251,10 +323,23 @@ export class MeasurementChoice implements OnInit {
           hasCurrentExpiry(response) &&
           'notice' in response &&
           typeof response.notice === 'string' &&
-          response.notice.trim().length > 0 &&
-          'challenge' in response &&
-          isToken(response.challenge)
+          response.notice.trim().length > 0
         ) {
+          if ('automatic' in response && response.automatic != null) {
+            const grant = response.automatic;
+            if (!hasCurrentExpiry(grant) || !('proof' in grant) || !isToken(grant.proof)) return;
+            let optedOut = false;
+            try {
+              optedOut = this.document.defaultView?.localStorage.getItem(optOutKey) === '1';
+            } catch {
+              // A visitor can still stop measurement on this page.
+            }
+            if (optedOut) this.saveRedirectPreference(true);
+            this.choice.set({ kind: 'automatic', text: optedOut ? '' : response.notice });
+            if (!optedOut) this.measure(of(grant));
+            return;
+          }
+          if (!('challenge' in response) || !isToken(response.challenge)) return;
           this.choice.set({
             kind: 'available',
             notice: {

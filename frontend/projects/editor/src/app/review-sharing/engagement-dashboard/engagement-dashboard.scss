@@ -18,7 +18,7 @@ header {
   margin-bottom: 1.5rem;
   gap: 1.1rem;
 }
-h3 {
+h1 {
   margin: 0 0 0.25rem;
   font-size: clamp(1.5rem, 3vw, 1.9rem);
   letter-spacing: -0.04em;
@@ -27,7 +27,7 @@ p {
   margin: 0;
 }
 .dates {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 .periods,
 .outline,

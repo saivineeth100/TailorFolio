@@ -7,7 +7,16 @@ const revision = '00000000-0000-4000-8000-000000000001';
 const workspace = '00000000-0000-4000-8000-000000000002';
 const copy = 'aaaaaaaa-0000-4000-8000-000000000003';
 const occurrence = '00000000-0000-4000-8000-000000000004';
-const counts = { requests: 2, first: 0, repeat: 0, firstObserved: 0, automated: 1, unknown: 1 };
+const counts = {
+  requests: 2,
+  webRequests: 1,
+  pdfRequests: 1,
+  first: 0,
+  repeat: 0,
+  firstObserved: 0,
+  automated: 1,
+  unknown: 1,
+};
 const report = {
   asOf: '2026-12-29T10:00:00Z',
   awaitingClassification: 1,
@@ -84,6 +93,8 @@ it('reports partial and disabled coverage and scopes repeated queries to the sel
   expect(read).not.toHaveBeenCalled();
   click('Load report');
   expect(root.textContent).toContain('Partial history');
+  expect(root.textContent).toContain('PDF link requests');
+  expect(root.textContent).toContain('Web link requests');
   expect(root.textContent).toContain('Measurement disabled');
   expect(root.textContent).not.toContain('Offline opens');
   click('Show breakdown');
@@ -154,6 +165,23 @@ it('uses today in the selected zone for rolling periods across leap day', () => 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('uses Escape to cancel filters without dismissing the review dialog', () => {
+  const { root, click, change, fixture } = setup();
+  click('Filters');
+  const classification = root.querySelectorAll('select')[2];
+  change(classification, 'Unknown');
+  click('Apply filters');
+  click('Filters');
+  change(classification, '');
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  classification.dispatchEvent(escape);
+  fixture.detectChanges();
+  expect(escape.defaultPrevented).toBe(true);
+  expect(root.querySelector('form')?.hidden).toBe(true);
+  expect(root.querySelector('.scope')?.textContent).toContain('Unknown');
+  expect(document.activeElement).toBe(root.querySelector('[aria-controls="report-filters"]'));
 });
 
 it('keeps the last report when cancelling invalid filters', () => {

@@ -28,6 +28,7 @@ public sealed class WebLinkQueue(AccountContext db, TimeProvider clock, Measurem
             .ThenBy(row => row.Distribution).ThenBy(row => row.Occurrence).ThenBy(row => row.Intent).Take(BatchSize);
         var current = db.Set<CurrentWebLink>();
         var eligible = pending.Where(row => policy.Available && row.PolicyVersion == policy.Version &&
+            (!row.FromPdf || policy.Automatic) &&
             row.DetailUntil > now && current.Any(link => link.WorkspaceId == row.WorkspaceId &&
                 link.Distribution == row.Distribution && link.Occurrence == row.Occurrence && link.Revision == row.Revision &&
                 link.PolicyVersion == row.PolicyVersion && link.CollectionVersion == row.CollectionVersion &&

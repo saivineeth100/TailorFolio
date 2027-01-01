@@ -80,8 +80,10 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
       const panel = page.locator('.report-panel:focus');
       await panel.waitFor();
       const top = Math.round((await panel.boundingBox()).y);
-      const toolbar = await page.locator('header.toolbar').boundingBox();
-      assert.ok(top >= 0 && top <= Math.max(0, toolbar.y + toolbar.height));
+      assert.equal(new URL(page.url()).searchParams.get('view'), 'engagement');
+      assert.equal(await page.locator('.review').count(), 0);
+      assert.equal(await page.locator('app-fork-editor > header.toolbar').isVisible(), false);
+      assert.ok(top >= 0 && top < 80);
       const heading = page.getByRole('heading', { name: 'Engagement report' });
       const bounds = await heading.boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 900);
@@ -115,9 +117,9 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
       await checkFilters(page, report);
       await button('Hide breakdown').click();
       await button('Back to sharing').click();
-      await page.locator('#review-heading:focus').waitFor();
+      await page.locator('#sharing-title:focus').waitFor();
     }
-    const report = page.getByRole('region', { name: 'Engagement report' });
+    const report = await loadReport(page, 'View engagement report');
     await button('Filters').click();
     const through = report.getByLabel('Through');
     const end = await through.inputValue();
@@ -133,6 +135,8 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
     await report.locator('.dates').filter({ hasText: 'America/Los_Angeles' }).waitFor();
     await button('Show breakdown').click();
     await expectMetrics(report, totals);
+    await button('Back to sharing').click();
+    await button('More').click();
     await button('Delivery settings').click();
     await button('Turn off measurement').click();
     await page.getByText('Measurement turned off', { exact: true }).waitFor();
@@ -144,7 +148,8 @@ test('dashboard shows processed activity on desktop and mobile and keeps disable
     assert.equal(notice.status(), 404);
     await guest.locator('a[data-resume-link]').first().waitFor();
     assert.equal(await guest.getByRole('button', { name: 'Allow measurement' }).count(), 0);
-    await loadReport(page);
+    await loadReport(page, 'View engagement report');
+    await button('Show breakdown').click();
     await report.getByText(/Measurement disabled/).waitFor();
     await expectMetrics(report, totals);
     assert.deepEqual(unexpected, []);

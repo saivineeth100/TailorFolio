@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { inject, Service, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 import {
   type Observable,
   catchError,
@@ -18,6 +18,108 @@ const requestTimeoutMs = 20_000;
 // The PDF broker allows 75 seconds for staging. Leave time for transport and activation.
 const renderTimeoutMs = 90_000;
 
+export type WorkspaceRole = string;
+export interface CustomRole {
+  name: string;
+  rights: string[];
+  version: string;
+}
+export interface Assignment {
+  email: string;
+  draft: string;
+  role: string;
+}
+export interface PermissionPanel {
+  roles: CustomRole[];
+  assignments: Assignment[];
+  history: {
+    actor: string;
+    subject: string;
+    action: string;
+    before: string | null;
+    after: string | null;
+    at: string;
+  }[];
+}
+interface AccessMap {
+  rights: string[];
+  overrides: Record<string, string[]>;
+}
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+function accessMap(value: unknown): value is AccessMap {
+  return (
+    object(value) &&
+    strings(value['rights']) &&
+    object(value['overrides']) &&
+    Object.values(value['overrides']).every(strings)
+  );
+}
+function siteRights(value: unknown) {
+  return strings(value)
+    ? value.filter((r) => ['Directory', 'Audit', 'ManageUsers'].includes(r))
+    : [];
+}
+
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+  owned: boolean;
+  access?: AccessMap;
+  canPublish?: boolean;
+  canDelete?: boolean;
+}
+export interface WorkspaceMember {
+  email: string;
+  role: WorkspaceRole;
+  fixed: boolean;
+}
+export interface SavedVersion {
+  id: string;
+  draft: string;
+  title: string;
+  name?: string | null;
+  number: number;
+  draftVersion: number;
+  designVersion: number;
+  created: string;
+  published: boolean;
+  activeLinks: number;
+  links: number;
+}
+function workspaceRole(value: unknown): value is WorkspaceRole {
+  return typeof value === 'string' && !!value.trim() && value.length <= 48;
+}
+function space(value: unknown): value is WorkspaceInfo {
+  return (
+    object(value) &&
+    id(value['id']) &&
+    typeof value['name'] === 'string' &&
+    workspaceRole(value['role']) &&
+    (value['access'] === undefined || accessMap(value['access'])) &&
+    typeof value['owned'] === 'boolean' &&
+    (value['canDelete'] === undefined || typeof value['canDelete'] === 'boolean') &&
+    (value['canPublish'] === undefined || typeof value['canPublish'] === 'boolean')
+  );
+}
+function version(value: unknown): value is SavedVersion {
+  return (
+    object(value) &&
+    id(value['id']) &&
+    id(value['draft']) &&
+    typeof value['title'] === 'string' &&
+    (value['name'] == null || typeof value['name'] === 'string') &&
+    typeof value['created'] === 'string' &&
+    Number.isFinite(Date.parse(value['created'])) &&
+    typeof value['published'] === 'boolean' &&
+    ['number', 'draftVersion', 'designVersion', 'activeLinks', 'links'].every((key) =>
+      Number.isSafeInteger(value[key]),
+    )
+  );
+}
+
 export type Destination = 'admin' | 'users' | 'editor';
 export type AuthAction =
   'login' | 'logout' | 'register' | 'verify-email' | 'forgot-password' | 'reset-password';
@@ -28,6 +130,7 @@ export interface Member {
   roles: Role[];
   emailConfirmed: boolean;
   locked: boolean;
+  demo?: boolean;
 }
 export interface Defaults {
   paper: 'a4' | 'letter';
@@ -59,6 +162,7 @@ function member(value: unknown): value is Member {
     (value['email'] == null || typeof value['email'] === 'string') &&
     roles(value['roles']) &&
     typeof value['emailConfirmed'] === 'boolean' &&
+    (value['demo'] === undefined || typeof value['demo'] === 'boolean') &&
     typeof value['locked'] === 'boolean'
   );
 }
@@ -79,11 +183,22 @@ export class Account {
   private readonly http = inject(HttpClient);
   private readonly state = signal<State>({ page: 'checking' });
   readonly session = this.state.asReadonly();
+  private readonly delegated = signal<string[]>([]);
+  readonly siteAdmin = computed(() => {
+    const state = this.session();
+    return 'roles' in state && state.roles.includes('Admin');
+  });
+  hasSite(right?: string) {
+    return (
+      this.siteAdmin() || (right ? this.delegated().includes(right) : this.delegated().length > 0)
+    );
+  }
   private readonly stop = new Subject<void>();
   private readonly superseded = new Subject<void>();
   private destination: Destination = 'editor';
 
   private lock(page: 'checking' | 'login' | 'forbidden' | 'denied') {
+    this.delegated.set([]);
     this.state.set({ page });
     this.stop.next();
   }
@@ -105,9 +220,15 @@ export class Account {
           !object(data) ||
           !id(data['userId']) ||
           !roles(data['roles']) ||
-          !data['roles'].includes(scope === 'editor' ? 'User' : 'Admin')
+          (!data['roles'].includes(scope === 'editor' ? 'User' : 'Admin') &&
+            !(
+              scope === 'admin' &&
+              data['roles'].includes('User') &&
+              siteRights(data['siteRights']).length
+            ))
         )
           throw new Error('Invalid session');
+        this.delegated.set(siteRights(data['siteRights']));
         this.state.set({ page: target, id: data['userId'], roles: data['roles'] });
         return true;
       }),
@@ -134,8 +255,30 @@ export class Account {
   heartbeat(verifyAccess = false) {
     const current = this.state();
     if (!('id' in current)) return of(null);
+    const active = this.activeSpace();
     const scope = current.page === 'editor' ? 'editor' : 'admin';
     return this.readSession(verifyAccess ? scope : undefined).pipe(
+      switchMap((session) => {
+        if (current.page !== 'editor' || !active || active.owned) return of(session);
+        // Revoke the open view when the user loses membership or their role changes.
+        return this.http.get<unknown>('/v1/workspaces/current').pipe(
+          map((data) => {
+            if (
+              !object(data) ||
+              !Array.isArray(data['spaces']) ||
+              !data['spaces'].some(
+                (item) =>
+                  space(item) &&
+                  item.id === active.id &&
+                  item.role === active.role &&
+                  JSON.stringify(item.access) === JSON.stringify(active.access),
+              )
+            )
+              return null;
+            return session;
+          }),
+        );
+      }),
       timeout(15000),
       takeUntil(this.stop),
       tap((data) => {
@@ -143,7 +286,13 @@ export class Account {
           !object(data) ||
           data['userId'] !== current.id ||
           !roles(data['roles']) ||
-          !data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin') ||
+          JSON.stringify(siteRights(data['siteRights'])) !== JSON.stringify(this.delegated()) ||
+          (!data['roles'].includes(current.page === 'editor' ? 'User' : 'Admin') &&
+            !(
+              current.page !== 'editor' &&
+              data['roles'].includes('User') &&
+              this.delegated().length
+            )) ||
           (verifyAccess && current.roles.includes('Admin') && !data['roles'].includes('Admin'))
         )
           this.lock('forbidden');
@@ -223,17 +372,198 @@ export class Account {
     );
   }
 
-  workspace() {
-    return this.protect('editor', () =>
-      this.http.get<unknown>('/v1/workspaces/current').pipe(
-        map((data) => {
-          if (!object(data) || !id(data['id'])) throw new Error('Invalid workspace');
-          return data['id'];
+  readonly spaces = signal<readonly WorkspaceInfo[]>([]);
+  readonly directoryOpen = signal(false);
+  readonly missingSpace = signal(false);
+  readonly activeSpace = signal<WorkspaceInfo | undefined>(undefined);
+  private allows(right: string, draft?: string) {
+    const space = this.activeSpace();
+    const access = space?.access;
+    if (access) return ((draft && access.overrides[draft]) || access.rights).includes(right);
+    return (
+      !space ||
+      space.role === 'Admin' ||
+      (right === 'Approve' ? space.role === 'Reviewer' : space.role === 'Editor')
+    );
+  }
+  canEdit(draft?: string) {
+    return this.allows('Edit', draft);
+  }
+  canApprove(draft?: string) {
+    return this.allows('Approve', draft);
+  }
+  canShare(draft?: string) {
+    return this.allows('Share', draft);
+  }
+  readonly hasSharing = computed(
+    () =>
+      this.canShare() ||
+      Object.values(this.activeSpace()?.access?.overrides ?? {}).some((r) => r.includes('Share')),
+  );
+
+  private permissionPath(workspace?: string) {
+    return (workspace ? this.spacePath(workspace) : '/v1/admin') + '/permissions';
+  }
+
+  permissions(workspace?: string) {
+    return this.protect(workspace ? 'editor' : 'users', () =>
+      this.http.get<PermissionPanel>(this.permissionPath(workspace)).pipe(
+        map((panel) => {
+          if (
+            !Array.isArray(panel?.roles) ||
+            !panel.roles.every(
+              (r) => workspaceRole(r?.name) && strings(r.rights) && id(r.version),
+            ) ||
+            !Array.isArray(panel.assignments) ||
+            !panel.assignments.every(
+              (a) => typeof a?.email === 'string' && id(a.draft) && workspaceRole(a.role),
+            ) ||
+            !Array.isArray(panel.history) ||
+            !panel.history.every(
+              (h) =>
+                typeof h?.actor === 'string' &&
+                typeof h.subject === 'string' &&
+                typeof h.action === 'string' &&
+                Number.isFinite(Date.parse(h.at)),
+            )
+          )
+            throw new Error('Invalid permissions');
+          return panel;
+        }),
+      ),
+    );
+  }
+  savePermissions(workspace: string | undefined, section: 'roles' | 'assignments', body: object) {
+    return this.protect(workspace ? 'editor' : 'users', () =>
+      this.write('PUT', this.permissionPath(workspace) + '/' + section, body).pipe(
+        map((response) => {
+          if (response.status !== 204) throw new Error('Unconfirmed permission change');
         }),
       ),
     );
   }
 
+  workspace() {
+    return this.protect('editor', () =>
+      this.http.get<unknown>('/v1/workspaces/current').pipe(
+        map((data) => {
+          if (!object(data) || !id(data['id'])) throw new Error('Invalid workspace');
+          const spaces = data['spaces'] ?? [];
+          if (!Array.isArray(spaces) || !spaces.every(space)) throw new Error('Invalid directory');
+          const query = new URLSearchParams(location.search);
+          const requested = query.get('workspace');
+          const active = spaces.find((item) => item.id === (requested ?? data['id']));
+          this.missingSpace.set(!!requested && !active);
+          this.directoryOpen.set(query.get('view') === 'workspaces' || this.missingSpace());
+          this.spaces.set(spaces);
+          this.activeSpace.set(active);
+          return active?.id ?? data['id'];
+        }),
+      ),
+    );
+  }
+
+  createSpace(name: string) {
+    return this.protect('editor', () =>
+      this.write('POST', '/v1/workspaces', { name }).pipe(
+        map(({ body }) => {
+          if (!space(body)) throw new Error('Invalid workspace');
+          return body;
+        }),
+      ),
+    );
+  }
+
+  updateSpace(space: WorkspaceInfo, name: string | null) {
+    return this.protect('editor', () =>
+      this.write(name === null ? 'DELETE' : 'PUT', this.spacePath(space.id), {
+        expectedName: space.name,
+        ...(name === null ? {} : { name }),
+      }).pipe(
+        map(({ status }) => {
+          if (status !== 204) throw new Error('Workspace update not confirmed');
+          if (name !== null) {
+            const updated = { ...space, name };
+            this.spaces.update((items) =>
+              items.map((item) => (item.id === space.id ? updated : item)),
+            );
+            if (this.activeSpace()?.id === space.id) this.activeSpace.set(updated);
+          }
+        }),
+      ),
+    );
+  }
+
+  members(workspace: string) {
+    return this.protect('editor', () =>
+      this.http.get<unknown>(this.spacePath(workspace) + '/members').pipe(
+        map((data) => {
+          if (
+            !Array.isArray(data) ||
+            !data.every(
+              (m): m is WorkspaceMember =>
+                object(m) &&
+                typeof m['email'] === 'string' &&
+                workspaceRole(m['role']) &&
+                typeof m['fixed'] === 'boolean',
+            )
+          )
+            throw new Error('Invalid members');
+          return data;
+        }),
+      ),
+    );
+  }
+
+  changeMember(workspace: string, email: string, role: string | null, expectedRole: string | null) {
+    return this.protect('editor', () =>
+      this.write('POST', this.spacePath(workspace) + '/members', {
+        email,
+        role,
+        expectedRole,
+      }).pipe(
+        map((result) => {
+          if (result.status !== 204) throw new Error('Membership not confirmed');
+        }),
+      ),
+    );
+  }
+
+  versions(workspace: string, sharing: boolean, after?: string) {
+    return this.protect('editor', () =>
+      this.http
+        .get<unknown>(this.spacePath(workspace) + '/library', {
+          params: { sharing, ...(after ? { after } : {}) },
+        })
+        .pipe(
+          map((data) => {
+            if (!Array.isArray(data) || !data.every(version))
+              throw new Error('Invalid revision list');
+            return data;
+          }),
+        ),
+    );
+  }
+
+  restoreVersion(workspace: string, revision: SavedVersion, title: string, requestId: string) {
+    return this.protect('editor', () =>
+      this.write(
+        'POST',
+        this.draftPath(workspace, revision.draft) + '/revisions/' + revision.id + '/restore',
+        { title, requestId },
+      ).pipe(
+        map(({ body }) => {
+          if (!object(body) || !id(body['id'])) throw new Error('Restore not confirmed');
+          return body['id'];
+        }),
+      ),
+    );
+  }
+
+  private spacePath(workspace: string) {
+    if (!id(workspace)) throw new Error('Invalid workspace');
+    return '/v1/workspaces/' + workspace;
+  }
   context(
     workspace: string,
     resource: 'jobs' | 'evidence' | 'vocabulary' | 'preview-undo',
@@ -367,6 +697,10 @@ export class Account {
     });
   }
 
+  measurementPolicy() {
+    return this.protect('editor', () => this.http.get<unknown>('/v1/measurement-policy'));
+  }
+
   reviewSharing(
     workspace: string,
     draft: string,
@@ -375,6 +709,7 @@ export class Account {
       | 'homepage'
       | 'publish-homepage'
       | 'freeze'
+      | 'rename-revision'
       | 'history'
       | 'revision'
       | 'shares'
@@ -401,6 +736,10 @@ export class Account {
             return this.http.get<unknown>(revisions + '/homepage');
           case 'publish-homepage':
             return this.write('POST', revisions + '/' + resource + '/homepage', body).pipe(
+              map((response) => response.body),
+            );
+          case 'rename-revision':
+            return this.write('POST', revisions + '/' + resource + '/name', body).pipe(
               map((response) => response.body),
             );
           case 'freeze':

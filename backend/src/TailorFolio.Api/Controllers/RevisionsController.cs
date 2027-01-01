@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using TailorFolio.Application.Distribution;
 using TailorFolio.Application.Drafts;
 using TailorFolio.Application.Operations;
+using TailorFolio.Persistence.Distribution;
 
 namespace TailorFolio.Api.Controllers;
 
@@ -13,26 +14,26 @@ namespace TailorFolio.Api.Controllers;
 [Authorize(Policy = "OwnerSession", Roles = "User")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("/v1/workspaces/{workspace:guid}/resumes/{id:guid}/revisions")]
-public sealed class RevisionsController(IDraftRevisions revisions, IOptions<JsonOptions> jsonOptions) : ControllerBase
+public sealed class RevisionsController(IDraftRevisions revisions, IOptions<JsonOptions> jsonOptions, DemoPublication demo) : ControllerBase
 {
     private Owner Current(Guid workspace) => new(User.FindFirstValue(ClaimTypes.NameIdentifier)!, workspace, "web");
 
     public sealed record PublishRequest(Guid? ExpectedPublication);
 
-    [Authorize(Roles = "Admin")]
     [HttpGet("homepage")]
     public async Task<ActionResult<HomepageState>> Homepage(Guid workspace, Guid id,
         [FromServices] IHomepagePublisher publisher, CancellationToken token)
     {
+        if (!User.IsInRole("Admin") && !demo.Allows(Current(workspace).Actor, workspace)) return Forbid();
         var state = await publisher.StateAsync(Current(workspace), id, token);
         return state is null ? NotFound() : Ok(state);
     }
 
-    [Authorize(Roles = "Admin")]
     [HttpPost("{revision:guid}/homepage")]
     public async Task<ActionResult<HomepageState>> Publish(Guid workspace, Guid id, Guid revision, PublishRequest request,
         [FromServices] IHomepagePublisher publisher, CancellationToken token)
     {
+        if (!User.IsInRole("Admin") && !demo.Allows(Current(workspace).Actor, workspace)) return Forbid();
         var state = await publisher.PublishAsync(Current(workspace), id, revision, request.ExpectedPublication, token);
         return state is null ? Conflict() : Ok(state);
     }
@@ -50,6 +51,15 @@ public sealed class RevisionsController(IDraftRevisions revisions, IOptions<Json
     public async Task<ActionResult<RevisionSummary>> Freeze(Guid workspace, Guid id, FreezeRevision request, CancellationToken token)
     {
         var result = await revisions.FreezeAsync(Current(workspace), id, request, token);
+        return result.Saved is { } saved ? Ok(saved) : Failure(result.Error);
+    }
+
+    [HttpPost("{revision:guid}/name")]
+    [RequestSizeLimit(4096)]
+    public async Task<ActionResult<RevisionSummary>> Rename(Guid workspace, Guid id, Guid revision, RenameRevision request,
+        CancellationToken token)
+    {
+        var result = await revisions.RenameAsync(Current(workspace), id, revision, request, token);
         return result.Saved is { } saved ? Ok(saved) : Failure(result.Error);
     }
 

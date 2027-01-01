@@ -1,0 +1,247 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.heading,
+.back,
+li,
+.manage,
+nav,
+.directory a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.heading {
+  justify-content: space-between;
+  margin: 1.25rem 0;
+}
+h1 {
+  font-size: clamp(1.9rem, 4vw, 2.65rem);
+  letter-spacing: -0.05em;
+  margin: 0.2rem 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+h2 {
+  margin: 1.8rem 0 0.35rem;
+}
+.heading > div,
+li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+small,
+p {
+  color: var(--workspace-muted);
+  line-height: 1.5;
+}
+small {
+  font-weight: 400;
+  letter-spacing: normal;
+  display: block;
+  font-size: var(--text-small);
+  margin-top: 0.25rem;
+}
+p {
+  margin: 0.35rem 0 1rem;
+}
+p:empty {
+  display: none;
+}
+.permission {
+  padding-left: 1rem;
+  border-left: 3px solid var(--workspace-action);
+}
+nav {
+  border-bottom: 1px solid var(--workspace-border);
+  gap: clamp(0.15rem, 1vw, 1.25rem);
+}
+nav button {
+  padding: 0.8rem 0.4rem;
+  border-radius: 0;
+  color: var(--workspace-muted);
+  border-bottom: 3px solid transparent;
+}
+nav button[aria-current] {
+  color: var(--workspace-action);
+  border-bottom-color: currentColor;
+}
+.directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 2rem 0;
+}
+.directory a,
+ul {
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-panel-radius);
+}
+.directory a {
+  color: inherit;
+  text-decoration: none;
+  padding: 1.4rem;
+  flex-wrap: nowrap;
+}
+.directory a:hover {
+  border-color: var(--workspace-action);
+  background: var(--workspace-selected);
+}
+.directory svg {
+  width: 2rem;
+  fill: none;
+  stroke: var(--workspace-action);
+  stroke-width: 1.7;
+  flex-shrink: 0;
+}
+.directory span:first-of-type,
+li > span:first-child,
+li > strong:first-child {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.directory strong,
+li strong {
+  font-size: 1.05rem;
+}
+.manage {
+  gap: 0.4rem;
+  margin-right: auto;
+}
+.manage button {
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-surface);
+}
+button.danger {
+  color: #ab2136;
+}
+app-workspace-dialog label {
+  display: block;
+  margin: 0;
+}
+app-workspace-dialog label + label {
+  margin-top: 1rem;
+}
+app-workspace-dialog input,
+app-workspace-dialog select {
+  width: 100%;
+  margin: 0.4rem 0 0;
+}
+app-workspace-dialog p:last-child {
+  margin: 0.8rem 0 0;
+}
+ul {
+  padding: 0;
+  margin: 1.2rem 0;
+  list-style: none;
+}
+ul:empty {
+  display: none;
+}
+li {
+  padding: 1rem 1.2rem;
+}
+li + li {
+  border-top: 1px solid var(--workspace-border);
+}
+li button,
+.back button {
+  border: 1px solid var(--workspace-border);
+}
+li .open,
+.back button,
+b {
+  color: var(--workspace-action);
+}
+li .open {
+  background: var(--workspace-selected);
+  border-color: transparent;
+}
+.back {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .heading,
+  .back,
+  li,
+  .manage {
+    gap: 0.65rem;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  nav button {
+    padding: 0.65rem 0.2rem;
+    font-size: var(--text-small);
+  }
+  li > span:first-child,
+  li > strong:first-child {
+    flex-basis: 100%;
+  }
+  li {
+    padding: 1rem;
+  }
+}
+@media print {
+  .back,
+  :host > p {
+    display: none;
+  }
+}
+
+.versions-heading {
+  margin-bottom: 0;
+  h2 {
+    margin: 0;
+  }
+}
+.shared-filter,
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.shared-filter {
+  margin: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.versions {
+  margin-top: 0.75rem;
+  b {
+    display: inline-block;
+    font-size: var(--text-small);
+    margin-left: 0.5rem;
+    padding: 0.15rem 0.4rem;
+    background: var(--workspace-selected);
+    border-radius: 0.35rem;
+  }
+}
+.version-actions {
+  flex-wrap: wrap;
+  .restore {
+    border-color: transparent;
+  }
+}
+@media (max-width: 48rem) {
+  .versions li > span:first-child {
+    flex-basis: 100%;
+  }
+  .version-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    button {
+      padding-inline: 0.35rem;
+    }
+    .restore {
+      grid-column: 1/-1;
+    }
+  }
+}

@@ -1,0 +1,210 @@
+.sharing {
+  max-width: 68rem;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 2.5rem;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.share-heading,
+.copy-row,
+.copy-info,
+.copy-actions,
+.extra-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.share-heading,
+.copy-row,
+.copy-actions,
+.extra-actions {
+  flex-wrap: wrap;
+}
+.share-heading,
+.copy-row {
+  justify-content: space-between;
+}
+.share-heading {
+  margin-bottom: 1.35rem;
+}
+.share-heading h2 {
+  font-size: 1.65rem;
+  letter-spacing: -0.04em;
+  margin: 0 0 0.2rem;
+}
+.share-heading h2:focus {
+  outline: none;
+}
+.sharing p {
+  color: var(--workspace-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+.sharing .notice {
+  background: var(--workspace-selected);
+  color: var(--workspace-action);
+  margin-bottom: 1rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.55rem;
+}
+.sharing button,
+.sharing a {
+  border: 1px solid var(--workspace-border);
+  margin: 0;
+  background: white;
+}
+.sharing button.primary {
+  background: var(--workspace-action);
+  border-color: transparent;
+  width: 100%;
+}
+.sharing .back-review {
+  margin-left: -0.7rem;
+  padding-inline: 0.7rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--workspace-action);
+}
+.sharing a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--workspace-action);
+  text-decoration: none;
+  min-height: 44px;
+  font-weight: 600;
+  padding: 0 0.75rem;
+  border-radius: 0.45rem;
+  font-size: var(--text-body);
+}
+.sharing a:hover {
+  background: var(--workspace-selected);
+}
+.sharing svg {
+  width: 1.2em;
+  height: 1.2em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.share-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  border: 0;
+  background: transparent;
+  margin: 0;
+  padding: 0;
+}
+.new-share {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.new-share > section,
+.copies {
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.8rem;
+  padding: 1.25rem;
+}
+.sharing h3 {
+  font-size: 1.05rem;
+  margin: 0 0 1rem;
+  letter-spacing: -0.02em;
+}
+.copies > .copy-row {
+  margin-bottom: 1rem;
+}
+.copies h3 {
+  margin: 0;
+}
+.delivery {
+  border-top: 1px solid var(--workspace-border);
+  padding-block: 1.15rem;
+}
+.delivery:last-child {
+  padding-bottom: 0;
+}
+.code {
+  margin-left: 0.45rem;
+  color: var(--workspace-muted);
+  font-size: 0.8rem;
+}
+.copy-info p {
+  font-size: 0.81rem;
+  margin-top: 0.2rem;
+}
+.copy-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  background: var(--workspace-selected);
+  color: var(--workspace-action);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.file {
+  background: #fef1ed;
+  color: #ab442b;
+}
+.live {
+  color: #167052;
+  font-weight: 600;
+}
+.copy-actions,
+.extra-actions {
+  gap: 0.35rem;
+}
+.sharing .copy-actions button,
+.extra-actions button {
+  padding-inline: 0.65rem;
+}
+.copy-actions svg:not(.copy-link svg) {
+  margin: 0 0 0 0.15rem;
+  width: 1em;
+}
+.copy-actions [aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.sharing .copy-link {
+  background: var(--workspace-selected);
+  color: var(--workspace-action);
+  border-color: transparent;
+}
+.copy-options {
+  background: var(--workspace-canvas);
+  padding: 1rem;
+  border-radius: 0.6rem;
+  margin-top: 1rem;
+}
+.copy-options p {
+  margin: 0.25rem 0 0.6rem;
+}
+.sharing .withdraw {
+  color: #ad2338;
+}
+.confirm {
+  border-left: 3px solid #ad2338;
+  padding-left: 0.75rem;
+  margin-top: 0.9rem;
+}
+@media (max-width: 52rem) {
+  .new-share > section,
+  .copies {
+    padding: 1rem;
+  }
+  .sharing {
+    padding: 0.6rem 0.8rem 1.25rem;
+  }
+  .copy-actions {
+    gap: 0.25rem;
+  }
+  .sharing .copy-actions button,
+  .sharing .copy-actions a {
+    padding-inline: 0.45rem;
+  }
+}
