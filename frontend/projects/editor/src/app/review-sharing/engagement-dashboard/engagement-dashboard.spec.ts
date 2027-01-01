@@ -167,6 +167,23 @@ it('uses today in the selected zone for rolling periods across leap day', () => 
   }
 });
 
+it('uses Escape to cancel filters without dismissing the review dialog', () => {
+  const { root, click, change, fixture } = setup();
+  click('Filters');
+  const classification = root.querySelectorAll('select')[2];
+  change(classification, 'Unknown');
+  click('Apply filters');
+  click('Filters');
+  change(classification, '');
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  classification.dispatchEvent(escape);
+  fixture.detectChanges();
+  expect(escape.defaultPrevented).toBe(true);
+  expect(root.querySelector('form')?.hidden).toBe(true);
+  expect(root.querySelector('.scope')?.textContent).toContain('Unknown');
+  expect(document.activeElement).toBe(root.querySelector('[aria-controls="report-filters"]'));
+});
+
 it('keeps the last report when cancelling invalid filters', () => {
   const { root, click, read, change } = setup();
   click('90 days');

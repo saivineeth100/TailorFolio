@@ -62,7 +62,7 @@
     [hidden]="!editing()"
     [formGroup]="filters"
     (ngSubmit)="apply()"
-    (keydown.escape)="toggleFilters(); toggle.focus()"
+    (keydown.escape)="$event.preventDefault(); toggleFilters(); toggle.focus()"
   >
     <div class="filters">
       <label>From <input type="date" formControlName="from" required /></label>

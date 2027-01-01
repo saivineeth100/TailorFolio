@@ -10,6 +10,7 @@ import {
   openTrackedRevision,
   trackingTitle,
   loadReport,
+  waitForPrint,
 } from './delivery-browser.mjs';
 import { launchPrintBrowser } from './print-runtime.mjs';
 
@@ -238,8 +239,8 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await page.setViewportSize(mobile);
     await click('Live view');
     await click('Print preview');
-    const printed = async () => {
-      await button('Print resume').waitFor();
+    const printed = async (preview) => {
+      await waitForPrint(page, preview);
       const output = await annotations(await page.pdf({ preferCSSPageSize: true }));
       assert.equal(output.pages, 1);
       for (const text of [revised, project, detail])
@@ -257,7 +258,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
       ])
         assert.ok(!output.text.includes(text), 'Unexpected content in printed resume');
     };
-    await printed();
+    await printed('Design preview');
     await page.setViewportSize({ width: 1280, height: 900 });
     await click('Review and sharing');
     await page.setViewportSize(mobile);
@@ -275,7 +276,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
     await field('Private name for revision 1').fill(renamed);
     await click('Save name');
     await history.getByText(renamed, { exact: true }).waitFor();
-    await printed();
+    await printed('Reviewed paper preview');
     await click('Manage sharing');
     await click('Prepare clean PDF');
     await page.getByText('Preparing clean PDF...', { exact: true }).waitFor();
@@ -341,7 +342,7 @@ test('builds a profile and custom resume, prints a revision and withdraws its li
       await click('Create draft');
       await click('Live view');
       await click('Print preview');
-      await button('Print resume').waitFor();
+      await waitForPrint(page, 'Design preview');
       const paper = await annotations(await page.pdf({ preferCSSPageSize: true }));
       assert.ok(paper.text.includes(text));
       assert.equal(paper.text.includes(project), !manual);

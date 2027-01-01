@@ -34,6 +34,14 @@ export async function openPage(browser, origin, unexpectedOrigins) {
 
 export const trackingTitle = 'Measured project resume';
 
+// Design stays mounted when the review dialog opens. Each preview has its own print control.
+export async function waitForPrint(page, preview) {
+  await page
+    .getByRole('region', { name: preview, exact: true })
+    .getByRole('button', { name: 'Print resume', exact: true })
+    .waitFor();
+}
+
 export async function openTrackedRevision(page, origin) {
   await page.goto(new URL('/admin/editor/', origin).href);
   await page.getByLabel('Email', { exact: true }).fill('demo@user.com');
@@ -42,7 +50,7 @@ export async function openTrackedRevision(page, origin) {
   await page.getByRole('button', { name: trackingTitle, exact: true }).click();
   await page.getByRole('button', { name: 'Review and sharing' }).click();
   await page.getByRole('button', { name: /^Revision 1/ }).click();
-  await page.getByRole('button', { name: 'Print resume' }).waitFor();
+  await waitForPrint(page, 'Reviewed paper preview');
   await page.getByRole('button', { name: 'Manage sharing' }).click();
 }
 
