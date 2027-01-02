@@ -129,12 +129,17 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   check_worker
   check_worker
   test -s units/tailorfolio-worker.service
+  grep -Fxq 'EnvironmentFile=-/opt/tailorfolio/current/demo-api.conf' units/tailorfolio.service
+  grep -Fxq 'StateDirectory=tailorfolio tailorfolio-pdf' units/tailorfolio.service
+  for unit in units/tailorfolio{,-worker}.service; do
+    grep -Fxq 'EnvironmentFile=-/opt/tailorfolio/current/demo-measurement.conf' "$unit"
+  done
   diff -u <(printf '%s\n' tailorfolio_api issued tailorfolio_api tailorfolio_worker access tailorfolio_worker access access) actions
   echo 'Verified fresh setup, repeated deployment and missing API and worker recovery.'
 )
 
 # Test the SSH trust decision without contacting the production server.
-mkdir -p "$base"/{api,site,deploy}
+mkdir -p "$base"/{api,site,deploy,renderer}
 cp send.sh "$base/deploy/"
 cd "$base"
 ssh-keygen -q -t rsa -b 2048 -N '' -f host
@@ -143,7 +148,7 @@ SSH_HOST_FINGERPRINT=$(ssh-keygen -E sha256 -lf host.pub | awk '{print $2}')
 ssh-keyscan() { awk '{ print "fixture", $1, $2 }' host.pub; }
 ssh() {
   [[ $* == *StrictHostKeyChecking=yes* ]] || exit 1
-  cat >/dev/null
+  tar -tzf - | grep -Fx 'renderer/' >/dev/null
   [[ $* == *"agree=${EXPECTED_AGREE:-false};"* ]] || exit 1
   [[ $* == *"-p ${SSH_PORT:-222} "* ]] || exit 1
   touch connected

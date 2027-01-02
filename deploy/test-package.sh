@@ -113,37 +113,53 @@ run_worker
 # Use the public synthetic editor only on this disposable loopback instance.
 pdf_env=()
 if [[ $delivery == --delivery ]]; then
-  # Only the disposable host and its worker use this synthetic measurement policy.
-  measurement_env=(Measurement__PolicyVersion=3 Measurement__DetailDays=30 Measurement__AggregateDays=90
-    Measurement__RetentionAvailable=true Measurement__WebPixelEnabled=true)
+  # Run against the release archive without depending on any source checkout paths.
+  tar -xzf "$repository/renderer.tar.gz"
+  env -i PATH=/usr/bin:/bin bash deploy/check-renderer.sh "$(command -v dotnet)" "$stage/renderer"
   mkdir -m 0700 "$stage/pdf"
-  pdf_env=(
-    "SharePdf__Host=$(command -v dotnet)"
-    "SharePdf__Worker=$repository/backend/src/TailorFolio.RenderWorker/bin/Debug/net11.0/TailorFolio.RenderWorker.dll"
-    "SharePdf__Stage=$stage/pdf"
-    "SharePdf__Node=$(command -v node)"
-    "SharePdf__Script=$repository/frontend/render-pdf.mjs"
-    "SharePdf__Assets=$repository/frontend/dist/print-worker/browser"
-    "DistributionLinks__Origin=https://delivery.example.test"
-  )
+  mapfile -t pdf_env < <(sed -e '/^#/d' -e "s|/opt/tailorfolio/current|$stage|g" \
+    -e "s|/opt/tailorfolio/dotnet|$(command -v dotnet)|" -e "s|/var/lib/tailorfolio-pdf|$stage/pdf|" deploy/demo-api.conf)
+  pdf_env+=("DistributionLinks__Origin=https://delivery.example.test")
+  mapfile -t measurement_env < <(grep '^Measurement__' deploy/demo-measurement.conf)
 fi
-env "${pdf_env[@]}" "${measurement_env[@]}" HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
-  dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
-host_pid=$!
-for attempt in {1..60}; do
-  kill -0 "$host_pid"
-  url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\)$/\1/p' host.log)
-  if [[ -n $url ]]; then break; fi
-  sleep 1
-done
-test -n "$url"
-# Curl also accepts Secure cookies on localhost in older runner images.
-url=${url/127.0.0.1/localhost}
+start_host() {
+  # Never pick up the last process's port while its replacement starts.
+  : >host.log
+  env "${pdf_env[@]}" "${measurement_env[@]}" HOME="$stage" ConnectionStrings__TailorFolio="$runtime;Username=tailorfolio_api" \
+    dotnet api/TailorFolio.Api.dll --urls http://127.0.0.1:0 >host.log 2>&1 &
+  host_pid=$!
+  for attempt in {1..60}; do
+    kill -0 "$host_pid"
+    url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\)$/\1/p' host.log)
+    if [[ -n $url ]]; then break; fi
+    sleep 1
+  done
+  test -n "$url"
+  # Curl also accepts Secure cookies on localhost in older runner images.
+  url=${url/127.0.0.1/localhost}
+}
 request() { curl -q -4 -fsS --noproxy '*' --max-time 10 -b cookies -c cookies "$url/v1/$1" "${@:2}"; }
+if [[ $delivery == --delivery ]]; then
+  start_host
+  token=$(request auth/csrf | jq -er .token)
+  request auth/login -H "X-CSRF-TOKEN: $token" \
+    --json '{"email":"admin@example.test","password":"Demo@123456"}' >/dev/null
+  request workspaces/current | jq -e '[.spaces[] | select(.canPublish) | .name] == ["TailorFolio Studio"]' >/dev/null
+  request measurement-policy | jq -e '.available and .automatic and .pdfLinks' >/dev/null
+  run_worker
+  echo 'Verified demo publication access and automatic web and PDF measurement.'
+  kill "$host_pid"
+  wait "$host_pid" || true
+  host_pid=
+  unlink cookies
+  # Keep exercising the separate consent and pixel flows on the same packaged renderer.
+  measurement_env+=(Measurement__AutomaticPolicyVersion=0 Measurement__WebPixelEnabled=true)
+fi
+start_host
 token=$(request auth/csrf | jq -er .token)
 request auth/login -H "X-CSRF-TOKEN: $token" \
   --json '{"email":"demo@user.com","password":"Demo@123456"}' >/dev/null
-workspace=$(request workspaces/current | jq -er .id)
+workspace=$(request workspaces/current | jq -er 'select(all(.spaces[]; .canPublish == false)) | .id')
 request "workspaces/$workspace/profile" | jq -e '.entries == []' >/dev/null
 token=$(request auth/csrf | jq -er .token)
 resumes="workspaces/$workspace/resumes"

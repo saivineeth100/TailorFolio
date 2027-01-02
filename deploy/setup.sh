@@ -15,6 +15,11 @@ if [[ -L $enabled || -L $unit || -L $base || -L $base/releases ]]; then
 fi
 
 packages=()
+for library in libnss3 libexpat1 libfontconfig1 poppler-utils; do
+  if [[ $(dpkg-query -W -f='${db:Status-Status}' "$library" 2>/dev/null) != installed ]]; then
+    packages+=("$library")
+  fi
+done
 for tool in nginx curl python3 certbot openssl; do
   command -v "$tool" >/dev/null || packages+=("$tool")
 done
@@ -52,7 +57,7 @@ grep -Fq 'include /etc/nginx/sites-enabled/*;' <<< "$config" || {
   exit 1
 }
 if [[ ! -f $base/.managed ]]; then
-  for path in "$base" "$unit" "$enabled" /var/lib/tailorfolio /var/lib/tailorfolio-acme; do
+  for path in "$base" "$unit" "$enabled" /var/lib/tailorfolio /var/lib/tailorfolio-acme /var/lib/tailorfolio-pdf; do
     if [[ -e $path || -L $path ]]; then echo "Already exists: $path" >&2; exit 1; fi
   done
   if grep -Fiq "$domain" <<< "$config"; then echo "Already configured: $domain" >&2; exit 1; fi

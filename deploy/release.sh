@@ -60,14 +60,19 @@ main() {
   flock -n 9
   grep -Fq '<base href="/"' site/index.html
   test -s site/pdfjs/pdf.worker.min.mjs
+  test -x renderer/node
+  [[ $(uname -m) == x86_64 ]] || { echo 'The bundled Chromium renderer requires Linux x64.' >&2; exit 1; }
   for assembly in Api Mcp Public; do test -s "api/TailorFolio.$assembly.dll"; done
   bash deploy/setup.sh "${1:-false}"
   # The upload directory can be root-only. Stage a readable, root-owned release
   # before running the same EF startup path without a web server or API credentials.
   local release
   release=$(mktemp -d "$base/releases/release-XXXXXXXX")
-  cp -R api site "$release/"
+  cp -R api site renderer deploy/demo-{api,measurement}.conf "$release/"
   chmod -R u=rwX,go=rX "$release"
+  # Render before migrations and activation. The upload path can be inaccessible to the service user.
+  (cd "$release" && runuser -u tailorfolio_api -- env -i PATH=/usr/bin:/bin \
+    bash -s -- "$base/dotnet" "$release/renderer") < deploy/check-renderer.sh
   echo 'Applying pending EF Core migrations.'
   (cd "$release/api" && runuser -u postgres -- env -i HOME=/var/lib/postgresql \
     'ConnectionStrings__TailorFolio=Host=/var/run/postgresql;Port=5432;Database=tailorfolio;Username=postgres' \

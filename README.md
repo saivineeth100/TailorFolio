@@ -18,7 +18,7 @@ These four public logins share **TailorFolio Studio**. Use fictional information
 
 | Workspace role | Email | Password | What you can do in TailorFolio Studio |
 |---|---|---|---|
-| Admin | `admin@example.test` | `Demo@123456` | Manage members, edit drafts and the profile, approve and rename revisions, restore copies, and manage links. On demo installations with homepage publishing enabled, set an approved revision as the default. |
+| Admin | `admin@example.test` | `Demo@123456` | Manage members, edit drafts and the profile, approve and rename revisions, restore copies, and manage links. Set an approved Studio revision as the public homepage. |
 | Editor | `editor@example.test` | `Demo@123456` | Create drafts, change content and designs, save the first layout, restore copies and manage sharing. Approval requires a reviewer or admin. |
 | Reviewer | `reviewer@example.test` | `Demo@123456` | Inspect drafts, review saved layouts, approve and rename revisions, and print. No content editing or link management. |
 | Viewer | `viewer@example.test` | `Demo@123456` | Open drafts and saved revisions and print them. Cannot edit, approve or share. |
@@ -30,6 +30,12 @@ The original `demo@user.com` / `Demo@123456` login retains its old workspace and
 3. Choose **Saved resumes** to open or print any approved version. Editors and admins can use **Restore as copy** to start a new draft without changing the original.
 4. In **Saved resumes**, choose **Manage sharing** beside a revision to create a link or manage existing links. Use **Shared only** to find revisions with a web link, including expired or withdrawn links. Copy or open a link from its row. Choose **More** for the hosted PDF, delivery settings or link withdrawal. **View engagement report** opens a separate page. **Back to sharing** returns to the same links. Choose **Back to review** for the resume preview.
 5. Choose **Workspaces** to create another space. Workspace admins can rename the space and use **Members** to add a confirmed account by email, edit its role or remove it. Members can read the entire workspace. Owners can delete eligible workspaces by typing the current name. Deletion withdraws shared links and hides the workspace from all members.
+
+### Publish, export and measure a saved resume
+
+- **Homepage**. Sign in as the demo admin and open **TailorFolio Studio > Saved resumes > Open revision > Public homepage**. Choose **Set as default resume** and confirm the revision. Anyone with the demo login can replace this public page. Use fictional details only.
+- **Clean PDF**. Under **Manage sharing**, choose **Prepare clean PDF** and then **Download clean PDF**. The document keeps direct links without measurement.
+- **Tracking**. For a new link, expand **Measurement and destinations** and select the activity to measure. The public demo measures selected activity automatically and lets visitors opt out. To track links in a PDF, select **Links in hosted and downloaded PDFs**, create the link and choose **More > Prepare hosted PDF**. Tracked links need internet access and stop working when the share expires or is withdrawn. A saved file opening on a computer cannot be counted reliably. Existing shares keep their original settings.
 
 ### Manage roles and permissions
 

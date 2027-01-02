@@ -726,7 +726,7 @@ Create a distribution with `allowPdfDownload: true` if recipients should see a d
 
 The hosted viewer uses the returned `viewerPath` for full or ranged PDF requests. Use `downloadPath` for a separate attachment request when it is present. Each request checks the share reference, expiry and withdrawal. Recipients receive no storage path, and cached byte ranges must never be served without the authorization check.
 
-Configure the broker with absolute paths using `SharePdf__Host`, `SharePdf__Worker`, `SharePdf__Stage`, `SharePdf__Node`, `SharePdf__Script` and `SharePdf__Assets`. The deployed service can read these settings from `/etc/tailorfolio-render.conf`. Point the worker inputs at the trusted E09 build and private print bundle. Use an existing service-owned staging directory with mode 0700 outside the site root, such as a directory under the systemd state directory. Preserve the staged files while shares depend on them. The broker passes the approved bundle on stdin and starts the worker with a cleared environment. The worker starts Chromium offline using its own temporary directory. Check production paths and permissions before enabling the broker.
+Configure the broker with absolute paths using `SharePdf__Host`, `SharePdf__Worker`, `SharePdf__Stage`, `SharePdf__Node`, `SharePdf__Script` and `SharePdf__Assets`. The [demo release](../deploy/README.md#public-demo-release) supplies these settings. The service can read overrides from `/etc/tailorfolio-render.conf`. Point the worker inputs at the trusted E09 build and private print bundle. Use an existing service-owned staging directory with mode 0700 outside the site root, such as a directory under the systemd state directory. Preserve the staged files while shares depend on them. The broker passes the approved bundle on stdin and starts the worker with a cleared environment. The worker starts Chromium offline using its own temporary directory. Check production paths and permissions before enabling the broker.
 
 The migration adds optional job and activation state. Existing web shares remain readable and start without a PDF. Application rollback may retain activated job pointers and files. Downgrading the migration removes the pointers, requiring operator reconciliation of the private files.
 
@@ -1077,7 +1077,7 @@ Run `scripts/verify.sh pdf-worker` to compare the recipient page and staged PDFs
 ### Hosted delivery validation (Q08)
 
 `scripts/verify.sh pdf-worker` also runs the hosted delivery check. It uses the
-packaged ASP.NET host, disposable PostgreSQL, the isolated Chromium worker,
+packaged ASP.NET host, disposable PostgreSQL, the extracted renderer archive,
 and the built Angular app. A fresh demo workspace exercises profile validation, a custom component, draft isolation, printing and web link withdrawal at phone and desktop sizes. To rerun just the hosted check after
 building the worker, frontend and print assets, run
 `scripts/verify.sh hosted-delivery` from the repository root.
