@@ -36,6 +36,7 @@ public sealed class AccountContext(DbContextOptions<AccountContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.UseOpenIddict();
         builder.ConfigureProfiles();
         builder.ConfigureDrafts();
         builder.ConfigureProposals();

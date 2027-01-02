@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using TailorFolio.Api;
+using TailorFolio.Api.OAuth;
 using TailorFolio.Application;
 using TailorFolio.Application.Catalog;
 using TailorFolio.Application.Distribution;
@@ -78,6 +79,8 @@ builder.Services.AddAuthorizationBuilder()
         policy => policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
             .RequireAuthenticatedUser().RequireClaim("scope", ListComponents.ReadScope));
 builder.Services.AddTailorFolioMcp();
+var localIssuer = !migrateOnly && builder.Configuration.GetValue<bool>("Mcp:LocalIssuer");
+if (localIssuer) builder.AddMcpIssuer();
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()))
     .AddJsonOptions(options =>
@@ -126,6 +129,8 @@ app.Use(async (context, next) =>
             "Read denied for {Route} with status {Status}", route, context.Response.StatusCode);
     }
 });
+app.UseTailorFolioMcpDiscovery();
+app.UseMcpIssuer(localIssuer);
 app.UseAuthentication();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())

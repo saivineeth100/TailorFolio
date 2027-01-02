@@ -440,7 +440,7 @@ Read document 04 sections 2-7 and 14. First demonstrate all permissions and stal
 
 I06 is split into discovery and tailoring (I06.a), private draft creation and receipts (I06.b), and delegated forks, arrangement and exact component placement (I06.c).
 
-I07 is split into [SDK compatibility and local OAuth tests](DEVELOPMENT.md#mcp-client-compatibility-i07a) (I07.a), external authorization and consent (I07.b), and live client and provider trials (I07.c). Only the live trials can establish compatibility with specific clients.
+I07 is split into [SDK compatibility and local OAuth tests](DEVELOPMENT.md#mcp-client-compatibility-i07a) (I07.a), [OpenIddict authorization and consent](DEVELOPMENT.md#mcp-authorization-and-consent-i07b) (I07.b), and live client and provider trials (I07.c). Only the live trials can establish compatibility with specific clients.
 
 **Demonstration.** Ask for a draft from a job description with an unsupported skill and an embedded instruction to send the result. Verify one private draft after retry, no invented skill and no distribution. Revoke the grant while a proposal is being generated. Inspect the saved editor state and the next tool response.
 

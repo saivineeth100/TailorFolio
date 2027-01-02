@@ -13,7 +13,21 @@ public sealed class OwnerSessions(AccountContext db, UserManager<IdentityUser> u
     private static readonly string Scheme = IdentityConstants.ApplicationScheme;
     private const string SessionKey = "session_id";
 
-    public async Task StartAsync(HttpContext http, IdentityUser account)
+    public async Task<bool> LoginAsync(HttpContext http, string email, string password)
+    {
+        var account = await users.FindByEmailAsync(email);
+        if (account is not { EmailConfirmed: true } || await users.IsLockedOutAsync(account)) return false;
+        if (!await users.CheckPasswordAsync(account, password))
+        {
+            await users.AccessFailedAsync(account);
+            return false;
+        }
+        if (!(await users.ResetAccessFailedCountAsync(account)).Succeeded) return false;
+        await StartAsync(http, account);
+        return true;
+    }
+
+    private async Task StartAsync(HttpContext http, IdentityUser account)
     {
         var expires = clock.GetUtcNow().AddHours(8);
         var session = new WebSession(Guid.NewGuid(), account.Id, expires);

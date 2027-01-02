@@ -14,6 +14,45 @@ systemctl() {
   esac
 }
 sleep() { :; }
+# Exercise the actual release gate before replacing it for the rollback tests.
+(
+  cd "$base"
+  mkdir site
+  echo index > site/index.html
+  curl() {
+    case "${!#}" in
+      */.well-known/oauth-protected-resource/mcp)
+        if [[ " $* " == *" -f "* ]]; then
+          printf '{"authorization_servers":["https://%s/"]}' "$domain"
+        else
+          echo "$metadata_status"
+        fi ;;
+      */.well-known/oauth-authorization-server|*/oauth/jwks) echo "$issuer_status" ;;
+      */.well-known/oauth-protected-resource/mcp/) echo "$alias_status" ;;
+      */mcp/) echo "$post_status" ;;
+      */mcp|*/v1/*) echo 401 ;;
+      */health/live) echo 204 ;;
+      *) cat site/index.html ;;
+    esac
+  }
+  issuer_status=200
+  post_status=401
+  for metadata_status in 200 503; do
+    alias_status=$metadata_status
+    check_origin
+    if [[ $metadata_status == 200 ]]; then
+      issuer_status=404
+      if check_origin; then exit 1; fi
+      issuer_status=200
+    fi
+    alias_status=404
+    if check_origin; then exit 1; fi
+  done
+  alias_status=$metadata_status
+  post_status=302
+  if check_origin; then exit 1; fi
+)
+echo 'Verified both MCP paths and metadata aliases with and without an issuer.'
 check_origin() { [[ $(readlink "$base/current") != "$base/broken" ]]; }
 
 if activate "$base/broken"; then exit 1; fi

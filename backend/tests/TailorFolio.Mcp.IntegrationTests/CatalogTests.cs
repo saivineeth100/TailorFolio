@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Json.Schema;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -31,22 +33,69 @@ public sealed class CatalogTests(IntegrationHost host)
         return await fixture.GrantAsync(current, [Permission.Catalog]);
     }
 
-    [Fact]
-    public async Task ChallengesWithTheConfiguredProtectedResourceMetadata()
+    private const string MetadataPath = "/.well-known/oauth-protected-resource/mcp";
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    public async Task ChallengesWithTheConfiguredProtectedResourceMetadata(string suffix)
     {
-        using var http = fixture.CreateClient(null);
-        using var response = await http.PostAsync(IntegrationHost.Resource, null, Token);
+        using var http = host.CreateDefaultClient(new Uri(IntegrationHost.Resource));
+        using var response = await http.PostAsync(IntegrationHost.Resource + suffix, null, Token);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var challenge = Assert.Single(response.Headers.WwwAuthenticate);
         Assert.Equal("Bearer", challenge.Scheme);
-        var metadata = new Uri(new Uri(IntegrationHost.Resource), "/.well-known/oauth-protected-resource/mcp");
+        var metadata = new Uri(new Uri(IntegrationHost.Resource), MetadataPath);
         Assert.Contains($"""resource_metadata="{metadata}" """.TrimEnd(), challenge.Parameter, StringComparison.Ordinal);
-        using var document = await http.GetFromJsonAsync<JsonDocument>(metadata, Token);
+        using var probe = await http.GetAsync(IntegrationHost.Resource + suffix, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, probe.StatusCode);
+        Assert.Equal(challenge, Assert.Single(probe.Headers.WwwAuthenticate));
+        using var document = await http.GetFromJsonAsync<JsonDocument>(MetadataPath + suffix, Token);
         var resource = Assert.IsType<JsonDocument>(document).RootElement;
+        using var root = await http.GetFromJsonAsync<JsonDocument>("/.well-known/oauth-protected-resource" + suffix, Token);
+        Assert.True(JsonElement.DeepEquals(resource, root!.RootElement));
         Assert.Equal(IntegrationHost.Resource, resource.GetProperty("resource").GetString());
         Assert.Equal(IntegrationHost.Issuer, Assert.Single(resource.GetProperty("authorization_servers").EnumerateArray()).GetString());
         Assert.Equal(new[] { "catalog.read", "drafts.arrange", "drafts.create", "drafts.read", "evidence.search", "operations.read", "proposals.create" },
             resource.GetProperty("scopes_supported").EnumerateArray().Select(scope => scope.GetString()));
+    }
+
+    [Theory]
+    [InlineData("", "127.0.0.1", true)]
+    [InlineData("/", "127.0.0.1", true)]
+    [InlineData("/", "192.0.2.1", false)]
+    public async Task OnlyTrustsHttpsForwardedByLocalProxy(string suffix, string remote, bool trusted)
+    {
+        var context = await host.Server.SendAsync(http =>
+        {
+            http.Connection.RemoteIpAddress = IPAddress.Parse(remote);
+            http.Request.Scheme = "http";
+            http.Request.Host = new HostString(new Uri(IntegrationHost.Resource).Host);
+            http.Request.Headers["X-Forwarded-Proto"] = "https";
+            http.Request.Method = HttpMethods.Get;
+            http.Request.Path = MetadataPath + suffix;
+        }, Token);
+        Assert.Equal(trusted, context.Response.StatusCode == StatusCodes.Status200OK);
+        if (trusted) Assert.StartsWith("application/json", context.Response.ContentType, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MissingIssuerKeepsBothRoutesClosedWithoutAdvertisingInvalidMetadata()
+    {
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton(new ResourceServer("", IntegrationHost.Resource))));
+        using var http = app.CreateDefaultClient(new Uri(IntegrationHost.Resource));
+        foreach (var suffix in new[] { "", "/" })
+        {
+            using var response = await http.PostAsync(IntegrationHost.Resource + suffix, null, Token);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            var challenge = Assert.Single(response.Headers.WwwAuthenticate);
+            Assert.Equal("Bearer", challenge.Scheme);
+            Assert.Null(challenge.Parameter);
+            using var metadata = await http.GetAsync(MetadataPath + suffix, Token);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, metadata.StatusCode);
+            Assert.True(metadata.Headers.CacheControl?.NoStore);
+        }
     }
 
     [Fact]

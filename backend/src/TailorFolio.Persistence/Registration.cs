@@ -89,6 +89,9 @@ public static class Registration
         services.AddScoped<IDraftRevisions>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<IDraftDocuments>(provider => provider.GetRequiredService<DraftStore>());
         services.AddScoped<ICustomComponents, CustomComponentStore>();
+        // Token revocation must be visible across API processes and restarts.
+        services.AddOpenIddict().AddCore(options =>
+            options.DisableEntityCaching().UseEntityFrameworkCore().UseDbContext<AccountContext>());
         return services.AddIdentityCore<IdentityUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountContext>();

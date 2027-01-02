@@ -51,7 +51,8 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /l/{reference}` | Temporary redirect for an active approved link occurrence |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
-| `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
+| `POST /mcp` and `POST /mcp/` | 401 without a valid bearer token, 403 without an effective grant |
+| `GET /.well-known/oauth-protected-resource/mcp` with or without a final slash | 200 with the same OAuth metadata on both paths, or 503 when MCP authorization is disabled |
 
 The site package contains one Angular index. Nginx serves it at the root, each workspace bookmark and both hosted routes. During rollback it can still serve the previous admin index.
 
@@ -177,7 +178,29 @@ Preserve profile revisions and retry keys together during recovery.
 
 Review ClientGrants and DraftProposals in InitialAccount. Confirm forced row security and restricted grants before enabling delegated access. Only the API role can read and insert ClientGrants and update Version and Revoked. Workers receive no grant access. Readiness also checks access to component versions, draft designs, placements and the active design pointer.
 
-For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.
+The service enables [local OpenIddict authorization](../docs/DEVELOPMENT.md#mcp-authorization-and-consent-i07b)
+at `https://tailorfolio.saivineeth.com/`. Both `/mcp` and `/mcp/` use the canonical audience
+`https://tailorfolio.saivineeth.com/mcp`. Nginx forwards the public host and TLS scheme and
+suppresses OAuth access logs. Only the local proxy is trusted to forward HTTPS.
+The release applies McpAuthorization and grants the API access to OpenIddict storage before activation.
+Check both protected resource aliases, the advertised authorization server and its public keys.
+A plain bearer challenge and HTTP 503 on the metadata path indicate disabled discovery.
+
+Use OAuth with automatic client registration. The default exact callbacks are
+`https://chatgpt.com/connector_platform_oauth_redirect` and `https://claude.ai/api/mcp/auth_callback`.
+For Gemini or a connection-specific callback, put the exact provider-supplied HTTPS URL in
+`Mcp__RedirectUris__0` in `/etc/tailorfolio-oauth.conf`. Increment the index for additional callbacks.
+Restart the service after changes. Use a synthetic workspace for live checks. Keep the client ID
+and secret private. Owners can review and revoke access at `/oauth/connections`.
+
+The service creates separate RSA signing and encryption keys in `/var/lib/tailorfolio/oauth` with
+mode 0600. Preserve this private directory across releases. Protect backups like database
+credentials. Losing or replacing the keys invalidates active tokens and requires reconnecting.
+To use an external authority set `Mcp__LocalIssuer=false` and override `Mcp__Issuer` in the same
+file. To disable delegated access also clear the issuer and resource. Verify grants before
+changing issuer or restoring a database. Keep the database when rolling back binaries.
+Block MCP access before reverting to a build without live checks. Rolling back McpAuthorization
+drops registrations and tokens. Revoke obsolete workspace grants separately.
 
 ## Publish the homepage resume
 

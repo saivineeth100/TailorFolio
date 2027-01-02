@@ -28,7 +28,10 @@ test('hosted recipient pages check access and keep viewing separate from downloa
   const measurement = shares + '/measurement';
   const viewerMeasurement = shares + '/pdf/measurement';
   const observed = [];
-  const expiresAt = '2099-01-01T00:00:00Z';
+  // Match the API session lifetime. A distant expiry can overflow Chromium's timer
+  // and cancel page measurement before the one-second visibility check.
+  const sessionLifetimeMs = 30 * 60 * 1_000;
+  const expiresAt = new Date(Date.now() + sessionLifetimeMs).toISOString();
   let active = true;
   let allowDownload = false;
   let allowLinkMeasurement = false;

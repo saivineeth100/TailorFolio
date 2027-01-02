@@ -11,8 +11,10 @@ namespace TailorFolio.Mcp.IntegrationTests;
 
 public sealed class OAuthTests(IntegrationHost host)
 {
-    [Fact]
-    public async Task SdkDiscoversIssuerUsesPkceAndRefreshesCatalogAccess()
+    [Theory]
+    [InlineData("/mcp")]
+    [InlineData("/mcp/")]
+    public async Task SdkDiscoversIssuerUsesPkceAndRefreshesCatalogAccess(string path)
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = new McpFixture(host);
@@ -28,7 +30,7 @@ public sealed class OAuthTests(IntegrationHost host)
             AuthorizationCallbackHandler = issuer.AuthorizeAsync
         };
 
-        await using var client = await McpFixture.ConnectAsync(http, oauth: options);
+        await using var client = await McpFixture.ConnectAsync(http, oauth: options, path: path);
         Assert.Equal("list_components", Assert.Single(await client.ListToolsAsync(cancellationToken: token)).Name);
         var result = await client.CallToolAsync("list_components", cancellationToken: token);
         Assert.False(result.IsError is true);

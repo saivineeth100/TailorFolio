@@ -217,6 +217,7 @@ public sealed class IntegrationHost : WebApplicationFactory<Api.Controllers.Desi
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IAccountMail>(Inbox);
+            if (builder.GetSetting("Mcp:LocalIssuer") == "true") return;
             services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Configuration = new() { Issuer = Issuer };
