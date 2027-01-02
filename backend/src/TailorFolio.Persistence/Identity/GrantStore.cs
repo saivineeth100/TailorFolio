@@ -20,7 +20,28 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
     private static Grant Describe(ClientGrant row) => new(row.Id, row.Version,
         new(row.Id, row.Client, row.Expires, JsonSerializer.Deserialize<Permission[]>(row.Permissions)!), row.Revoked);
 
-    public async Task<Grant?> ApproveAsync(Owner owner, Consent consent, CancellationToken token)
+    private IQueryable<ClientGrant> Active(Owner owner, string client)
+    {
+        var now = clock.GetUtcNow();
+        return Rows(owner).Where(g => g.Issuer == server.Issuer && g.Client == client &&
+            g.Revoked == null && g.Expires > now).OrderByDescending(g => g.Expires).ThenBy(g => g.Id);
+    }
+
+    public async Task<IReadOnlyList<Grant>> ForClientAsync(Owner owner, string client, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        if (!await OperationsStore.AuthorizeWebAsync(db, owner, clock, token, Capability.Read)) return [];
+        return (await Active(owner, client).ToListAsync(token)).Select(Describe).ToArray();
+    }
+
+    public Task<Grant?> ConnectCatalogAsync(Owner owner, string client, CancellationToken token) =>
+        ApproveAsync(owner, new(Guid.NewGuid(), client, clock.GetUtcNow().AddDays(30), [Permission.Catalog]),
+            reuseCatalog: true, token);
+
+    public Task<Grant?> ApproveAsync(Owner owner, Consent consent, CancellationToken token) =>
+        ApproveAsync(owner, consent, reuseCatalog: false, token);
+
+    private async Task<Grant?> ApproveAsync(Owner owner, Consent consent, bool reuseCatalog, CancellationToken token)
     {
         if (consent.RequestId == Guid.Empty || owner.Actor == AccountContext.SharedEditorId && owner.Workspace != Seeding.DemoUserSeed.Team || !server.Enabled ||
             string.IsNullOrWhiteSpace(consent.Client) || consent.Client == "web" || consent.Client.Length > 200 ||
@@ -34,6 +55,14 @@ public sealed partial class GrantStore(AccountContext db, TimeProvider clock, Re
         var access = await WorkspaceAccess.MapAsync(db, owner, token);
         if (!permissions.All(p => CanDelegate(access, p))) return null;
         await db.SetScopeAsync("app.member_write", owner.Workspace.ToString(), token);
+        if (reuseCatalog)
+        {
+            // Two authorization tabs can both have rendered before the first approval committed.
+            // Recheck under the owner lock and never substitute a broader or revoked grant.
+            var existing = await Active(owner, consent.Client).ToListAsync(token);
+            var match = existing.Select(Describe).FirstOrDefault(g => g.Consent.Permissions.SequenceEqual(permissions));
+            if (match != null) return match;
+        }
         // The owner's operation key is also the grant ID. Never reactivate a revoked retry.
         var prior = await Rows(owner).SingleOrDefaultAsync(g => g.Id == consent.RequestId, token);
         var expires = consent.Expires.ToUniversalTime();

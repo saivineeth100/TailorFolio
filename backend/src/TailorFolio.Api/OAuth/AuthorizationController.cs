@@ -23,21 +23,16 @@ public sealed class AuthorizationController(OwnerSessions sessions, WorkspaceDir
     private const string Scheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
     private const string AuthorizePath = "/oauth/authorize";
     private const string Catalog = "catalog.read";
-    private static readonly TimeSpan ConnectionLifetime = TimeSpan.FromDays(30);
 
     public sealed record LoginPage(string ReturnUrl, bool Failed);
     public sealed record Choice(Space Space, Grant? Grant, Permission[] Permissions)
     {
+        public bool CatalogOnly => IsCatalog(Permissions);
         public string Key => Space.Id + "/" + Grant?.Id;
     }
     public sealed record ConsentPage(string Account, string Client, string Callback, bool Offline, List<Choice> Choices);
 
-    private async Task<IEnumerable<Grant>> ActiveGrantsAsync(string actor, Space space, CancellationToken token)
-    {
-        var rows = await grants.ListAsync(new Owner(actor, space.Id, "web"), token);
-        var now = clock.GetUtcNow();
-        return (rows ?? []).Where(grant => grant.Revoked == null && grant.Consent.Expires > now);
-    }
+    private static bool IsCatalog(Permission[] permissions) => permissions is [var only] && only == Permission.Catalog;
 
     [HttpGet("/oauth/connections")]
     public async Task<IActionResult> Connections(CancellationToken token)
@@ -47,8 +42,10 @@ public sealed class AuthorizationController(OwnerSessions sessions, WorkspaceDir
         var connections = new List<Choice>();
         foreach (var space in await directory.ListAsync(actor, token))
         {
-            foreach (var grant in await ActiveGrantsAsync(actor, space, token))
-                connections.Add(new(space, grant, grant.Consent.Permissions));
+            var rows = await grants.ListAsync(new(actor, space.Id, "web"), token);
+            foreach (var grant in rows ?? [])
+                if (grant.Revoked == null && grant.Consent.Expires > clock.GetUtcNow())
+                    connections.Add(new(space, grant, grant.Consent.Permissions));
         }
         return View(connections);
     }
@@ -90,13 +87,20 @@ public sealed class AuthorizationController(OwnerSessions sessions, WorkspaceDir
         var choices = new List<Choice>();
         foreach (var space in await directory.ListAsync(actor, token))
         {
-            if (scopes.Contains(Catalog)) choices.Add(new(space, null, [Permission.Catalog]));
-            foreach (var grant in await ActiveGrantsAsync(actor, space, token))
+            var active = await grants.ForClientAsync(new(actor, space.Id, "web"), client, token);
+            if (scopes.Contains(Catalog))
             {
-                if (grant.Consent.Client != client) continue;
+                // Older connections may have several equivalent approvals. Keep all revocable
+                // in connection settings but offer just the longest-lived exact match here.
+                var catalog = active.FirstOrDefault(g => IsCatalog(g.Consent.Permissions));
+                choices.Add(new(space, catalog, [Permission.Catalog]));
+            }
+            foreach (var grant in active)
+            {
                 var permissions = grant.Consent.Permissions.Where(p => Discovery.Actions.Contains(p.Action) &&
                     scopes.Contains(Permission.ScopeFor(p.Action)!)).ToArray();
-                if (permissions.Length > 0) choices.Add(new(space, grant, permissions));
+                if (permissions.Length == 0 || IsCatalog(permissions)) continue;
+                choices.Add(new(space, grant, permissions));
             }
         }
 
@@ -107,8 +111,7 @@ public sealed class AuthorizationController(OwnerSessions sessions, WorkspaceDir
         // Resolve the selection again against the authenticated account, client and requested scopes.
         var choice = choices.SingleOrDefault(c => c.Key == Request.Form["choice"].ToString());
         if (choice is null) return Reject(Errors.AccessDenied);
-        var selected = choice.Grant ?? await grants.ApproveAsync(new(actor, choice.Space.Id, "web"),
-            new(Guid.NewGuid(), client, clock.GetUtcNow() + ConnectionLifetime, choice.Permissions), token);
+        var selected = choice.Grant ?? await grants.ConnectCatalogAsync(new(actor, choice.Space.Id, "web"), client, token);
         if (selected is null || selected.Revoked != null) return Reject(Errors.AccessDenied);
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(Scheme));

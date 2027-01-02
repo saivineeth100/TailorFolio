@@ -186,12 +186,30 @@ The release applies McpAuthorization and grants the API access to OpenIddict sto
 Check both protected resource aliases, the advertised authorization server and its public keys.
 A plain bearer challenge and HTTP 503 on the metadata path indicate disabled discovery.
 
-Use OAuth with automatic client registration. The default exact callbacks are
+Use OAuth with automatic client registration. The default exact web callbacks are
 `https://chatgpt.com/connector_platform_oauth_redirect` and `https://claude.ai/api/mcp/auth_callback`.
 For Gemini or a connection-specific callback, put the exact provider-supplied HTTPS URL in
 `Mcp__RedirectUris__0` in `/etc/tailorfolio-oauth.conf`. Increment the index for additional callbacks.
 Restart the service after changes. Use a synthetic workspace for live checks. Keep the client ID
 and secret private. Owners can review and revoke access at `/oauth/connections`.
+
+MCP Inspector can register its public native callback at `http://127.0.0.1:6274/oauth/callback`.
+Use the same computer for the browser and Inspector. The MCP server and OAuth endpoints still
+require HTTPS. An initial HTTP 401 challenge followed by two HTTP 200 metadata responses is
+expected. If registration returns `invalid_redirect_uri`, compare the exact callback with the
+allowed values before retrying.
+
+If ChatGPT closes the popup and still shows Connect, retry once with `catalog.read offline_access`
+and check the service log around that time.
+
+```sh
+sudo journalctl -u tailorfolio.service --since '10 minutes ago' --grep 'MCP connection' --no-pager
+```
+
+Look for authorization HTTP 302 without an OAuth error, token HTTP 200 and then an MCP request.
+A missing stage helps locate where the flow stopped. HTTP 200 alone does not confirm a successful
+tool call. Share only the stage, status and error label. Keep callback URLs with query strings,
+request bodies, tokens and raw network exports private.
 
 The service creates separate RSA signing and encryption keys in `/var/lib/tailorfolio/oauth` with
 mode 0600. Preserve this private directory across releases. Protect backups like database

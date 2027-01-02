@@ -16,7 +16,10 @@ namespace TailorFolio.Api.OAuth;
 public sealed class RegistrationController(IOpenIddictApplicationManager clients, ResourceServer server,
     IConfiguration config) : ControllerBase
 {
+    internal const string InspectorCallback = "http://127.0.0.1:6274/oauth/callback";
+
     public sealed record Registration(
+        [property: JsonPropertyName("application_type")] string? ApplicationType,
         [property: JsonPropertyName("redirect_uris")] string[]? Redirects,
         [property: JsonPropertyName("token_endpoint_auth_method")] string? Method,
         [property: JsonPropertyName("grant_types")] string[]? Grants,
@@ -26,7 +29,7 @@ public sealed class RegistrationController(IOpenIddictApplicationManager clients
     public async Task<IActionResult> Register([FromBody] Registration registration, CancellationToken token)
     {
         // Never rely on a self-reported brand, logo or client URI for consent.
-        if (registration.Redirects is not [var callback] || !Allowed(callback))
+        if (registration.Redirects is not [var callback] || !Allowed(callback, registration))
             return BadRequest(new { error = "invalid_redirect_uri" });
         var method = registration.Method ?? ClientAuthenticationMethods.ClientSecretBasic;
         if (method is not ("none" or "client_secret_post" or "client_secret_basic") ||
@@ -69,9 +72,14 @@ public sealed class RegistrationController(IOpenIddictApplicationManager clients
         return StatusCode(StatusCodes.Status201Created, metadata);
     }
 
-    private bool Allowed(string? callback) =>
-        Uri.TryCreate(callback, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-        uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.AbsoluteUri == callback &&
-        (callback is "https://chatgpt.com/connector_platform_oauth_redirect" or "https://claude.ai/api/mcp/auth_callback" ||
-            config.GetSection("Mcp:RedirectUris").GetChildren().Any(item => item.Value == callback));
+    private bool Allowed(string? callback, Registration registration)
+    {
+        // The public Inspector listener is local to the browser. Keep exact host, port and path matching.
+        if (callback == InspectorCallback)
+            return registration is { ApplicationType: "native", Method: "none" };
+        return Uri.TryCreate(callback, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+            uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.AbsoluteUri == callback &&
+            (callback is "https://chatgpt.com/connector_platform_oauth_redirect" or "https://claude.ai/api/mcp/auth_callback" ||
+                config.GetSection("Mcp:RedirectUris").GetChildren().Any(item => item.Value == callback));
+    }
 }

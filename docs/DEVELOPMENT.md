@@ -463,9 +463,12 @@ directory outside the release. See [deployment](../deploy/README.md#i03-client-g
 1. Start with either MCP URL. The bearer challenge points to the canonical protected resource
    document. Clients can also use `/.well-known/oauth-protected-resource`. The authorization server
    publishes `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` and `/oauth/jwks`.
-2. Register at `POST /oauth/register` with one approved HTTPS callback in `redirect_uris`,
+2. Register at `POST /oauth/register` with one approved callback in `redirect_uris`,
    `response_types=["code"]`, `grant_types=["authorization_code","refresh_token"]` and
    `token_endpoint_auth_method` set to `none`, `client_secret_basic` or `client_secret_post`.
+   Web callbacks require HTTPS. MCP Inspector on the same computer can register exactly
+   `http://127.0.0.1:6274/oauth/callback` with `application_type=native` and
+   `token_endpoint_auth_method=none`. Start Inspector yourself before approving its local callback.
    The JSON endpoint is limited to 30 registrations per minute on this host. Confidential clients
    receive their secret once. Store the returned client credentials securely and reuse them.
 3. Send the browser to `/oauth/authorize` with the registered client ID, redirect URI, state,
@@ -473,7 +476,10 @@ directory outside the release. See [deployment](../deploy/README.md#i03-client-g
    the first trial. Include `offline_access` for refresh. The user signs in with their verified
    TailorFolio account and explicitly selects one workspace and permission set. Denial returns
    `access_denied`. The browser sends the authorization code and issuer to the callback.
-4. The catalog option creates a 30-day grant for component listing. For other actions, use the
+4. The catalog option creates a 30-day grant for component listing on first approval. Reconnecting
+   to the same workspace with the same account, issuer and client reuses the active catalog-only
+   grant with the latest expiry. Consent still requires approval and preserves that expiry. Older
+   grants remain individually revocable at `/oauth/connections`. For other actions, use the
    [owner grant API](#mcp-grant-enforcement-i03) with the registered client ID and exact resources
    and fields, then reopen consent. Only the intersection with the requested scopes is offered.
    A broad scope request does not add draft or evidence access.

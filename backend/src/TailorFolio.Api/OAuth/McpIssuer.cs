@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -115,7 +116,40 @@ internal static class McpIssuer
 
     internal static void UseMcpIssuer(this WebApplication app, bool enabled)
     {
-        if (enabled) app.UseRateLimiter();
+        if (enabled)
+        {
+            app.UseRateLimiter();
+            app.Use(async (context, next) =>
+            {
+                await next(context);
+                var request = context.Request;
+                if (!HttpMethods.IsPost(request.Method)) return;
+
+                // Use fixed labels only. URLs, redirect locations and request bodies can contain credentials.
+                var stage = request.Path.Value switch
+                {
+                    "/oauth/authorize" => "authorization",
+                    "/oauth/token" => "token",
+                    "/mcp" or "/mcp/" when request.Headers.ContainsKey("Authorization") => "MCP request",
+                    _ => null
+                };
+                if (stage == null) return;
+                var error = context.GetOpenIddictServerResponse()?.Error switch
+                {
+                    Errors.AccessDenied => Errors.AccessDenied,
+                    Errors.InvalidClient => Errors.InvalidClient,
+                    Errors.InvalidGrant => Errors.InvalidGrant,
+                    Errors.InvalidScope => Errors.InvalidScope,
+                    Errors.InvalidTarget => Errors.InvalidTarget,
+                    Errors.InvalidRequest => Errors.InvalidRequest,
+                    null => "none",
+                    _ => "other"
+                };
+                app.Logger.LogInformation(new EventId(1002, "McpConnection"),
+                    "MCP connection {Stage} returned HTTP {Status} with OAuth error {Error}",
+                    stage, context.Response.StatusCode, error);
+            });
+        }
         app.UseWhen(context => context.Request.Path.StartsWithSegments("/oauth") ||
             context.Request.Path == "/.well-known/oauth-authorization-server" ||
             context.Request.Path == "/.well-known/openid-configuration", branch =>

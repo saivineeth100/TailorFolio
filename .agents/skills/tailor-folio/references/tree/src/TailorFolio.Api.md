@@ -4,13 +4,13 @@ Starts one host for owner controllers, public controllers and `/mcp`.
 
 - [OperatorCommand.cs](../../../../../../backend/src/TailorFolio.Api/OperatorCommand.cs) - Reads private seed credentials from redirected input and handles offline administrator bootstrap, homepage publication and withdrawal with a separate database credential.
 - `OAuth/`
-  - [McpIssuer.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/McpIssuer.cs) - Configures OpenIddict discovery, S256 code flow, rotation, signing and encryption keys, registration limits, HTTPS and local token revocation checks.
-  - [RegistrationController.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/RegistrationController.cs) - Registers public and confidential clients with an exact approved callback and fixed endpoint, grant, resource and scope permissions.
-  - [AuthorizationController.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/AuthorizationController.cs) - Handles login, consent, connection revocation and the live grant checks for authorization code and refresh exchanges.
+  - [McpIssuer.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/McpIssuer.cs) - Configures OpenIddict discovery, S256 code flow, rotation, signing and encryption keys, registration limits, HTTPS and local token revocation checks. Records connection stages with status and fixed OAuth error labels.
+  - [RegistrationController.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/RegistrationController.cs) - Registers public and confidential clients with exact HTTPS callbacks. Allows the fixed MCP Inspector loopback callback only for public native registration.
+  - [AuthorizationController.cs](../../../../../../backend/src/TailorFolio.Api/OAuth/AuthorizationController.cs) - Handles login, catalog consent reuse, individual connection revocation and live grant checks for authorization code and refresh exchanges.
 - `Views/Authorization/`
-  - [_Layout.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/_Layout.cshtml) - Supplies a self-contained layout for the owner screens.
+  - [_Layout.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/_Layout.cshtml) - Styles the owner screens and groups permission choices under workspace legends.
   - [Login.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/Login.cshtml) - Signs in with an existing verified Identity account using a protected form.
-  - [Consent.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/Consent.cshtml) - Displays the callback, client and workspace permission choices with explicit approval and denial.
+  - [Consent.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/Consent.cshtml) - Shows each workspace once with permission choices, new or existing grant duration, a local callback warning and explicit approval or denial.
   - [Connections.cshtml](../../../../../../backend/src/TailorFolio.Api/Views/Authorization/Connections.cshtml) - Lists active grants with a revocation form for each one.
 - `Controllers/`
   - [GrantsController.cs](../../../../../../backend/src/TailorFolio.Api/Controllers/GrantsController.cs) - Lists, approves and revokes client grants with the owner session and workspace identity.

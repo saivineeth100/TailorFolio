@@ -81,7 +81,11 @@ public sealed record ResourceServer(string Issuer, string Audience)
 public interface IGrants
 {
     Task<Grant?> ApproveAsync(Owner owner, Consent consent, CancellationToken token);
+    /// <summary>Reuse an active catalog-only approval for this client without extending its expiry.</summary>
+    Task<Grant?> ConnectCatalogAsync(Owner owner, string client, CancellationToken token);
     Task<IReadOnlyList<Grant>?> ListAsync(Owner owner, CancellationToken token);
+    /// <summary>Only active grants for the configured issuer and client, latest expiry first.</summary>
+    Task<IReadOnlyList<Grant>> ForClientAsync(Owner owner, string client, CancellationToken token);
     Task<bool> RevokeAsync(Owner owner, Guid id, CancellationToken token);
     /// <summary>Returns action names permitted by the current grant and token from the supplied server catalog.</summary>
     Task<IReadOnlyList<string>> DiscoverAsync(Delegation caller, IReadOnlySet<string> actions, CancellationToken token);

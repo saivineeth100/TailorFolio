@@ -6,6 +6,10 @@
 <p>Signed in as <strong>@Model.Account</strong></p>
 <p>Allow access only if you recognize the app receiving the authorization code.</p>
 <small>Callback<br><strong>@Model.Callback</strong></small>
+@if (Model.Callback == TailorFolio.Api.OAuth.RegistrationController.InspectorCallback)
+{
+    <p><strong>Local callback.</strong> Only allow access if you started MCP Inspector on this computer.</p>
+}
 <small>Client ID<br>@Model.Client</small>
 <form method="post" action="/oauth/authorize">
     @Html.AntiForgeryToken()
@@ -24,26 +28,40 @@
     else
     {
         <p>Choose one workspace and permission set.</p>
-        @foreach (var choice in Model.Choices)
+        @foreach (var workspace in Model.Choices.GroupBy(item => item.Space.Id))
         {
-            <label class="option">
-                <input type="radio" name="choice" value="@choice.Key" required>
-                <strong>@choice.Space.Name</strong>
-                @if (choice.Grant is null)
+            <fieldset>
+                <legend>@workspace.First().Space.Name</legend>
+                @foreach (var choice in workspace)
                 {
-                    <small>List built-in and workspace resume components for 30 days. No access to your resume content.</small>
+                    <label class="option">
+                        <input type="radio" name="choice" value="@choice.Key" required>
+                        @if (choice.CatalogOnly)
+                        {
+                            <strong>List resume components</strong>
+                            <small>Read built-in and workspace components. No access to your resume content.</small>
+                        }
+                        else
+                        {
+                            <strong>Approved workspace actions</strong>
+                            @foreach (var permission in choice.Permissions)
+                            {
+                                <small>@permission.Action @permission.Resource @permission.Field
+                                    @if (permission.Application != null) { <span>for application @permission.Application</span> }
+                                </small>
+                            }
+                        }
+                        @if (choice.Grant is null)
+                        {
+                            <small>New access for 30 days</small>
+                        }
+                        else
+                        {
+                            <small>Reuse existing access until @choice.Grant.Consent.Expires.ToString("u")</small>
+                        }
+                    </label>
                 }
-                else
-                {
-                    <small>Until @choice.Grant.Consent.Expires.ToString("u")</small>
-                    @foreach (var permission in choice.Permissions)
-                    {
-                        <small>@permission.Action @permission.Resource @permission.Field
-                            @if (permission.Application != null) { <span>for application @permission.Application</span> }
-                        </small>
-                    }
-                }
-            </label>
+            </fieldset>
         }
         @if (Model.Offline)
         {

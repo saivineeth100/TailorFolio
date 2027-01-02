@@ -7,15 +7,20 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Authentication;
+using Npgsql;
 using TailorFolio.Application.Grants;
+using TailorFolio.Persistence.Identity;
+using TailorFolio.Persistence.Operations;
 
 namespace TailorFolio.Mcp.IntegrationTests;
 
 public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
 {
     private const string Origin = "https://resource.invalid/";
+    private const string InspectorCallback = "http://127.0.0.1:6274/oauth/callback";
     private const string Callback = "https://chatgpt.com/connector_platform_oauth_redirect";
     private readonly DirectoryInfo keys = Directory.CreateTempSubdirectory();
     private readonly McpFixture fixture = new(host);
@@ -40,11 +45,13 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
         Assert.True((await users.AddPasswordAsync(user!, password)).Succeeded);
     }
 
-    private static Dictionary<string, string> Inputs(string page) =>
+    private static Dictionary<string, string> Inputs(string page, Guid? workspace = null) =>
         Regex.Matches(page, """<input[^>]* name="([^"]+)"[^>]* value="([^"]*)"[^>]*>""")
+            .Where(m => workspace == null || m.Groups[1].Value != "choice" ||
+                m.Groups[2].Value.StartsWith(workspace + "/", StringComparison.Ordinal))
             .ToDictionary(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
 
-    private async Task<Dictionary<string, string>> ConsentAsync(HttpClient browser, Uri uri, Guid? grant = null)
+    private async Task<string> SignInAsync(HttpClient browser, Uri uri)
     {
         var login = await browser.GetStringAsync(uri, Token);
         var fields = Inputs(login);
@@ -55,7 +62,12 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
         Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
         var consent = await browser.GetStringAsync(signedIn.Headers.Location, Token);
         Assert.Contains("Review app access", consent);
-        var form = Inputs(consent);
+        return consent;
+    }
+
+    private async Task<Dictionary<string, string>> ConsentAsync(HttpClient browser, Uri uri, Guid? grant = null)
+    {
+        var form = Inputs(await SignInAsync(browser, uri));
         Assert.Equal(fixture.Owner.Workspace + "/" + grant, form["choice"]);
         return form;
     }
@@ -125,22 +137,133 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
     }
 
     [Fact]
-    public async Task PublicClientRequiresConsentAndRotatesTokensUntilRevoked()
+    public async Task SharedWorkspaceReconnectOffersOneCatalogChoiceAndKeepsTheOriginalExpiry()
+    {
+        await RegisterOwnerAsync();
+        var studio = new McpFixture(host);
+        await studio.RegisterAsync(studio.Owner);
+        var member = fixture.Owner with { Workspace = studio.Owner.Workspace };
+        await using var app = CreateApp();
+        using var services = app.Services.CreateScope();
+        var directory = services.ServiceProvider.GetRequiredService<WorkspaceDirectory>();
+        Assert.True(await directory.RenameAsync(studio.Owner, "TailorFolio Studio", "Personal workspace", Token));
+        Assert.True(await directory.ChangeAsync(studio.Owner, member.Actor + "@example.invalid", "Editor", null, Token));
+        var store = services.ServiceProvider.GetRequiredService<IGrants>();
+        using var browser = Browser(app);
+        using var http = Browser(app);
+        var options = new ClientOAuthOptions
+        {
+            RedirectUri = new(Callback),
+            AuthorizationCallbackHandler = async (context, _) =>
+            {
+                var uri = context.AuthorizationUri;
+                var id = QueryHelpers.ParseQuery(uri.Query)["client_id"].ToString();
+                var consent = new Consent(Guid.NewGuid(), id, DateTimeOffset.UtcNow.AddDays(2), [Permission.Catalog]);
+                var latest = Assert.IsType<Grant>(await store.ApproveAsync(member, consent, Token));
+                var older = consent with { RequestId = Guid.NewGuid(), Expires = consent.Expires.AddDays(-1) };
+                Assert.NotNull(await store.ApproveAsync(member, older, Token));
+
+                var page = await SignInAsync(browser, uri);
+                Assert.Single(Regex.Matches(page, "TailorFolio Studio"));
+                Assert.Contains("Reuse existing access", page);
+                Assert.Equal(2, Regex.Matches(page, "name=\"choice\"").Count);
+                var form = Inputs(page, member.Workspace);
+                Assert.Equal(member.Workspace + "/" + latest.Id, form["choice"]);
+                var redirect = await DecideAsync(browser, form, "allow");
+                var saved = await store.ForClientAsync(member, id, Token);
+                Assert.Equal(2, saved.Count);
+                Assert.Equal(latest.Consent.Expires, saved[0].Consent.Expires);
+                var query = QueryHelpers.ParseQuery(redirect.Query);
+                return new AuthorizationResult
+                {
+                    Code = query["code"].ToString(),
+                    State = query["state"].ToString(),
+                    Iss = query["iss"].ToString()
+                };
+            }
+        };
+        await using var client = await McpFixture.ConnectAsync(http, protocol: "2025-11-25", oauth: options);
+        Assert.Equal("list_components", Assert.Single(await client.ListToolsAsync(cancellationToken: Token)).Name);
+        Assert.False((await client.CallToolAsync("list_components", cancellationToken: Token)).IsError is true);
+    }
+
+    [Fact]
+    public async Task ConcurrentCatalogApprovalsAreScopedAndNeverReactivateRevokedAccess()
+    {
+        await RegisterOwnerAsync();
+        using var setup = host.Services.CreateScope();
+        var database = setup.ServiceProvider.GetRequiredService<AccountContext>();
+        // Bypass the single-connection test pool so both approvals reach PostgreSQL independently.
+        var connection = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString()) { Pooling = false };
+        await using var app = host.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Accounts", connection.ConnectionString));
+        async Task<Grant> ConnectAsync(string client)
+        {
+            using var services = app.Services.CreateScope();
+            var store = services.ServiceProvider.GetRequiredService<IGrants>();
+            return Assert.IsType<Grant>(await store.ConnectCatalogAsync(fixture.Owner, client, Token));
+        }
+
+        var pair = await Task.WhenAll(ConnectAsync("one"), ConnectAsync("one"));
+        Assert.Equal(pair[0].Id, pair[1].Id);
+        Assert.Equal(pair[0].Consent.Expires, pair[1].Consent.Expires);
+        Assert.NotEqual(pair[0].Id, (await ConnectAsync("two")).Id);
+        using var scope = app.Services.CreateScope();
+        var grants = scope.ServiceProvider.GetRequiredService<IGrants>();
+        Assert.True(await grants.RevokeAsync(fixture.Owner, pair[0].Id, Token));
+        Assert.Empty(await grants.ForClientAsync(fixture.Owner, "one", Token));
+        Assert.NotEqual(pair[0].Id, (await ConnectAsync("one")).Id);
+    }
+
+    [Fact]
+    public async Task InspectorRequiresAnExactPublicNativeCallback()
+    {
+        await using var app = CreateApp();
+        using var client = Browser(app);
+        async Task RejectAsync(string uri, string type = "native", string method = "none")
+        {
+            using var response = await client.PostAsJsonAsync("/oauth/register", new
+            {
+                redirect_uris = new[] { uri },
+                application_type = type,
+                token_endpoint_auth_method = method
+            }, Token);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var error = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+            Assert.Equal("invalid_redirect_uri", error.GetProperty("error").GetString());
+        }
+
+        await RejectAsync(InspectorCallback, type: "web");
+        await RejectAsync(InspectorCallback, method: "client_secret_basic");
+        await RejectAsync("http://127.0.0.1:6275/oauth/callback");
+        await RejectAsync("http://127.0.0.1:6274/other");
+        await RejectAsync("http://example.invalid:6274/oauth/callback");
+        await RejectAsync(InspectorCallback + "?other");
+    }
+
+    [Theory]
+    [InlineData(Callback, "web")]
+    [InlineData(InspectorCallback, "native")]
+    public async Task PublicClientRequiresConsentAndRotatesTokensUntilRevoked(string callback, string applicationType)
     {
         await RegisterOwnerAsync();
         await using var app = CreateApp();
         using var browser = Browser(app);
         using var client = Browser(app);
-        Task<HttpResponseMessage> Register(string callback) => client.PostAsJsonAsync("/oauth/register",
+        const string scopes = "catalog.read drafts.arrange drafts.create drafts.read evidence.search operations.read proposals.create offline_access";
+        Task<HttpResponseMessage> Register(string uri) => client.PostAsJsonAsync("/oauth/register",
             new
             {
-                redirect_uris = new[] { callback },
+                redirect_uris = new[] { uri },
+                application_type = applicationType,
+                scope = scopes,
+                response_types = new[] { "code" },
                 grant_types = new[] { "authorization_code", "refresh_token" },
                 token_endpoint_auth_method = "none"
             }, Token);
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await Register(Callback + "?other")).StatusCode);
-        var registration = await Register(Callback);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Register(callback + "?other")).StatusCode);
+        var registration = await Register(callback);
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var metadata = await registration.Content.ReadFromJsonAsync<JsonElement>(Token);
         Assert.False(metadata.TryGetProperty("client_secret", out _));
@@ -150,14 +273,21 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
         {
             ["client_id"] = id,
             ["response_type"] = "code",
-            ["redirect_uri"] = Callback,
+            ["redirect_uri"] = callback,
             ["resource"] = IntegrationHost.Resource + "/",
-            ["scope"] = "catalog.read offline_access drafts.read",
+            ["scope"] = scopes,
             ["state"] = Guid.NewGuid().ToString(),
             ["code_challenge_method"] = "S256",
             ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
         };
         var uri = new Uri(QueryHelpers.AddQueryString(Origin + "oauth/authorize", request));
+        if (callback == InspectorCallback)
+        {
+            var otherPort = new Dictionary<string, string?>(request) { ["redirect_uri"] = "http://127.0.0.1:6275/oauth/callback" };
+            var mismatch = await browser.GetAsync(QueryHelpers.AddQueryString(Origin + "oauth/authorize", otherPort), Token);
+            Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+            Assert.Null(mismatch.Headers.Location);
+        }
         var noChallenge = request.Where(pair => !pair.Key.StartsWith("code_challenge", StringComparison.Ordinal));
         var denied = await browser.GetAsync(QueryHelpers.AddQueryString(Origin + "oauth/authorize", noChallenge), Token);
         Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
@@ -178,7 +308,7 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
             ["client_id"] = id,
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["redirect_uri"] = Callback,
+            ["redirect_uri"] = callback,
             ["code_verifier"] = verifier,
             ["resource"] = IntegrationHost.Resource + "/"
         };
@@ -199,6 +329,8 @@ public sealed class AuthorizationTests(IntegrationHost host) : IDisposable
         using var resource = Browser(restarted);
         resource.DefaultRequestHeaders.Authorization = new("Bearer", access);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await resource.GetAsync("/mcp/", Token)).StatusCode);
+        await using (var mcp = await McpFixture.ConnectAsync(resource, protocol: "2025-11-25"))
+            Assert.Equal("list_components", Assert.Single(await mcp.ListToolsAsync(cancellationToken: Token)).Name);
         var revoked = await client.PostAsync("/oauth/revoke", new FormUrlEncodedContent(
             new Dictionary<string, string> { ["client_id"] = id, ["token"] = access }), Token);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
