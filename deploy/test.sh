@@ -52,6 +52,11 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   printf 'touch "$1/dotnet"\n' >deploy/runtime.sh
   export fixture
   apt-get() { echo "$*" >>"$fixture/packages"; }
+  # Simulate Debian without Node's runtime library, even when CI already has it.
+  dpkg-query() {
+    if [[ ${!#} == libatomic1 && ! -f $fixture/atomic-installed ]]; then return 1; fi
+    printf installed
+  }
   nginx() { echo 'include /etc/nginx/sites-enabled/*;'; }
   pg_isready() { return 0; }
   pg_lsclusters() { :; }
@@ -96,9 +101,11 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   id() { [[ -f $fixture/${!#} ]] || return 1; echo 998; }
   getent() { [[ $1 == passwd ]] || return 2; echo "$2:x:998:998::/home/$2:/usr/sbin/nologin"; }
   useradd() { touch "$fixture/${!#}"; }
-  export -f apt-get nginx pg_isready pg_lsclusters openssl certbot systemctl runuser id getent useradd
+  export -f apt-get dpkg-query nginx pg_isready pg_lsclusters openssl certbot systemctl runuser id getent useradd
   touch roles
   bash deploy/setup.sh true
+  grep -Eq "^install .*\blibatomic1\b" packages
+  touch atomic-installed
   test -f base/dotnet
   test -s units/tailorfolio.service
   test -s sites/site
@@ -109,6 +116,7 @@ echo 'Verified stable system runtime selection and private runtime reuse.'
   unlink base/dotnet
   bash deploy/setup.sh
   bash deploy/setup.sh
+  [[ $(grep -wc libatomic1 packages) == 1 ]]
   test -f tailorfolio_api
   test -s units/tailorfolio.service
   test -f base/dotnet
