@@ -64,7 +64,8 @@ public static class Registration
                 options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
                 options.Events.OnTokenValidated = context => BindAsync(context, server);
             });
-        services.AddMcpServer(options => options.ProtocolVersion = "2026-07-28")
+        // Let the SDK accept both server/discover and initialize on the same stateless endpoint.
+        services.AddMcpServer()
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<CatalogTools>()
             .WithTools<TailoringTools>(new JsonSerializerOptions(JsonSerializerDefaults.Web)

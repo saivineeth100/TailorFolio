@@ -365,7 +365,7 @@ Local verification uses a fresh signing key, isolated issuer metadata, the SDK a
 
 ### MCP discovery and tailoring (I06.a)
 
-The SDK endpoint uses stateless Streamable HTTP and pins protocol version `2026-07-28`. The bearer
+The SDK endpoint uses stateless Streamable HTTP with [protocol negotiation](#mcp-client-compatibility-i07a). The bearer
 challenge points to `/.well-known/oauth-protected-resource/mcp` on the configured resource host.
 That document advertises the exact configured resource, issuer and supported scopes.
 
@@ -381,7 +381,7 @@ That document advertises the exact configured resource, issuer and supported sco
 
 The SDK integration suite uses a disposable database and a local signing fixture. Use
 `dotnet test tests/TailorFolio.Mcp.IntegrationTests --no-build` from `backend/` after building.
-The external issuer and client trial remains I07.
+The external issuer and live client trials are tracked under I07.
 
 ### Delegated private drafts (I06.b)
 
@@ -428,6 +428,35 @@ preserving the private drafts.
 
 Retries use the original request ID and payload. The draft, design, audit and receipt
 commit in one transaction.
+
+### MCP client compatibility (I07.a)
+
+Use the same HTTPS `/mcp` URL for each client. Leave the server protocol version unset so the
+official SDK negotiates the revision. Pin revisions in tests to catch an accidental downgrade.
+The transport stays stateless. Every request requires a bearer token and an effective live grant.
+
+| Client request | Local verification |
+|---|---|
+| Automatic selection or `2026-07-28` | The SDK uses `server/discover` and per-request metadata. Check the negotiated revision, list tools, call `list_components` and revoke access. |
+| `2025-11-25`, `2025-06-18` or `2025-03-26` | The SDK uses `initialize` over Streamable HTTP. Repeat the catalog and revocation checks. |
+| `2026-07-28` or `2025-11-25` | Create one private draft, retry with the same request ID, recover its receipt, deny unapproved reads and block recovery after revocation. |
+
+The OAuth test uses a synthetic issuer, a registered test client and a local signing key. The SDK
+follows the API's bearer challenge and protected resource metadata, requests catalog access with
+S256 PKCE and refreshes the token when its cache lifetime expires. Revoking the grant then
+blocks the refreshed token. The test intercepts issuer traffic in memory.
+It requires no account, client secret or network connection to an external issuer.
+
+For a live trial, follow the [deployment instructions](../deploy/README.md#i03-client-grants)
+and use a synthetic workspace. Configure the exact registered callback and grant only the
+required actions. Start with `catalog.read`. Verify that a second workspace is hidden, reconnect
+after token expiry and confirm revocation blocks the next call. Exercise draft changes under a
+separate approved grant. Record the client build, surface, negotiated revision, actions and status
+codes. Omit credentials, authorization URLs, resume contents and raw payloads.
+
+- [ChatGPT web](https://developers.openai.com/api/docs/guides/custom-mcp-server) uses a custom MCP plugin. Test the [desktop MCP configuration](https://learn.chatgpt.com/docs/extend/mcp) separately.
+- [Claude web and desktop](https://claude.com/docs/connectors/building) use a remote connector. Check both discovery and [initialization fallback](https://claude.com/docs/connectors/building/elicitation).
+- [Gemini web](https://support.google.com/gemini/answer/17209137?hl=en) requires an eligible account with custom Connected Apps. A Gemini CLI result does not establish native desktop support.
 
 ### Integration safety checks (Q07)
 

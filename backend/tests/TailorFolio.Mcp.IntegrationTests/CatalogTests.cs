@@ -103,15 +103,33 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task RejectsTheLegacyInitializationHandshake()
+    [Theory]
+    [InlineData(null, "2026-07-28")]
+    [InlineData("2026-07-28", "2026-07-28")]
+    [InlineData("2025-11-25", "2025-11-25")]
+    [InlineData("2025-06-18", "2025-06-18")]
+    [InlineData("2025-03-26", "2025-03-26")]
+    public async Task NegotiatesCatalogAccessAndRechecksConsent(string? requested, string expected)
     {
-        using var http = fixture.CreateClient("catalog.read", grant: await ApproveAsync());
-        await Assert.ThrowsAnyAsync<McpException>(() => McpFixture.ConnectAsync(http, "2025-11-25"));
+        var grant = await ApproveAsync();
+        using var http = fixture.CreateClient("catalog.read", grant: grant);
+        await using var client = await McpFixture.ConnectAsync(http, requested);
+        Assert.Equal(expected, client.NegotiatedProtocolVersion);
+        var tool = Assert.Single(await client.ListToolsAsync(cancellationToken: Token));
+        Assert.Equal("list_components", tool.Name);
+        var result = await client.CallToolAsync(tool.Name, cancellationToken: Token);
+        Assert.False(result.IsError is true);
+        Assert.NotEmpty(result.Content);
+
+        using var scope = host.Services.CreateScope();
+        Assert.True(await scope.ServiceProvider.GetRequiredService<IGrants>().RevokeAsync(Owner, grant.Id, Token));
+        var denied = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            client.CallToolAsync(tool.Name, cancellationToken: Token).AsTask());
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
     }
 
     [Fact]
-    public async Task DiscoversAndCallsCatalogOnPinnedProtocol()
+    public async Task DiscoversAndCallsWorkspaceCatalog()
     {
         var token = TestContext.Current.CancellationToken;
         using var http = fixture.CreateClient("other.read catalog.read", grant: await ApproveAsync());
@@ -129,7 +147,6 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.NotNull((await components.SaveAsync(Owner, ownId, new(Guid.NewGuid(), 0, definition), token)).Saved);
         Assert.NotNull((await components.SaveAsync(foreign, foreignId, new(Guid.NewGuid(), 0, definition), token)).Saved);
         await using var client = await McpFixture.ConnectAsync(http);
-        Assert.Equal("2026-07-28", client.NegotiatedProtocolVersion);
         var tool = Assert.Single(await client.ListToolsAsync(cancellationToken: token));
         Assert.Equal("list_components", tool.Name);
         Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);

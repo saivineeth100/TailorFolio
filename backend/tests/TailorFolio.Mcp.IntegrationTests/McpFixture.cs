@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Client;
 using TailorFolio.Application.Grants;
 using TailorFolio.Application.Operations;
@@ -47,7 +48,15 @@ internal sealed class McpFixture(IntegrationHost host)
         WebApplicationFactory<Api.Controllers.DesignsController>? app = null, Owner? caller = null)
     {
         var client = (app ?? host).CreateClient();
-        if (scope is null) return client;
+        if (scope is not null)
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                IssueToken(scope, grant, expiresUtc, clientId, audience, version, caller));
+        return client;
+    }
+
+    internal string IssueToken(string scope, Grant? grant, DateTimeOffset? expiresUtc = null,
+        string clientId = "reader", string audience = IntegrationHost.Resource, int version = 1, Owner? caller = null)
+    {
         var expires = expiresUtc?.UtcDateTime ?? DateTime.UtcNow.AddMinutes(5);
         var access = new SecurityTokenDescriptor
         {
@@ -68,15 +77,15 @@ internal sealed class McpFixture(IntegrationHost host)
                 ["grant_version"] = version
             }
         };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            new JsonWebTokenHandler().CreateToken(access));
-        return client;
+        return new JsonWebTokenHandler().CreateToken(access);
     }
 
-    internal static Task<McpClient> ConnectAsync(HttpClient http, string protocol = "2026-07-28") =>
+    internal static Task<McpClient> ConnectAsync(HttpClient http, string? protocol = null,
+        ClientOAuthOptions? oauth = null) =>
         McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {
             Endpoint = new Uri(http.BaseAddress!, "/mcp"),
-            TransportMode = HttpTransportMode.StreamableHttp
+            TransportMode = HttpTransportMode.StreamableHttp,
+            OAuth = oauth
         }, http), new McpClientOptions { ProtocolVersion = protocol }, cancellationToken: Token);
 }
