@@ -15,7 +15,8 @@ if [[ -L $enabled || -L $unit || -L $base || -L $base/releases ]]; then
 fi
 
 packages=()
-for library in libnss3 libexpat1 libfontconfig1 poppler-utils; do
+# The bundled Node binary links libatomic.so.1, which minimal Debian hosts can lack.
+for library in libatomic1 libnss3 libexpat1 libfontconfig1 poppler-utils; do
   if [[ $(dpkg-query -W -f='${db:Status-Status}' "$library" 2>/dev/null) != installed ]]; then
     packages+=("$library")
   fi

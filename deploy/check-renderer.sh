@@ -4,6 +4,8 @@ set -euo pipefail
 umask 077
 dotnet=$1
 renderer=$2
+# Surface dynamic loader errors before the worker redacts diagnostics for private documents.
+"$renderer/node" --version >/dev/null
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 job=eedf4f76-199a-4e12-9090-f529dcfbec91
