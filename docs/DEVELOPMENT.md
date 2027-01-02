@@ -431,7 +431,13 @@ commit in one transaction.
 
 ### MCP client compatibility (I07.a)
 
-Use the same HTTPS `/mcp` URL for each client. Leave the server protocol version unset so the
+Clients can use HTTPS `/mcp` or `/mcp/` without a redirect. Both use the same configured
+`Mcp__Resource` audience. Keep the exact audience in issued tokens. With an issuer configured,
+both paths advertise the same HTTPS metadata URL. The metadata endpoint also accepts a final
+slash. Without a configured issuer or resource, the endpoint returns a plain bearer challenge
+and discovery returns HTTP 503.
+
+Leave the server protocol version unset so the
 official SDK negotiates the revision. Pin revisions in tests to catch an accidental downgrade.
 The transport stays stateless. Every request requires a bearer token and an effective live grant.
 

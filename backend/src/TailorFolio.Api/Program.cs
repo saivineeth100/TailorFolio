@@ -126,6 +126,7 @@ app.Use(async (context, next) =>
             "Read denied for {Route} with status {Status}", route, context.Response.StatusCode);
     }
 });
+app.UseTailorFolioMcpDiscovery();
 app.UseAuthentication();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())

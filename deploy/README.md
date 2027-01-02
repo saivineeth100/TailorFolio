@@ -51,7 +51,8 @@ Only `/etc/nginx/sites-enabled/zz-tailorfolio` is installed for this site. The s
 | `GET /l/{reference}` | Temporary redirect for an active approved link occurrence |
 | `GET /health/live` | 204 with no body |
 | `GET /v1/designs?kind=component` | 401 without a valid owner cookie |
-| `POST /mcp` | 401 without a valid bearer token, 403 without effective catalog permission |
+| `POST /mcp` and `POST /mcp/` | 401 without a valid bearer token, 403 without an effective grant |
+| `GET /.well-known/oauth-protected-resource/mcp` with or without a final slash | 200 with the same OAuth metadata on both paths, or 503 when MCP authorization is disabled |
 
 The site package contains one Angular index. Nginx serves it at the root, each workspace bookmark and both hosted routes. During rollback it can still serve the previous admin index.
 
@@ -178,6 +179,8 @@ Preserve profile revisions and retry keys together during recovery.
 Review ClientGrants and DraftProposals in InitialAccount. Confirm forced row security and restricted grants before enabling delegated access. Only the API role can read and insert ClientGrants and update Version and Revoked. Workers receive no grant access. Readiness also checks access to component versions, draft designs, placements and the active design pointer.
 
 For [OAuth configuration](../docs/DEVELOPMENT.md#mcp-grant-enforcement-i03), use a systemd drop-in for the API with the trusted HTTPS issuer and resource settings. Leave them unset until the issuer is configured. Verify connected clients and revoke obsolete grants before changing issuer or restoring a database. Keep the database when rolling back binaries. Block external MCP access before reverting to a build without live checks. Downgrading to MatchingContext drops consent and revocation history.
+
+Use `Mcp__Resource=https://tailorfolio.saivineeth.com/mcp` for both client URLs. Set `Mcp__Issuer` to the trusted HTTPS authorization server. Nginx preserves the public host and supplies `X-Forwarded-Proto` from the local proxy. The API uses that header for the metadata endpoint only. A configured endpoint must challenge with an HTTPS `resource_metadata` URL. A plain bearer challenge and HTTP 503 on the metadata path mean the API has no usable issuer or resource configuration. The release checks both URL forms even when delegated access is disabled.
 
 ## Publish the homepage resume
 

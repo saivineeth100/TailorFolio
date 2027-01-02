@@ -81,10 +81,10 @@ internal sealed class McpFixture(IntegrationHost host)
     }
 
     internal static Task<McpClient> ConnectAsync(HttpClient http, string? protocol = null,
-        ClientOAuthOptions? oauth = null) =>
+        ClientOAuthOptions? oauth = null, string path = "/mcp") =>
         McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {
-            Endpoint = new Uri(http.BaseAddress!, "/mcp"),
+            Endpoint = new Uri(http.BaseAddress!, path),
             TransportMode = HttpTransportMode.StreamableHttp,
             OAuth = oauth
         }, http), new McpClientOptions { ProtocolVersion = protocol }, cancellationToken: Token);

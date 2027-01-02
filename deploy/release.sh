@@ -19,11 +19,17 @@ check_origin() {
     "${request[@]}" -f "$url$route" | cmp -s - site/index.html || return 1
   done
   request+=(-o /dev/null -w '%{http_code}')
+  # Without an issuer the API deliberately keeps discovery unavailable on both paths.
+  local metadata="$url/.well-known/oauth-protected-resource/mcp" status
+  status=$("${request[@]}" "$metadata") || return 1
+  [[ $status == 200 || $status == 503 ]] || return 1
+  [[ $("${request[@]}" "$metadata/") == "$status" ]] || return 1
   [[ $("${request[@]}" "$url/health/live") == 204 ]] &&
     [[ $("${request[@]}" "$url/v1/access/editor") == 401 ]] &&
     [[ $("${request[@]}" "$url/v1/access/admin") == 401 ]] &&
     [[ $("${request[@]}" "$url/v1/designs?kind=component") == 401 ]] &&
-    [[ $("${request[@]}" -X POST "$url/mcp") == 401 ]]
+    [[ $("${request[@]}" -X POST "$url/mcp") == 401 ]] &&
+    [[ $("${request[@]}" -X POST "$url/mcp/") == 401 ]]
 }
 
 activate() {
