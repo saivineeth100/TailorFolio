@@ -1,0 +1,23 @@
+@model List<TailorFolio.Api.OAuth.AuthorizationController.Choice>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Connected apps";
+}
+@if (Model.Count == 0)
+{
+    <p>You have no active grants.</p>
+}
+@foreach (var connection in Model)
+{
+    var grant = connection.Grant!;
+    <form method="post" action="/oauth/connections" class="option">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="workspace" value="@connection.Space.Id">
+        <input type="hidden" name="grant" value="@grant.Id">
+        <strong>@connection.Space.Name</strong>
+        <small>Client @grant.Consent.Client</small>
+        <small>@string.Join(", ", connection.Permissions.Select(p => p.Action).Distinct())</small>
+        <small>Expires @grant.Consent.Expires.ToString("u")</small>
+        <button>Revoke access</button>
+    </form>
+}

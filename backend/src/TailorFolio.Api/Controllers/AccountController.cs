@@ -58,19 +58,8 @@ public sealed class AccountController(UserManager<IdentityUser> users, AccountCo
     }
 
     [AllowAnonymous, HttpPost("login")]
-    public async Task<IActionResult> Login(Credentials input)
-    {
-        var account = await users.FindByEmailAsync(input.Email);
-        if (account is not { EmailConfirmed: true } || await users.IsLockedOutAsync(account)) return Unauthorized();
-        if (!await users.CheckPasswordAsync(account, input.Password))
-        {
-            await users.AccessFailedAsync(account);
-            return Unauthorized();
-        }
-        if (!(await users.ResetAccessFailedCountAsync(account)).Succeeded) return Unauthorized();
-        await sessions.StartAsync(HttpContext, account);
-        return NoContent();
-    }
+    public async Task<IActionResult> Login(Credentials input) =>
+        await sessions.LoginAsync(HttpContext, input.Email, input.Password) ? NoContent() : Unauthorized();
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()

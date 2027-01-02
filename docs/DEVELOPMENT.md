@@ -353,7 +353,7 @@ Check two independent achievements, a project and a role. Set the fields to Elig
 
 ### MCP grant enforcement (I03)
 
-The API acts as a resource server. The integration target for I07 is a separate OpenIddict authorization server using signed, unencrypted access tokens and HTTPS discovery. No external issuer is deployed here. Configure `Mcp__Issuer` with the trusted issuer URL and `Mcp__Resource` with the exact HTTPS MCP endpoint. Missing settings disable bearer access and new approvals. No client secret or token belongs in this repository.
+The API acts as an MCP resource server. The [local OpenIddict issuer](#mcp-authorization-and-consent-i07b) can run in the same process. For an external authority leave `Mcp__LocalIssuer=false` and set `Mcp__Issuer` and `Mcp__Resource` to the trusted HTTPS issuer and exact resource. Missing settings disable bearer access and new approvals. Keep secrets and tokens out of source control.
 
 The issuer must authenticate the user and client and bind the grant from a trusted server-side consent record. Never copy bindings from client parameters. Issue an expiring `at+jwt` access token with one audience, the Identity user ID as `sub`, registered `client_id`, `workspace_id`, `grant_id`, `grant_version` and a space-delimited `scope`. Do not reuse another issuer's subject identifiers. The API validates signature, issuer, audience, token type and lifetime. Identity membership, account status, workspace ownership, grant version, client, expiry and individual permissions are checked independently. The MCP endpoint requires a live grant for a registered action. See [MCP discovery and tailoring](#mcp-discovery-and-tailoring-i06a) for the exposed actions and their scope.
 
@@ -361,7 +361,7 @@ Use an authenticated owner session with the User role. The shared editor cannot 
 
 For new tools, resolve each action, purpose, resource, field, current lock and eligibility on the server. Use `FilterAsync` before exposing handles or counts and recheck when retrieving late or cached output. Evidence checks require the exact application, record and field. Use `ExecuteAsync` for atomic local work with the same scoped context and transaction. Write callbacks must check current object versions and locks under the owner lock. Never perform network calls inside them. Reviewed actions require a specific operation key and SHA-256 digest of the complete intent, with a maximum ten-minute grant. Product-specific review flows and delivery replay belong to later tasks. Client claims cannot confer approval or unlock authority.
 
-Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07 still needs a real authorized client and issuer. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).
+Local verification uses a fresh signing key, isolated issuer metadata, the SDK and PostgreSQL. Run `scripts/verify.sh backend-quality`, `scripts/verify.sh backend-tests` and `scripts/verify.sh security`. I07.c still needs live client and provider trials. JWT validation uses Microsoft.AspNetCore.Authentication.JwtBearer 11.0.1. Microsoft.Bcl.Cryptography 11.0.1 is pinned directly because the transitive 10.0.2 release triggered NU1903 (GHSA-jhxf-6qff-p2jg).
 
 ### MCP discovery and tailoring (I06.a)
 
@@ -381,7 +381,7 @@ That document advertises the exact configured resource, issuer and supported sco
 
 The SDK integration suite uses a disposable database and a local signing fixture. Use
 `dotnet test tests/TailorFolio.Mcp.IntegrationTests --no-build` from `backend/` after building.
-The external issuer and live client trials are tracked under I07.
+For local authorization server coverage see [I07.b](#mcp-authorization-and-consent-i07b).
 
 ### Delegated private drafts (I06.b)
 
@@ -447,11 +447,46 @@ The transport stays stateless. Every request requires a bearer token and an effe
 | `2025-11-25`, `2025-06-18` or `2025-03-26` | The SDK uses `initialize` over Streamable HTTP. Repeat the catalog and revocation checks. |
 | `2026-07-28` or `2025-11-25` | Create one private draft, retry with the same request ID, recover its receipt, deny unapproved reads and block recovery after revocation. |
 
-The OAuth test uses a synthetic issuer, a registered test client and a local signing key. The SDK
+The external authority test uses a synthetic issuer, a registered test client and a local signing key. The SDK
 follows the API's bearer challenge and protected resource metadata, requests catalog access with
 S256 PKCE and refreshes the token when its cache lifetime expires. Revoking the grant then
 blocks the refreshed token. The test intercepts issuer traffic in memory.
 It requires no account, client secret or network connection to an external issuer.
+
+### MCP authorization and consent (I07.b)
+
+The API hosts OpenIddict 7.10.1 with the existing Identity account database. Enable the issuer with
+`Mcp__LocalIssuer=true`, set `Mcp__Issuer` to the public HTTPS origin including the final slash,
+`Mcp__Resource` to that origin followed by `mcp`, and `Mcp__KeyDirectory` to a private absolute
+directory outside the release. See [deployment](../deploy/README.md#i03-client-grants).
+
+1. Start with either MCP URL. The bearer challenge points to the canonical protected resource
+   document. Clients can also use `/.well-known/oauth-protected-resource`. The authorization server
+   publishes `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` and `/oauth/jwks`.
+2. Register at `POST /oauth/register` with one approved HTTPS callback in `redirect_uris`,
+   `response_types=["code"]`, `grant_types=["authorization_code","refresh_token"]` and
+   `token_endpoint_auth_method` set to `none`, `client_secret_basic` or `client_secret_post`.
+   The JSON endpoint is limited to 30 registrations per minute on this host. Confidential clients
+   receive their secret once. Store the returned client credentials securely and reuse them.
+3. Send the browser to `/oauth/authorize` with the registered client ID, redirect URI, state,
+   code response type, S256 challenge, resource and requested scopes. Use `catalog.read` for
+   the first trial. Include `offline_access` for refresh. The user signs in with their verified
+   TailorFolio account and explicitly selects one workspace and permission set. Denial returns
+   `access_denied`. The browser sends the authorization code and issuer to the callback.
+4. The catalog option creates a 30-day grant for component listing. For other actions, use the
+   [owner grant API](#mcp-grant-enforcement-i03) with the registered client ID and exact resources
+   and fields, then reopen consent. Only the intersection with the requested scopes is offered.
+   A broad scope request does not add draft or evidence access.
+5. Exchange the code and verifier at `/oauth/token` within two minutes. Access tokens last at
+   most ten minutes. Keep the new refresh token after every refresh. Neither token extends the
+   workspace grant. Use `/oauth/revoke` to revoke a token or `/oauth/connections` in the owner's
+   browser to revoke the entire workspace grant. Revocation prevents further MCP use and refresh.
+
+Run `dotnet test tests/TailorFolio.Mcp.IntegrationTests --filter FullyQualifiedName~AuthorizationTests`
+from `backend/` for end-to-end checks with the official client, separate browser cookies, real
+OpenIddict endpoints, a temporary key directory and disposable PostgreSQL.
+
+### Live client checks (I07.c)
 
 For a live trial, follow the [deployment instructions](../deploy/README.md#i03-client-grants)
 and use a synthetic workspace. Configure the exact registered callback and grant only the
@@ -460,9 +495,9 @@ after token expiry and confirm revocation blocks the next call. Exercise draft c
 separate approved grant. Record the client build, surface, negotiated revision, actions and status
 codes. Omit credentials, authorization URLs, resume contents and raw payloads.
 
-- [ChatGPT web](https://developers.openai.com/api/docs/guides/custom-mcp-server) uses a custom MCP plugin. Test the [desktop MCP configuration](https://learn.chatgpt.com/docs/extend/mcp) separately.
-- [Claude web and desktop](https://claude.com/docs/connectors/building) use a remote connector. Check both discovery and [initialization fallback](https://claude.com/docs/connectors/building/elicitation).
-- [Gemini web](https://support.google.com/gemini/answer/17209137?hl=en) requires an eligible account with custom Connected Apps. A Gemini CLI result does not establish native desktop support.
+- [ChatGPT web](https://developers.openai.com/api/docs/guides/custom-mcp-server) uses a custom MCP plugin. Select OAuth and dynamic client registration (DCR). See [authentication](https://developers.openai.com/apps-sdk/build/auth/). Test the [desktop MCP configuration](https://learn.chatgpt.com/docs/extend/mcp) separately.
+- [Claude web and desktop](https://claude.com/docs/connectors/building) use a remote connector. Select automatic registration (DCR). Check both discovery and [initialization fallback](https://claude.com/docs/connectors/building/elicitation).
+- [Gemini web](https://support.google.com/gemini/answer/17209137?hl=en) requires an eligible account with custom Connected Apps. Configure its exact [OAuth callback](https://developers.google.com/connected-apps/mcp/oauth). A Gemini CLI result does not establish native desktop support.
 
 ### Integration safety checks (Q07)
 

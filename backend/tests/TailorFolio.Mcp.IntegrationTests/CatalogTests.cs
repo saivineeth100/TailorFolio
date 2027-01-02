@@ -52,6 +52,8 @@ public sealed class CatalogTests(IntegrationHost host)
         Assert.Equal(challenge, Assert.Single(probe.Headers.WwwAuthenticate));
         using var document = await http.GetFromJsonAsync<JsonDocument>(MetadataPath + suffix, Token);
         var resource = Assert.IsType<JsonDocument>(document).RootElement;
+        using var root = await http.GetFromJsonAsync<JsonDocument>("/.well-known/oauth-protected-resource" + suffix, Token);
+        Assert.True(JsonElement.DeepEquals(resource, root!.RootElement));
         Assert.Equal(IntegrationHost.Resource, resource.GetProperty("resource").GetString());
         Assert.Equal(IntegrationHost.Issuer, Assert.Single(resource.GetProperty("authorization_servers").EnumerateArray()).GetString());
         Assert.Equal(new[] { "catalog.read", "drafts.arrange", "drafts.create", "drafts.read", "evidence.search", "operations.read", "proposals.create" },

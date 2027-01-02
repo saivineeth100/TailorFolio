@@ -8,18 +8,18 @@ using TailorFolio.Mcp.Tools;
 
 namespace TailorFolio.Mcp;
 
-internal static class Discovery
+public static class Discovery
 {
     internal const string ExplainEvidence = "review_missing_evidence";
 
-    internal static readonly IReadOnlySet<string> Actions = new HashSet<string>(StringComparer.Ordinal)
+    public static readonly IReadOnlySet<string> Actions = new HashSet<string>(StringComparer.Ordinal)
     {
         CatalogTools.Name, TailoringTools.Search, TailoringTools.Tailor,
         DraftTools.Create, DraftTools.Read, DraftTools.Recover, DraftTools.Fork, DraftTools.Arrange,
         DraftTools.ReadDesign, DraftTools.Validate
     };
 
-    internal static string[] Scopes { get; } = Actions.Select(Permission.ScopeFor)
+    public static string[] Scopes { get; } = Actions.Select(Permission.ScopeFor)
         .OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
     internal static async Task<IReadOnlyList<string>> ActionsAsync(HttpContext? http, CancellationToken token) =>

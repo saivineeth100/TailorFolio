@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] | TailorFolio</title>
+    <style>
+        * { box-sizing:border-box }
+        body { margin:0; background:#f3f5f4; color:#1a3230; font:16px/1.5 system-ui,sans-serif }
+        main { margin:6vh auto; max-width:34rem; padding:clamp(1.25rem,5vw,2.5rem); background:white;
+               border:1px solid #cedbd7; border-radius:1rem; overflow-wrap:anywhere }
+        header,a { color:#05675d; font-weight:650 }
+        h1 { font-size:1.6rem; line-height:1.2; margin:.9rem 0 }
+        label,small { display:block; margin:.8rem 0 }
+        small { color:#405954 }
+        input:not([type=radio]),.option { display:block; border-radius:.5rem; border:1px solid #a3b6af;
+                                         width:100%; padding:.7rem; margin-top:.4rem; font:inherit }
+        .option { cursor:pointer }
+        .option:has(:checked) { background:#eef9f4; border-color:#05675d }
+        button { background:#05675d; color:white; padding:.7rem 1rem; border-radius:.5rem; border:0;
+                 font:inherit; font-weight:600; cursor:pointer; margin-top:.5rem }
+        button.secondary { background:#e5edeb; color:#1a3230 }
+        [role=alert] { color:#993525 }
+    </style>
+</head>
+<body>
+    <main>
+        <header>TailorFolio</header>
+        <h1>@ViewData["Title"]</h1>
+        @RenderBody()
+    </main>
+</body>
+</html>

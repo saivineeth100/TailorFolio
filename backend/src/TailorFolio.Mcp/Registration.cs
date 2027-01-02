@@ -20,7 +20,8 @@ namespace TailorFolio.Mcp;
 public static class Registration
 {
     private const string Endpoint = "/mcp";
-    private const string MetadataPath = "/.well-known/oauth-protected-resource" + Endpoint;
+    private const string RootMetadata = "/.well-known/oauth-protected-resource";
+    private const string MetadataPath = RootMetadata + Endpoint;
 
     public static void AddTailorFolioMcp(this IServiceCollection services)
     {
@@ -126,7 +127,8 @@ public static class Registration
     /// <summary>Run before authentication so the SDK can match its exact HTTPS metadata URI.</summary>
     public static void UseTailorFolioMcpDiscovery(this IApplicationBuilder app)
     {
-        app.UseWhen(context => context.Request.Path == MetadataPath || context.Request.Path == MetadataPath + "/", branch =>
+        app.UseWhen(context => context.Request.Path == MetadataPath || context.Request.Path == MetadataPath + "/" ||
+            context.Request.Path == RootMetadata || context.Request.Path == RootMetadata + "/", branch =>
         {
             // Nginx terminates TLS locally. Keep the framework's loopback-only proxy trust.
             branch.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });

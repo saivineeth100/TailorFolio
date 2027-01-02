@@ -1,0 +1,59 @@
+@model TailorFolio.Api.OAuth.AuthorizationController.ConsentPage
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Review app access";
+}
+<p>Signed in as <strong>@Model.Account</strong></p>
+<p>Allow access only if you recognize the app receiving the authorization code.</p>
+<small>Callback<br><strong>@Model.Callback</strong></small>
+<small>Client ID<br>@Model.Client</small>
+<form method="post" action="/oauth/authorize">
+    @Html.AntiForgeryToken()
+    @foreach (var key in new[] { "client_id", "redirect_uri", "response_type", "scope", "resource", "state",
+        "code_challenge", "code_challenge_method", "response_mode", "prompt" })
+    {
+        @foreach (var value in Context.Request.Query[key])
+        {
+            <input type="hidden" name="@key" value="@value">
+        }
+    }
+    @if (Model.Choices.Count == 0)
+    {
+        <p role="alert">No matching permissions. Approve specific actions for this client in your workspace, then retry.</p>
+    }
+    else
+    {
+        <p>Choose one workspace and permission set.</p>
+        @foreach (var choice in Model.Choices)
+        {
+            <label class="option">
+                <input type="radio" name="choice" value="@choice.Key" required>
+                <strong>@choice.Space.Name</strong>
+                @if (choice.Grant is null)
+                {
+                    <small>List built-in and workspace resume components for 30 days. No access to your resume content.</small>
+                }
+                else
+                {
+                    <small>Until @choice.Grant.Consent.Expires.ToString("u")</small>
+                    @foreach (var permission in choice.Permissions)
+                    {
+                        <small>@permission.Action @permission.Resource @permission.Field
+                            @if (permission.Application != null) { <span>for application @permission.Application</span> }
+                        </small>
+                    }
+                }
+            </label>
+        }
+        @if (Model.Offline)
+        {
+            <p>The app can refresh its access while you are away until the permission expires or you revoke it.</p>
+        }
+        <p><a href="/oauth/connections" target="_blank" rel="noopener">Manage connected apps</a></p>
+    }
+    <button class="secondary" name="decision" value="deny" formnovalidate>Deny</button>
+    @if (Model.Choices.Count > 0)
+    {
+        <button name="decision" value="allow">Allow access</button>
+    }
+</form>

@@ -18,12 +18,21 @@ check_origin() {
   for route in / /admin/ /admin/editor/ /admin/users/; do
     "${request[@]}" -f "$url$route" | cmp -s - site/index.html || return 1
   done
+  local body=("${request[@]}" -f)
   request+=(-o /dev/null -w '%{http_code}')
   # Without an issuer the API deliberately keeps discovery unavailable on both paths.
   local metadata="$url/.well-known/oauth-protected-resource/mcp" status
   status=$("${request[@]}" "$metadata") || return 1
   [[ $status == 200 || $status == 503 ]] || return 1
   [[ $("${request[@]}" "$metadata/") == "$status" ]] || return 1
+  if [[ $status == 200 ]]; then
+    local issuer
+    issuer=$("${body[@]}" "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin)["authorization_servers"][0])') || return 1
+    if [[ $issuer == "$url/" ]]; then
+      [[ $("${request[@]}" "$url/.well-known/oauth-authorization-server") == 200 ]] || return 1
+      [[ $("${request[@]}" "$url/oauth/jwks") == 200 ]] || return 1
+    fi
+  fi
   [[ $("${request[@]}" "$url/health/live") == 204 ]] &&
     [[ $("${request[@]}" "$url/v1/access/editor") == 401 ]] &&
     [[ $("${request[@]}" "$url/v1/access/admin") == 401 ]] &&

@@ -1,0 +1,17 @@
+@model TailorFolio.Api.OAuth.AuthorizationController.LoginPage
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sign in to connect an app";
+}
+<p>You'll choose what the app can access next.</p>
+@if (Model.Failed)
+{
+    <p role="alert">Sign-in failed. Check your email and password and try again.</p>
+}
+<form method="post" action="/oauth/login">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+    <label>Email<input name="email" type="email" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+</form>
