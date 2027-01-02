@@ -108,7 +108,7 @@ jobs:
     name: Isolated print staging
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # This disposable runner has no deployment environment, services or release artifacts.
+    # This disposable runner builds the private renderer without deployment credentials.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,6 +133,15 @@ jobs:
         run: scripts/verify.sh components
       - name: Verify staged PDFs and the cross-script output matrix
         run: scripts/verify.sh pdf-worker
+      - name: Save the tested private PDF renderer
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tailorfolio-renderer
+          path: renderer.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
       - name: Save the checked synthetic component reference
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -207,6 +216,7 @@ jobs:
         run: |
           tar -xzf server.tar.gz
           tar -xzf tailorfolio.tar.gz
+          tar -xzf renderer.tar.gz
       - name: Reject stale runs before deployment
         env:
           GH_TOKEN: ${{ github.token }}

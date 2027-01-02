@@ -58,6 +58,7 @@ component_checks() (
 )
 
 hosted_delivery() (
+  bash deploy/package-renderer.sh
   (cd backend && dotnet tool restore && dotnet restore --locked-mode src/TailorFolio.Api)
   bash deploy/publish.sh
   bash deploy/test-package.sh --delivery
